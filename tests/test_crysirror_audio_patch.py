@@ -20,7 +20,11 @@ OLD_SUBMIT = '''            if !tail.iter().flatten().any(|s| s.is_finite() && *
             }
         }
         self.shared.push(frames);'''
-OLD_EMBEDDED = 'let ms = now.duration_since(previous).as_millis().min(100) as u64;'
+OLD_EMBEDDED = '''        let mut frames = 0u64;
+        let mut pointer_activity = None;
+                let now = Instant::now();
+                let ms = now.duration_since(previous).as_millis().min(100) as u64;
+                previous = now;'''
 
 
 class CrySirrorAudioPatchTests(unittest.TestCase):
@@ -44,11 +48,35 @@ class CrySirrorAudioPatchTests(unittest.TestCase):
             self.assertIn('OUTPUT_CAPACITY: usize = OUTPUT_RATE as usize * 2', text)
             self.assertIn('OUTPUT_START_SILENCE', text)
             self.assertIn('self.shared.push(&vec![[0.; 2]; OUTPUT_START_SILENCE]);', text)
-            self.assertIn('.min(2000) as u64', embedded.read_text(encoding='utf-8'))
-            modified = output.stat().st_mtime_ns
+            embedded_text = embedded.read_text(encoding='utf-8')
+            self.assertIn('let mut audio_remainder_us = 0u64;', embedded_text)
+            self.assertIn('as_micros().min(2_000_000)', embedded_text)
+            self.assertIn('audio_remainder_us = elapsed_us % 1000;', embedded_text)
+            self.assertNotIn('as_millis()', embedded_text)
+            text_modified = output.stat().st_mtime_ns
+            embedded_modified = embedded.stat().st_mtime_ns
             pc2android.patch_crysirror_audio(source)
             self.assertEqual(text, output.read_text(encoding='utf-8'))
-            self.assertEqual(modified, output.stat().st_mtime_ns)
+            self.assertEqual(embedded_text, embedded.read_text(encoding='utf-8'))
+            self.assertEqual(text_modified, output.stat().st_mtime_ns)
+            self.assertEqual(embedded_modified, embedded.stat().st_mtime_ns)
+
+    def test_prior_catchup_patch_is_upgraded_in_place(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = self.make_source(temporary)
+            embedded = source / 'crates/crysirror-desktop/src/app/embedded.rs'
+            embedded.write_text(
+                OLD_EMBEDDED.replace('as_millis().min(100)', 'as_millis().min(2000)'),
+                encoding='utf-8',
+            )
+            pc2android.patch_crysirror_audio(source)
+            text = embedded.read_text(encoding='utf-8')
+            self.assertIn('audio_remainder_us = elapsed_us % 1000;', text)
+            self.assertNotIn('as_millis()', text)
+            modified = embedded.stat().st_mtime_ns
+            pc2android.patch_crysirror_audio(source)
+            self.assertEqual(text, embedded.read_text(encoding='utf-8'))
+            self.assertEqual(modified, embedded.stat().st_mtime_ns)
 
     def test_audio_patch_rejects_source_drift(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -79,7 +107,7 @@ class CrySirrorAudioPatchTests(unittest.TestCase):
                 embedded.read_text(encoding='utf-8') + '\n' + OLD_EMBEDDED + '\n',
                 encoding='utf-8',
             )
-            with self.assertRaisesRegex(RuntimeError, 'does not match'):
+            with self.assertRaisesRegex(RuntimeError, 'collision'):
                 pc2android.patch_crysirror_audio(source)
 
     def test_source_notice_describes_audio_patch(self):
@@ -105,6 +133,7 @@ class CrySirrorAudioPatchTests(unittest.TestCase):
                 pc2android.write_crysirror_source_notice(source, licenses)
             notice = (licenses / 'CRYIRROR-SOURCE.txt').read_text(encoding='utf-8')
             self.assertIn('larger mobile output queue', notice)
+            self.assertIn('sub-millisecond frame time', notice)
             self.assertIn('two seconds of real-time audio catch-up', notice)
 
 

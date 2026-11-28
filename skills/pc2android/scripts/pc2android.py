@@ -41,7 +41,8 @@ CRYSIRROR_IGNORE = ('.git', '.DS_Store', '__MACOSX', '*.zip', '*.xlsx', 'UnInsta
 QLIE_CONFIG_MARKER = 'QLIE l2 permits an empty thumb'
 QLIE_CONFIG_POSITION_MARKER = 'let mut position = o.position;'
 CRYSIRROR_AUDIO_QUEUE_MARKER = 'Mobile session ticks are bursty'
-CRYSIRROR_AUDIO_CATCHUP_MARKER = 'now.duration_since(previous).as_millis().min(2000)'
+CRYSIRROR_AUDIO_CATCHUP_MARKER = 'audio_remainder_us = elapsed_us % 1000;'
+CRYSIRROR_QLIE_EXTERNAL_MARKER = 'pub external_scale: [f32; 32],'
 TOOLCHAIN_HOME = Path(os.environ.get('PC2ANDROID_HOME') or (Path.home() / '.pc2android')).expanduser()
 REMEDIATION = []
 NEG_ZERO = '__PC2ANDROID_NEG_ZERO__'
@@ -767,6 +768,171 @@ def patch_crysirror_qlie_config(source):
         bar.write_text(bar_text, encoding='utf-8')
 
 
+def patch_crysirror_qlie_external_values(source):
+    animation = Path(source) / 'crates/crysirror-qlie/src/adapter/animation.rs'
+    render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    animation_text = animation.read_text(encoding='utf-8')
+    render_text = render.read_text(encoding='utf-8')
+    original_animation = animation_text
+    original_render = render_text
+
+    def apply(text, old, new, marker, path):
+        if marker in text:
+            if old in text:
+                raise RuntimeError(f'CrySirror source patch marker collision {path}')
+            return text
+        return _replace_patch(text, old, new, path)
+
+    animation_text = apply(
+        animation_text,
+        '''    pub motions: Vec<Motion>,
+    pub capture_both: bool,
+    /// Header memo (TABMPData+3C), assigned to a list by `mem`.
+    pub memo: String,
+}''',
+        '''    pub motions: Vec<Motion>,
+    pub capture_both: bool,
+    /// `*value[n]` defaults in the same raw units the script writes through
+    /// `exv`; the third field is the display scale applied by the value bank.
+    pub external: [f32; 32],
+    pub external_scale: [f32; 32],
+    /// Header memo (TABMPData+3C), assigned to a list by `mem`.
+    pub memo: String,
+}''',
+        CRYSIRROR_QLIE_EXTERNAL_MARKER,
+        animation,
+    )
+    animation_text = apply(
+        animation_text,
+        '''        let metadata = r.text()?;
+        let capture_both = metadata
+            .lines()
+            .any(|line| line.trim().eq_ignore_ascii_case("*CaptureFadein=1"));
+        let count = r.byte()?;''',
+        '''        let metadata = r.text()?;
+        let capture_both = metadata
+            .lines()
+            .any(|line| line.trim().eq_ignore_ascii_case("*CaptureFadein=1"));
+        // `*value[n]=default[,unused][,scale]` declares the initial raw value
+        // written through `exv` and the scale the animation applies to it.
+        let mut external = [0.; 32];
+        let mut external_scale = [1.; 32];
+        for line in metadata.lines().map(str::trim) {
+            let Some(rest) = line.strip_prefix("*value[") else {
+                continue;
+            };
+            let Some((index, rest)) = rest.split_once(']') else {
+                continue;
+            };
+            let Some(rest) = rest.strip_prefix('=') else {
+                continue;
+            };
+            let Ok(index) = index.trim().parse::<usize>() else {
+                continue;
+            };
+            if index >= external.len() {
+                continue;
+            }
+            let fields = rest.split(',').map(str::trim).collect::<Vec<_>>();
+            let default = fields[0]
+                .parse::<f32>()
+                .with_context(|| format!("ABMP external default {line}"))?;
+            let scale = fields
+                .get(2)
+                .filter(|value| !value.is_empty())
+                .map_or(Ok(1.), |value| {
+                    value
+                        .parse::<f32>()
+                        .with_context(|| format!("ABMP external scale {line}"))
+                })?;
+            ensure!(
+                default.is_finite() && scale.is_finite(),
+                "ABMP external value is not finite"
+            );
+            external[index] = default;
+            external_scale[index] = scale;
+        }
+        let count = r.byte()?;''',
+        'let mut external = [0.; 32];',
+        animation,
+    )
+    animation_text = apply(
+        animation_text,
+        '''            motions,
+            capture_both,
+            memo: metadata,
+        })''',
+        '''            motions,
+            capture_both,
+            external,
+            external_scale,
+            memo: metadata,
+        })''',
+        '''            external,
+            external_scale,
+            memo: metadata,''',
+        animation,
+    )
+    render_text = apply(
+        render_text,
+        '''        let mut external = [0.; 32];
+        for (index, value) in external.iter_mut().enumerate() {
+            if let Some(argument) = self
+                .object
+                .properties
+                .get(&format!("exv/{index}"))
+                .and_then(|a| a.first())
+            {
+                *value = argument
+                    .text()
+                    .parse::<f32>()
+                    .context("QLIE external animation number")?;
+                ensure!(
+                    value.is_finite(),
+                    "QLIE external animation number is not finite"
+                );
+            }
+        }''',
+        '''        let mut external = bundle.animation.external;
+        for (index, value) in external.iter_mut().enumerate() {
+            if let Some(argument) = self
+                .object
+                .properties
+                .get(&format!("exv/{index}"))
+                .and_then(|a| a.first())
+            {
+                *value = argument
+                    .text()
+                    .parse::<f32>()
+                    .context("QLIE external animation number")?;
+                ensure!(
+                    value.is_finite(),
+                    "QLIE external animation number is not finite"
+                );
+            }
+            *value *= bundle.animation.external_scale[index];
+        }''',
+        'let mut external = bundle.animation.external;',
+        render,
+    )
+    if 'external_scale: [1.; 32],' not in render_text:
+        test_literal = '''                capture_both: false,
+                memo: String::new(),'''
+        if render_text.count(test_literal) == 1:
+            render_text = render_text.replace(
+                test_literal,
+                '''                capture_both: false,
+                external: [0.; 32],
+                external_scale: [1.; 32],
+                memo: String::new(),''',
+                1,
+            )
+    if animation_text != original_animation:
+        animation.write_text(animation_text, encoding='utf-8')
+    if render_text != original_render:
+        render.write_text(render_text, encoding='utf-8')
+
+
 def patch_crysirror_audio(source):
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
@@ -774,6 +940,11 @@ def patch_crysirror_audio(source):
     embedded_text = embedded.read_text(encoding='utf-8')
     original_output = output_text
     original_embedded = embedded_text
+    output_text = output_text.replace(
+        '// Mobile session ticks are bursty; a larger queue prevents callback underruns.',
+        '// Mobile session ticks are bursty; retain two seconds of output to reduce callback underruns.',
+        1,
+    )
     replacements = (
         (
             'pub const OUTPUT_CAPACITY: usize = OUTPUT_RATE as usize / 4;',
@@ -799,12 +970,47 @@ const OUTPUT_START_SILENCE: usize = OUTPUT_RATE as usize * 120 / 1000;''',
     )
     for old, new in replacements:
         output_text = _replace_patch(output_text, old, new, output)
-    embedded_text = _replace_patch(
-        embedded_text,
-        'now.duration_since(previous).as_millis().min(100) as u64',
-        'now.duration_since(previous).as_millis().min(2000) as u64',
-        embedded,
-    )
+    remainder_var = 'let mut audio_remainder_us = 0u64;'
+    legacy_vars = '''        let mut frames = 0u64;
+        let mut pointer_activity = None;'''
+    if remainder_var in embedded_text:
+        if legacy_vars in embedded_text:
+            raise RuntimeError(f'CrySirror source patch marker collision {embedded}')
+    else:
+        embedded_text = _replace_patch(
+            embedded_text,
+            legacy_vars,
+            '''        let mut frames = 0u64;
+        let mut audio_remainder_us = 0u64;
+        let mut pointer_activity = None;''',
+            embedded,
+        )
+    baseline_clock = '''                let now = Instant::now();
+                let ms = now.duration_since(previous).as_millis().min(100) as u64;
+                previous = now;'''
+    prior_patch_clock = '''                let now = Instant::now();
+                let ms = now.duration_since(previous).as_millis().min(2000) as u64;
+                previous = now;'''
+    stale_clocks = [
+        clock for clock in (baseline_clock, prior_patch_clock)
+        if clock in embedded_text
+    ]
+    if CRYSIRROR_AUDIO_CATCHUP_MARKER in embedded_text:
+        if stale_clocks:
+            raise RuntimeError(f'CrySirror source patch marker collision {embedded}')
+    else:
+        if len(stale_clocks) != 1:
+            raise RuntimeError(f'CrySirror source patch does not match {embedded}')
+        embedded_text = embedded_text.replace(
+            stale_clocks[0],
+            '''                let now = Instant::now();
+                let elapsed_us = (now.duration_since(previous).as_micros().min(2_000_000) as u64)
+                    .saturating_add(audio_remainder_us);
+                previous = now;
+                let ms = elapsed_us / 1000;
+                audio_remainder_us = elapsed_us % 1000;''',
+            1,
+        )
     if output_text != original_output:
         output.write_text(output_text, encoding='utf-8')
     if embedded_text != original_embedded:
@@ -827,6 +1033,7 @@ def ensure_crysirror_source():
         run([git, 'clone', '--depth', '1', 'https://github.com/xmoezzz/CrySirror.git', str(target)])
         source = find_crysirror_source()
     patch_crysirror_qlie_config(source)
+    patch_crysirror_qlie_external_values(source)
     patch_crysirror_audio(source)
     return source
 
@@ -1773,12 +1980,15 @@ def write_crysirror_source_notice(source, licenses):
     bar = Path(source) / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
     if bar.is_file() and QLIE_CONFIG_POSITION_MARKER in bar.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/objects/bar.rs — QLIE scrollbar position queries read the current animated layer position')
+    animation = Path(source) / 'crates/crysirror-qlie/src/adapter/animation.rs'
+    if animation.is_file() and CRYSIRROR_QLIE_EXTERNAL_MARKER in animation.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/animation.rs and render.rs — QLIE animation external values honor *value defaults and display scale')
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
     if output.is_file() and CRYSIRROR_AUDIO_QUEUE_MARKER in output.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-audio/src/pcm_output.rs — larger mobile output queue and 120 ms startup silence buffer')
     if embedded.is_file() and CRYSIRROR_AUDIO_CATCHUP_MARKER in embedded.read_text(encoding='utf-8'):
-        modifications.append('crates/crysirror-desktop/src/app/embedded.rs — preserve up to two seconds of real-time audio catch-up after frame stalls')
+        modifications.append('crates/crysirror-desktop/src/app/embedded.rs — carry sub-millisecond frame time and preserve up to two seconds of real-time audio catch-up after stalls')
     if changed:
         modifications.extend(line[3:] for line in changed.splitlines() if line[3:])
     if not modifications:
