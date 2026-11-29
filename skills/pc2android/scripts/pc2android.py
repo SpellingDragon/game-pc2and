@@ -43,6 +43,7 @@ QLIE_CONFIG_POSITION_MARKER = 'let mut position = o.position;'
 CRYSIRROR_AUDIO_QUEUE_MARKER = 'Mobile session ticks are bursty'
 CRYSIRROR_AUDIO_CATCHUP_MARKER = 'audio_remainder_us = elapsed_us % 1000;'
 CRYSIRROR_QLIE_EXTERNAL_MARKER = 'pub external_scale: [f32; 32],'
+CRYSIRROR_SNAPSHOT_MARKER = 'pub const MAX_SNAPSHOT_NESTING: usize = 8;'
 TOOLCHAIN_HOME = Path(os.environ.get('PC2ANDROID_HOME') or (Path.home() / '.pc2android')).expanduser()
 REMEDIATION = []
 NEG_ZERO = '__PC2ANDROID_NEG_ZERO__'
@@ -933,6 +934,25 @@ def patch_crysirror_qlie_external_values(source):
         render.write_text(render_text, encoding='utf-8')
 
 
+def patch_crysirror_snapshot_nesting(source):
+    layer = Path(source) / 'crates/crysirror-scene/src/layer.rs'
+    text = layer.read_text(encoding='utf-8')
+    old = '''/// Snapshots may contain snapshot draws (a captured tree that already held a
+/// frozen region); renderers rasterize inner payloads first. Bounded so that
+/// validation and rasterization recursion stay small.
+pub const MAX_SNAPSHOT_NESTING: usize = 3;'''
+    new = '''/// Snapshots may contain snapshot draws (a captured tree that already held a
+/// frozen region); renderers rasterize inner payloads first. QLIE config/save
+/// captures can wrap transition and message snapshots, so keep the recursion
+/// bound above that native composition depth.
+pub const MAX_SNAPSHOT_NESTING: usize = 8;'''
+    if CRYSIRROR_SNAPSHOT_MARKER in text:
+        if old in text:
+            raise RuntimeError(f'CrySirror source patch marker collision {layer}')
+        return
+    layer.write_text(_replace_patch(text, old, new, layer), encoding='utf-8')
+
+
 def patch_crysirror_audio(source):
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
@@ -1034,6 +1054,7 @@ def ensure_crysirror_source():
         source = find_crysirror_source()
     patch_crysirror_qlie_config(source)
     patch_crysirror_qlie_external_values(source)
+    patch_crysirror_snapshot_nesting(source)
     patch_crysirror_audio(source)
     return source
 
@@ -1983,6 +2004,9 @@ def write_crysirror_source_notice(source, licenses):
     animation = Path(source) / 'crates/crysirror-qlie/src/adapter/animation.rs'
     if animation.is_file() and CRYSIRROR_QLIE_EXTERNAL_MARKER in animation.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/animation.rs and render.rs — QLIE animation external values honor *value defaults and display scale')
+    scene = Path(source) / 'crates/crysirror-scene/src/layer.rs'
+    if scene.is_file() and CRYSIRROR_SNAPSHOT_MARKER in scene.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-scene/src/layer.rs — allow QLIE config/save capture chains within the snapshot nesting bound')
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
     if output.is_file() and CRYSIRROR_AUDIO_QUEUE_MARKER in output.read_text(encoding='utf-8'):

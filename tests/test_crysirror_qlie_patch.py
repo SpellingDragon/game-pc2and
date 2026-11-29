@@ -74,7 +74,8 @@ class CrySirrorPreparationTests(unittest.TestCase):
                     mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
                     mock.patch.object(pc2android, 'run', side_effect=fake_clone), \
                     mock.patch.object(pc2android, 'patch_crysirror_audio'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'):
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'):
                 for _ in range(2):
                     shutil.rmtree(target, ignore_errors=True)
                     source = pc2android.ensure_crysirror_source()
