@@ -44,6 +44,13 @@ CRYSIRROR_AUDIO_QUEUE_MARKER = 'Mobile session ticks are bursty'
 CRYSIRROR_AUDIO_CATCHUP_MARKER = 'audio_remainder_us = elapsed_us % 1000;'
 CRYSIRROR_QLIE_EXTERNAL_MARKER = 'pub external_scale: [f32; 32],'
 CRYSIRROR_SNAPSHOT_MARKER = 'pub const MAX_SNAPSHOT_NESTING: usize = 8;'
+CRYSIRROR_QLIE_TRANSLATION_MARKER = 'const TRANSLATION_FILE: &str = "qlie-translations.json";'
+CRYSIRROR_QLIE_POSITION_TARGET_MARKER = 'for (i, value) in self.objects[&id].position.into_iter().enumerate() {'
+CRYSIRROR_QLIE_BUTTON_MARKER = 'fn pending_system_button(&self) -> bool {'
+CRYSIRROR_QLIE_COLLISION_PLACEHOLDER_MARKER = 'fn collision_placeholder(&mut self, quad:'
+CRYSIRROR_QLIE_INPUT_THREAD_MARKER = 'let poll_thread = self.input_thread();'
+CRYSIRROR_QLIE_SYSTEM_CLEANUP_MARKER = 'if let Some(object) = self.objects.remove(&id) {'
+CRYSIRROR_QLIE_SOUND_FALLBACK_MARKER = '// Some QLIE scripts replace a window sound before the'
 TOOLCHAIN_HOME = Path(os.environ.get('PC2ANDROID_HOME') or (Path.home() / '.pc2android')).expanduser()
 REMEDIATION = []
 NEG_ZERO = '__PC2ANDROID_NEG_ZERO__'
@@ -769,6 +776,256 @@ def patch_crysirror_qlie_config(source):
         bar.write_text(bar_text, encoding='utf-8')
 
 
+def patch_crysirror_qlie_position_semantics(source):
+    objects = Path(source) / 'crates/crysirror-qlie/src/adapter/objects.rs'
+    text = objects.read_text(encoding='utf-8')
+    old = '''                "?p" => {
+                    let o = &self.objects[&id];
+                    let mut position = o.position;
+                    if o.created {
+                        let layer: serde_json::Value = serde_json::from_slice(
+                            &h.query_engine(self.client, EngineQuery::Layer(o.layer))?,
+                        )?;
+                        position[0] =
+                            layer["rect"][0].as_f64().context("QLIE position query X")? as i32;
+                        position[1] =
+                            layer["rect"][1].as_f64().context("QLIE position query Y")? as i32;
+                    }
+                    for (i, value) in position.into_iter().enumerate() {
+                        m.result(i, Value::Int(value));
+                    }
+                }'''
+    new = '''                "?p" => {
+                    for (i, value) in self.objects[&id].position.into_iter().enumerate() {
+                        m.result(i, Value::Int(value));
+                    }
+                }'''
+    if CRYSIRROR_QLIE_POSITION_TARGET_MARKER in text:
+        if old in text:
+            raise RuntimeError(f'CrySirror source patch marker collision {objects}')
+        return
+    objects.write_text(_replace_patch(text, old, new, objects), encoding='utf-8')
+
+
+def patch_crysirror_qlie_button_dispatch(source):
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    text = adapter.read_text(encoding='utf-8')
+    render_text = render.read_text(encoding='utf-8')
+    original = text
+    original_render = render_text
+    if CRYSIRROR_QLIE_BUTTON_MARKER not in text:
+        text = _replace_patch(
+            text,
+            '''    fn run(&mut self, h: &mut dyn HostServices, budget: u32) -> Result<VmYield> {
+        if self.random.is_none() {''',
+            '''    fn pending_system_button(&self) -> bool {
+        self.button_callbacks
+            .front()
+            .and_then(|id| self.objects.get(id))
+            .is_some_and(|object| {
+                object
+                    .properties
+                    .get("us")
+                    .and_then(|values| values.get(2))
+                    .map(Value::text)
+                    .is_none_or(|file| !file.eq_ignore_ascii_case("self"))
+            })
+    }
+    fn run(&mut self, h: &mut dyn HostServices, budget: u32) -> Result<VmYield> {
+        if self.random.is_none() {''',
+            adapter,
+        )
+    gate_marker = 'let system_button_pending = self.pending_system_button();'
+    old_gate = '''            if self.frame_event.is_none()
+                && self.cross_host.is_none()
+                && self.last_frame_event != Some(h.now_ms())'''
+    new_gate = '''            let system_button_pending = self.pending_system_button();
+            if (self.frame_event.is_none() || system_button_pending)
+                && self.cross_host.is_none()
+                && (self.last_frame_event != Some(h.now_ms()) || system_button_pending)'''
+    if gate_marker in text:
+        if old_gate in text:
+            raise RuntimeError(f'CrySirror source patch marker collision {adapter}')
+    else:
+        text = _replace_patch(text, old_gate, new_gate, adapter)
+    pending_marker = 'insert("input/pending_click".into(), vec![Value::Int(1)])'
+    old_activation = '''                    if button_wait && activated && vm.button_clicked.is_none() {
+                        vm.button_clicked = Some(object_id.clone());
+                    } else if o.kind == "sbtn" && activated {
+                        ensure!(
+                            vm.button_callbacks.len() < 256,
+                            "QLIE pending button callback budget"
+                        );
+                        vm.button_callbacks.push_back(object_id.clone());
+                    }'''
+    new_activation = '''                    if button_wait && activated && vm.button_clicked.is_none() {
+                        vm.button_clicked = Some(object_id.clone());
+                    } else if activated {
+                        if o.kind == "btn" {
+                            o.properties
+                                .insert("input/pending_click".into(), vec![Value::Int(1)]);
+                        } else if o.kind == "sbtn" {
+                            ensure!(
+                                vm.button_callbacks.len() < 256,
+                                "QLIE pending button callback budget"
+                            );
+                            vm.button_callbacks.push_back(object_id.clone());
+                        }
+                    }'''
+    if pending_marker in render_text:
+        if old_activation in render_text:
+            raise RuntimeError(f'CrySirror source patch marker collision {render}')
+    else:
+        render_text = _replace_patch(render_text, old_activation, new_activation, render)
+    if text != original:
+        adapter.write_text(text, encoding='utf-8')
+    if render_text != original_render:
+        render.write_text(render_text, encoding='utf-8')
+
+
+def patch_crysirror_qlie_input_thread(source):
+    objects = Path(source) / 'crates/crysirror-qlie/src/adapter/objects.rs'
+    text = objects.read_text(encoding='utf-8')
+    marker = CRYSIRROR_QLIE_INPUT_THREAD_MARKER
+    old_filter = 'o.thread == self.objects[&id].thread'
+    anchor = '                    let selected = if op == "gbc" {'
+    if marker in text:
+        if old_filter in text or anchor not in text:
+            raise RuntimeError(f'CrySirror source patch marker collision {objects}')
+        return
+    if text.count(old_filter) != 3 or text.count(anchor) != 1:
+        raise RuntimeError(f'CrySirror source patch does not match {objects}')
+    text = text.replace(
+        anchor,
+        f'                    let poll_thread = self.input_thread();\n{anchor}',
+        1,
+    ).replace(old_filter, 'o.thread == poll_thread')
+    objects.write_text(text, encoding='utf-8')
+
+
+def patch_crysirror_qlie_system_cleanup(source):
+    thread = Path(source) / 'crates/crysirror-qlie/src/adapter/thread.rs'
+    text = thread.read_text(encoding='utf-8')
+    old = '''        for id in ids {
+            let object = self.objects.remove(&id).unwrap();
+            self.free_object(h, object)?;
+        }'''
+    new = '''        for id in ids {
+            if let Some(object) = self.objects.remove(&id) {
+                self.free_object(h, object)?;
+            }
+        }'''
+    if CRYSIRROR_QLIE_SYSTEM_CLEANUP_MARKER in text:
+        if old in text:
+            raise RuntimeError(f'CrySirror source patch marker collision {thread}')
+        return
+    thread.write_text(_replace_patch(text, old, new, thread), encoding='utf-8')
+
+
+def patch_crysirror_qlie_sound_fallback(source):
+    objects = Path(source) / 'crates/crysirror-qlie/src/adapter/objects.rs'
+    text = objects.read_text(encoding='utf-8')
+    old = '''                    let bundle = self
+                        .objects
+                        .get_mut(&id)
+                        .unwrap()
+                        .bundle
+                        .as_mut()
+                        .context("QLIE sound replacement needs animation")?;'''
+    new = '''                    let Some(bundle) = self
+                        .objects
+                        .get_mut(&id)
+                        .unwrap()
+                        .bundle
+                        .as_mut()
+                    else {
+                        // Some QLIE scripts replace a window sound before the
+                        // object has an ABMP animation bundle. The command has
+                        // no slot to attach to; keep the VM running and leave
+                        // the requested path recorded in `ls/{index}`.
+                        return Ok(true);
+                    };'''
+    if CRYSIRROR_QLIE_SOUND_FALLBACK_MARKER in text:
+        if old in text:
+            raise RuntimeError(f'CrySirror source patch marker collision {objects}')
+        return
+    objects.write_text(_replace_patch(text, old, new, objects), encoding='utf-8')
+
+
+def patch_crysirror_qlie_collision_placeholder(source):
+    render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    text = render.read_text(encoding='utf-8')
+    anchor = '''        Ok(frame.quad(&transform,[sample.position[0]-pivot[0],sample.position[1]-pivot[1]],
+            [0.,0.,size[0],size[1]],self.canvas.map(|value|value as f32)))
+    }
+    fn blend_mode(&self,sample:&animation::Sample)->u8 {'''
+    helper = '''        Ok(frame.quad(&transform,[sample.position[0]-pivot[0],sample.position[1]-pivot[1]],
+            [0.,0.,size[0],size[1]],self.canvas.map(|value|value as f32)))
+    }
+    fn collision_placeholder(&mut self, quad:[[f32;2];4]) -> Result<()> {
+        let plane=crysirror_scene::ui::WidgetHitMask {
+            size:[1,1],coverage:Arc::from([255u8]),threshold:1,
+            strict_bounds:false,source_from_local:None,regions:Vec::new(),
+        };
+        if let Some((bounds,mask))=plane.projected_source(quad,[0.,0.,self.canvas[0]as f32,self.canvas[1]as f32])? {
+            ensure!(self.collision_regions.len()<256,"QLIE collision region budget");
+            self.collision_regions.push((bounds,mask));
+        }
+        Ok(())
+    }
+    fn blend_mode(&self,sample:&animation::Sample)->u8 {'''
+    pending = '''                    let Some(mask) = self.object.hit_mask_job.as_mut().unwrap().1.try_take()? else {
+                        self.collision_pending = true;
+                        continue;
+                    };'''
+    pending_ready = '''                    let Some(mask) = self.object.hit_mask_job.as_mut().unwrap().1.try_take()? else {
+                        self.collision_pending = true;
+                        self.collision_placeholder(quad)?;
+                        continue;
+                    };'''
+    other_pending = '''                        //coverage as this draw's successful collision result.
+                        self.collision_pending = true;
+                        continue;
+                    }'''
+    other_ready = '''                        //coverage as this draw's successful collision result.
+                        self.collision_pending = true;
+                        self.collision_placeholder(quad)?;
+                        continue;
+                    }'''
+    handler = '''        if collision_pending {
+            //A native collision pass publishes one complete table. A subset
+            //whose sibling source is pending cannot replace a live gesture.
+            o.hit_bounds = previous_hit.0;
+            o.hit_mask = previous_hit.1;
+            o.hit_world_space = previous_hit.2;
+        } else if collision_pass {'''
+    ready_handler = '''        if collision_pending {
+            //A native collision pass publishes one complete table. A subset
+            //whose sibling source is pending cannot replace a live gesture.
+            if previous_hit.0.is_some() {
+                o.hit_bounds = previous_hit.0;
+                o.hit_mask = previous_hit.1;
+                o.hit_world_space = previous_hit.2;
+            } else if let Some((bounds,mask))=crysirror_scene::ui::WidgetHitMask::union(&collision_regions,
+                [0.,0.,vm.config.canvas[0]as f32,vm.config.canvas[1]as f32])? {
+                o.hit_bounds=Some(bounds);o.hit_mask=Some(mask);o.hit_world_space=true;
+            }
+        } else if collision_pass {'''
+    if CRYSIRROR_QLIE_COLLISION_PLACEHOLDER_MARKER in text:
+        if any(old in text for old in (pending, other_pending, handler)):
+            raise RuntimeError(f'CrySirror source patch marker collision {render}')
+        return
+    for old, new in (
+        (anchor, helper),
+        (pending, pending_ready),
+        (other_pending, other_ready),
+        (handler, ready_handler),
+    ):
+        text = _replace_patch(text, old, new, render)
+    render.write_text(text, encoding='utf-8')
+
+
 def patch_crysirror_qlie_external_values(source):
     animation = Path(source) / 'crates/crysirror-qlie/src/adapter/animation.rs'
     render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
@@ -953,6 +1210,222 @@ pub const MAX_SNAPSHOT_NESTING: usize = 8;'''
     layer.write_text(_replace_patch(text, old, new, layer), encoding='utf-8')
 
 
+def patch_crysirror_qlie_translation(source):
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    message = Path(source) / 'crates/crysirror-qlie/src/adapter/message.rs'
+    adapter_text = adapter.read_text(encoding='utf-8')
+    message_text = message.read_text(encoding='utf-8')
+    original_adapter = adapter_text
+    original_message = message_text
+
+    def apply(text, old, new, marker, path):
+        if marker in text:
+            if old in text:
+                raise RuntimeError(f'CrySirror source patch marker collision {path}')
+            return text
+        return _replace_patch(text, old, new, path)
+
+    adapter_text = apply(
+        adapter_text,
+        '''    text: BTreeMap<String, String>,
+    objects: BTreeMap<String, Object>,''',
+        '''    text: BTreeMap<String, String>,
+    translations: message::TranslationMap,
+    translations_loaded: bool,
+    objects: BTreeMap<String, Object>,''',
+        '    translations: message::TranslationMap,',
+        adapter,
+    )
+    adapter_text = apply(
+        adapter_text,
+        '''            text: BTreeMap::new(),
+            objects: BTreeMap::new(),''',
+        '''            text: BTreeMap::new(),
+            translations: message::TranslationMap::default(),
+            translations_loaded: false,
+            objects: BTreeMap::new(),''',
+        '            translations_loaded: false,',
+        adapter,
+    )
+    message_text = apply(
+        message_text,
+        '''use crysirror_text::grid::{layout_cells_with_breaks, CellCursor, CellLayoutOptions};
+//5051A4 ->4FF2B4 builds the original sixteen face/style passes.''',
+        '''use crysirror_text::grid::{layout_cells_with_breaks, CellCursor, CellLayoutOptions};
+
+const TRANSLATION_FILE: &str = "qlie-translations.json";
+const MAX_TRANSLATION_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_TRANSLATIONS: usize = 100_000;
+
+#[derive(Default)]
+pub(super) struct TranslationMap {
+    exact: BTreeMap<String, String>,
+    normalized: BTreeMap<String, String>,
+}
+
+impl TranslationMap {
+    fn from_exact(exact: BTreeMap<String, String>) -> Self {
+        let mut normalized = BTreeMap::new();
+        let mut conflicts = BTreeSet::new();
+        for (source, target) in &exact {
+            let key = plain_text(source);
+            if key.is_empty() {
+                continue;
+            }
+            if let Some(previous) = normalized.get(&key) {
+                if previous != target {
+                    conflicts.insert(key);
+                }
+            } else {
+                normalized.insert(key.clone(), target.clone());
+            }
+        }
+        for key in conflicts {
+            normalized.remove(&key);
+        }
+        Self { exact, normalized }
+    }
+}
+//5051A4 ->4FF2B4 builds the original sixteen face/style passes.''',
+        CRYSIRROR_QLIE_TRANSLATION_MARKER,
+        message,
+    )
+    message_text = apply(
+        message_text,
+        '''fn integer(a: &[Value], i: usize, default: i32) -> Result<i32> {
+    a.get(i)
+        .map(Value::integer)
+        .transpose()
+        .map(|v| v.unwrap_or(default))
+}
+fn glyphs(h: &dyn HostServices, message: &mut Message, text: &str) -> Result<()> {''',
+        '''fn integer(a: &[Value], i: usize, default: i32) -> Result<i32> {
+    a.get(i)
+        .map(Value::integer)
+        .transpose()
+        .map(|v| v.unwrap_or(default))
+}
+
+fn plain_text(text: &str) -> String {
+    let mut output = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('[') {
+        output.push_str(&rest[..at]);
+        let Some(relative) = rest[at + 1..].find(']') else {
+            output.push_str(&rest[at..]);
+            return output;
+        };
+        rest = &rest[at + relative + 2..];
+    }
+    output.push_str(rest);
+    output
+}
+
+fn leading_markup(text: &str) -> &str {
+    let mut length = 0;
+    while text[length..].starts_with('[') {
+        let Some(relative) = text[length..].find(']') else {
+            break;
+        };
+        length += relative + 1;
+    }
+    &text[..length]
+}
+
+fn translated_text(translations: &TranslationMap, text: &str) -> String {
+    if let Some(value) = translations.exact.get(text) {
+        return value.clone();
+    }
+    let trimmed = text.trim();
+    if trimmed != text {
+        if let Some(value) = translations.exact.get(trimmed) {
+            return value.clone();
+        }
+    }
+    if let Some(value) = translations.normalized.get(&plain_text(text)) {
+        return format!("{}{value}", leading_markup(text));
+    }
+    text.to_owned()
+}
+
+fn glyphs(h: &dyn HostServices, message: &mut Message, text: &str) -> Result<()> {''',
+        'fn translated_text(translations: &TranslationMap, text: &str) -> String {',
+        message,
+    )
+    message_text = apply(
+        message_text,
+        '''impl QlieVm {
+    pub(super) fn publish_message(&mut self, h: &mut dyn HostServices, id: &str) -> Result<()> {''',
+        '''impl QlieVm {
+    fn ensure_translations(&mut self, h: &mut dyn HostServices) -> Result<()> {
+        if self.translations_loaded {
+            return Ok(());
+        }
+        self.translations_loaded = true;
+        let storage = h.storage(self.client)?;
+        let Some(info) = storage.metadata(Mount::Asset, TRANSLATION_FILE)? else {
+            return Ok(());
+        };
+        ensure!(
+            !info.is_directory && info.size.is_none_or(|size| size <= MAX_TRANSLATION_BYTES),
+            "QLIE translation asset budget"
+        );
+        let reader = storage.open_read(&VfsPath::new(Mount::Asset, TRANSLATION_FILE)?)?;
+        let bytes = crysirror_resource::read_all(reader.as_ref(), MAX_TRANSLATION_BYTES)?;
+        let exact = serde_json::from_slice::<BTreeMap<String, String>>(&bytes)?;
+        ensure!(
+            exact.len() <= MAX_TRANSLATIONS
+                && exact.iter().all(|(source, target)| {
+                    !source.is_empty()
+                        && source.len() <= 4096
+                        && !target.is_empty()
+                        && target.len() <= 4096
+                }),
+            "QLIE translation entry budget"
+        );
+        self.translations = TranslationMap::from_exact(exact);
+        Ok(())
+    }
+
+    pub(super) fn publish_message(&mut self, h: &mut dyn HostServices, id: &str) -> Result<()> {''',
+        '    fn ensure_translations(&mut self, h: &mut dyn HostServices) -> Result<()> {',
+        message,
+    )
+    message_text = apply(
+        message_text,
+        '''            "o" | "t" | "n" => {
+                let text = if op == "n" {
+                    "[n]".into()
+                } else if op == "t" {
+                    ins.args.first().cloned().unwrap_or_default()
+                } else {
+                    a.first().map(Value::text).unwrap_or_default()
+                };
+                let layer = self.objects[id].message.as_ref().unwrap().layer;''',
+        '''            "o" | "t" | "n" => {
+                self.ensure_translations(h)?;
+                let text = if op == "n" {
+                    "[n]".into()
+                } else if op == "t" {
+                    ins.args.first().cloned().unwrap_or_default()
+                } else {
+                    a.first().map(Value::text).unwrap_or_default()
+                };
+                let text = if op == "n" {
+                    text
+                } else {
+                    translated_text(&self.translations, &text)
+                };
+                let layer = self.objects[id].message.as_ref().unwrap().layer;''',
+        'translated_text(&self.translations, &text)',
+        message,
+    )
+    if adapter_text != original_adapter:
+        adapter.write_text(adapter_text, encoding='utf-8')
+    if message_text != original_message:
+        message.write_text(message_text, encoding='utf-8')
+
+
 def patch_crysirror_audio(source):
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
@@ -1053,8 +1526,15 @@ def ensure_crysirror_source():
         run([git, 'clone', '--depth', '1', 'https://github.com/xmoezzz/CrySirror.git', str(target)])
         source = find_crysirror_source()
     patch_crysirror_qlie_config(source)
+    patch_crysirror_qlie_position_semantics(source)
+    patch_crysirror_qlie_button_dispatch(source)
+    patch_crysirror_qlie_input_thread(source)
+    patch_crysirror_qlie_system_cleanup(source)
+    patch_crysirror_qlie_sound_fallback(source)
+    patch_crysirror_qlie_collision_placeholder(source)
     patch_crysirror_qlie_external_values(source)
     patch_crysirror_snapshot_nesting(source)
+    patch_crysirror_qlie_translation(source)
     patch_crysirror_audio(source)
     return source
 
@@ -1638,7 +2118,7 @@ VIRTUAL_KEYS_TEMPLATE = r'''(() => {
   const style = document.createElement('style');
   style.textContent = `
     #pc2a-virtual-keys{position:fixed;inset:0;z-index:2147483000;pointer-events:none;--vk-size:56px;--vk-gap:8px;--vk-alpha:.28;font-family:sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-    .pc2a-vk-cluster{position:absolute;display:grid;gap:var(--vk-gap);pointer-events:none}
+    .pc2a-vk-cluster{position:absolute;display:grid;gap:var(--vk-gap);pointer-events:none;grid-auto-rows:var(--vk-size)}
     .pc2a-vk-btn{width:var(--vk-size);height:var(--vk-size);border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,var(--vk-alpha));color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;pointer-events:auto;touch-action:none;box-sizing:border-box}
     .pc2a-vk-btn.pc2a-vk-active{background:rgba(255,255,255,calc(var(--vk-alpha) + .3));color:#000}
     #pc2a-vk-toggle{position:absolute;top:8px;right:8px;width:44px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,var(--vk-alpha));color:#fff;pointer-events:auto;touch-action:none;font-size:10px}
@@ -1676,6 +2156,22 @@ VIRTUAL_KEYS_TEMPLATE = r'''(() => {
     return button;
   }
   function cluster() { const el = document.createElement('div'); el.className = 'pc2a-vk-cluster'; return el; }
+  function pinCluster(el, rows) {
+    el.style.width = 'calc(3 * var(--vk-size) + 2 * var(--vk-gap))';
+    el.style.height = `calc(${rows} * var(--vk-size) + ${rows - 1} * var(--vk-gap))`;
+    el.style.overflow = 'visible';
+  }
+  function fitRoot() {
+    const viewport = window.visualViewport;
+    const width = viewport ? viewport.width : (window.innerWidth || 0);
+    const height = viewport ? viewport.height : (window.innerHeight || 0);
+    root.style.left = `${viewport ? viewport.offsetLeft : 0}px`;
+    root.style.top = `${viewport ? viewport.offsetTop : 0}px`;
+    root.style.width = `${width}px`;
+    root.style.height = `${height}px`;
+    root.style.right = 'auto';
+    root.style.bottom = 'auto';
+  }
   function build() {
     if (!document.body) { document.addEventListener('DOMContentLoaded', build, {once: true}); return; }
     document.body.appendChild(style);
@@ -1688,12 +2184,14 @@ VIRTUAL_KEYS_TEMPLATE = r'''(() => {
       if (id) dpad.appendChild(makeButton(byId[id]));
       else { const spacer = document.createElement('div'); spacer.style.width = 'var(--vk-size)'; spacer.style.height = 'var(--vk-size)'; dpad.appendChild(spacer); }
     });
+    pinCluster(dpad, 3);
     const right = cluster();
     right.style.right = '16px'; right.style.bottom = '16px';
     right.style.gridTemplateColumns = 'repeat(3, var(--vk-size))';
     const extras = keys.filter(k => k.group === 'extra');
     const actions = keys.filter(k => k.group === 'action');
     extras.concat(actions).forEach(def => right.appendChild(makeButton(def)));
+    pinCluster(right, Math.ceil(right.children.length / 3));
     const toggle = document.createElement('button');
     toggle.id = 'pc2a-vk-toggle'; toggle.textContent = 'KEYS';
     toggle.addEventListener('click', () => root.classList.toggle('pc2a-vk-hidden'));
@@ -1706,6 +2204,12 @@ VIRTUAL_KEYS_TEMPLATE = r'''(() => {
       try { localStorage.setItem('pc2a-vk-alpha', opacity.value); } catch (_) {}
     });
     root.append(dpad, right, toggle, opacity);
+    fitRoot();
+    window.addEventListener('resize', fitRoot);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fitRoot);
+      window.visualViewport.addEventListener('scroll', fitRoot);
+    }
     window.addEventListener('blur', releaseAll);
     document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   }
@@ -2001,12 +2505,28 @@ def write_crysirror_source_notice(source, licenses):
     bar = Path(source) / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
     if bar.is_file() and QLIE_CONFIG_POSITION_MARKER in bar.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/objects/bar.rs — QLIE scrollbar position queries read the current animated layer position')
+    objects = Path(source) / 'crates/crysirror-qlie/src/adapter/objects.rs'
+    if objects.is_file() and CRYSIRROR_QLIE_POSITION_TARGET_MARKER in objects.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/objects.rs — ordinary object position queries keep the last commanded target')
+    if objects.is_file() and CRYSIRROR_QLIE_INPUT_THREAD_MARKER in objects.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/objects.rs — button and scrollbar polls follow the active input thread')
+    thread = Path(source) / 'crates/crysirror-qlie/src/adapter/thread.rs'
+    if thread.is_file() and CRYSIRROR_QLIE_SYSTEM_CLEANUP_MARKER in thread.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/thread.rs — System cleanup tolerates recursively freed scrollbar parts')
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    if adapter.is_file() and CRYSIRROR_QLIE_BUTTON_MARKER in adapter.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter.rs — queued system-button callbacks are prioritized during frame events')
+    if render.is_file() and CRYSIRROR_QLIE_COLLISION_PLACEHOLDER_MARKER in render.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/render.rs — register provisional button hit coverage while source alpha masks prepare')
     animation = Path(source) / 'crates/crysirror-qlie/src/adapter/animation.rs'
     if animation.is_file() and CRYSIRROR_QLIE_EXTERNAL_MARKER in animation.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/animation.rs and render.rs — QLIE animation external values honor *value defaults and display scale')
     scene = Path(source) / 'crates/crysirror-scene/src/layer.rs'
     if scene.is_file() and CRYSIRROR_SNAPSHOT_MARKER in scene.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-scene/src/layer.rs — allow QLIE config/save capture chains within the snapshot nesting bound')
+    message = Path(source) / 'crates/crysirror-qlie/src/adapter/message.rs'
+    if message.is_file() and CRYSIRROR_QLIE_TRANSLATION_MARKER in message.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/message.rs — apply optional exact-match QLIE translation assets to message text')
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
     if output.is_file() and CRYSIRROR_AUDIO_QUEUE_MARKER in output.read_text(encoding='utf-8'):
@@ -2034,7 +2554,7 @@ Modification source:
   {source_url}
 
 Upstream PR:
-  https://github.com/xmoezzz/CrySirror/pull/21
+  https://github.com/xmoezzz/CrySirror/pull/22
 '''
     (licenses / 'CRYIRROR-SOURCE.txt').write_text(text, encoding='utf-8')
     (licenses / 'CRYIRROR-THIRD-PARTY.txt').write_text(
@@ -2043,6 +2563,932 @@ Upstream PR:
         'This APK includes the CrySirror MPL-2.0 license in CrySirror-MPL-2.0.txt.\n',
         encoding='utf-8'
     )
+
+
+CRYSIRROR_SAVE_DIRS = ('SaveData', 'save', 'saves')
+CRYSIRROR_BUILD_MARKER = 'pc2android-build.txt'
+QLIE_TRANSLATION_FILE = 'qlie-translations.json'
+QLIE_TRANSLATION_MARKERS = ('文本对照', '对照', 'translation', 'translate', '汉化', '中文', 'chs', 'cht')
+MAX_QLIE_TRANSLATIONS = 100_000
+MAX_QLIE_TRANSLATION_BYTES = 64 * 1024 * 1024
+
+
+def select_crysirror_executable(source):
+    source = Path(source).resolve()
+    candidates = []
+    for path in source.glob('*.exe'):
+        stem = path.stem.lower()
+        if any(token in stem for token in (
+            'uninstall', 'uninst', 'setup', 'config', 'engine', 'launcher',
+            'update', 'crash', 'support', 'エンジン設定',
+        )):
+            continue
+        text = path.stem.lower()
+        score = 0
+        markers = []
+        groups = (
+            (50, ('chs', 'sc', 'cn', 'zhcn')),
+            (40, ('cht', 'tc', 'zhtw')),
+            (30, ('translated', 'translation', 'localized', 'localisation')),
+            (25, ('mod', 'modified', 'patch', 'hacked')),
+        )
+        for points, names in groups:
+            matched = [
+                name for name in names
+                if re.search(rf'(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])', text)
+            ]
+            if matched:
+                score += points
+                markers.extend(matched)
+        for name in ('汉化', '中文', '简体'):
+            if name in text:
+                score += 50
+                markers.append(name)
+        for name in ('繁体', '繁體'):
+            if name in text:
+                score += 40
+                markers.append(name)
+        if re.search(r'(?<![a-z0-9])gpt\d*(?![a-z0-9])', text):
+            score += 10
+            markers.append('gpt')
+        signed = any(path.with_suffix(path.suffix + suffix).is_file() for suffix in ('.sig', '.emb'))
+        candidates.append((path, score, signed, markers))
+    if not candidates:
+        return None, None, ''
+    candidates.sort(key=lambda item: (
+        item[1] > 0, item[1], item[2], item[0].stat().st_size, item[0].name,
+    ), reverse=True)
+    selected, score, _, markers = candidates[0]
+    base_candidates = [item for item in candidates if item[1] == 0]
+    if base_candidates:
+        base = max(base_candidates, key=lambda item: (
+            item[2], item[0].stat().st_size, item[0].name,
+        ))[0]
+    else:
+        base = selected
+    reason = ', '.join(sorted(set(markers))) if score else 'largest signed/main executable'
+    return selected, base, reason
+
+
+def load_qlie_translation_workbook(path, include_unchanged=False):
+    import xml.etree.ElementTree as ET
+
+    namespace = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+    headers = {'原文', '译文', '日文', '中文', 'japanese', 'chinese', 'source', 'target'}
+    translations = {}
+    with zipfile.ZipFile(path) as archive:
+        names = set(archive.namelist())
+        shared = []
+        if 'xl/sharedStrings.xml' in names:
+            root = ET.fromstring(archive.read('xl/sharedStrings.xml'))
+            shared = [
+                ''.join(node.text or '' for node in item.findall('.//m:t', namespace))
+                for item in root.findall('m:si', namespace)
+            ]
+        sheets = sorted(
+            name for name in names
+            if re.fullmatch(r'xl/worksheets/sheet\d+\.xml', name)
+        )
+        for sheet in sheets:
+            root = ET.fromstring(archive.read(sheet))
+            for row in root.findall('.//m:row', namespace):
+                values = []
+                for cell in row.findall('m:c', namespace):
+                    value = cell.find('m:v', namespace)
+                    text = '' if value is None or value.text is None else value.text
+                    if cell.get('t') == 's' and text:
+                        text = shared[int(text)]
+                    elif cell.get('t') == 'inlineStr':
+                        text = ''.join(
+                            node.text or '' for node in cell.findall('.//m:t', namespace)
+                        )
+                    if text or len(values) < 2:
+                        values.append(text.replace('\r\n', '\n').replace('\r', '\n'))
+                    if len(values) == 2:
+                        break
+                if len(values) < 2:
+                    continue
+                source, target = values
+                if not source:
+                    continue
+                if source.lower() in headers and target.lower() in headers:
+                    continue
+                if not include_unchanged and (
+                    source == target or not any('\u3400' <= char <= '\u9fff' for char in target)
+                ):
+                    continue
+                if len(source) > 4096 or len(target) > 4096:
+                    raise RuntimeError(f'QLIE translation entry too long in {path.name}')
+                if source in translations:
+                    if not include_unchanged and translations[source] != target:
+                        raise RuntimeError(f'QLIE translation conflict in {path.name}: {source[:40]}')
+                    continue
+                translations[source] = target
+                if len(translations) > MAX_QLIE_TRANSLATIONS:
+                    raise RuntimeError(f'QLIE translation entry budget exceeded in {path.name}')
+    return translations
+
+
+def stage_qlie_translation(source, destination):
+    source = Path(source)
+    candidates = [
+        path for path in source.glob('*.xlsx')
+        if any(marker in path.stem.lower() for marker in QLIE_TRANSLATION_MARKERS)
+    ]
+    best = None
+    for path in candidates:
+        translations = load_qlie_translation_workbook(path)
+        if translations and (best is None or len(translations) > len(best[1])):
+            best = (path, translations)
+    if best is None:
+        return 0
+    path, translations = best
+    payload = json.dumps(translations, ensure_ascii=False, separators=(',', ':'))
+    if len(payload.encode('utf-8')) > MAX_QLIE_TRANSLATION_BYTES:
+        raise RuntimeError(f'QLIE translation byte budget exceeded in {path.name}')
+    (Path(destination) / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+    if (Path(destination) / 'GameData').is_dir():
+        (Path(destination) / 'GameData' / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+    record_remediation(f'loaded {len(translations)} QLIE text translations from {path.name}')
+    return len(translations)
+
+
+HYMT3_MODEL_NAME = 'Hy-MT3-1.8B-Q4_K_M.gguf'
+HYMT3_MODEL_URL = f'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/{HYMT3_MODEL_NAME}'
+HYMT3_PROMPT = (
+    '将以下日文游戏文本翻译成简体中文。保留所有方括号标签、占位符、换行和特殊符号，'
+    '只输出译文，不要解释：\n\n{}'
+)
+HYMT3_STRICT_PROMPT = (
+    '请重新将以下日文游戏文本翻译成简体中文。必须原样保留所有方括号标签、占位符、'
+    '换行和特殊符号，只输出译文，不要解释：\n\n{}'
+)
+HYMT3_STYLE_GUIDE = (
+    '翻译要求：\n'
+    '1. 以日文原文为唯一语义依据，保留人物身份、人物关系、时代感与场景氛围。\n'
+    '2. 对话要自然口语化，保留省略、犹豫、打断、感叹、反问、拟声词与句尾语气。\n'
+    '3. 叙述和文学性描述保留意象、修辞与画面感，不添加原文没有的信息。\n'
+    '4. 专有名词、称谓和术语保持统一；不要生硬直译，也不要过度润色。\n'
+    '5. 数组内相邻文本可能属于同一场景，可利用前后文理解语气、人物关系和指代，但输出仍逐条对应。\n'
+    '6. 拟声词按语境自然处理，不机械音译；比喻、夸张、反问必须保留，不得改成平铺直叙。\n'
+)
+HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v1'
+HYMT3_NEGATIVE_SOURCE = re.compile(r'ない|なし|なく(?!ちゃ|ては|なり|ほしい|て|ても)|まい|ありません|ないで|なくて|ずに|否定|拒否')
+HYMT3_NEGATIVE_TARGET = re.compile(r'不|没|無|无|未|别|非|勿|绝|毫|难以|不愿|不肯|只能|只有|仅仅|仅|唯独|不去|不做|不说|不看|不听|不感|不觉得|不相信|不想要|不需要|不必要|无法|不能|不可|不要|不再|从不|毫无|毫不|并非|并没有|并不意味着')
+HYMT3_OBLIGATION_SOURCE = re.compile(r'なければ|なくちゃ|なきゃ|ないと')
+HYMT3_OBLIGATION_TARGET = re.compile(r'必须|务必|应当|应该|不可|绝不能|一定要|得')
+HYMT3_OBLIGATION_BAD_TARGET = re.compile(r'违背|违反|破坏|打破|忘记|忘掉|欠下|落下|失败')
+
+
+def find_qlie_translation_workbook(source):
+    source = Path(source)
+    candidates = [
+        path for path in source.glob('*.xlsx')
+        if any(marker in path.stem.lower() for marker in QLIE_TRANSLATION_MARKERS)
+    ]
+    best = None
+    for path in candidates:
+        rows = load_qlie_translation_workbook(path, include_unchanged=True)
+        if rows and (best is None or len(rows) > len(best[1])):
+            best = (path, rows)
+    if best is None:
+        raise RuntimeError('HYMT3 translation requires a QLIE XLSX workbook in the game folder')
+    return best
+
+
+def hymt3_markup_tokens(text):
+    return [match.group(0) for match in hymt3_markup_pattern().finditer(text)]
+
+
+def hymt3_markup_pattern():
+    return re.compile(r'\[[^\]]+\]|\\[A-Za-z]+|%[sd]|\{\{[^}]+\}\}|\$[A-Za-z_][A-Za-z0-9_]*')
+
+
+def restore_hymt3_markup(source, target):
+    source_tokens = hymt3_markup_tokens(source)
+    matches = list(hymt3_markup_pattern().finditer(target))
+    if len(source_tokens) != len(matches):
+        return target
+    output = []
+    end = 0
+    for match, token in zip(matches, source_tokens):
+        output.append(target[end:match.start()])
+        output.append(token)
+        end = match.end()
+    output.append(target[end:])
+    return ''.join(output)
+
+
+def clean_hymt3_output(text):
+    text = text.strip()
+    if text.startswith('```') and text.endswith('```'):
+        text = text[3:-3].strip()
+    for prefix in ('译文：', '翻译：'):
+        if text.startswith(prefix):
+            text = text[len(prefix):].strip()
+    return text
+
+
+def hymt3_output_sane(text):
+    lowered = text.lower()
+    if any(marker in lowered for marker in (
+        '{"source"', '"corrected"', 'source":', 'draft":', '修正后译文',
+        '%e3%', '%e6%', '\\u4e', '\\u6', '["', '"]',
+        '特别注意日语否定形式', '准确表达“不、没、无法、不能”', '隐藏/看不见',
+        '参考下面的翻译', '【日文原文】', '【当前译文】', '请输出修正后的简体中文译文',
+    )):
+        return False
+    if ('http://' in lowered or 'https://' in lowered) and '原文' not in text:
+        return False
+    return True
+
+
+def validate_hymt3_translation(source, target):
+    if not target:
+        return False, 'empty'
+    if hymt3_markup_tokens(source) != hymt3_markup_tokens(target):
+        return False, 'markup'
+    if source.count('\n') != target.count('\n'):
+        return False, 'newline'
+    return True, ''
+
+
+def prepare_hymt3_source(text):
+    return re.sub(r'\[rb,([^,\]]+),[^\]]+\]', r'\1', text)
+
+
+def hymt3_source_negative(text):
+    probe = re.sub(r'(?:ん)?じゃない(?:かな|か|だろう|だろうか)?', '', prepare_hymt3_source(text))
+    return bool(HYMT3_NEGATIVE_SOURCE.search(probe))
+
+
+def hymt3_tone_sensitive(text):
+    prepared = prepare_hymt3_source(text)
+    if len(prepared) < 12:
+        return False
+    if re.search(r'とほほ|トホホ|あはは|ふふふ|くすくす|わっはっは|えへへ|てへへ', prepared):
+        return True
+    if re.search(
+        r'星|月|空|海|風|光|影|闇|夢|記憶|運命|約束|祈|輝|揺|溶|流|染|照|涙|瞳|香り|花|雪',
+        prepared,
+    ) and len(prepared) >= 20:
+        return True
+    if re.search(r'[…！？!?]|――|——', prepared) and len(prepared) >= 20:
+        return True
+    return bool(re.search(
+        r'何の|わけ|ほど|ばかり|さえ|こそ|まさか|もし|なら|たら|ならば',
+        prepared,
+    ) and len(prepared) >= 20)
+
+
+def hymt3_plain_kana(text):
+    return bool(re.search(r'[\u3040-\u30ff]', re.sub(r'\[[^\]]+\]', '', text)))
+
+
+def hymt3_glossary_candidates(rows):
+    labels = []
+    names = []
+    for source in rows:
+        for label in re.findall(r'【([^】]{1,20})】', source):
+            if label not in labels:
+                labels.append(label)
+        for match in re.finditer(r'(?:^|[「『、。！？\s])([\u3040-\u30ff\u3400-\u9fff]{2,6})さん', source):
+            name = match.group(1)
+            if len(name) > 4 or re.search(r'[をにはがとでものへからまでよりってというなやかねよさしてたりくうすつぬふむゆる]', name):
+                continue
+            if name not in names:
+                names.append(name)
+    return ['【' + label + '】' for label in labels[:24]], names[:24]
+
+
+def normalize_hymt3_labels(text):
+    text = text.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
+    for source, target in (
+        ('男子', '男生'), ('女子', '女生'), ('男性教師', '男教师'),
+        ('女性教師', '女教师'), ('図書委員', '图书委员'), ('数学教師', '数学老师'),
+    ):
+        text = text.replace(source, target)
+    return text
+
+
+def enforce_hymt3_glossary(text, glossary):
+    for source, target in glossary:
+        if source.endswith('さん'):
+            name = source[:-2]
+            text = re.sub(rf'{re.escape(name)}(?:先生|女士|小姐|同学|老师|姑娘)', target, text)
+        elif source.startswith('【'):
+            continue
+        else:
+            text = text.replace(source, target)
+    return normalize_hymt3_labels(text)
+
+
+def hymt3_chat(server, source, strict=False):
+    import urllib.request
+
+    prompt = (HYMT3_STRICT_PROMPT if strict else HYMT3_PROMPT).format(source)
+    payload = json.dumps({
+        'model': 'hymt3',
+        'messages': [{'role': 'user', 'content': prompt}],
+        'max_tokens': min(2048, max(128, len(source) * 2)),
+        'temperature': 0.7,
+        'top_p': 0.6,
+        'top_k': 20,
+        'repetition_penalty': 1.05,
+        'chat_template_kwargs': {'reasoning_effort': 'no_think'},
+    }).encode('utf-8')
+    request = urllib.request.Request(
+        server.rstrip('/') + '/v1/chat/completions',
+        data=payload,
+        headers={'Content-Type': 'application/json'},
+    )
+    with urllib.request.urlopen(request, timeout=180) as response:
+        result = json.load(response)
+    target = clean_hymt3_output(result['choices'][0]['message']['content'])
+    return restore_hymt3_markup(source, target)
+
+
+def hymt3_request(server, prompt, max_tokens=1024, schema=None):
+    import urllib.request
+
+    payload = {
+        'model': 'hymt3',
+        'messages': [{'role': 'user', 'content': prompt}],
+        'max_tokens': max_tokens,
+        'temperature': 0.7,
+        'top_p': 0.6,
+        'top_k': 20,
+        'repetition_penalty': 1.05,
+        'chat_template_kwargs': {'reasoning_effort': 'no_think'},
+    }
+    if schema is not None:
+        payload['json_schema'] = schema
+    request = urllib.request.Request(
+        server.rstrip('/') + '/v1/chat/completions',
+        data=json.dumps(payload).encode('utf-8'),
+        headers={'Content-Type': 'application/json'},
+    )
+    with urllib.request.urlopen(request, timeout=300) as response:
+        result = json.load(response)
+    return result['choices'][0]['message']['content'].strip()
+
+
+def hymt3_structured_prompt(batch):
+    return (
+        '# 任务目标\n将下方 source_text 中的 JSON 格式数据翻译为 简体中文。\n'
+        '# 严格约束\n'
+        '1. 结构锁定：绝对保持原有的 JSON 数据结构、缩进和层级完全不变。\n'
+        '2. 选择性翻译：仅翻译面向用户展示的可见文本内容。\n'
+        '3. 禁止修改：严禁翻译或更改任何代码标签、键名、变量占位符或代码属性。\n'
+        '4. 输出必须是与原数组等长、同顺序的 JSON 字符串数组。\n'
+        '# 数据输入\n' + json.dumps(batch, ensure_ascii=False)
+    )
+
+
+def hymt3_retry_prompt(text, terms, negative=False):
+    extra = '\n特别注意日文否定形式，准确表达“不、没、无法、不能”等含义，绝对不可译反；“隐藏/看不见”不可译成“露出/看见”。' if negative else ''
+    return (
+        f'参考下面的翻译：\n{terms}\n'
+        f'将以下文本翻译为 简体中文，注意只需要输出翻译后的结果，不要额外解释：{extra}\n\n{text}'
+    )
+
+
+def hymt3_plain_prompt(text):
+    return '将以下文本翻译为 简体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n' + text
+
+
+def hymt3_repair_prompt(source, target, terms, negative=False, alternate=None, style=False):
+    extra = '\n特别注意日文否定形式，准确表达“不、没、无法、不能”等含义，绝对不可译反；“隐藏/看不见”不可译成“露出/看见”。' if negative else ''
+    alternate_block = f'【第二参考译文】\n{alternate}\n\n' if alternate else ''
+    style_block = HYMT3_STYLE_GUIDE if style else ''
+    return (
+        f'参考下面的翻译：\n{terms}\n'
+        f'{style_block}'
+        f'【日文原文】\n{prepare_hymt3_source(source)}\n\n'
+        f'【当前译文】\n{target}\n\n'
+        f'{alternate_block}'
+        f'请对照原文和参考译文，输出语义准确、术语一致的简体中文译文；'
+        f'若参考译文有误，必须纠正，不要只做同义改写。只输出译文，不要解释。{extra}'
+    )
+
+
+def hymt3_acceptable(source, target, glossary):
+    prepared = prepare_hymt3_source(source)
+    target = enforce_hymt3_glossary(
+        restore_hymt3_markup(prepared, clean_hymt3_output(target)),
+        glossary,
+    )
+    valid = validate_hymt3_translation(prepared, target)[0] and not hymt3_plain_kana(target) and hymt3_output_sane(target)
+    negative = hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(target)
+    obligation = bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(target)
+    if HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(target) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', target):
+        obligation = True
+    antonym = bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', target))
+    negative = negative or obligation or antonym
+    return target, valid and not negative, negative
+
+
+def hymt3_translation_agreement(first, second):
+    from difflib import SequenceMatcher
+
+    def normalize(text):
+        return re.sub(r'[\s、。！？!?，,.；;：:“”「」『』（）()—…]+', '', text)
+
+    return SequenceMatcher(None, normalize(first), normalize(second)).ratio()
+
+
+def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agreement=None):
+    prepared = prepare_hymt3_source(source)
+    restored = enforce_hymt3_glossary(
+        restore_hymt3_markup(prepared, clean_hymt3_output(target)),
+        glossary,
+    )
+    valid, reason = validate_hymt3_translation(prepared, restored)
+    kana_residue = hymt3_plain_kana(restored)
+    output_sane = hymt3_output_sane(restored)
+    negative = hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(restored)
+    obligation = bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(restored)
+    if HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(restored) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', restored):
+        obligation = True
+    antonym = bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', restored))
+    semantic_risk = negative or obligation or antonym
+    source_kana = bool(re.search(r'[\u3040-\u30ff]', prepared))
+    tone_sensitive = hymt3_tone_sensitive(prepared)
+    unchanged = restored == prepared
+    length_ratio = len(restored) / max(len(prepared), 1)
+    has_cjk = bool(re.search(r'[\u3400-\u9fff]', restored))
+    label_mismatch = len(re.findall(r'【[^】]+】', prepared)) != len(re.findall(r'【[^】]+】', restored))
+    glossary_variant = False
+    for term, expected in glossary:
+        if term.endswith('さん'):
+            name = term[:-2]
+            if name in prepared and expected not in restored and re.search(rf'{re.escape(name)}(?:先生|女士|小姐|同学|老师|姑娘|君|酱|さま)', restored):
+                glossary_variant = True
+                break
+        elif term == '若旦那':
+            if term in prepared and expected not in restored and '旦那' in restored:
+                glossary_variant = True
+                break
+        elif term in prepared and expected not in restored and term in restored:
+            glossary_variant = True
+            break
+    digit_map = str.maketrans('０１２３４５６７８９', '0123456789')
+    source_numbers = re.findall(r'\d+', prepared.translate(digit_map))
+    target_numbers = re.findall(r'\d+', restored.translate(digit_map))
+    numeric_mismatch = bool(source_numbers and target_numbers and source_numbers != target_numbers)
+    reasons = []
+    score = 1.0
+    if not restored:
+        score = 0.0
+        reasons.append('empty')
+    else:
+        if not valid:
+            score -= 0.45
+            reasons.append(reason or 'invalid')
+        if kana_residue:
+            score -= 0.35
+            reasons.append('kana_residue')
+        if not output_sane:
+            score -= 0.35
+            reasons.append('output_sanity')
+        if semantic_risk:
+            score -= 0.40
+            reasons.append('negative_or_obligation')
+        if unchanged and source_kana:
+            score -= 0.45
+            reasons.append('unchanged')
+        if not has_cjk and source_kana:
+            score -= 0.30
+            reasons.append('no_cjk')
+        if label_mismatch:
+            score -= 0.25
+            reasons.append('speaker_label')
+        if glossary_variant:
+            score -= 0.35
+            reasons.append('glossary_variant')
+        if numeric_mismatch:
+            score -= 0.20
+            reasons.append('numeric_mismatch')
+        if length_ratio < 0.15 or length_ratio > 2.0:
+            score -= 0.25
+            reasons.append('length_ratio_extreme')
+        elif length_ratio < 0.30 or length_ratio > 1.60:
+            score -= 0.12
+            reasons.append('length_ratio_outlier')
+        if agreement is not None:
+            if agreement < 0.75 and len(prepared) >= 15:
+                score -= 0.20
+                reasons.append('low_self_consistency')
+            elif agreement < 0.60 and len(prepared) >= 8:
+                score -= 0.25
+                reasons.append('low_self_consistency')
+            elif agreement < 0.90 and len(prepared) >= 40:
+                score -= 0.10
+                reasons.append('moderate_self_consistency')
+    score = max(0.0, min(1.0, score))
+    return {
+        'score': round(score, 3),
+        'upgrade': score < threshold,
+        'reasons': reasons,
+        'signals': {
+            'valid': valid,
+            'kana_residue': kana_residue,
+            'output_sane': output_sane,
+            'semantic_risk': semantic_risk,
+            'unchanged': unchanged,
+            'length_ratio': round(length_ratio, 3),
+            'has_cjk': has_cjk,
+            'speaker_label_mismatch': label_mismatch,
+            'glossary_variant': glossary_variant,
+            'numeric_mismatch': numeric_mismatch,
+            'tone_sensitive': tone_sensitive,
+            'agreement': round(agreement, 3) if agreement is not None else None,
+        },
+    }
+
+
+def hymt3_should_upgrade(source, target, glossary, threshold=0.85, agreement=None):
+    return hymt3_translation_confidence(source, target, glossary, threshold, agreement)['upgrade']
+
+
+def bootstrap_hymt3_glossary(rows, server):
+    labels, names = hymt3_glossary_candidates(rows)
+    glossary = []
+    for label in labels:
+        target = clean_hymt3_output(hymt3_request(
+            server,
+            '将以下游戏说话人标签翻译成简体中文，只输出译文，不要解释：\n\n' + label,
+            128,
+        ))
+        target = target.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
+        for source, replacement in (
+            ('男子', '男生'), ('女子', '女生'), ('男性教師', '男教师'),
+            ('女性教師', '女教师'), ('図書委員', '图书委员'), ('数学教師', '数学老师'),
+        ):
+            target = target.replace(source, replacement)
+        glossary.append((label, target or label))
+    family = {
+        '父さん': '爸爸', '母さん': '妈妈', 'お父さん': '爸爸', 'お母さん': '妈妈',
+        '姉さん': '姐姐', 'お姉さん': '姐姐', '兄さん': '哥哥', 'お兄さん': '哥哥',
+        '弟さん': '弟弟', '妹さん': '妹妹', '親御さん': '家长', 'みんなさん': '各位',
+    }
+    roles = {'先生', '教師', '作者', '大人', '方々', 'みんな', 'あなた', '私', '僕', '俺', '君'}
+    for name in names:
+        term = name + 'さん'
+        glossary.append((term, family.get(term, name + '同学' if name not in roles else name)))
+    glossary.extend({
+        '若旦那': '小少爷',
+        '多分': '大概',
+        'たぶん': '大概',
+        'きっと': '一定',
+        'やはり': '果然',
+        'やっぱり': '果然',
+        '本当に': '真的',
+        'すごく': '非常',
+        'ちょっと': '稍微',
+        'ずっと': '一直',
+        'もっと': '更加',
+        '全然': '完全',
+    }.items())
+    return glossary[:80]
+
+
+def find_llama_server():
+    import shutil as _shutil
+
+    found = _shutil.which('llama-server')
+    if found:
+        return Path(found)
+    root = TOOLCHAIN_HOME / 'hymt3'
+    candidates = sorted(root.glob('llama-*/llama-server'))
+    candidates += sorted(root.glob('llama-*/llama-server.exe'))
+    return candidates[-1] if candidates else None
+
+
+def ensure_hymt3_model(path, url=HYMT3_MODEL_URL, minimum_bytes=100 * 1024 * 1024):
+    path = Path(path)
+    if path.is_file() and path.stat().st_size > minimum_bytes:
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    download_file(url, path)
+    return path
+
+
+def start_hymt3_server(model, workers, port=18080, context=32768, model_url=HYMT3_MODEL_URL):
+    import subprocess
+    import time
+    import urllib.error
+    import urllib.request
+
+    url = f'http://127.0.0.1:{port}'
+    try:
+        with urllib.request.urlopen(url + '/health', timeout=1) as response:
+            if response.status == 200:
+                return url, None
+    except (urllib.error.URLError, TimeoutError):
+        pass
+    executable = find_llama_server()
+    if executable is None:
+        raise RuntimeError('llama-server not found; install llama.cpp or pass --hymt3-server')
+    model = ensure_hymt3_model(model, model_url)
+    log = model.parent / f'llama-server-{port}.log'
+    output = log.open('a', encoding='utf-8')
+    process = subprocess.Popen(
+        [
+            str(executable), '-m', str(model), '--host', '127.0.0.1', '--port', str(port),
+            '-c', str(context), '-ngl', '99', '--parallel', str(workers),
+        ],
+        stdout=output,
+        stderr=subprocess.STDOUT,
+    )
+    for _ in range(120):
+        if process.poll() is not None:
+            output.close()
+            raise RuntimeError(f'HYMT3 server exited; see {log}')
+        try:
+            with urllib.request.urlopen(url + '/health', timeout=1) as response:
+                if response.status == 200:
+                    output.close()
+                    return url, process
+        except (urllib.error.URLError, TimeoutError):
+            time.sleep(0.25)
+    process.terminate()
+    output.close()
+    raise RuntimeError(f'HYMT3 server did not become ready; see {log}')
+
+
+def write_json_atomic(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + '.tmp')
+    temporary.write_text(json.dumps(value, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    os.replace(temporary, path)
+
+
+def stage_qlie_translation_hymt3(source, destination, args):
+    from collections import Counter
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    import subprocess
+    import time
+
+    workbook, rows = find_qlie_translation_workbook(source)
+    sources = list(rows)
+    if args.hymt3_limit:
+        sources = sources[:args.hymt3_limit]
+    workbook_hash = hashlib.sha256(workbook.read_bytes()).hexdigest()
+    cache = args.hymt3_cache or (
+        TOOLCHAIN_HOME / 'hymt3' / 'cache' /
+        f'{workbook.stem}-{HYMT3_PIPELINE_VERSION}-{workbook_hash[:12]}.json'
+    )
+    translations = json.loads(cache.read_text(encoding='utf-8')) if cache.is_file() else {}
+    pending = [text for text in sources if text not in translations]
+    server = getattr(args, 'hymt3_server', None)
+    process = None
+    glossary = []
+    if pending:
+        if not server:
+            server, process = start_hymt3_server(
+                args.hymt3_model,
+                args.hymt3_workers,
+                port=18080,
+                context=32768,
+            )
+        glossary = bootstrap_hymt3_glossary(rows, server)
+    terms = '\n'.join(f'{source} 翻译成 {target}' for source, target in glossary)
+    stats = Counter()
+    completed = 0
+    started = time.time()
+
+    def batch_translate(batch, target_server):
+        prepared = [prepare_hymt3_source(text) for text in batch]
+        schema = {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'minItems': len(batch),
+            'maxItems': len(batch),
+        }
+        data = json.loads(hymt3_request(
+            target_server,
+            hymt3_structured_prompt(prepared),
+            1536,
+            schema,
+        ))
+        if len(data) != len(batch):
+            raise ValueError('HYMT3 batch length mismatch')
+        return batch, data
+
+    def request_or_none(target_server, prompt, max_tokens, schema=None):
+        try:
+            return hymt3_request(target_server, prompt, max_tokens, schema)
+        except Exception:
+            return ''
+
+    def translate_group(group, target_server, batch_size, workers, label):
+        nonlocal completed
+
+        def process_one(text, target):
+            counters = Counter()
+            negative = False
+            if target is None:
+                target, ok, negative = hymt3_acceptable(
+                    text,
+                    request_or_none(
+                        target_server,
+                        hymt3_retry_prompt(
+                            prepare_hymt3_source(text),
+                            terms,
+                            hymt3_source_negative(text),
+                        ),
+                        512,
+                    ),
+                    glossary,
+                )
+                counters[label + '_single'] += 1
+            else:
+                target, ok, negative = hymt3_acceptable(text, target, glossary)
+            if not ok:
+                counters['retry'] += 1
+                target, ok, negative = hymt3_acceptable(
+                    text,
+                    request_or_none(
+                        target_server,
+                        hymt3_retry_prompt(
+                            prepare_hymt3_source(text),
+                            terms,
+                            hymt3_source_negative(text) or negative,
+                        ),
+                        512,
+                    ),
+                    glossary,
+                )
+            if not ok:
+                counters['repair'] += 1
+                target, ok, negative = hymt3_acceptable(
+                    text,
+                    request_or_none(
+                        target_server,
+                        hymt3_repair_prompt(
+                            text,
+                            target,
+                            terms,
+                            hymt3_source_negative(text) or negative,
+                        ),
+                        512,
+                    ),
+                    glossary,
+                )
+            if not ok:
+                counters['plain'] += 1
+                target, ok, negative = hymt3_acceptable(
+                    text,
+                    request_or_none(
+                        target_server,
+                        hymt3_plain_prompt(prepare_hymt3_source(text)),
+                        512,
+                    ),
+                    glossary,
+                )
+            if not ok:
+                counters['unresolved'] += 1
+                target = text
+            return text, enforce_hymt3_glossary(target, glossary), counters
+
+        batches = [group[i:i + batch_size] for i in range(0, len(group), batch_size)]
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            batch_futures = {
+                pool.submit(batch_translate, batch, target_server): batch
+                for batch in batches
+            }
+            item_futures = []
+            for future in as_completed(batch_futures):
+                batch = batch_futures[future]
+                try:
+                    batch, data = future.result()
+                except Exception:
+                    stats[label + '_batch_failed'] += len(batch)
+                    data = [None] * len(batch)
+                for text, target in zip(batch, data):
+                    item_futures.append(pool.submit(process_one, text, target))
+            for future in as_completed(item_futures):
+                text, target, counters = future.result()
+                stats.update(counters)
+                translations[text] = target
+                completed += 1
+                if completed % 100 == 0:
+                    write_json_atomic(cache, translations)
+                    print(
+                        f'HYMT3: {completed}/{len(pending)} translated '
+                        f'({completed / max(time.time() - started, 0.001):.2f}/s)',
+                        flush=True,
+                    )
+        write_json_atomic(cache, translations)
+
+    try:
+        translate_group(pending, server, 8, args.hymt3_workers, 'primary')
+    finally:
+        if process is not None:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+    for text in sources:
+        translations.setdefault(text, enforce_hymt3_glossary(text, glossary))
+    payload = json.dumps(
+        {text: translations[text] for text in sources},
+        ensure_ascii=False,
+        separators=(',', ':'),
+    )
+    if len(payload.encode('utf-8')) > MAX_QLIE_TRANSLATION_BYTES:
+        raise RuntimeError(f'HYMT3 translation byte budget exceeded for {workbook.name}')
+    destination = Path(destination)
+    (destination / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+    if (destination / 'GameData').is_dir():
+        (destination / 'GameData' / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+    report = {
+        'engine': 'hymt3',
+        'pipeline': HYMT3_PIPELINE_VERSION,
+        'models': {
+            'primary': Path(getattr(args, 'hymt3_model', None) or HYMT3_MODEL_NAME).name,
+        },
+        'license': 'Apache-2.0',
+        'workbook': workbook.name,
+        'workbook_sha256': workbook_hash,
+        'entries': len(sources),
+        'stats': dict(stats),
+        'unchanged': sum(translations[text] == text for text in sources),
+        'kana_residue': sum(hymt3_plain_kana(translations[text]) for text in sources),
+        'workers': args.hymt3_workers,
+        'elapsed_seconds': round(time.time() - started, 2),
+    }
+    write_json_atomic(destination / 'qlie-translations.meta.json', report)
+    write_json_atomic(cache, translations)
+    record_remediation(
+        f'generated {len(sources)} HYMT3 QLIE translations from {workbook.name} '
+        f'({stats["unresolved"]} unresolved)'
+    )
+    return len(sources)
+
+
+def stage_crysirror_game(source, destination, args=None):
+    source = Path(source).resolve()
+    destination = Path(destination)
+    shutil.copytree(
+        source, destination, dirs_exist_ok=True,
+        copy_function=shutil.copy2,
+        ignore=shutil.ignore_patterns(*CRYSIRROR_IGNORE)
+    )
+    selected, base, reason = select_crysirror_executable(source)
+    if selected is not None and selected != base:
+        shutil.copy2(destination / selected.name, destination / base.name)
+        record_remediation(
+            f'selected modified executable {selected.name} over {base.name} ({reason})'
+        )
+    save_directory = None
+    save_files = []
+    for name in CRYSIRROR_SAVE_DIRS:
+        directory = destination / name
+        if directory.is_dir():
+            files = sorted(path for path in directory.rglob('*') if path.is_file())
+            if files:
+                save_directory = name
+                save_files = files
+                break
+    if save_files:
+        record_remediation(
+            f'bundled {len(save_files)} files from {save_directory} as first-launch save defaults'
+        )
+    if args is not None and args.qlie_translation_engine == 'hymt3':
+        translations = stage_qlie_translation_hymt3(source, destination, args)
+    else:
+        translations = stage_qlie_translation(source, destination)
+    digest = hashlib.sha256()
+    if selected is not None:
+        digest.update(sha256(selected).encode('ascii'))
+    for path in save_files:
+        digest.update(path.relative_to(destination).as_posix().encode('utf-8'))
+        digest.update(sha256(path).encode('ascii'))
+    for path in sorted(destination.rglob('*')):
+        if not path.is_file() or path == destination / CRYSIRROR_BUILD_MARKER:
+            continue
+        stat = path.stat()
+        digest.update(path.relative_to(destination).as_posix().encode('utf-8'))
+        digest.update(f'{stat.st_size}:{stat.st_mtime_ns}'.encode('ascii'))
+    marker = (
+        f'variant={selected.name if selected else "none"}\n'
+        f'saves={save_directory or "none"}:{len(save_files)}\n'
+        f'tree={digest.hexdigest()}\n'
+    )
+    (destination / CRYSIRROR_BUILD_MARKER).write_text(marker, encoding='utf-8')
+    return {
+        'selected': selected.name if selected else None,
+        'base': base.name if base else None,
+        'reason': reason,
+        'save_directory': save_directory,
+        'save_files': len(save_files),
+        'translations': translations,
+    }
 
 
 def prepare_crysirror_project(args, toolchain, workdir, jni):
@@ -2065,11 +3511,7 @@ def prepare_crysirror_project(args, toolchain, workdir, jni):
     assets = app / 'src/main/assets'
     game_assets = assets / 'game'
     game_assets.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(
-        args.source, game_assets, dirs_exist_ok=True,
-        copy_function=shutil.copy2,
-        ignore=shutil.ignore_patterns(*CRYSIRROR_IGNORE)
-    )
+    stage_crysirror_game(args.source, game_assets, args)
     licenses = assets / 'licenses'
     licenses.mkdir(parents=True, exist_ok=True)
     shutil.copy2(toolchain['source'] / 'LICENSE', licenses / 'CrySirror-MPL-2.0.txt')
@@ -2141,10 +3583,7 @@ def run_crysirror_pipeline(args):
     args.out.mkdir(parents=True, exist_ok=True)
     if args.dry_run:
         stage = workdir / 'game'
-        shutil.copytree(
-            args.source, stage, dirs_exist_ok=True, copy_function=shutil.copy2,
-            ignore=shutil.ignore_patterns(*CRYSIRROR_IGNORE)
-        )
+        stage_crysirror_game(args.source, stage, args)
         print(f'Dry run complete. Staged CrySirror game: {stage}')
         return
     toolchain = ensure_crysirror_toolchain(args)
@@ -2867,6 +4306,12 @@ def parse_args():
     parser.add_argument('--sdk', type=Path, help='Android SDK root (default: ANDROID_HOME or ~/Library/Android/sdk)')
     parser.add_argument('--java-home', type=Path, help='JDK 17+ home (default: JAVA_HOME or /usr/libexec/java_home)')
     parser.add_argument('--gradle', type=Path, help='Gradle 8.14.5 executable (default: gradle on PATH)')
+    parser.add_argument('--qlie-translation-engine', choices=['workbook', 'hymt3'], default='workbook', help='QLIE translation source (default: workbook)')
+    parser.add_argument('--hymt3-model', type=Path, default=TOOLCHAIN_HOME / 'hymt3' / HYMT3_MODEL_NAME, help='Local Hy-MT3 GGUF model path')
+    parser.add_argument('--hymt3-server', help='Existing OpenAI-compatible Hy-MT3 server URL')
+    parser.add_argument('--hymt3-workers', type=int, default=max(1, min(16, math.ceil((os.cpu_count() or 1) * 0.6))), help='Concurrent Hy-MT3 requests (default: 60%% CPU cores, rounded up)')
+    parser.add_argument('--hymt3-limit', type=int, help='Translate only the first N workbook rows for testing')
+    parser.add_argument('--hymt3-cache', type=Path, help='Resumable Hy-MT3 translation cache JSON')
     args = parser.parse_args()
     args.source = args.source.expanduser().resolve()
     args.out = args.out.expanduser().resolve()
@@ -2882,6 +4327,12 @@ def parse_args():
     args.sdk = Path(args.sdk).expanduser().resolve() if args.sdk else None
     args.java_home = Path(args.java_home).expanduser().resolve() if args.java_home else None
     args.gradle = Path(args.gradle).expanduser().resolve() if args.gradle else None
+    args.hymt3_model = Path(args.hymt3_model).expanduser().resolve()
+    args.hymt3_cache = Path(args.hymt3_cache).expanduser().resolve() if args.hymt3_cache else None
+    if not 1 <= args.hymt3_workers <= 64:
+        parser.error('--hymt3-workers must be between 1 and 64')
+    if args.hymt3_limit is not None and args.hymt3_limit <= 0:
+        parser.error('--hymt3-limit must be positive')
     args.crysirror_source = Path(args.crysirror_source).expanduser().resolve() if args.crysirror_source else None
     args.crysirror_gradle = Path(args.crysirror_gradle).expanduser().resolve() if args.crysirror_gradle else None
     if args.dry_run and args.preflight:

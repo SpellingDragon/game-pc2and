@@ -1,0 +1,317 @@
+import importlib.util
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+from xml.sax.saxutils import escape
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / 'skills/pc2android/scripts/pc2android.py'
+SPEC = importlib.util.spec_from_file_location('pc2android', SCRIPT)
+pc2android = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(pc2android)
+
+
+def write_workbook(path, pairs):
+    strings = []
+    indexes = {}
+    for source, target in pairs:
+        for value in (source, target):
+            if value not in indexes:
+                indexes[value] = len(strings)
+                strings.append(value)
+    shared = ['<?xml version="1.0" encoding="UTF-8"?>']
+    shared.append('<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="{}" uniqueCount="{}">'.format(len(strings) * len(pairs), len(strings)))
+    for value in strings:
+        shared.append('<si><t xml:space="preserve">{}</t></si>'.format(escape(value)))
+    shared.append('</sst>')
+    rows = ['<?xml version="1.0" encoding="UTF-8"?>']
+    rows.append('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>')
+    for index, (source, target) in enumerate(pairs, 1):
+        rows.append('<row r="{0}"><c r="A{0}" t="s"><v>{1}</v></c><c r="B{0}" t="s"><v>{2}</v></c></row>'.format(index, indexes[source], indexes[target]))
+    rows.append('</sheetData></worksheet>')
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('xl/sharedStrings.xml', ''.join(shared))
+        archive.writestr('xl/worksheets/sheet1.xml', ''.join(rows))
+
+
+class HyMt3TranslationTests(unittest.TestCase):
+    def test_workbook_can_include_unchanged_and_empty_targets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workbook = Path(temporary) / '文本对照.xlsx'
+            write_workbook(workbook, [('日本語', '中文'), ('同じ', '同じ'), ('空', '')])
+            self.assertEqual(
+                pc2android.load_qlie_translation_workbook(workbook),
+                {'日本語': '中文'},
+            )
+            self.assertEqual(
+                pc2android.load_qlie_translation_workbook(workbook, include_unchanged=True),
+                {'日本語': '中文', '同じ': '同じ', '空': ''},
+            )
+
+    def test_markup_validation_preserves_tags_placeholders_and_newlines(self):
+        source = '[c,$FFFFFFDD][rc,$FFFFFFDD]%s\n日本語'
+        self.assertTrue(pc2android.validate_hymt3_translation(source, '[c,$FFFFFFDD][rc,$FFFFFFDD]%s\n中文')[0])
+        self.assertFalse(pc2android.validate_hymt3_translation(source, '%s\n中文')[0])
+        self.assertFalse(pc2android.validate_hymt3_translation(source, '[c,$FFFFFFDD][rc,$FFFFFFDD]%s中文')[0])
+        restored = pc2android.restore_hymt3_markup(
+            '[rb,春風駘蕩,しゅんぷうたいとう]小春日和',
+            '[rb,春风駘蕩,しゅんぷうたいとう]春日暖阳',
+        )
+        self.assertEqual(restored, '[rb,春風駘蕩,しゅんぷうたいとう]春日暖阳')
+
+    def test_ruby_source_is_flattened_and_terminology_is_enforced(self):
+        self.assertEqual(
+            pc2android.prepare_hymt3_source('かたわらに、[rb,付箋,ふせん]とメモ帳。'),
+            'かたわらに、付箋とメモ帳。',
+        )
+        glossary = [('日高さん', '日高同学')]
+        self.assertEqual(
+            pc2android.enforce_hymt3_glossary('日高先生が歩いた。', glossary),
+            '日高同学が歩いた。',
+        )
+
+    def test_negative_and_obligation_checks_avoid_common_false_positives(self):
+        glossary = []
+        target, ok, negative = pc2android.hymt3_acceptable(
+            '何をしたのか全部しゃべること、という約束は、破らなければならない。',
+            '必须遵守“把所做的一切都说出来”这一约定，绝不可违背。',
+            glossary,
+        )
+        self.assertTrue(ok)
+        self.assertFalse(negative)
+        target, ok, negative = pc2android.hymt3_acceptable(
+            'その彼女に、催眠術をかけることができたら……驚いてくれるんじゃないかな。',
+            '如果能对她施展催眠术的话……大家应该也会更加惊讶吧。',
+            glossary,
+        )
+        self.assertTrue(ok)
+        self.assertFalse(negative)
+
+    def test_confidence_classifies_selective_upgrade_candidates(self):
+        glossary = []
+        high = pc2android.hymt3_translation_confidence('日本語', '中文', glossary)
+        self.assertGreaterEqual(high['score'], 0.9)
+        self.assertFalse(high['upgrade'])
+        markup = pc2android.hymt3_translation_confidence('[c]日本語', '中文', glossary)
+        self.assertTrue(markup['upgrade'])
+        self.assertIn('markup', markup['reasons'])
+        kana = pc2android.hymt3_translation_confidence('ひらがな', 'ひらがな', glossary)
+        self.assertTrue(kana['upgrade'])
+        self.assertIn('kana_residue', kana['reasons'])
+        negative = pc2android.hymt3_translation_confidence('何もない', '有什么', glossary)
+        self.assertTrue(negative['upgrade'])
+        self.assertIn('negative_or_obligation', negative['reasons'])
+        proper_name = pc2android.hymt3_translation_confidence('【柳】', '【柳】', glossary)
+        self.assertFalse(proper_name['upgrade'])
+        short = pc2android.hymt3_translation_confidence('日本語のテキストです。', '中', glossary)
+        self.assertTrue(short['upgrade'])
+        self.assertIn('length_ratio_extreme', short['reasons'])
+        numeric = pc2android.hymt3_translation_confidence('２人', '3人', glossary)
+        self.assertTrue(numeric['upgrade'])
+        self.assertIn('numeric_mismatch', numeric['reasons'])
+        chinese_number = pc2android.hymt3_translation_confidence('４人', '四个人', glossary)
+        self.assertFalse(chinese_number['upgrade'])
+        glossary_variant = pc2android.hymt3_translation_confidence(
+            '若旦那', '年轻旦那', [('若旦那', '小少爷')],
+        )
+        self.assertTrue(glossary_variant['upgrade'])
+        self.assertIn('glossary_variant', glossary_variant['reasons'])
+        inconsistent = pc2android.hymt3_translation_confidence(
+            'これは日本語の長いテキストです。', '这是一段很长的日文文本。', glossary,
+            agreement=0.70,
+        )
+        self.assertTrue(inconsistent['upgrade'])
+        self.assertIn('low_self_consistency', inconsistent['reasons'])
+        consistent = pc2android.hymt3_translation_confidence(
+            'これは日本語の長いテキストです。', '这是一段很长的日文文本。', glossary,
+            agreement=0.95,
+        )
+        self.assertFalse(consistent['upgrade'])
+        tone = pc2android.hymt3_translation_confidence(
+            '「夜空に星が瞬く、幻想的な景色だった……」',
+            '星星在夜空中闪烁，景色如梦似幻……',
+            glossary,
+            agreement=0.80,
+        )
+        self.assertTrue(tone['signals']['tone_sensitive'])
+        self.assertFalse(tone['upgrade'])
+
+    def test_repair_prompt_can_include_second_reference(self):
+        prompt = pc2android.hymt3_repair_prompt(
+            '日本語', '中文', '', alternate='第二译文',
+        )
+        self.assertIn('【第二参考译文】\n第二译文', prompt)
+        self.assertIn('不要只做同义改写', prompt)
+        styled = pc2android.hymt3_repair_prompt('日本語', '中文', '', style=True)
+        self.assertIn('保留人物身份、人物关系、时代感与场景氛围', styled)
+
+    def test_request_includes_json_schema_and_no_think_mode(self):
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({'choices': [{'message': {'content': '["中文"]'}}]}).encode()
+
+        schema = {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1, 'maxItems': 1}
+        with mock.patch('urllib.request.urlopen', return_value=Response()) as opened:
+            result = pc2android.hymt3_request('http://127.0.0.1:18080', 'prompt', 256, schema)
+        self.assertEqual(result, '["中文"]')
+        payload = json.loads(opened.call_args.args[0].data)
+        self.assertEqual(payload['json_schema'], schema)
+        self.assertEqual(payload['chat_template_kwargs']['reasoning_effort'], 'no_think')
+
+    def test_stage_uses_single_model_and_writes_report(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'source'
+            source.mkdir()
+            workbook = source / '文本对照.xlsx'
+            write_workbook(workbook, [('日本語', '中文'), ('同じ', '同じ')])
+            destination = root / 'staged'
+            destination.mkdir()
+            args = SimpleNamespace(
+                hymt3_limit=None,
+                hymt3_cache=root / 'cache.json',
+                hymt3_model=root / 'model.gguf',
+                hymt3_workers=2,
+                hymt3_server='http://18',
+            )
+
+            def fake_request(server, prompt, max_tokens=1024, schema=None):
+                if prompt.startswith('# 任务目标'):
+                    return '["中文", "相同"]'
+                return '中文'
+
+            with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
+                    mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
+                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+            self.assertEqual(count, 2)
+            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
+            self.assertEqual(payload, {'日本語': '中文', '同じ': '相同'})
+            report = json.loads((destination / 'qlie-translations.meta.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['engine'], 'hymt3')
+            self.assertEqual(report['pipeline'], 'hy-mt3-single-v1')
+            self.assertEqual(report['entries'], 2)
+            self.assertEqual(report['license'], 'Apache-2.0')
+            self.assertEqual(report['models'], {'primary': 'model.gguf'})
+            cache = json.loads((root / 'cache.json').read_text(encoding='utf-8'))
+            self.assertEqual(cache, payload)
+
+    def test_stage_reuses_final_cache_checkpoint(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'source'
+            source.mkdir()
+            workbook = source / '文本对照.xlsx'
+            write_workbook(workbook, [('日本語', '中文'), ('同じ', '同じ')])
+            cache_path = root / 'cache.json'
+            cache_path.write_text(json.dumps({'日本語': '中文'}, ensure_ascii=False), encoding='utf-8')
+            destination = root / 'staged'
+            destination.mkdir()
+            args = SimpleNamespace(
+                hymt3_limit=None,
+                hymt3_cache=cache_path,
+                hymt3_model=root / 'model.gguf',
+                hymt3_workers=2,
+                hymt3_server='http://18',
+            )
+            structured = []
+
+            def fake_request(server, prompt, max_tokens=1024, schema=None):
+                if prompt.startswith('# 任务目标'):
+                    structured.append(json.loads(prompt.split('# 数据输入\n', 1)[1]))
+                    return '["相同"]'
+                return '中文'
+
+            with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
+                    mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
+                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+            self.assertEqual(count, 2)
+            self.assertEqual(structured, [['同じ']])
+            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
+            self.assertEqual(payload, {'日本語': '中文', '同じ': '相同'})
+
+    def test_complete_cache_builds_without_model_server(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'source'
+            source.mkdir()
+            workbook = source / '文本对照.xlsx'
+            write_workbook(workbook, [('日本語', '中文')])
+            cache_path = root / 'cache.json'
+            cache_path.write_text(json.dumps({'日本語': '中文'}, ensure_ascii=False), encoding='utf-8')
+            destination = root / 'staged'
+            destination.mkdir()
+            args = SimpleNamespace(
+                hymt3_limit=None,
+                hymt3_cache=cache_path,
+                hymt3_model=root / 'missing.gguf',
+                hymt3_workers=2,
+                hymt3_server=None,
+            )
+            with mock.patch.object(pc2android, 'start_hymt3_server') as start_server, \
+                    mock.patch.object(pc2android, 'bootstrap_hymt3_glossary') as bootstrap, \
+                    mock.patch.object(pc2android, 'hymt3_request') as request:
+                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+            self.assertEqual(count, 1)
+            start_server.assert_not_called()
+            bootstrap.assert_not_called()
+            request.assert_not_called()
+            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
+            self.assertEqual(payload, {'日本語': '中文'})
+
+    def test_stage_survives_single_request_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'source'
+            source.mkdir()
+            workbook = source / '文本对照.xlsx'
+            write_workbook(workbook, [('日本語', '中文')])
+            destination = root / 'staged'
+            destination.mkdir()
+            args = SimpleNamespace(
+                hymt3_limit=None,
+                hymt3_cache=root / 'cache.json',
+                hymt3_model=root / 'model.gguf',
+                hymt3_workers=2,
+                hymt3_server='http://18',
+            )
+            calls = []
+
+            def fake_request(server, prompt, max_tokens=1024, schema=None):
+                calls.append((server, prompt))
+                if prompt.startswith('# 任务目标'):
+                    raise RuntimeError('batch failed')
+                if prompt.startswith('参考下面的翻译'):
+                    retries = sum(
+                        1 for item in calls
+                        if item[1].startswith('参考下面的翻译')
+                    )
+                    if retries == 1:
+                        raise RuntimeError('single failed')
+                    return '中文'
+                return '中文'
+
+            with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
+                    mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
+                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+            self.assertEqual(count, 1)
+            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
+            self.assertEqual(payload, {'日本語': '中文'})
+            report = json.loads((destination / 'qlie-translations.meta.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['stats']['primary_batch_failed'], 1)
+            self.assertEqual(report['stats']['primary_single'], 1)
+            self.assertEqual(report['stats']['retry'], 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

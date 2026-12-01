@@ -74,8 +74,15 @@ class CrySirrorPreparationTests(unittest.TestCase):
                     mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
                     mock.patch.object(pc2android, 'run', side_effect=fake_clone), \
                     mock.patch.object(pc2android, 'patch_crysirror_audio'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_position_semantics'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_button_dispatch'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_input_thread'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_system_cleanup'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_sound_fallback'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_collision_placeholder'), \
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'):
+                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_translation'):
                 for _ in range(2):
                     shutil.rmtree(target, ignore_errors=True)
                     source = pc2android.ensure_crysirror_source()
@@ -145,6 +152,7 @@ class CrySirrorPreparationTests(unittest.TestCase):
             self.assertIn('QLIE scrollbar thumb is optional', notice)
             self.assertIn('crates/crysirror-qlie/src/adapter/objects/bar.rs', notice)
             self.assertIn('current animated layer position', notice)
+            self.assertIn('https://github.com/xmoezzz/CrySirror/pull/22', notice)
 
 
 if __name__ == '__main__':

@@ -18,7 +18,9 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import org.json.JSONException;
 import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -119,6 +121,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         io.execute(() -> {
             try {
                 String path = prepareBundledGame();
+                seedBundledSaves(new File(path));
                 main.post(() -> {
                     game = path;
                     gameReady = true;
@@ -126,7 +129,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 });
             } catch (Exception error) {
                 main.post(() -> {
-                    status.setText("Bundled game copy failed: " + error.getMessage());
+                    status.setText("Bundled game preparation failed: " + error.getMessage());
                     status.setVisibility(View.VISIBLE);
                 });
             }
@@ -153,10 +156,80 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     String prepareBundledGame() throws IOException {
         File target = new File(getFilesDir(), "games/bundled");
+        String build = readAssetText("game/pc2android-build.txt");
+        String installed = readText(new File(target, "pc2android-build.txt"));
+        if (build != null && !build.equals(installed)) {
+            deleteTree(target);
+        }
         if (!target.isDirectory() || target.list() == null || target.list().length == 0) {
             copyAssetTree("game", target);
         }
         return target.getAbsolutePath();
+    }
+
+    String readAssetText(String path) {
+        try (InputStream in = getAssets().open(path)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            return out.toString("UTF-8").trim();
+        } catch (IOException missing) {
+            return null;
+        }
+    }
+
+    String readText(File file) {
+        if (!file.isFile()) return null;
+        try (InputStream in = new FileInputStream(file)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            return out.toString("UTF-8").trim();
+        } catch (IOException unreadable) {
+            return null;
+        }
+    }
+
+    void deleteTree(File file) throws IOException {
+        if (!file.exists()) return;
+        if (file.isDirectory()) {
+            String[] children = file.list();
+            if (children == null) throw new IOException("Read " + file);
+            for (String child : children) deleteTree(new File(file, child));
+        }
+        if (!file.delete() && file.exists()) throw new IOException("Delete " + file);
+    }
+
+    void copyTree(File source, File target) throws IOException {
+        if (source.isDirectory()) {
+            if (!target.isDirectory() && !target.mkdirs()) throw new IOException("Create " + target);
+            String[] children = source.list();
+            if (children == null) throw new IOException("Read " + source);
+            for (String child : children) copyTree(new File(source, child), new File(target, child));
+            return;
+        }
+        if (!target.getParentFile().isDirectory() && !target.getParentFile().mkdirs()) {
+            throw new IOException("Create " + target.getParentFile());
+        }
+        try (InputStream in = new FileInputStream(source); OutputStream out = new FileOutputStream(target)) {
+            byte[] buffer = new byte[131072];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+        }
+    }
+
+    void seedBundledSaves(File game) throws IOException {
+        File saves = new File(getFilesDir(), "saves/" + game.getName());
+        if (saves.isDirectory() && saves.list() != null && saves.list().length > 0) return;
+        for (String name : new String[]{"SaveData", "save", "saves"}) {
+            File bundled = new File(game, name);
+            if (bundled.isDirectory() && bundled.list() != null && bundled.list().length > 0) {
+                copyTree(bundled, saves);
+                return;
+            }
+        }
     }
 
     void copyAssetTree(String path, File target) throws IOException {
@@ -225,6 +298,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
+    @Override public boolean onGenericMotionEvent(MotionEvent event) {
+        if (session == 0 || event.getActionMasked() != MotionEvent.ACTION_SCROLL) {
+            return super.onGenericMotionEvent(event);
+        }
+        float vertical = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        if (vertical == 0) return true;
+        px = event.getX();
+        py = event.getY();
+        long wheel = vertical > 0 ? 1L << 47 : 1L << 48;
+        command(object("op", "input", "x", px, "y", py, "down", down | wheel));
+        command(object("op", "input", "x", px, "y", py, "down", down));
+        return true;
+    }
+
     long keyMask(int key) {
         switch (key) {
             case KeyEvent.KEYCODE_ENTER: return 1;
@@ -234,6 +321,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             case KeyEvent.KEYCODE_DPAD_UP: return 1L << 4;
             case KeyEvent.KEYCODE_DPAD_DOWN: return 1L << 5;
             case KeyEvent.KEYCODE_TAB: return 1L << 6;
+            case KeyEvent.KEYCODE_PAGE_UP: return 1L << 23;
+            case KeyEvent.KEYCODE_PAGE_DOWN: return 1L << 24;
             case KeyEvent.KEYCODE_SHIFT_LEFT:
             case KeyEvent.KEYCODE_SHIFT_RIGHT: return 1L << 11;
             case KeyEvent.KEYCODE_CTRL_LEFT:

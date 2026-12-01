@@ -142,6 +142,15 @@ class FakeDocument extends FakeEventTarget {
 function install() {
   const document = new FakeDocument();
   const window = new FakeEventTarget();
+  const visualViewport = new FakeEventTarget();
+  visualViewport.width = 915;
+  visualViewport.height = 412;
+  visualViewport.offsetLeft = 0;
+  visualViewport.offsetTop = 0;
+  visualViewport.scale = 1;
+  window.visualViewport = visualViewport;
+  window.innerWidth = 980;
+  window.innerHeight = 441;
   const localStorage = {
     values: new Map(),
     getItem(name) { return this.values.get(name) ?? null; },
@@ -167,7 +176,7 @@ function install() {
     }
     return null;
   };
-  return { document, window, root: window.__pc2aVirtualKeys.root, find };
+  return { document, window, visualViewport, root: window.__pc2aVirtualKeys.root, find };
 }
 
 function pointer(element, type, pointerId) {
@@ -241,6 +250,36 @@ test('SKIP and direction remain independent across multi-touch release', () => {
   ]);
   assert.equal(left.classList.contains('pc2a-vk-active'), false);
   assert.equal(skip.classList.contains('pc2a-vk-active'), false);
+});
+
+test('virtual key clusters pin their grid geometry for Android WebView', () => {
+  const { document, find } = install();
+  const right = find(document.body, 'tab').parentNode;
+  const left = find(document.body, 'left').parentNode;
+  assert.equal(right.style.width, 'calc(3 * var(--vk-size) + 2 * var(--vk-gap))');
+  assert.equal(right.style.height, 'calc(2 * var(--vk-size) + 1 * var(--vk-gap))');
+  assert.equal(right.style.overflow, 'visible');
+  assert.equal(left.style.width, 'calc(3 * var(--vk-size) + 2 * var(--vk-gap))');
+  assert.equal(left.style.height, 'calc(3 * var(--vk-size) + 2 * var(--vk-gap))');
+  assert.equal(left.style.overflow, 'visible');
+});
+
+test('virtual key root follows the visual viewport when the layout viewport expands', () => {
+  const { window, visualViewport, root } = install();
+  assert.equal(root.style.width, '915px');
+  assert.equal(root.style.height, '412px');
+  assert.equal(root.style.right, 'auto');
+  assert.equal(root.style.bottom, 'auto');
+  window.innerWidth = 1200;
+  window.innerHeight = 500;
+  visualViewport.dispatchEvent(new FakeEvent('resize'));
+  assert.equal(root.style.width, '915px');
+  assert.equal(root.style.height, '412px');
+  visualViewport.width = 800;
+  visualViewport.height = 360;
+  visualViewport.dispatchEvent(new FakeEvent('resize'));
+  assert.equal(root.style.width, '800px');
+  assert.equal(root.style.height, '360px');
 });
 
 test('touch isolation does not cancel native click or range behavior', () => {
