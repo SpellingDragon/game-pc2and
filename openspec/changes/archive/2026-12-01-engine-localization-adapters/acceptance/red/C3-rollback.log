@@ -1,0 +1,97 @@
+test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) ... 
+  test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='krkr') ... ERROR
+  test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='reallive') ... ERROR
+  test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='malie') ... ERROR
+  test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='siglus') ... ERROR
+test_symptom_crossread_mismatch_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_crossread_mismatch_rejected) ... ERROR
+test_symptom_original_archive_hash_changed_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_original_archive_hash_changed_rejected) ... ERROR
+test_symptom_unmatched_text_preserved (tests.test_localization_symptom.TestSymptom.test_symptom_unmatched_text_preserved) ... ERROR
+
+======================================================================
+ERROR: test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='krkr')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 22, in test_all_engines_roundtrip
+    game_root = fx.build_fixture_game(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for krkr are not implemented in this slice
+
+======================================================================
+ERROR: test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='reallive')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 22, in test_all_engines_roundtrip
+    game_root = fx.build_fixture_game(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for reallive are not implemented in this slice
+
+======================================================================
+ERROR: test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='malie')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 22, in test_all_engines_roundtrip
+    game_root = fx.build_fixture_game(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for malie are not implemented in this slice
+
+======================================================================
+ERROR: test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) (engine='siglus')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 22, in test_all_engines_roundtrip
+    game_root = fx.build_fixture_game(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for siglus are not implemented in this slice
+
+======================================================================
+ERROR: test_symptom_crossread_mismatch_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_crossread_mismatch_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 48, in test_symptom_crossread_mismatch_rejected
+    game_root = fx.build_fixture_game("krkr")
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for krkr are not implemented in this slice
+
+======================================================================
+ERROR: test_symptom_original_archive_hash_changed_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_original_archive_hash_changed_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 34, in test_symptom_original_archive_hash_changed_rejected
+    game_root = fx.build_fixture_game("krkr")
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for krkr are not implemented in this slice
+
+======================================================================
+ERROR: test_symptom_unmatched_text_preserved (tests.test_localization_symptom.TestSymptom.test_symptom_unmatched_text_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/pc2android-rollback-evidence/tests/test_localization_symptom.py", line 41, in test_symptom_unmatched_text_preserved
+    game_root = fx.build_fixture_game("krkr")
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 72, in build_fixture_game
+    fixture = _fixtures(engine)
+  File "/private/tmp/pc2android-rollback-evidence/tests/localization_fixtures.py", line 59, in _fixtures
+    raise NotImplementedError(f'fixtures for {engine} are not implemented in this slice')
+NotImplementedError: fixtures for krkr are not implemented in this slice
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.033s
+
+FAILED (errors=7)

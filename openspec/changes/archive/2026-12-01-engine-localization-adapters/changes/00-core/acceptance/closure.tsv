@@ -1,0 +1,4 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+00.1	skills/pc2android/scripts/localization_core.py	validate_report	test_report_schema_complete	test_report_missing_key_rejected	报告校验零磁盘写	无全局态残留	重跑校验结果一致	test_core_rerun_idempotent	
+00.2	skills/pc2android/scripts/localization_dispatch.py	localize_game	test_dispatch_routes_all_engines	test_dispatch_unknown_engine_rejected	仅惰性写覆盖产物	路由无缓存泄漏	重复调用结果一致	test_dispatch_rerun_idempotent	
+00.5	skills/pc2android/scripts/localization_dispatch.py	localize_game	test_all_engines_roundtrip	test_symptom_original_archive_hash_changed_rejected	原始档案零改写，仅新增覆盖产物	报告 dict 独立返回	重跑输出字节一致	test_dispatch_rerun_idempotent	

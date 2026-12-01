@@ -1,0 +1,16 @@
+test_siglus_apply_catalog_roundtrip (tests.test_siglus_localization.TestApply.test_siglus_apply_catalog_roundtrip) ... FAIL
+test_siglus_apply_rejects_bad_catalog (tests.test_siglus_localization.TestApply.test_siglus_apply_rejects_bad_catalog) ... ok
+
+======================================================================
+FAIL: test_siglus_apply_catalog_roundtrip (tests.test_siglus_localization.TestApply.test_siglus_apply_catalog_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_siglus_localization.py", line 169, in test_siglus_apply_catalog_roundtrip
+    self.assertEqual(stats['changed_scenes'], 2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 2
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.003s
+
+FAILED (failures=1)

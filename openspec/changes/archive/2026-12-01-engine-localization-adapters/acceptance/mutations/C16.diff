@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/malie_localization.py
++++ b/skills/pc2android/scripts/malie_localization.py
+@@ -308,7 +308,7 @@
+ def _override_path(game_root):
+     game_root = Path(game_root)
+     name = game_root.name or 'game'
+-    return game_root / f'{name}{OVERRIDE_SUFFIX}'
++    return game_root / f'loc-{name}{OVERRIDE_SUFFIX}'
+ 
+ 
+ def build_override_pack(entries, game_root):

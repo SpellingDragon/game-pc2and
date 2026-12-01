@@ -1,0 +1,39 @@
+test_malie_extract_preserves_unmatched_bytes (tests.test_malie_localization.TestExtract.test_malie_extract_preserves_unmatched_bytes) ... FAIL
+test_malie_unmatched_text_preserved (tests.test_malie_localization.TestExtract.test_malie_unmatched_text_preserved) ... ERROR
+
+======================================================================
+ERROR: test_malie_unmatched_text_preserved (tests.test_malie_localization.TestExtract.test_malie_unmatched_text_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_malie_localization.py", line 99, in test_malie_unmatched_text_preserved
+    report = fx.localize('malie', game_root, fx.build_catalog('malie', partial=True))
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 25, in localize_game
+    return entry(game_root, catalog, executable=executable)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/malie_localization.py", line 354, in localize_malie_game
+    raise RuntimeError(
+    ...<2 lines>...
+    )
+RuntimeError: Malie localization matched no catalog text in the game scripts; check that the translation workbook belongs to this game
+
+======================================================================
+FAIL: test_malie_extract_preserves_unmatched_bytes (tests.test_malie_localization.TestExtract.test_malie_extract_preserves_unmatched_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_malie_localization.py", line 93, in test_malie_extract_preserves_unmatched_bytes
+    self.assertEqual(sorted(scripts), list(fixture.SCRIPT_NAMES))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != ['data/script/extra.ms', 'data/script/op.ms']
+
+Second list contains 2 additional elements.
+First extra element 0:
+'data/script/extra.ms'
+
+- []
++ ['data/script/extra.ms', 'data/script/op.ms']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.003s
+
+FAILED (failures=1, errors=1)

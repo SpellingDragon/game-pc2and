@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/krkr_localization.py
++++ b/skills/pc2android/scripts/krkr_localization.py
+@@ -343,7 +343,7 @@
+             ending = raw[len(body):]
+             if body in usable:
+                 matched.add(body)
+-                body = usable[body]
++                body = body
+                 modified = True
+             output.append(body + ending)
+         file_unmatched = sum(

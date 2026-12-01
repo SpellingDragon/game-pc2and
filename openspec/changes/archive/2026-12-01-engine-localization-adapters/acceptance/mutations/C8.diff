@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/krkr_localization.py
++++ b/skills/pc2android/scripts/krkr_localization.py
+@@ -333,7 +333,7 @@
+     if not entries:
+         raise ValueError('KiriKiri override pack requires at least one entry')
+     target = override_pack_path(game_root)
+-    target.write_bytes(_build_xp3(entries))
++    target.write_bytes(_build_xp3(entries[:-1]))
+     return target
+ 
+ 

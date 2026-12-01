@@ -1,0 +1,95 @@
+test_dispatch_rerun_idempotent (tests.test_localization_dispatch.TestDispatch.test_dispatch_rerun_idempotent) ... ERROR
+test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) ... 
+  test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='krkr') ... ERROR
+  test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='reallive') ... ERROR
+  test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='malie') ... ERROR
+  test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='siglus') ... ERROR
+test_dispatch_unknown_engine_rejected (tests.test_localization_dispatch.TestDispatch.test_dispatch_unknown_engine_rejected) ... ok
+test_no_runtime_translation_layer (tests.test_localization_dispatch.TestDispatch.test_no_runtime_translation_layer) ... ok
+
+======================================================================
+ERROR: test_dispatch_rerun_idempotent (tests.test_localization_dispatch.TestDispatch.test_dispatch_rerun_idempotent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_dispatch.py", line 64, in test_dispatch_rerun_idempotent
+    first = fx.localize('krkr', game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'krkr_localization_missing'
+
+======================================================================
+ERROR: test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='krkr')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_dispatch.py", line 46, in test_dispatch_routes_all_engines
+    report = localization_dispatch.localize_game(engine, '/game', 'catalog', 'game.exe')
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'krkr_localization_missing'
+
+======================================================================
+ERROR: test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='reallive')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_dispatch.py", line 46, in test_dispatch_routes_all_engines
+    report = localization_dispatch.localize_game(engine, '/game', 'catalog', 'game.exe')
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'reallive_localization_missing'. Did you mean: 'reallive_localization'?
+
+======================================================================
+ERROR: test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='malie')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_dispatch.py", line 46, in test_dispatch_routes_all_engines
+    report = localization_dispatch.localize_game(engine, '/game', 'catalog', 'game.exe')
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'malie_localization_missing'
+
+======================================================================
+ERROR: test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) (engine='siglus')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_dispatch.py", line 46, in test_dispatch_routes_all_engines
+    report = localization_dispatch.localize_game(engine, '/game', 'catalog', 'game.exe')
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'siglus_localization_missing'. Did you mean: 'siglus_localization'?
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.035s
+
+FAILED (errors=5)

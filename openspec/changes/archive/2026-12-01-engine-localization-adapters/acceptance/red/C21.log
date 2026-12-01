@@ -1,0 +1,28 @@
+test_siglus_apply_catalog_roundtrip (tests.test_siglus_localization.TestApply.test_siglus_apply_catalog_roundtrip) ... ok
+test_siglus_apply_rejects_bad_catalog (tests.test_siglus_localization.TestApply.test_siglus_apply_rejects_bad_catalog) ... ok
+test_siglus_original_hash_changed_rejected (tests.test_siglus_localization.TestEntry.test_siglus_original_hash_changed_rejected) ... FAIL
+test_siglus_override_write_verified (tests.test_siglus_localization.TestEntry.test_siglus_override_write_verified) ... ok
+test_siglus_report_schema_complete (tests.test_siglus_localization.TestEntry.test_siglus_report_schema_complete) ... ok
+test_siglus_scripts_total_counts_text_scenes (tests.test_siglus_localization.TestEntry.test_siglus_scripts_total_counts_text_scenes) ... ok
+test_siglus_extract_preserves_unmatched_bytes (tests.test_siglus_localization.TestExtract.test_siglus_extract_preserves_unmatched_bytes) ... ok
+test_siglus_missing_executable_key_rejected (tests.test_siglus_localization.TestExtract.test_siglus_missing_executable_key_rejected) ... ok
+test_siglus_unmatched_text_preserved (tests.test_siglus_localization.TestExtract.test_siglus_unmatched_text_preserved) ... ok
+test_corrupt_pck_rejected (tests.test_siglus_localization.TestMinimalPath.test_corrupt_pck_rejected) ... ok
+test_siglus_rerun_idempotent (tests.test_siglus_localization.TestMinimalPath.test_siglus_rerun_idempotent) ... ok
+test_siglus_roundtrip (tests.test_siglus_localization.TestMinimalPath.test_siglus_roundtrip) ... ok
+test_corrupt_override_rejected_by_crossread (tests.test_siglus_localization.TestOverridePack.test_corrupt_override_rejected_by_crossread) ... ok
+test_siglus_override_pack_crossread (tests.test_siglus_localization.TestOverridePack.test_siglus_override_pack_crossread) ... ok
+
+======================================================================
+FAIL: test_siglus_original_hash_changed_rejected (tests.test_siglus_localization.TestEntry.test_siglus_original_hash_changed_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_siglus_localization.py", line 260, in test_siglus_original_hash_changed_rejected
+    with self.assertRaises(RuntimeError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 14 tests in 3.034s
+
+FAILED (failures=1)

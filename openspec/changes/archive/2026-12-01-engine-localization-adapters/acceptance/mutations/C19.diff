@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/siglus_localization.py
++++ b/skills/pc2android/scripts/siglus_localization.py
+@@ -618,7 +618,7 @@
+                 continue
+             replacements[string_id] = target
+             matched.add(text)
+-        if replacements:
++        if False:
+             changed_scenes += 1
+             payload = _rebuild_scene_chunk(script.chunk, replacements, script.codec)
+         else:

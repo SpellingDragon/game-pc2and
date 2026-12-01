@@ -1,0 +1,63 @@
+test_krkr_cross_encoding_partial_file_skipped (tests.test_krkr_localization.TestExtract.test_krkr_cross_encoding_partial_file_skipped) ... ERROR
+test_krkr_extract_preserves_unmatched_bytes (tests.test_krkr_localization.TestExtract.test_krkr_extract_preserves_unmatched_bytes) ... FAIL
+test_krkr_unmatched_text_preserved (tests.test_krkr_localization.TestExtract.test_krkr_unmatched_text_preserved) ... ERROR
+
+======================================================================
+ERROR: test_krkr_cross_encoding_partial_file_skipped (tests.test_krkr_localization.TestExtract.test_krkr_cross_encoding_partial_file_skipped)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_krkr_localization.py", line 195, in test_krkr_cross_encoding_partial_file_skipped
+    report = fx.localize('krkr', game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 25, in localize_game
+    return entry(game_root, catalog, executable=executable)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/krkr_localization.py", line 445, in localize_krkr_game
+    raise RuntimeError(
+    ...<2 lines>...
+    )
+RuntimeError: KiriKiri localization matched no catalog text in the game scripts; check that the translation workbook belongs to this game
+
+======================================================================
+ERROR: test_krkr_unmatched_text_preserved (tests.test_krkr_localization.TestExtract.test_krkr_unmatched_text_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_krkr_localization.py", line 155, in test_krkr_unmatched_text_preserved
+    report = fx.localize('krkr', game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 25, in localize_game
+    return entry(game_root, catalog, executable=executable)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/krkr_localization.py", line 445, in localize_krkr_game
+    raise RuntimeError(
+    ...<2 lines>...
+    )
+RuntimeError: KiriKiri localization matched no catalog text in the game scripts; check that the translation workbook belongs to this game
+
+======================================================================
+FAIL: test_krkr_extract_preserves_unmatched_bytes (tests.test_krkr_localization.TestExtract.test_krkr_extract_preserves_unmatched_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_krkr_localization.py", line 120, in test_krkr_extract_preserves_unmatched_bytes
+    self.assertEqual(sorted(scripts), sorted(fixture.SCRIPT_TEXT))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['image\\background.tlg'] != ['scenario\\branch.ks', 'scenario\\dialogue[47 chars].ks']
+
+First differing element 0:
+'image\\background.tlg'
+'scenario\\branch.ks'
+
+Second list contains 3 additional elements.
+First extra element 1:
+'scenario\\dialogue.ks'
+
+- ['image\\background.tlg']
++ ['scenario\\branch.ks',
++  'scenario\\dialogue.ks',
++  'scenario\\prologue.ks',
++  'scenario\\route.ks']
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.004s
+
+FAILED (failures=1, errors=2)

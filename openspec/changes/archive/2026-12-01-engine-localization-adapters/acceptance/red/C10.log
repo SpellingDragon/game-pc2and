@@ -1,0 +1,29 @@
+test_reallive_extract_preserves_unmatched_bytes (tests.test_reallive_localization.TestExtract.test_reallive_extract_preserves_unmatched_bytes) ... ERROR
+test_reallive_unmatched_text_preserved (tests.test_reallive_localization.TestExtract.test_reallive_unmatched_text_preserved) ... ERROR
+
+======================================================================
+ERROR: test_reallive_extract_preserves_unmatched_bytes (tests.test_reallive_localization.TestExtract.test_reallive_extract_preserves_unmatched_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_reallive_localization.py", line 133, in test_reallive_extract_preserves_unmatched_bytes
+    original = reallive.extract_scripts(root)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/reallive_localization.py", line 777, in extract_scripts
+    raise RuntimeError('RealLive localization requires Seen.txt or SEENnnnn.TXT scenes')
+RuntimeError: RealLive localization requires Seen.txt or SEENnnnn.TXT scenes
+
+======================================================================
+ERROR: test_reallive_unmatched_text_preserved (tests.test_reallive_localization.TestExtract.test_reallive_unmatched_text_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_reallive_localization.py", line 195, in test_reallive_unmatched_text_preserved
+    report = reallive.localize_reallive_game(root, fx.build_catalog(partial=True))
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/reallive_localization.py", line 970, in localize_reallive_game
+    scripts = extract_scripts(root, executable)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/reallive_localization.py", line 777, in extract_scripts
+    raise RuntimeError('RealLive localization requires Seen.txt or SEENnnnn.TXT scenes')
+RuntimeError: RealLive localization requires Seen.txt or SEENnnnn.TXT scenes
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.004s
+
+FAILED (errors=2)

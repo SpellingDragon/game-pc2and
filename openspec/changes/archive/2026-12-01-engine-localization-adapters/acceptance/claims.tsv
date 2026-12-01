@@ -1,0 +1,22 @@
+id	kind	spec	state	leaf	test	command	red_log	mutation	require	forbid
+C1	MUST	01	green	00-core#00.1	test_report_schema_complete	python3 -m unittest tests.test_localization_core -v	acceptance/red/C1.log	acceptance/mutations/C1.diff	-	-
+C2	MUST	02	green	00-core#00.2	test_dispatch_routes_all_engines	python3 -m unittest tests.test_localization_dispatch -v	acceptance/red/C2.log	acceptance/mutations/C2.diff	-	-
+C3	MUST	03	green	00-core#00.5	test_all_engines_roundtrip	python3 -m unittest tests.test_localization_symptom -v	acceptance/red/C3.log	acceptance/mutations/C3.diff	-	-
+C4	MUST	04	green	00-core#00.4	test_roundtrip_contract_holds	bash tests/crossread/run_crossread.sh selftest && python3 -m unittest tests.test_localization_fixtures -v	acceptance/red/C4.log	acceptance/mutations/C4.diff	-	-
+C5	MUST-NOT	05	green	00-core#00.2	test_no_runtime_translation_layer	python3 -m unittest tests.test_localization_dispatch -v	acceptance/red/C5.log	acceptance/mutations/C5.diff	-	runtime_translation
+C6	MUST	06	green	01-krkr#01.2	test_krkr_extract_preserves_unmatched_bytes	python3 -m unittest tests.test_krkr_localization.TestExtract -v	acceptance/red/C6.log	acceptance/mutations/C6.diff	-	-
+C7	MUST	07	green	01-krkr#01.3	test_krkr_apply_catalog_roundtrip	python3 -m unittest tests.test_krkr_localization.TestApply -v	acceptance/red/C7.log	acceptance/mutations/C7.diff	-	-
+C8	MUST	08	green	01-krkr#01.4	test_krkr_override_pack_crossread	python3 -m unittest tests.test_krkr_localization.TestOverridePack -v	acceptance/red/C8.log	acceptance/mutations/C8.diff	-	-
+C9	MUST	09	green	01-krkr#01.5	test_krkr_report_schema_complete	python3 -m unittest tests.test_krkr_localization -v	acceptance/red/C9.log	acceptance/mutations/C9.diff	-	-
+C10	MUST	10	green	02-reallive#02.2	test_reallive_extract_preserves_unmatched_bytes	python3 -m unittest tests.test_reallive_localization.TestExtract -v	acceptance/red/C10.log	acceptance/mutations/C10.diff	-	-
+C11	MUST	11	green	02-reallive#02.3	test_reallive_apply_catalog_roundtrip	python3 -m unittest tests.test_reallive_localization.TestApply -v	acceptance/red/C11.log	acceptance/mutations/C11.diff	-	-
+C12	MUST	12	green	02-reallive#02.4	test_reallive_override_pack_crossread	python3 -m unittest tests.test_reallive_localization.TestOverridePack -v	acceptance/red/C12.log	acceptance/mutations/C12.diff	-	-
+C13	MUST	13	green	02-reallive#02.5	test_reallive_report_schema_complete	python3 -m unittest tests.test_reallive_localization -v	acceptance/red/C13.log	acceptance/mutations/C13.diff	-	-
+C14	MUST	14	green	03-malie#03.2	test_malie_extract_preserves_unmatched_bytes	python3 -m unittest tests.test_malie_localization.TestExtract -v	acceptance/red/C14.log	acceptance/mutations/C14.diff	-	-
+C15	MUST	15	green	03-malie#03.3	test_malie_apply_catalog_roundtrip	python3 -m unittest tests.test_malie_localization.TestApply -v	acceptance/red/C15.log	acceptance/mutations/C15.diff	-	-
+C16	MUST	16	green	03-malie#03.4	test_malie_override_pack_crossread	python3 -m unittest tests.test_malie_localization.TestOverridePack -v	acceptance/red/C16.log	acceptance/mutations/C16.diff	-	-
+C17	MUST	17	green	03-malie#03.5	test_malie_report_schema_complete	python3 -m unittest tests.test_malie_localization -v	acceptance/red/C17.log	acceptance/mutations/C17.diff	-	-
+C18	MUST	18	green	04-siglus#04.2	test_siglus_extract_preserves_unmatched_bytes	python3 -m unittest tests.test_siglus_localization.TestExtract -v	acceptance/red/C18.log	acceptance/mutations/C18.diff	-	-
+C19	MUST	19	green	04-siglus#04.3	test_siglus_apply_catalog_roundtrip	python3 -m unittest tests.test_siglus_localization.TestApply -v	acceptance/red/C19.log	acceptance/mutations/C19.diff	-	-
+C20	MUST	20	green	04-siglus#04.4	test_siglus_override_pack_crossread	python3 -m unittest tests.test_siglus_localization.TestOverridePack -v	acceptance/red/C20.log	acceptance/mutations/C20.diff	-	-
+C21	MUST	21	green	04-siglus#04.5	test_siglus_report_schema_complete	python3 -m unittest tests.test_siglus_localization -v	acceptance/red/C21.log	acceptance/mutations/C21.diff	-	-

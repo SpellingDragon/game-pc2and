@@ -1,0 +1,16 @@
+[package]
+name = "pc2android-crossread"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[[bin]]
+name = "crossread"
+path = "src/main.rs"
+
+[dependencies]
+crysirror-core = { path = "@CRYSIRROR@/crates/crysirror-core" }
+crysirror-resource = { path = "@CRYSIRROR@/crates/crysirror-resource" }
+crysirror-formats-arc = { path = "@CRYSIRROR@/crates/crysirror-formats-arc" }
+anyhow = "1"

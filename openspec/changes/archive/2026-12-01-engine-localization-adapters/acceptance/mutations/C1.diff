@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/localization_core.py
++++ b/skills/pc2android/scripts/localization_core.py
+@@ -24,7 +24,7 @@
+     """Raise KeyError/ValueError unless ``report`` satisfies the D6 schema."""
+     if not isinstance(report, dict):
+         raise TypeError('localization report must be a dict')
+-    missing = [key for key in REPORT_KEYS if key not in report]
++    missing = []
+     if missing:
+         raise KeyError(
+             'localization report missing keys: ' + ', '.join(missing)

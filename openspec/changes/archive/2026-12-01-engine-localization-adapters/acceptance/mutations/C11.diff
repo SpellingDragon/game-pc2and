@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/reallive_localization.py
++++ b/skills/pc2android/scripts/reallive_localization.py
+@@ -801,7 +801,7 @@
+     """
+     if catalog.adapter != ENGINE:
+         raise RuntimeError(f'RealLive localization received a {catalog.adapter} catalog')
+-    usable, multiline = _usable_entries(catalog)
++    usable, multiline = {}, _usable_entries(catalog)[1]
+     matched = set()
+     changed = {}
+     for number in sorted(scripts):

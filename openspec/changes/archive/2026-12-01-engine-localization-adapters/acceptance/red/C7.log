@@ -1,0 +1,34 @@
+test_krkr_apply_catalog_roundtrip (tests.test_krkr_localization.TestApply.test_krkr_apply_catalog_roundtrip) ... FAIL
+test_krkr_apply_rejects_bad_catalog (tests.test_krkr_localization.TestApply.test_krkr_apply_rejects_bad_catalog) ... ok
+test_krkr_bomless_utf16le_keeps_its_family (tests.test_krkr_localization.TestApply.test_krkr_bomless_utf16le_keeps_its_family) ... FAIL
+
+======================================================================
+FAIL: test_krkr_apply_catalog_roundtrip (tests.test_krkr_localization.TestApply.test_krkr_apply_catalog_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_krkr_localization.py", line 244, in test_krkr_apply_catalog_roundtrip
+    self.assertEqual(prologue, b'\xef\xbb\xbf' + expected.encode('utf-8'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'\xe[17 chars]\n\xe3\x81\x93\xe3\x82\x93\xe3\x81\xab\xe3\x81[174 chars]\r\n' != b'\xe[17 chars]\n\xe4\xbd\xa0\xe5\xa5\xbd\xef\xbc\x8c\xe4\xb8[114 chars]\r\n'
+
+======================================================================
+FAIL: test_krkr_bomless_utf16le_keeps_its_family (tests.test_krkr_localization.TestApply.test_krkr_bomless_utf16le_keeps_its_family)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_krkr_localization.py", line 306, in test_krkr_bomless_utf16le_keeps_its_family
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        payload,
+        ^^^^^^^^
+        fixture.rewrite_bytes(
+        ^^^^^^^^^^^^^^^^^^^^^^
+            fixture.BOMLESS_LINES, 'utf-16le', fixture.CATALOG_FULL, bom=False),
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: b'*\x[34 chars]n\x00S0\x930k0a0o0\x010\x16NLu\x020\r\x00\n\x0[24 chars]\x00' != b'*\x[34 chars]n\x00`O}Y\x0c\xff\x16NLu\x020\r\x00\n\x00]0n0~[18 chars]\x00'
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.003s
+
+FAILED (failures=2)

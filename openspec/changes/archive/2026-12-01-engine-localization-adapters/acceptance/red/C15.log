@@ -1,0 +1,17 @@
+test_malie_apply_catalog_roundtrip (tests.test_malie_localization.TestApply.test_malie_apply_catalog_roundtrip) ... FAIL
+test_malie_apply_rejects_bad_catalog (tests.test_malie_localization.TestApply.test_malie_apply_rejects_bad_catalog) ... ok
+test_malie_non_utf8_script_rejected (tests.test_malie_localization.TestApply.test_malie_non_utf8_script_rejected) ... ok
+
+======================================================================
+FAIL: test_malie_apply_catalog_roundtrip (tests.test_malie_localization.TestApply.test_malie_apply_catalog_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_malie_localization.py", line 115, in test_malie_apply_catalog_roundtrip
+    self.assertEqual(changed['data/script/op.ms'], fixture.expected_script('data/script/op.ms'))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: b'// [79 chars]\n\xe3\x81\x93\xe3\x82\x93\xe3\x81\xab\xe3\x81[443 chars]\r\n' != b'// [79 chars]\n\xe4\xbd\xa0\xe5\xa5\xbd\xef\xbc\x8c\xe4\xb8[371 chars]\r\n'
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=1)

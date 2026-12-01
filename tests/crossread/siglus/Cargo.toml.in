@@ -1,0 +1,15 @@
+[package]
+name = "pc2android-crossread-siglus"
+version = "0.1.0"
+edition = "2021"
+
+[workspace]
+
+[[bin]]
+name = "siglus-crossread"
+path = "src/main.rs"
+
+[dependencies]
+crysirror-siglus-vm = { path = "@CRYSIRROR@/crates/crysirror-siglus-vm" }
+anyhow = "1"
+serde_json = "1"

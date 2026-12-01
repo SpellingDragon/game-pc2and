@@ -1,0 +1,18 @@
+test_core_rerun_idempotent (tests.test_localization_core.TestLocalizationCore.test_core_rerun_idempotent) ... ok
+test_report_missing_key_rejected (tests.test_localization_core.TestLocalizationCore.test_report_missing_key_rejected) ... FAIL
+test_report_relative_override_rejected (tests.test_localization_core.TestLocalizationCore.test_report_relative_override_rejected) ... ok
+test_report_schema_complete (tests.test_localization_core.TestLocalizationCore.test_report_schema_complete) ... ok
+
+======================================================================
+FAIL: test_report_missing_key_rejected (tests.test_localization_core.TestLocalizationCore.test_report_missing_key_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_core.py", line 54, in test_report_missing_key_rejected
+    self.assertIn('encoding', str(caught.exception))
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'encoding' not found in "'engine'"
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (failures=1)

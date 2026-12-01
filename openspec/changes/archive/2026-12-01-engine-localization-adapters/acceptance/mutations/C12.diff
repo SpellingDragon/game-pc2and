@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/reallive_localization.py
++++ b/skills/pc2android/scripts/reallive_localization.py
+@@ -961,7 +961,7 @@
+         if stale.name.upper() not in wanted:
+             stale.unlink()
+     manifest = {
+-        'encoding': TARGET_ENCODING,
++        'encoding': 'utf-8',
+         'engine': ENGINE,
+         'schema_version': 1,
+         'scenes': manifest_scenes,

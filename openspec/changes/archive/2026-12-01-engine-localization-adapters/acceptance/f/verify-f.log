@@ -1,0 +1,23 @@
+PASS verify:轮次编号唯一
+PASS verify:r1 verifier 独立
+PASS verify:r1 scope 非空
+PASS verify:r1 inputs 非空
+PASS verify:r1 not-given 非空
+PASS verify:r1 verdict 非空
+PASS verify:r2 verifier 独立
+PASS verify:r2 scope 非空
+PASS verify:r2 inputs 非空
+PASS verify:r2 not-given 非空
+PASS verify:r2 verdict 非空
+PASS verify:r3 verifier 独立
+PASS verify:r3 scope 非空
+PASS verify:r3 inputs 非空
+PASS verify:r3 not-given 非空
+PASS verify:r3 verdict 非空
+PASS verify:r3 commands 均记 exit
+PASS verify:r3 audit-envelope 完整
+PASS verify:r3 observations 已记录
+PASS verify:r3 convergence 完整
+PASS verify:r3（末轮）收敛条件满足
+PASS verify:r3（末轮）frontier 空
+PASS verify:r3（末轮）verdict 放行

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/malie_localization.py
++++ b/skills/pc2android/scripts/malie_localization.py
+@@ -371,7 +371,7 @@
+         'engine': 'malie',
+         'scripts_total': len(scripts),
+         'matched': stats['matched_sources'],
+-        'multiline': stats['multiline'],
++        'multiline': 0,
+         'unmatched': len(scripts) - len(changed),
+         'override_path': str(path),
+         'original_unchanged': True,

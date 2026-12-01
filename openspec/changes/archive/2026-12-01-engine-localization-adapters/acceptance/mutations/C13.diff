@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/reallive_localization.py
++++ b/skills/pc2android/scripts/reallive_localization.py
+@@ -989,7 +989,7 @@
+         raise RuntimeError('RealLive localization modified the original game files')
+     return {
+         'engine': ENGINE,
+-        'scripts_total': stats['scripts'],
++        'scripts_total': 0,
+         'matched': stats['matched_sources'],
+         'multiline': stats['multiline_sources'],
+         'unmatched': stats['catalog_entries'] - stats['matched_sources'],

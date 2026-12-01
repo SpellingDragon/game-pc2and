@@ -1,0 +1,33 @@
+test_reallive_apply_catalog_roundtrip (tests.test_reallive_localization.TestApply.test_reallive_apply_catalog_roundtrip) ... ok
+test_reallive_apply_rejects_bad_catalog (tests.test_reallive_localization.TestApply.test_reallive_apply_rejects_bad_catalog) ... ok
+test_reallive_original_hash_changed_rejected (tests.test_reallive_localization.TestEntry.test_reallive_original_hash_changed_rejected) ... ok
+test_reallive_report_schema_complete (tests.test_reallive_localization.TestEntry.test_reallive_report_schema_complete) ... FAIL
+test_reallive_extract_preserves_unmatched_bytes (tests.test_reallive_localization.TestExtract.test_reallive_extract_preserves_unmatched_bytes) ... ok
+test_reallive_unmatched_text_preserved (tests.test_reallive_localization.TestExtract.test_reallive_unmatched_text_preserved) ... ok
+test_corrupt_seen_rejected (tests.test_reallive_localization.TestMinimalPath.test_corrupt_seen_rejected) ... ok
+test_reallive_rerun_idempotent (tests.test_reallive_localization.TestMinimalPath.test_reallive_rerun_idempotent) ... ok
+test_reallive_roundtrip (tests.test_reallive_localization.TestMinimalPath.test_reallive_roundtrip) ... FAIL
+test_reallive_override_pack_crossread (tests.test_reallive_localization.TestOverridePack.test_reallive_override_pack_crossread) ... ok
+
+======================================================================
+FAIL: test_reallive_report_schema_complete (tests.test_reallive_localization.TestEntry.test_reallive_report_schema_complete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_reallive_localization.py", line 292, in test_reallive_report_schema_complete
+    self.assertEqual(report['scripts_total'], 3)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 3
+
+======================================================================
+FAIL: test_reallive_roundtrip (tests.test_reallive_localization.TestMinimalPath.test_reallive_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_reallive_localization.py", line 94, in test_reallive_roundtrip
+    self.assertEqual(report['scripts_total'], 3)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 3
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.558s
+
+FAILED (failures=2)

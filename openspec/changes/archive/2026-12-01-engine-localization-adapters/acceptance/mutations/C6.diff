@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/krkr_localization.py
++++ b/skills/pc2android/scripts/krkr_localization.py
+@@ -247,7 +247,7 @@
+         except Xp3Error as error:
+             raise Xp3Error(f'{pack.name}: {error}') from error
+         for name, payload in entries.items():
+-            if not name.lower().endswith(SCRIPT_SUFFIXES):
++            if name.lower().endswith(SCRIPT_SUFFIXES):
+                 continue
+             if len(payload) > MAX_SCRIPT_BYTES:
+                 raise Xp3Error(f'KiriKiri script exceeds the byte limit: {name}')

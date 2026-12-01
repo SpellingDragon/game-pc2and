@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/siglus_localization.py
++++ b/skills/pc2android/scripts/siglus_localization.py
+@@ -580,7 +580,7 @@
+         scripts[name] = SceneScript(
+             name,
+             scene_no,
+-            decode_scene_strings(chunk, pack.codec),
++            (),
+             chunk,
+             pack.codec,
+         )

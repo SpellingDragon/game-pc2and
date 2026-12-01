@@ -1,0 +1,27 @@
+test_malie_apply_catalog_roundtrip (tests.test_malie_localization.TestApply.test_malie_apply_catalog_roundtrip) ... ok
+test_malie_apply_rejects_bad_catalog (tests.test_malie_localization.TestApply.test_malie_apply_rejects_bad_catalog) ... ok
+test_malie_non_utf8_script_rejected (tests.test_malie_localization.TestApply.test_malie_non_utf8_script_rejected) ... ok
+test_malie_no_match_rejected (tests.test_malie_localization.TestEntry.test_malie_no_match_rejected) ... ok
+test_malie_original_archive_write_rejected (tests.test_malie_localization.TestEntry.test_malie_original_archive_write_rejected) ... ok
+test_malie_original_hash_changed_rejected (tests.test_malie_localization.TestEntry.test_malie_original_hash_changed_rejected) ... ok
+test_malie_report_schema_complete (tests.test_malie_localization.TestEntry.test_malie_report_schema_complete) ... FAIL
+test_malie_extract_preserves_unmatched_bytes (tests.test_malie_localization.TestExtract.test_malie_extract_preserves_unmatched_bytes) ... ok
+test_malie_unmatched_text_preserved (tests.test_malie_localization.TestExtract.test_malie_unmatched_text_preserved) ... ok
+test_corrupt_pack_rejected (tests.test_malie_localization.TestMinimalPath.test_corrupt_pack_rejected) ... ok
+test_malie_rerun_idempotent (tests.test_malie_localization.TestMinimalPath.test_malie_rerun_idempotent) ... ok
+test_malie_roundtrip (tests.test_malie_localization.TestMinimalPath.test_malie_roundtrip) ... ok
+test_malie_override_pack_crossread (tests.test_malie_localization.TestOverridePack.test_malie_override_pack_crossread) ... ok
+
+======================================================================
+FAIL: test_malie_report_schema_complete (tests.test_malie_localization.TestEntry.test_malie_report_schema_complete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_malie_localization.py", line 161, in test_malie_report_schema_complete
+    self.assertEqual(report['multiline'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 13 tests in 3.555s
+
+FAILED (failures=1)

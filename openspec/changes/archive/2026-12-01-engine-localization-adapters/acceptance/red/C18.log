@@ -1,0 +1,36 @@
+test_siglus_extract_preserves_unmatched_bytes (tests.test_siglus_localization.TestExtract.test_siglus_extract_preserves_unmatched_bytes) ... FAIL
+test_siglus_missing_executable_key_rejected (tests.test_siglus_localization.TestExtract.test_siglus_missing_executable_key_rejected) ... ok
+test_siglus_unmatched_text_preserved (tests.test_siglus_localization.TestExtract.test_siglus_unmatched_text_preserved) ... ERROR
+
+======================================================================
+ERROR: test_siglus_unmatched_text_preserved (tests.test_siglus_localization.TestExtract.test_siglus_unmatched_text_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_siglus_localization.py", line 142, in test_siglus_unmatched_text_preserved
+    report = siglus.localize_siglus_game(self.game, fixtures.build_catalog(partial=True))
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/siglus_localization.py", line 736, in localize_siglus_game
+    raise RuntimeError(
+    ...<2 lines>...
+    )
+RuntimeError: Siglus localization matched no catalog text in the game scenes; check that the translation workbook belongs to this game
+
+======================================================================
+FAIL: test_siglus_extract_preserves_unmatched_bytes (tests.test_siglus_localization.TestExtract.test_siglus_extract_preserves_unmatched_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_siglus_localization.py", line 133, in test_siglus_extract_preserves_unmatched_bytes
+    self.assertEqual(scripts['entry'].strings, fixtures.SCENE_TEXT[0][1])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: () != ('こんにちは', '\\n制御コード行\\n', 'そのまま', '複数行の原文')
+
+Second tuple contains 4 additional elements.
+First extra element 0:
+'こんにちは'
+
+- ()
++ ('こんにちは', '\\n制御コード行\\n', 'そのまま', '複数行の原文')
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+FAILED (failures=1, errors=1)

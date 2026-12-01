@@ -1,0 +1,106 @@
+selftest: ok (cargo=/Users/pengweiye/.cargo/bin/cargo toolchain=stable-aarch64-apple-darwin required=1.95 crysirror=/Users/pengweiye/.pc2android/crysirror cache=/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T//pc2android-crossread/krkr)
+test_corrupt_override_accepts_directory_artifact (tests.test_localization_fixtures.TestLocalizationFixtures.test_corrupt_override_accepts_directory_artifact) ... ERROR
+test_partial_catalog_leaves_other_sources_untouched (tests.test_localization_fixtures.TestLocalizationFixtures.test_partial_catalog_leaves_other_sources_untouched) ... ERROR
+test_reallive_install_conflict_is_fatal (tests.test_localization_fixtures.TestLocalizationFixtures.test_reallive_install_conflict_is_fatal) ... ok
+test_reallive_install_rejects_foreign_files (tests.test_localization_fixtures.TestLocalizationFixtures.test_reallive_install_rejects_foreign_files) ... ok
+test_reallive_override_installed_into_staged_root (tests.test_localization_fixtures.TestLocalizationFixtures.test_reallive_override_installed_into_staged_root) ... [remediation] loaded 10 localized text entries from 文本对照.xlsx
+ERROR
+test_roundtrip_contract_holds (tests.test_localization_fixtures.TestLocalizationFixtures.test_roundtrip_contract_holds) ... ERROR
+test_stage_crysirror_dispatches_non_qlie_engine (tests.test_localization_fixtures.TestLocalizationFixtures.test_stage_crysirror_dispatches_non_qlie_engine) ... [remediation] loaded 5 localized text entries from 文本对照.xlsx
+ERROR
+test_unknown_engine_fixture_rejected (tests.test_localization_fixtures.TestLocalizationFixtures.test_unknown_engine_fixture_rejected) ... ok
+
+======================================================================
+ERROR: test_corrupt_override_accepts_directory_artifact (tests.test_localization_fixtures.TestLocalizationFixtures.test_corrupt_override_accepts_directory_artifact)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_fixtures.py", line 61, in test_corrupt_override_accepts_directory_artifact
+    report = fx.localize('reallive', game_root, fx.build_catalog('reallive'))
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'reallive_localization_missing'. Did you mean: 'reallive_localization'?
+
+======================================================================
+ERROR: test_partial_catalog_leaves_other_sources_untouched (tests.test_localization_fixtures.TestLocalizationFixtures.test_partial_catalog_leaves_other_sources_untouched)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_fixtures.py", line 40, in test_partial_catalog_leaves_other_sources_untouched
+    report = fx.localize('krkr', game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'krkr_localization_missing'
+
+======================================================================
+ERROR: test_reallive_override_installed_into_staged_root (tests.test_localization_fixtures.TestLocalizationFixtures.test_reallive_override_installed_into_staged_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_fixtures.py", line 108, in test_reallive_override_installed_into_staged_root
+    result = pc2android.stage_crysirror_game(source, staged, args)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 3338, in stage_crysirror_game
+    localization = localize_game(catalog.adapter, destination, catalog, executable)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'reallive_localization_missing'. Did you mean: 'reallive_localization'?
+
+======================================================================
+ERROR: test_roundtrip_contract_holds (tests.test_localization_fixtures.TestLocalizationFixtures.test_roundtrip_contract_holds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_fixtures.py", line 28, in test_roundtrip_contract_holds
+    report = fx.localize('krkr', game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/localization_fixtures.py", line 108, in localize
+    report = localization_dispatch.localize_game(engine, game_root, catalog)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'krkr_localization_missing'
+
+======================================================================
+ERROR: test_stage_crysirror_dispatches_non_qlie_engine (tests.test_localization_fixtures.TestLocalizationFixtures.test_stage_crysirror_dispatches_non_qlie_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_fixtures.py", line 78, in test_stage_crysirror_dispatches_non_qlie_engine
+    result = pc2android.stage_crysirror_game(source, root / 'staged', args)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 3338, in stage_crysirror_game
+    localization = localize_game(catalog.adapter, destination, catalog, executable)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/localization_dispatch.py", line 23, in localize_game
+    module = importlib.import_module(f'{engine}_localization_missing')
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/importlib/__init__.py", line 88, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen importlib._bootstrap>", line 1389, in _gcd_import
+  File "<frozen importlib._bootstrap>", line 1353, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1242, in _find_and_load_unlocked
+ModuleNotFoundError: No module named 'krkr_localization_missing'
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.034s
+
+FAILED (errors=5)

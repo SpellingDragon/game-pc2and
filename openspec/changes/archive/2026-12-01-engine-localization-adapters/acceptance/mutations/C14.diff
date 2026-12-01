@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/malie_localization.py
++++ b/skills/pc2android/scripts/malie_localization.py
+@@ -165,7 +165,7 @@
+     scripts = {}
+     for pack in _game_packs(game_root, override):
+         for entry in _read_pack(pack):
+-            if Path(entry.name).suffix.lower() != SCRIPT_SUFFIX:
++            if Path(entry.name).suffix.lower() != '.msx':
+                 continue
+             if entry.name in scripts:
+                 raise RuntimeError(f'Malie script {entry.name!r} appears in more than one archive')

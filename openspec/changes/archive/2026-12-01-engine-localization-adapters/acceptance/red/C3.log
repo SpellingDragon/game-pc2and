@@ -1,0 +1,41 @@
+test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) ... ERROR
+test_symptom_crossread_mismatch_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_crossread_mismatch_rejected) ... ERROR
+test_symptom_original_archive_hash_changed_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_original_archive_hash_changed_rejected) ... ERROR
+test_symptom_unmatched_text_preserved (tests.test_localization_symptom.TestSymptom.test_symptom_unmatched_text_preserved) ... ERROR
+
+======================================================================
+ERROR: test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_symptom.py", line 16, in test_all_engines_roundtrip
+    from tests import localization_fixtures as fx
+ImportError: cannot import name 'localization_fixtures' from 'tests' (unknown location)
+
+======================================================================
+ERROR: test_symptom_crossread_mismatch_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_crossread_mismatch_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_symptom.py", line 44, in test_symptom_crossread_mismatch_rejected
+    from tests import localization_fixtures as fx
+ImportError: cannot import name 'localization_fixtures' from 'tests' (unknown location)
+
+======================================================================
+ERROR: test_symptom_original_archive_hash_changed_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_original_archive_hash_changed_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_symptom.py", line 30, in test_symptom_original_archive_hash_changed_rejected
+    from tests import localization_fixtures as fx
+ImportError: cannot import name 'localization_fixtures' from 'tests' (unknown location)
+
+======================================================================
+ERROR: test_symptom_unmatched_text_preserved (tests.test_localization_symptom.TestSymptom.test_symptom_unmatched_text_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_symptom.py", line 37, in test_symptom_unmatched_text_preserved
+    from tests import localization_fixtures as fx
+ImportError: cannot import name 'localization_fixtures' from 'tests' (unknown location)
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (errors=4)

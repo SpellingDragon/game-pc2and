@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/krkr_localization.py
++++ b/skills/pc2android/scripts/krkr_localization.py
+@@ -465,7 +465,7 @@
+         'scripts_total': stats['scripts'],
+         'matched': stats['matched_sources'],
+         'multiline': stats['multiline_sources'],
+-        'unmatched': stats['unmatched_units'],
++        'unmatched': 0,
+         'override_path': str(pack_path),
+         'original_unchanged': True,
+         'encoding': TRANSLATION_ENCODING,

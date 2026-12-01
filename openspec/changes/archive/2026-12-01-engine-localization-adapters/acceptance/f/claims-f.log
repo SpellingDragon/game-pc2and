@@ -1,0 +1,131 @@
+PASS claims:表头
+PASS claims:id唯一
+PASS claims:登记覆盖
+PASS claims:无悬空id
+PASS claims:C1 命令与叶一致
+PASS claims:C1 非空转
+PASS claims:C1 点名用例在场
+PASS claims:C1 绿
+PASS claims:C1 红日志在档
+PASS claims:C1 变异击杀 (failed=1)
+PASS claims:C2 命令与叶一致
+PASS claims:C2 非空转
+PASS claims:C2 点名用例在场
+PASS claims:C2 绿
+PASS claims:C2 红日志在档
+PASS claims:C2 变异击杀 (failed=5)
+PASS claims:C3 命令与叶一致
+PASS claims:C3 非空转
+PASS claims:C3 点名用例在场
+PASS claims:C3 绿
+PASS claims:C3 红日志在档
+PASS claims:C3 变异击杀 (failed=1)
+PASS claims:C4 命令与叶一致
+PASS claims:C4 非空转
+PASS claims:C4 点名用例在场
+PASS claims:C4 绿
+PASS claims:C4 红日志在档
+PASS claims:C4 变异击杀 (failed=4)
+PASS claims:C5 命令与叶一致
+PASS claims:C5 非空转
+PASS claims:C5 点名用例在场
+PASS claims:C5 绿
+PASS claims:C5 红日志在档
+PASS claims:C5 forbid 已绝 runtime_translation
+PASS claims:C5 变异击杀 (failed=1)
+PASS claims:C6 命令与叶一致
+PASS claims:C6 非空转
+PASS claims:C6 点名用例在场
+PASS claims:C6 绿
+PASS claims:C6 红日志在档
+PASS claims:C6 变异击杀 (failed=3)
+PASS claims:C7 命令与叶一致
+PASS claims:C7 非空转
+PASS claims:C7 点名用例在场
+PASS claims:C7 绿
+PASS claims:C7 红日志在档
+PASS claims:C7 变异击杀 (failed=2)
+PASS claims:C8 命令与叶一致
+PASS claims:C8 非空转
+PASS claims:C8 点名用例在场
+PASS claims:C8 绿
+PASS claims:C8 红日志在档
+PASS claims:C8 变异击杀 (failed=1)
+PASS claims:C9 命令与叶一致
+PASS claims:C9 非空转
+PASS claims:C9 点名用例在场
+PASS claims:C9 绿
+PASS claims:C9 红日志在档
+PASS claims:C9 变异击杀 (failed=2)
+PASS claims:C10 命令与叶一致
+PASS claims:C10 非空转
+PASS claims:C10 点名用例在场
+PASS claims:C10 绿
+PASS claims:C10 红日志在档
+PASS claims:C10 变异击杀 (failed=2)
+PASS claims:C11 命令与叶一致
+PASS claims:C11 非空转
+PASS claims:C11 点名用例在场
+PASS claims:C11 绿
+PASS claims:C11 红日志在档
+PASS claims:C11 变异击杀 (failed=1)
+PASS claims:C12 命令与叶一致
+PASS claims:C12 非空转
+PASS claims:C12 点名用例在场
+PASS claims:C12 绿
+PASS claims:C12 红日志在档
+PASS claims:C12 变异击杀 (failed=1)
+PASS claims:C13 命令与叶一致
+PASS claims:C13 非空转
+PASS claims:C13 点名用例在场
+PASS claims:C13 绿
+PASS claims:C13 红日志在档
+PASS claims:C13 变异击杀 (failed=2)
+PASS claims:C14 命令与叶一致
+PASS claims:C14 非空转
+PASS claims:C14 点名用例在场
+PASS claims:C14 绿
+PASS claims:C14 红日志在档
+PASS claims:C14 变异击杀 (failed=2)
+PASS claims:C15 命令与叶一致
+PASS claims:C15 非空转
+PASS claims:C15 点名用例在场
+PASS claims:C15 绿
+PASS claims:C15 红日志在档
+PASS claims:C15 变异击杀 (failed=1)
+PASS claims:C16 命令与叶一致
+PASS claims:C16 非空转
+PASS claims:C16 点名用例在场
+PASS claims:C16 绿
+PASS claims:C16 红日志在档
+PASS claims:C16 变异击杀 (failed=1)
+PASS claims:C17 命令与叶一致
+PASS claims:C17 非空转
+PASS claims:C17 点名用例在场
+PASS claims:C17 绿
+PASS claims:C17 红日志在档
+PASS claims:C17 变异击杀 (failed=1)
+PASS claims:C18 命令与叶一致
+PASS claims:C18 非空转
+PASS claims:C18 点名用例在场
+PASS claims:C18 绿
+PASS claims:C18 红日志在档
+PASS claims:C18 变异击杀 (failed=2)
+PASS claims:C19 命令与叶一致
+PASS claims:C19 非空转
+PASS claims:C19 点名用例在场
+PASS claims:C19 绿
+PASS claims:C19 红日志在档
+PASS claims:C19 变异击杀 (failed=1)
+PASS claims:C20 命令与叶一致
+PASS claims:C20 非空转
+PASS claims:C20 点名用例在场
+PASS claims:C20 绿
+PASS claims:C20 红日志在档
+PASS claims:C20 变异击杀 (failed=1)
+PASS claims:C21 命令与叶一致
+PASS claims:C21 非空转
+PASS claims:C21 点名用例在场
+PASS claims:C21 绿
+PASS claims:C21 红日志在档
+PASS claims:C21 变异击杀 (failed=1)

@@ -1,0 +1,15 @@
+[package]
+name = "malie-crossread"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1"
+encoding_rs = "0.8"
+serde_json = "1"
+crysirror-core = { path = "@CRYSIRROR@/crates/crysirror-core" }
+crysirror-resource = { path = "@CRYSIRROR@/crates/crysirror-resource" }
+crysirror-formats-arc = { path = "@CRYSIRROR@/crates/crysirror-formats-arc" }

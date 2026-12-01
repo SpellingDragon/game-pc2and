@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/localization_dispatch.py
++++ b/skills/pc2android/scripts/localization_dispatch.py
+@@ -20,6 +20,6 @@
+     """Run the ``engine`` adapter for ``game_root`` and return its report."""
+     if engine not in ENGINES:
+         raise ValueError(f'unsupported localization engine: {engine!r}')
+-    module = importlib.import_module(f'{engine}_localization')
++    module = importlib.import_module(f'{engine}_localization_missing')
+     entry = getattr(module, f'localize_{engine}_game')
+     return entry(game_root, catalog, executable=executable)

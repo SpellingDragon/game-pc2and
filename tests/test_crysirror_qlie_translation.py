@@ -91,7 +91,7 @@ class QlieLocalizationTests(unittest.TestCase):
             self.assertIn('中文', text)
             self.assertIn('そのまま', text)
             self.assertIn('^select,伸手,不伸手', text)
-            self.assertTrue(any('localized scripts' in item for item in pc2android.REMEDIATION))
+            self.assertTrue(any('localized script files' in item for item in pc2android.REMEDIATION))
             self.assertTrue(any('staged original executable' in item for item in pc2android.REMEDIATION))
 
     def test_stage_without_workbook_keeps_modified_executable(self):

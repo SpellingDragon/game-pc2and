@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/siglus_localization.py
++++ b/skills/pc2android/scripts/siglus_localization.py
+@@ -677,7 +677,7 @@
+                 raise ValueError(f'Siglus override scene {scene_no} has no storage slot')
+             continue
+         stored = pack.stored(scene_no)
+-        encoded = stored if pack.chunk(scene_no) == entry.payload else _encode_chunk(entry.payload, pack)
++        encoded = stored
+         struct.pack_into('<ii', prefix, index_ofs + scene_no * 8, len(payload), len(encoded))
+         payload.extend(encoded)
+ 

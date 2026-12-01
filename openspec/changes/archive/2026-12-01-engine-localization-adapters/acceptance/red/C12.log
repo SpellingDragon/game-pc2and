@@ -1,0 +1,18 @@
+test_reallive_override_pack_crossread (tests.test_reallive_localization.TestOverridePack.test_reallive_override_pack_crossread) ... FAIL
+
+======================================================================
+FAIL: test_reallive_override_pack_crossread (tests.test_reallive_localization.TestOverridePack.test_reallive_override_pack_crossread)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_reallive_localization.py", line 274, in test_reallive_override_pack_crossread
+    self.assertEqual(manifest['encoding'], 'gbk')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'utf-8' != 'gbk'
+- utf-8
++ gbk
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.005s
+
+FAILED (failures=1)

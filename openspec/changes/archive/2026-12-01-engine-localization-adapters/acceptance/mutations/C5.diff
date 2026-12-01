@@ -1,0 +1,8 @@
+--- a/skills/pc2android/scripts/localization_core.py
++++ b/skills/pc2android/scripts/localization_core.py
+@@ -44,3 +44,5 @@
+         raise ValueError('localization report original_unchanged must be True')
+     if not isinstance(report['encoding'], str) or not report['encoding']:
+         raise ValueError('localization report encoding must be a non-empty string')
++
++# runtime_translation

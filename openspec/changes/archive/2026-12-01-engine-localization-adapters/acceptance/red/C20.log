@@ -1,0 +1,19 @@
+test_corrupt_override_rejected_by_crossread (tests.test_siglus_localization.TestOverridePack.test_corrupt_override_rejected_by_crossread) ... ok
+test_siglus_override_pack_crossread (tests.test_siglus_localization.TestOverridePack.test_siglus_override_pack_crossread) ... FAIL
+
+======================================================================
+FAIL: test_siglus_override_pack_crossread (tests.test_siglus_localization.TestOverridePack.test_siglus_override_pack_crossread)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_siglus_localization.py", line 194, in test_siglus_override_pack_crossread
+    self.assertEqual(rust['entry'][0], '你好')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'こんにちは' != '你好'
+- こんにちは
++ 你好
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.479s
+
+FAILED (failures=1)

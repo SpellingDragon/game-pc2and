@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/reallive_localization.py
++++ b/skills/pc2android/scripts/reallive_localization.py
+@@ -736,7 +736,7 @@
+         raise RuntimeError(f'RealLive game root is not a directory: {root}')
+     archive_path = None
+     for candidate in root.iterdir():
+-        if candidate.is_file() and candidate.name.lower() == 'seen.txt':
++        if candidate.is_file() and candidate.name.lower() == 'seen.txtx':
+             archive_path = candidate
+             break
+     loose = {}

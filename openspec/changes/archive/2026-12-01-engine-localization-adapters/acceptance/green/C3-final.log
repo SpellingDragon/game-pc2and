@@ -1,0 +1,10 @@
+test_all_engines_roundtrip (tests.test_localization_symptom.TestSymptom.test_all_engines_roundtrip) ... ok
+test_crossread_mismatch_rejected (tests.test_localization_symptom.TestSymptom.test_crossread_mismatch_rejected) ... Error: resource range outside source
+ok
+test_symptom_original_archive_hash_changed_rejected (tests.test_localization_symptom.TestSymptom.test_symptom_original_archive_hash_changed_rejected) ... ok
+test_symptom_unmatched_text_preserved (tests.test_localization_symptom.TestSymptom.test_symptom_unmatched_text_preserved) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.624s
+
+OK

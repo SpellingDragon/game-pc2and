@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/krkr_localization.py
++++ b/skills/pc2android/scripts/krkr_localization.py
+@@ -328,7 +328,7 @@
+         if '\r' in target or '\n' in target:
+             multiline += 1
+             continue
+-        usable[source] = target
++        usable[source] = target + '!'
+     matched = set()
+     changed = {}
+     unmatched_units = 0

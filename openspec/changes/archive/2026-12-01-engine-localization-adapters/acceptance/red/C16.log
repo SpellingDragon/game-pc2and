@@ -1,0 +1,15 @@
+test_malie_override_pack_crossread (tests.test_malie_localization.TestOverridePack.test_malie_override_pack_crossread) ... FAIL
+
+======================================================================
+FAIL: test_malie_override_pack_crossread (tests.test_malie_localization.TestOverridePack.test_malie_override_pack_crossread)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_malie_localization.py", line 142, in test_malie_override_pack_crossread
+    self.assertEqual(path, Path(game_root) / f'{Path(game_root).name}-loc.pack')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Posix[58 chars]android-malie-xuhqbn9i/loc-pc2android-malie-xuhqbn9i-loc.pack') != Posix[58 chars]android-malie-xuhqbn9i/pc2android-malie-xuhqbn9i-loc.pack')
+
+----------------------------------------------------------------------
+Ran 1 test in 0.002s
+
+FAILED (failures=1)

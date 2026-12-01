@@ -1,0 +1,16 @@
+test_krkr_override_pack_crossread (tests.test_krkr_localization.TestOverridePack.test_krkr_override_pack_crossread) ... FAIL
+
+======================================================================
+FAIL: test_krkr_override_pack_crossread (tests.test_krkr_localization.TestOverridePack.test_krkr_override_pack_crossread)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_krkr_localization.py", line 335, in test_krkr_override_pack_crossread
+    self.assertEqual(krkr.read_archive(path), dict(entries))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'sce[609 chars]\r\n'} != {'sce[609 chars]\r\n', 'scenario\\route.ks': b'\xef\xbb\xbf*st[120 chars]r\n'}
+Diff is 1330 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.003s
+
+FAILED (failures=1)

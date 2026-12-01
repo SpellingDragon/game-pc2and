@@ -1,0 +1,25 @@
+test_dispatch_rerun_idempotent (tests.test_localization_dispatch.TestDispatch.test_dispatch_rerun_idempotent) ... ok
+test_dispatch_routes_all_engines (tests.test_localization_dispatch.TestDispatch.test_dispatch_routes_all_engines) ... ok
+test_dispatch_unknown_engine_rejected (tests.test_localization_dispatch.TestDispatch.test_dispatch_unknown_engine_rejected) ... ok
+test_no_runtime_translation_layer (tests.test_localization_dispatch.TestDispatch.test_no_runtime_translation_layer) ... FAIL
+
+======================================================================
+FAIL: test_no_runtime_translation_layer (tests.test_localization_dispatch.TestDispatch.test_no_runtime_translation_layer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_localization_dispatch.py", line 83, in test_no_runtime_translation_layer
+    self.assertEqual(offenders, [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['localization_core.py'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'localization_core.py'
+
+- ['localization_core.py']
++ []
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.006s
+
+FAILED (failures=1)

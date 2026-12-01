@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/malie_localization.py
++++ b/skills/pc2android/scripts/malie_localization.py
+@@ -212,7 +212,7 @@
+                 continue
+             leading = body[:len(body) - len(body.lstrip(' \t'))]
+             trailing = body[len(body.rstrip(' \t')):]
+-            output.append(leading + target + trailing + line[len(body):])
++            output.append(line)
+             matched.add(core)
+             modified = True
+         if modified:

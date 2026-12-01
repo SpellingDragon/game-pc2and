@@ -1,0 +1,51 @@
+........................[remediation] removed the legacy engine-side QLIE translation patch from cached CrySirror source
+...............[remediation] loaded 3 localized text entries from 文本对照.xlsx
+[remediation] staged original executable game.exe for pack-based localization (ignored game_chs_patch.exe)
+[remediation] injected 1 localized scripts into GameData/data8.pack (1219 bytes)
+.[remediation] selected modified executable game_chs_patch.exe over game.exe (chs, patch)
+.[remediation] loaded 1 localized text entries from 文本对照.xlsx
+[remediation] staged original executable game.exe for pack-based localization (ignored game_chs_patch.exe)
+.........[remediation] selected modified executable Game_chs.exe over Game.exe (chs)
+[remediation] bundled 2 files from SaveData as first-launch save defaults
+...............{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpg93i7c1g/game",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpg93i7c1g/game/base.pck",
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpg93i7c1g/game/patch.pck"
+  ]
+}
+Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpg93i7c1g/out/.Game-Godot-work-tfsrptv4
+.{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmppjow0be8/game",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmppjow0be8/game/base.pck",
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmppjow0be8/game/patch.pck"
+  ]
+}
+....APK=/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmppjow0be8/out/Game-Godot.apk
+SHA256=0e210741486450427aab83978bc8d2fc8c92663a4b220f640bc66b74f43ce9da
+Godot=4.7.2
+Recovery report: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmppjow0be8/out/Game-Godot-recovery/gdre_export.json
+RecoveryLossy=1
+WARNING: GDRE reported lossy imports; this recovery is not lossless.
+Scope=Godot 4 GDScript GL Compatibility; build/signature/alignment/content verified; device preflight not performed
+Workdir=/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmppjow0be8/out/.Game-Godot-work-72xfa4j4
+[remediation] generated 1 HYMT3 localized text entries from 文本对照.xlsx (0 unresolved)
+.......[remediation] generated 2 HYMT3 localized text entries from 文本对照.xlsx (0 unresolved)
+.[remediation] generated 1 HYMT3 localized text entries from 文本对照.xlsx (0 unresolved)
+.[remediation] generated 2 HYMT3 localized text entries from 文本对照.xlsx (0 unresolved)
+........................crossread-reallive: parse SEEN0001: reallive: unsupported scenario header size 2457
+...[remediation] loaded 5 localized text entries from 文本对照.xlsx
+[remediation] injected 3 localized scripts into /var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpez9zsts0/staged/staged-loc.xp3
+...Error: resource range outside source
+.......................................
+----------------------------------------------------------------------
+Ran 148 tests in 15.392s
+
+OK

@@ -39,6 +39,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from localization import LocalizationCatalog
+from localization_dispatch import localize_game
 from qlie_localization import localize_qlie_game
 
 WEB_DIRS = ['audio', 'data', 'effects', 'fonts', 'icon', 'img', 'locales', 'models', 'css', 'credits.html']
@@ -2493,7 +2494,7 @@ def load_translation_workbook(path, include_unchanged=False):
     return translations
 
 
-def load_workbook_catalog(source):
+def load_workbook_catalog(source, adapter='qlie'):
     source = Path(source)
     candidates = [
         path for path in source.glob('*.xlsx')
@@ -2509,7 +2510,7 @@ def load_workbook_catalog(source):
     path, translations = best
     record_remediation(f'loaded {len(translations)} localized text entries from {path.name}')
     return LocalizationCatalog.from_exact_map(
-        translations, 'qlie', source_name=path.name,
+        translations, adapter, source_name=path.name,
     )
 
 
@@ -3225,6 +3226,42 @@ def prepare_hymt3_catalog(source, args):
     return catalog, report
 
 
+def install_reallive_override(game_root, override_path):
+    """Copy the loose RealLive scenes from an override pack into the game root.
+
+    CrySirror's RealLive boot scans ``SEENnnnn.TXT`` inside the game root only
+    (``crysirror-reallive/src/adapter.rs``), while the adapter writes its
+    override into a sibling directory to keep the original tree hash-stable.
+    Installation therefore belongs to the staging layer. Files are only added:
+    an existing name is a conflict and fails the run instead of overwriting an
+    original game file.
+    """
+    from reallive_localization import MANIFEST_NAME
+
+    root = Path(game_root)
+    source = Path(override_path)
+    if not source.is_dir():
+        raise RuntimeError(f'RealLive override pack is not a directory: {source}')
+    installed = []
+    for path in sorted(source.iterdir()):
+        if not path.is_file():
+            continue
+        upper = path.name.upper()
+        if not ((upper.startswith('SEEN') and upper.endswith('.TXT'))
+                or path.name == MANIFEST_NAME):
+            raise RuntimeError(f'RealLive override pack holds an unexpected file: {path.name}')
+        target = root / path.name
+        if target.exists():
+            raise RuntimeError(
+                f'RealLive override install conflict: {target} already exists in the game root'
+            )
+        shutil.copy2(path, target)
+        installed.append(path.name)
+    if not installed:
+        raise RuntimeError(f'RealLive override pack is empty: {source}')
+    return installed
+
+
 def stage_crysirror_game(source, destination, args=None):
     source = Path(source).resolve()
     destination = Path(destination)
@@ -3240,11 +3277,25 @@ def stage_crysirror_game(source, destination, args=None):
     )
     catalog = None
     hymt3_report = None
+    requested_engine = getattr(args, 'localization_engine', None) if args is not None else None
+    requested_source = getattr(args, 'localization_source', 'workbook') if args is not None else 'workbook'
     if is_qlie:
-        if args is not None and getattr(args, 'localization_source', 'workbook') == 'hymt3':
+        if requested_engine:
+            raise ValueError(
+                '--localization-engine only applies to non-QLIE games; '
+                'this game ships GameData/data*.pack and takes the QLIE pack route'
+            )
+        if requested_source == 'hymt3':
             catalog, hymt3_report = prepare_hymt3_catalog(source, args)
         else:
             catalog = load_workbook_catalog(source)
+    elif requested_source == 'hymt3':
+        raise ValueError(
+            '--localization-source hymt3 requires a QLIE game; '
+            'non-QLIE adapters read the workbook'
+        )
+    elif requested_engine:
+        catalog = load_workbook_catalog(source, adapter=requested_engine)
     localized = bool(catalog and catalog.units)
     if selected is not None and selected != base:
         if localized:
@@ -3276,12 +3327,31 @@ def stage_crysirror_game(source, destination, args=None):
     translations = 0
     if localized:
         executable = destination / base.name if base is not None else None
-        localization = localize_qlie_game(destination, catalog, executable)
-        translations = localization['matched_sources']
-        record_remediation(
-            f'injected {localization["changed_scripts"]} localized scripts into '
-            f'{localization["pack"]} ({localization["pack_bytes"]} bytes)'
-        )
+        if catalog.adapter == 'qlie':
+            localization = localize_qlie_game(destination, catalog, executable)
+            translations = localization['matched_sources']
+            record_remediation(
+                f'wrote {localization["changed_scripts"]} localized script files into '
+                f'{localization["pack"]} ({localization["pack_bytes"]} bytes)'
+            )
+        else:
+            localization = localize_game(catalog.adapter, destination, catalog, executable)
+            translations = localization['matched']
+            override_name = Path(localization['override_path']).name
+            if catalog.adapter == 'reallive':
+                installed = install_reallive_override(destination, localization['override_path'])
+                record_remediation(
+                    f'prepared reallive override pack {override_name} '
+                    f'({localization["matched"]} translated catalog sources) and installed '
+                    f'{len(installed)} loose scenes into the staged game root '
+                    f'(boot scans SEENnnnn.TXT there)'
+                )
+            else:
+                record_remediation(
+                    f'prepared {catalog.adapter} override pack {override_name} '
+                    f'({localization["matched"]} translated catalog sources); '
+                    f'runtime mount pending (see acceptance/device-checklist.md)'
+                )
         if hymt3_report is not None and args is not None:
             write_json_atomic(
                 Path(args.out) / 'qlie-translations.meta.json',
@@ -4134,6 +4204,7 @@ def parse_args():
     parser.add_argument('--java-home', type=Path, help='JDK 17+ home (default: JAVA_HOME or /usr/libexec/java_home)')
     parser.add_argument('--gradle', type=Path, help='Gradle 8.14.5 executable (default: gradle on PATH)')
     parser.add_argument('--localization-source', choices=['workbook', 'hymt3'], default='workbook', help='Localization source for supported engines (default: workbook)')
+    parser.add_argument('--localization-engine', choices=['krkr', 'reallive', 'malie', 'siglus'], default=None, help='Localization adapter for non-QLIE games: writes a translation override artifact (runtime mounting is a separate step; see acceptance/device-checklist.md)')
     parser.add_argument('--hymt3-model', type=Path, default=TOOLCHAIN_HOME / 'hymt3' / HYMT3_MODEL_NAME, help='Local Hy-MT3 GGUF model path')
     parser.add_argument('--hymt3-server', help='Existing OpenAI-compatible Hy-MT3 server URL')
     parser.add_argument('--hymt3-workers', type=int, default=max(1, min(16, math.ceil((os.cpu_count() or 1) * 0.6))), help='Concurrent Hy-MT3 requests (default: 60%% CPU cores, rounded up)')
@@ -4160,6 +4231,8 @@ def parse_args():
         parser.error('--hymt3-workers must be between 1 and 64')
     if args.hymt3_limit is not None and args.hymt3_limit <= 0:
         parser.error('--hymt3-limit must be positive')
+    if args.localization_engine and args.localization_source == 'hymt3':
+        parser.error('--localization-engine cannot be combined with --localization-source hymt3')
     args.crysirror_source = Path(args.crysirror_source).expanduser().resolve() if args.crysirror_source else None
     args.crysirror_gradle = Path(args.crysirror_gradle).expanduser().resolve() if args.crysirror_gradle else None
     if args.dry_run and args.preflight:
