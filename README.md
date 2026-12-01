@@ -1,18 +1,26 @@
-# game-pc2and: PC Game to Android APK Converter
+# game-pc2and: PC Game to Android APK Builder
 
-Build one installable Android APK from RPG Maker MV/MZ, NW.js, Electron, Godot, or CrySirror-supported visual novels. The CLI detects the engine, prepares backend-specific toolchains, adapts touch input, and verifies the package without Android Studio or root access.
+One command turns RPG Maker MV/MZ, NW.js, Electron, Godot, and CrySirror visual novels into a signed, verified package. Engine detection, toolchain installation, touch adaptation, and optional local translation are built in.
 
 [![CI](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml/badge.svg)](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SpellingDragon/game-pc2and?label=release)](https://github.com/SpellingDragon/game-pc2and/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[简体中文](README.zh-CN.md) · [Latest release](https://github.com/SpellingDragon/game-pc2and/releases/latest) · [Demo video](https://github.com/SpellingDragon/game-pc2and/releases/latest/download/game-pc2and-demo.mp4) · [Full CLI reference](skills/pc2android/SKILL.md)
+[简体中文](README.zh-CN.md) · [Latest release](https://github.com/SpellingDragon/game-pc2and/releases/latest) · [Demo video](https://github.com/SpellingDragon/game-pc2and/releases/latest/download/game-pc2and-demo.mp4) · [CLI reference](skills/pc2android/SKILL.md)
 
-![PC game to Android APK converter with automatic setup, touch controls, and build verification](docs/images/hero.png)
+![PC game to Android APK builder with automatic setup, touch controls, and build verification](docs/images/hero.png)
+
+## Highlights
+
+- **Engine-aware pipeline.** Detects the project, picks WebView, CrySirror, or Godot recovery, and emits a ready-to-install `<name>-*.apk`.
+- **No Android Studio.** Missing JDK, SDK, Gradle, Rust, and NDK components are fetched into `~/.pc2android/` and reused across builds.
+- **Playable controls.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous gameplay, and forwards wheel or PageUp/PageDown to native QLIE screens.
+- **Localization included.** QLIE workbooks become a runtime JSON map; HYMT3 can translate them through a local llama.cpp server without cloud keys.
+- **Fails closed.** Signing, alignment, CRC, assets, save round-trip, and backend checks must pass; otherwise the command exits nonzero instead of shipping an unchecked build.
 
 ## Quick start
 
-Run on macOS or Linux with Python 3, Git, curl, and network access for first-run downloads. CrySirror builds also require rustup and Rust 1.95+:
+macOS or Linux with Python 3, Git, and curl. CrySirror output also needs rustup and Rust 1.95+.
 
 ```bash
 git clone https://github.com/SpellingDragon/game-pc2and.git
@@ -20,81 +28,44 @@ cd game-pc2and
 python3 skills/pc2android/scripts/pc2android.py /path/to/game
 ```
 
-Pass the game root, `www/`, `data_Win/`, a Godot executable or PCK, or a directory containing them. Downloaded tools are cached under `~/.pc2android/` (override with `PC2ANDROID_HOME`); a successful run prints `APK=` and `SHA256=`, and a failed gate returns a nonzero exit code instead of shipping an unchecked package.
+Pass a game root, `www/`, `data_Win/`, a Godot executable or PCK, or a parent directory. A successful run prints `APK=` and `SHA256=`; downloaded tools are cached and `PC2ANDROID_HOME` relocates them.
 
-## Supported engines and output
+## Supported sources
 
-| PC game source | Backend | Output |
-|---|---|---|
-| RPG Maker MV/MZ, NW.js, Electron | WebView | `<name>-WebView.apk` |
-| KiriKiri, Siglus, RealLive, QLIE, and other supported VN engines | CrySirror | `<name>-CrySirror.apk` |
-| Godot 4 GDScript with GL Compatibility | Godot recovery | `<name>-Godot.apk` plus a recovery report |
-| Unlisted Win32-native engines | None | Use a Windows compatibility layer such as Winlator; this CLI does not emulate arbitrary Windows binaries |
+| Input | Output |
+|---|---|
+| RPG Maker MV/MZ, NW.js, Electron | `<name>-WebView.apk` |
+| KiriKiri, Siglus, RealLive, QLIE, and other visual-novel engines | `<name>-CrySirror.apk` |
+| Godot 4 GDScript with GL Compatibility | `<name>-Godot.apk` plus a recovery report |
+| Other Win32-native titles | Use a Windows compatibility layer such as Winlator; arbitrary binaries are not emulated |
 
 <details>
-<summary>Supported CrySirror engines</summary>
+<summary>CrySirror engine coverage</summary>
 
-KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSystem2, QLIE, Majiro, AliceSoft System 4, System-NNN, SugarPot, codeX RScript, N-System, N2System, Malie, WillPlus/AdvHD, CMVS/CVNS, ExHibit, minori, CM3D2/COM3D2, and AmanatsuLocation. Use `--engine crysirror` only when automatic detection misses a supported layout.
+KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSystem2, QLIE, Majiro, AliceSoft System 4, System-NNN, SugarPot, codeX RScript, N-System, N2System, Malie, WillPlus/AdvHD, CMVS/CVNS, ExHibit, minori, CM3D2/COM3D2, and AmanatsuLocation. Use `--engine crysirror` only when detection misses a supported layout.
 
 </details>
 
-## Demo
+## QLIE translation
 
-The recording covers APK construction, automatic key remapping, multi-touch gameplay, and the resulting preflight report.
+A `文本对照` or `translation` workbook becomes `qlie-translations.json`, applied at runtime without repacking encrypted archives. `--qlie-translation-engine hymt3` adds a local Hy-MT3 1.8B pass with batched requests, deterministic validation, selective repair, and resumable cache. Model, worker, server, and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
 
-[![Build and gameplay demonstration](docs/images/demo-preview.gif)](https://github.com/SpellingDragon/game-pc2and/releases/latest/download/game-pc2and-demo.mp4)
+## What a successful run guarantees
 
-## Backend behavior and limits
+Every backend produces a signed, aligned, CRC-checked APK. WebView adds scene, asset, JavaScript, font, WebGL, and save preflight; CrySirror validates native libraries and assets but still needs device playtesting; Godot checks recovery, export, and license files. Builds use a debug key, so configure release signing before distribution.
 
-### WebView: RPG Maker, NW.js, and Electron
-
-The WebView route packages game assets and a local runtime, then launches the staged copy in Chromium. Missing packaged resources are located in the source tree and rebuilt into the APK when possible, keeping the original game directory unchanged.
-
-### CrySirror: native visual-novel runtime
-
-The Android host is maintained here and consumes `libcrysirror_mobile.so`; upstream `platform/android` is not copied or patched. The APK carries the source revision, local modification notice, dependency inventory, and available license texts. The host forwards mouse-wheel events to native wheel input and maps PageUp/PageDown to native page input, so QLIE config scrolling works with a connected mouse or keyboard. Localized or modified executables (`_chs`, `_cht`, `_cn`, `_zh`, `汉化`, `mod`, `patch`, and similar markers) are preferred and staged over the canonical launcher. Files in `SaveData`, `save`, or `saves` seed the app's save directory on first launch; existing player saves are never overwritten, and changed bundled assets are re-extracted on upgrade. XLSX files named with `文本对照`, `translation`, `汉化`, or `中文` markers become `qlie-translations.json` and apply exact or markup-normalized message replacements at runtime.
-
-For local HYMT3 translation, install `llama-server` from llama.cpp and opt in with `--qlie-translation-engine hymt3`. The packager downloads the Apache-2.0 `tencent/Hy-MT3-1.8B-GGUF` Q4_K_M model on first use and starts a local OpenAI-compatible server. The default pipeline is single-model: batched translation, deterministic validation, and same-model retry only for failed entries. When `hymt3` is selected, translations are applied through the runtime JSON asset; executable selection remains unchanged. Use `--hymt3-model` to select another local GGUF, `--hymt3-workers` to control concurrency (default: 60% of CPU cores, rounded up), `--hymt3-server` to reuse an existing server, and `--hymt3-cache` to keep the checkpoint. The staged game includes `qlie-translations.meta.json` with model provenance, source hash, entry count, retry statistics, unchanged count, and kana-residue count.
-
-### Godot: GDScript project recovery
-
-gore locates the game packs, GDRE Tools recovers scripts and imported resources, and the matching Godot editor exports with Android templates. C#, GDExtension, Mono, custom builds, and double-precision builds are rejected; unsuccessful, unconverted, or unsupported recovery entries also fail the build. Lossy imports are reported separately, point-and-click interfaces use native touch, and action games need a virtual-control profile.
-
-## Touch input and optional cheats
-
-Input detection keeps direct touch for menu, ADV, and turn-based games; continuous-input games receive a translucent virtual keyboard with multi-touch, press/release key events, adjustable opacity, and a hide control. Virtual-key clusters use explicit grid dimensions so Android WebView cannot shrink or reflow them after a press. Add `--cheat` to negate positive RPG Maker item prices, preserve zero as `-0`, and prepend `1` to nonzero enemy experience; Electron games exposing `window.__GAME_DATA__` receive recursive price updates in the staged copy only.
-
-## What a verified build means
-
-Every backend requires APK construction, signing, zip alignment, CRC validation, and route-specific content checks. One-command WebView builds also run scene, asset, JavaScript, font, WebGL, and save preflight (advanced CLI: `--preflight`); CrySirror checks native libraries and assets but still needs device gameplay testing, while Godot validates recovery, export, native libraries, assets, and license files. Current APKs are debug-signed; configure release signing before public distribution.
-
-![Verified Android build with input profile, automatic remediation, and zero JavaScript exceptions](docs/images/preflight.png)
+![Verified Android build with input profile, remediation records, and zero JavaScript exceptions](docs/images/preflight.png)
 
 ## Advanced use
 
-```bash
-python3 skills/pc2android/scripts/pc2android.py \
-  --source /path/to/game \
-  --name "Game Name" \
-  --application-id com.example.game \
-  --out /path/to/output \
-  --preflight
-```
-
-Use `--engine auto|rmmz|rmmv|nwjs|electron|crysirror|godot` to select a backend, `--dry-run` to inspect detection, `--keep-work` to retain the generated project, and `--browser` to choose Chromium. The [CLI reference](skills/pc2android/SKILL.md) documents dependency installation, remediation order, reports, cheating rules, and troubleshooting.
-
-To expose the same workflow as an Agent Skill, copy `skills/pc2android` into a compatible agent's skills directory and invoke:
+`--engine`, `--preflight`, `--dry-run`, `--keep-work`, `--browser`, and `--cheat` are documented in the [CLI reference](skills/pc2android/SKILL.md). The same folder doubles as an Agent Skill:
 
 ```text
 /pc2android /path/to/game
 ```
 
-For a device recording of an existing WebView APK:
+Record an existing WebView package on a connected device with `bash docs/device-demo.sh /path/to/Game-WebView.apk`.
 
-```bash
-bash docs/device-demo.sh /path/to/Game-WebView.apk
-```
+## License and scope
 
-## License and distribution
-
-The CLI is MIT-licensed; CrySirror is MPL-2.0, while gore, GDRE Tools, and Godot are MIT. Each APK includes notices under `assets/licenses/` for CrySirror and Godot, or `assets/THIRD_PARTY_NOTICES.txt` for WebView. Package only games you own or are authorized to distribute; game assets, APKs, and saves do not belong in this open-source repository.
+The CLI is MIT-licensed; CrySirror is MPL-2.0, while gore, GDRE Tools, and Godot are MIT. Notices ship with each package. Convert only games you own or are authorized to use; game assets, APKs, and saves do not belong in this repository.
