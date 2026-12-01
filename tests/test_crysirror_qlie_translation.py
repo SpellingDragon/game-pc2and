@@ -53,7 +53,7 @@ class CrySirrorQlieTranslationTests(unittest.TestCase):
                 ('原文', '译文'),
                 ('別の文', '另一句话'),
             ])
-            translations = pc2android.load_qlie_translation_workbook(workbook)
+            translations = pc2android.load_translation_workbook(workbook)
             self.assertEqual(translations, {'日本語': '中文', '別の文': '另一句话'})
 
     def test_workbook_parser_rejects_conflicting_duplicates(self):
@@ -61,7 +61,7 @@ class CrySirrorQlieTranslationTests(unittest.TestCase):
             workbook = Path(temporary) / 'translation.xlsx'
             write_workbook(workbook, [('日本語', '中文'), ('日本語', '另一种翻译')])
             with self.assertRaisesRegex(RuntimeError, 'conflict'):
-                pc2android.load_qlie_translation_workbook(workbook)
+                pc2android.load_translation_workbook(workbook)
 
     def test_stage_writes_translation_asset_and_marker(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -80,7 +80,7 @@ class CrySirrorQlieTranslationTests(unittest.TestCase):
             )
             self.assertEqual(result['translations'], 1)
             self.assertIn('tree=', (staged / pc2android.CRYSIRROR_BUILD_MARKER).read_text(encoding='utf-8'))
-            self.assertTrue(any('QLIE text translations' in item for item in pc2android.REMEDIATION))
+            self.assertTrue(any('localized text entries' in item for item in pc2android.REMEDIATION))
 
     def test_missing_workbook_leaves_game_unchanged(self):
         with tempfile.TemporaryDirectory() as temporary:

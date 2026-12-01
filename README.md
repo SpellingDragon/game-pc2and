@@ -46,9 +46,9 @@ KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSys
 
 </details>
 
-## QLIE translation
+## Localization
 
-A `文本对照` or `translation` workbook becomes `qlie-translations.json`, applied at runtime without repacking encrypted archives. `--qlie-translation-engine hymt3` adds a local Hy-MT3 1.8B pass with batched requests, deterministic validation, selective repair, and resumable cache. Model, worker, server, and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
+`--localization-source hymt3` runs the engine-neutral pipeline: workbook text units, batched requests, deterministic validation, selective repair, and resumable cache. The current adapter projects the resulting catalog into `qlie-translations.json`, applied at runtime without repacking encrypted archives. Model, worker, server, and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
 
 ## What a successful run guarantees
 

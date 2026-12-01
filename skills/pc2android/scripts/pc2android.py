@@ -35,6 +35,11 @@ import zipfile
 from xml.sax.saxutils import escape
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from localization import LocalizationCatalog
+
 WEB_DIRS = ['audio', 'data', 'effects', 'fonts', 'icon', 'img', 'locales', 'models', 'css', 'credits.html']
 BACKUP_PATTERNS = ('*.bak*', '*.before-*', '.mz-timeline-backups', '_backup_*')
 CRYSIRROR_IGNORE = ('.git', '.DS_Store', '__MACOSX', '*.zip', '*.xlsx', 'UnInstall.exe', 'エンジン設定.exe', '上老王论坛当老王')
@@ -2568,9 +2573,9 @@ Upstream PR:
 CRYSIRROR_SAVE_DIRS = ('SaveData', 'save', 'saves')
 CRYSIRROR_BUILD_MARKER = 'pc2android-build.txt'
 QLIE_TRANSLATION_FILE = 'qlie-translations.json'
-QLIE_TRANSLATION_MARKERS = ('文本对照', '对照', 'translation', 'translate', '汉化', '中文', 'chs', 'cht')
-MAX_QLIE_TRANSLATIONS = 100_000
-MAX_QLIE_TRANSLATION_BYTES = 64 * 1024 * 1024
+TRANSLATION_WORKBOOK_MARKERS = ('文本对照', '对照', 'translation', 'translate', '汉化', '中文', 'chs', 'cht')
+MAX_TRANSLATION_ENTRIES = 100_000
+MAX_TRANSLATION_BYTES = 64 * 1024 * 1024
 
 
 def select_crysirror_executable(source):
@@ -2630,7 +2635,7 @@ def select_crysirror_executable(source):
     return selected, base, reason
 
 
-def load_qlie_translation_workbook(path, include_unchanged=False):
+def load_translation_workbook(path, include_unchanged=False):
     import xml.etree.ElementTree as ET
 
     namespace = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
@@ -2678,38 +2683,53 @@ def load_qlie_translation_workbook(path, include_unchanged=False):
                 ):
                     continue
                 if len(source) > 4096 or len(target) > 4096:
-                    raise RuntimeError(f'QLIE translation entry too long in {path.name}')
+                    raise RuntimeError(f'translation entry too long in {path.name}')
                 if source in translations:
                     if not include_unchanged and translations[source] != target:
-                        raise RuntimeError(f'QLIE translation conflict in {path.name}: {source[:40]}')
+                        raise RuntimeError(f'translation conflict in {path.name}: {source[:40]}')
                     continue
                 translations[source] = target
-                if len(translations) > MAX_QLIE_TRANSLATIONS:
-                    raise RuntimeError(f'QLIE translation entry budget exceeded in {path.name}')
+                if len(translations) > MAX_TRANSLATION_ENTRIES:
+                    raise RuntimeError(f'translation entry budget exceeded in {path.name}')
     return translations
 
 
-def stage_qlie_translation(source, destination):
+def encode_localization_asset(catalog):
+    payload = json.dumps(catalog.exact_map(), ensure_ascii=False, separators=(',', ':'))
+    if len(payload.encode('utf-8')) > MAX_TRANSLATION_BYTES:
+        raise RuntimeError(
+            f'{catalog.adapter} translation byte budget exceeded in '
+            f'{catalog.source_name or "localization"}'
+        )
+    return payload
+
+
+def write_qlie_localization_asset(destination, payload):
+    destination = Path(destination)
+    (destination / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+    if (destination / 'GameData').is_dir():
+        (destination / 'GameData' / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+
+
+def stage_workbook_localization(source, destination):
     source = Path(source)
     candidates = [
         path for path in source.glob('*.xlsx')
-        if any(marker in path.stem.lower() for marker in QLIE_TRANSLATION_MARKERS)
+        if any(marker in path.stem.lower() for marker in TRANSLATION_WORKBOOK_MARKERS)
     ]
     best = None
     for path in candidates:
-        translations = load_qlie_translation_workbook(path)
+        translations = load_translation_workbook(path)
         if translations and (best is None or len(translations) > len(best[1])):
             best = (path, translations)
     if best is None:
         return 0
     path, translations = best
-    payload = json.dumps(translations, ensure_ascii=False, separators=(',', ':'))
-    if len(payload.encode('utf-8')) > MAX_QLIE_TRANSLATION_BYTES:
-        raise RuntimeError(f'QLIE translation byte budget exceeded in {path.name}')
-    (Path(destination) / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
-    if (Path(destination) / 'GameData').is_dir():
-        (Path(destination) / 'GameData' / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
-    record_remediation(f'loaded {len(translations)} QLIE text translations from {path.name}')
+    catalog = LocalizationCatalog.from_exact_map(
+        translations, 'qlie', source_name=path.name,
+    )
+    write_qlie_localization_asset(destination, encode_localization_asset(catalog))
+    record_remediation(f'loaded {len(translations)} localized text entries from {path.name}')
     return len(translations)
 
 
@@ -2740,19 +2760,19 @@ HYMT3_OBLIGATION_TARGET = re.compile(r'必须|务必|应当|应该|不可|绝不
 HYMT3_OBLIGATION_BAD_TARGET = re.compile(r'违背|违反|破坏|打破|忘记|忘掉|欠下|落下|失败')
 
 
-def find_qlie_translation_workbook(source):
+def find_translation_workbook(source):
     source = Path(source)
     candidates = [
         path for path in source.glob('*.xlsx')
-        if any(marker in path.stem.lower() for marker in QLIE_TRANSLATION_MARKERS)
+        if any(marker in path.stem.lower() for marker in TRANSLATION_WORKBOOK_MARKERS)
     ]
     best = None
     for path in candidates:
-        rows = load_qlie_translation_workbook(path, include_unchanged=True)
+        rows = load_translation_workbook(path, include_unchanged=True)
         if rows and (best is None or len(rows) > len(best[1])):
             best = (path, rows)
     if best is None:
-        raise RuntimeError('HYMT3 translation requires a QLIE XLSX workbook in the game folder')
+        raise RuntimeError('HYMT3 localization requires an XLSX workbook in the game folder')
     return best
 
 
@@ -3225,13 +3245,13 @@ def write_json_atomic(path, value):
     os.replace(temporary, path)
 
 
-def stage_qlie_translation_hymt3(source, destination, args):
+def stage_hymt3_localization(source, destination, args):
     from collections import Counter
     from concurrent.futures import ThreadPoolExecutor, as_completed
     import subprocess
     import time
 
-    workbook, rows = find_qlie_translation_workbook(source)
+    workbook, rows = find_translation_workbook(source)
     sources = list(rows)
     if args.hymt3_limit:
         sources = sources[:args.hymt3_limit]
@@ -3395,20 +3415,16 @@ def stage_qlie_translation_hymt3(source, destination, args):
 
     for text in sources:
         translations.setdefault(text, enforce_hymt3_glossary(text, glossary))
-    payload = json.dumps(
+    catalog = LocalizationCatalog.from_exact_map(
         {text: translations[text] for text in sources},
-        ensure_ascii=False,
-        separators=(',', ':'),
+        'qlie',
+        source_name=workbook.name,
     )
-    if len(payload.encode('utf-8')) > MAX_QLIE_TRANSLATION_BYTES:
-        raise RuntimeError(f'HYMT3 translation byte budget exceeded for {workbook.name}')
-    destination = Path(destination)
-    (destination / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
-    if (destination / 'GameData').is_dir():
-        (destination / 'GameData' / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
+    write_qlie_localization_asset(destination, encode_localization_asset(catalog))
     report = {
         'engine': 'hymt3',
         'pipeline': HYMT3_PIPELINE_VERSION,
+        'localization': catalog.manifest(),
         'models': {
             'primary': Path(getattr(args, 'hymt3_model', None) or HYMT3_MODEL_NAME).name,
         },
@@ -3422,10 +3438,11 @@ def stage_qlie_translation_hymt3(source, destination, args):
         'workers': args.hymt3_workers,
         'elapsed_seconds': round(time.time() - started, 2),
     }
+    destination = Path(destination)
     write_json_atomic(destination / 'qlie-translations.meta.json', report)
     write_json_atomic(cache, translations)
     record_remediation(
-        f'generated {len(sources)} HYMT3 QLIE translations from {workbook.name} '
+        f'generated {len(sources)} HYMT3 localized text entries from {workbook.name} '
         f'({stats["unresolved"]} unresolved)'
     )
     return len(sources)
@@ -3459,10 +3476,10 @@ def stage_crysirror_game(source, destination, args=None):
         record_remediation(
             f'bundled {len(save_files)} files from {save_directory} as first-launch save defaults'
         )
-    if args is not None and args.qlie_translation_engine == 'hymt3':
-        translations = stage_qlie_translation_hymt3(source, destination, args)
+    if args is not None and getattr(args, 'localization_source', 'workbook') == 'hymt3':
+        translations = stage_hymt3_localization(source, destination, args)
     else:
-        translations = stage_qlie_translation(source, destination)
+        translations = stage_workbook_localization(source, destination)
     digest = hashlib.sha256()
     if selected is not None:
         digest.update(sha256(selected).encode('ascii'))
@@ -4306,7 +4323,7 @@ def parse_args():
     parser.add_argument('--sdk', type=Path, help='Android SDK root (default: ANDROID_HOME or ~/Library/Android/sdk)')
     parser.add_argument('--java-home', type=Path, help='JDK 17+ home (default: JAVA_HOME or /usr/libexec/java_home)')
     parser.add_argument('--gradle', type=Path, help='Gradle 8.14.5 executable (default: gradle on PATH)')
-    parser.add_argument('--qlie-translation-engine', choices=['workbook', 'hymt3'], default='workbook', help='QLIE translation source (default: workbook)')
+    parser.add_argument('--localization-source', choices=['workbook', 'hymt3'], default='workbook', help='Localization source for supported engines (default: workbook)')
     parser.add_argument('--hymt3-model', type=Path, default=TOOLCHAIN_HOME / 'hymt3' / HYMT3_MODEL_NAME, help='Local Hy-MT3 GGUF model path')
     parser.add_argument('--hymt3-server', help='Existing OpenAI-compatible Hy-MT3 server URL')
     parser.add_argument('--hymt3-workers', type=int, default=max(1, min(16, math.ceil((os.cpu_count() or 1) * 0.6))), help='Concurrent Hy-MT3 requests (default: 60%% CPU cores, rounded up)')

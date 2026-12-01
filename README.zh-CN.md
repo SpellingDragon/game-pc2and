@@ -46,9 +46,9 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 
 </details>
 
-## QLIE 翻译
+## 本地化
 
-带 `文本对照` 或 `translation` 的表格会转成 `qlie-translations.json`，在运行时生效，无需重打包加密档案。`--qlie-translation-engine hymt3` 追加本地 Hy-MT3 1.8B：批量请求、确定性校验、选择性修复、断点缓存。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。
+`--localization-source hymt3` 启用与引擎解耦的流水线：对照表文本单元、批量请求、确定性校验、选择性修复、断点缓存。当前适配器把结果投影为 `qlie-translations.json`，运行时生效，无需重打包加密档案。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。
 
 ## 通过校验代表什么
 

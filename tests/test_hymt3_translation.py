@@ -45,11 +45,11 @@ class HyMt3TranslationTests(unittest.TestCase):
             workbook = Path(temporary) / '文本对照.xlsx'
             write_workbook(workbook, [('日本語', '中文'), ('同じ', '同じ'), ('空', '')])
             self.assertEqual(
-                pc2android.load_qlie_translation_workbook(workbook),
+                pc2android.load_translation_workbook(workbook),
                 {'日本語': '中文'},
             )
             self.assertEqual(
-                pc2android.load_qlie_translation_workbook(workbook, include_unchanged=True),
+                pc2android.load_translation_workbook(workbook, include_unchanged=True),
                 {'日本語': '中文', '同じ': '同じ', '空': ''},
             )
 
@@ -193,7 +193,7 @@ class HyMt3TranslationTests(unittest.TestCase):
 
             with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
-                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+                count = pc2android.stage_hymt3_localization(source, destination, args)
             self.assertEqual(count, 2)
             payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
             self.assertEqual(payload, {'日本語': '中文', '同じ': '相同'})
@@ -201,6 +201,9 @@ class HyMt3TranslationTests(unittest.TestCase):
             self.assertEqual(report['engine'], 'hymt3')
             self.assertEqual(report['pipeline'], 'hy-mt3-single-v1')
             self.assertEqual(report['entries'], 2)
+            self.assertEqual(report['localization']['schema_version'], 1)
+            self.assertEqual(report['localization']['adapter'], 'qlie')
+            self.assertEqual(report['localization']['locale'], 'zh-Hans')
             self.assertEqual(report['license'], 'Apache-2.0')
             self.assertEqual(report['models'], {'primary': 'model.gguf'})
             cache = json.loads((root / 'cache.json').read_text(encoding='utf-8'))
@@ -234,7 +237,7 @@ class HyMt3TranslationTests(unittest.TestCase):
 
             with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
-                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+                count = pc2android.stage_hymt3_localization(source, destination, args)
             self.assertEqual(count, 2)
             self.assertEqual(structured, [['同じ']])
             payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
@@ -261,7 +264,7 @@ class HyMt3TranslationTests(unittest.TestCase):
             with mock.patch.object(pc2android, 'start_hymt3_server') as start_server, \
                     mock.patch.object(pc2android, 'bootstrap_hymt3_glossary') as bootstrap, \
                     mock.patch.object(pc2android, 'hymt3_request') as request:
-                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+                count = pc2android.stage_hymt3_localization(source, destination, args)
             self.assertEqual(count, 1)
             start_server.assert_not_called()
             bootstrap.assert_not_called()
@@ -303,7 +306,7 @@ class HyMt3TranslationTests(unittest.TestCase):
 
             with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
-                count = pc2android.stage_qlie_translation_hymt3(source, destination, args)
+                count = pc2android.stage_hymt3_localization(source, destination, args)
             self.assertEqual(count, 1)
             payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
             self.assertEqual(payload, {'日本語': '中文'})
