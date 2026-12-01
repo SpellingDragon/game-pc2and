@@ -10,10 +10,12 @@ import atexit
 import fnmatch
 import hashlib
 import importlib
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import unittest
 import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -27,6 +29,42 @@ GENERATED_OVERRIDES = ('*-loc.*',)
 
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
+
+
+def crossread_available() -> bool:
+    """The crossread probes need the CrySirror reader sources and cargo.
+
+    Three-state gate (external resource): unavailable is a legal skip with a
+    reason, except when PC2ANDROID_CROSSREAD_REQUIRED=1 turns it fatal.
+    """
+    root = Path(os.environ.get('CRYSIRROR_ROOT', Path.home() / '.pc2android' / 'crysirror'))
+    has_toolchain = shutil.which('cargo') is not None or shutil.which('rustup') is not None
+    return (root / 'crates').is_dir() and has_toolchain
+
+
+def require_crossread(test) -> None:
+    if crossread_available():
+        return
+    reason = (
+        'crossread probe needs the CrySirror source tree (CRYSIRROR_ROOT) and cargo; '
+        'set PC2ANDROID_CROSSREAD_REQUIRED=1 to make this fatal instead of skipped'
+    )
+    if os.environ.get('PC2ANDROID_CROSSREAD_REQUIRED') == '1':
+        test.fail(reason)
+    test.skipTest(reason)
+
+
+def crossread_gate() -> None:
+    """Same three-state gate, for helpers without a TestCase at hand."""
+    if crossread_available():
+        return
+    reason = (
+        'crossread probe needs the CrySirror source tree (CRYSIRROR_ROOT) and cargo; '
+        'set PC2ANDROID_CROSSREAD_REQUIRED=1 to make this fatal instead of skipped'
+    )
+    if os.environ.get('PC2ANDROID_CROSSREAD_REQUIRED') == '1':
+        raise AssertionError(reason)
+    raise unittest.SkipTest(reason)
 
 _TEMPORARY = []
 _ORIGINS = {}
@@ -195,6 +233,7 @@ def _resolve_override(path):
 
 def run_crossread(engine, path):
     """Run the CrySirror read-only probe; nonzero means the reader rejected it."""
+    crossread_gate()
     path = _resolve_override(path)
     result = subprocess.run(
         ['bash', str(CROSSREAD), engine, str(path)],

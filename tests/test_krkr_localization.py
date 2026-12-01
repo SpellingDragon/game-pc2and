@@ -69,6 +69,7 @@ def pack_entries():
 
 
 def crossread(path):
+    fx.crossread_gate()
     return subprocess.run(
         ['bash', str(CROSSREAD), 'krkr', str(path)],
         capture_output=True,

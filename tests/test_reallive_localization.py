@@ -38,6 +38,8 @@ from localization import LocalizationCatalog  # noqa: E402
 
 
 def crossread(path):
+    from tests import localization_fixtures as _lfx
+    _lfx.crossread_gate()
     return subprocess.run(
         ['bash', str(CROSSREAD), str(path)],
         capture_output=True, text=True, check=False)

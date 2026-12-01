@@ -35,6 +35,7 @@ REPORT_KEYS = {
 
 
 def crossread(path):
+    fx.crossread_gate()
     return subprocess.run(
         ['bash', str(CROSSREAD), str(path)],
         capture_output=True,
