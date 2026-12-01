@@ -15,7 +15,7 @@ One command turns RPG Maker MV/MZ, NW.js, Electron, Godot, and CrySirror visual 
 - **Engine-aware pipeline.** Detects the project, picks WebView, CrySirror, or Godot recovery, and emits a ready-to-install `<name>-*.apk`.
 - **No Android Studio.** Missing JDK, SDK, Gradle, Rust, and NDK components are fetched into `~/.pc2android/` and reused across builds.
 - **Playable controls.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous gameplay, and forwards wheel or PageUp/PageDown to native QLIE screens.
-- **Localization included.** QLIE workbooks become a runtime JSON map; HYMT3 can translate them through a local llama.cpp server without cloud keys.
+- **Localization included.** QLIE workbooks become a generated data pack with translated scripts; HYMT3 can translate them through a local llama.cpp server without cloud keys.
 - **Fails closed.** Signing, alignment, CRC, assets, save round-trip, and backend checks must pass; otherwise the command exits nonzero instead of shipping an unchecked build.
 
 ## Quick start
@@ -48,7 +48,7 @@ KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSys
 
 ## Localization
 
-`--localization-source hymt3` runs the engine-neutral pipeline: workbook text units, batched requests, deterministic validation, selective repair, and resumable cache. The current adapter projects the resulting catalog into `qlie-translations.json`, applied at runtime without repacking encrypted archives. Model, worker, server, and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
+`--localization-source hymt3` runs the engine-neutral pipeline: workbook text units, batched requests, deterministic validation, selective repair, and resumable cache. The packager rewrites QLIE scenario scripts into a generated `dataN.pack` and keeps the original encrypted archives untouched; the engine sees only ordinary game data. Model, worker, server, and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
 
 ## What a successful run guarantees
 

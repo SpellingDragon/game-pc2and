@@ -15,7 +15,7 @@
 - **按引擎分流。** 自动识别工程，选择 WebView、CrySirror 或 Godot 恢复导出，直接生成 `<name>-*.apk`。
 - **无需 Android Studio。** 缺失的 JDK、SDK、Gradle、Rust、NDK 会下载到 `~/.pc2android/`，后续构建复用。
 - **可玩的操控。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
-- **翻译内置。** QLIE 对照表可转成运行时 JSON；HYMT3 通过本地 llama.cpp 服务完成翻译，不依赖云端密钥。
+- **翻译内置。** QLIE 对照表会生成带译文的覆盖数据包；HYMT3 通过本地 llama.cpp 服务完成翻译，不依赖云端密钥。
 - **失败即拒绝。** 签名、对齐、CRC、资源、存档往返和后端检查必须全部通过，否则返回非零退出码，不交付未检查产物。
 
 ## 快速开始
@@ -48,7 +48,7 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 
 ## 本地化
 
-`--localization-source hymt3` 启用与引擎解耦的流水线：对照表文本单元、批量请求、确定性校验、选择性修复、断点缓存。当前适配器把结果投影为 `qlie-translations.json`，运行时生效，无需重打包加密档案。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。
+`--localization-source hymt3` 启用与引擎解耦的流水线：对照表文本单元、批量请求、确定性校验、选择性修复、断点缓存。打包器把 QLIE 剧本改写为新增的 `dataN.pack`，原始加密档案保持不变；引擎只看到普通游戏数据。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。
 
 ## 通过校验代表什么
 

@@ -12,6 +12,7 @@ SCRIPT = ROOT / 'skills/pc2android/scripts/pc2android.py'
 SPEC = importlib.util.spec_from_file_location('pc2android', SCRIPT)
 pc2android = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pc2android)
+import qlie_localization
 
 
 def write_workbook(path, pairs):
@@ -37,60 +38,134 @@ def write_workbook(path, pairs):
         archive.writestr('xl/worksheets/sheet1.xml', ''.join(rows))
 
 
-class CrySirrorQlieTranslationTests(unittest.TestCase):
+def script_bytes(lines):
+    return ('\r\n'.join(lines) + '\r\n').encode('cp932')
+
+
+def write_pack(path, scripts):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(qlie_localization.build_override_pack(sorted(scripts.items())))
+
+
+class QlieLocalizationTests(unittest.TestCase):
     def setUp(self):
         pc2android.REMEDIATION.clear()
 
     def tearDown(self):
         pc2android.REMEDIATION.clear()
 
-    def test_workbook_parser_extracts_changed_translations(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            workbook = Path(temporary) / '文本对照.xlsx'
-            write_workbook(workbook, [
-                ('日本語', '中文'),
-                ('同じ', '同じ'),
-                ('原文', '译文'),
-                ('別の文', '另一句话'),
-            ])
-            translations = pc2android.load_translation_workbook(workbook)
-            self.assertEqual(translations, {'日本語': '中文', '別の文': '另一句话'})
+    def make_game(self, root, lines=None, with_modified=True):
+        game = root / 'source'
+        game.mkdir()
+        write_pack(game / 'GameData/data6.pack', {
+            'scenario\\test.s': script_bytes(lines or ['日本語', 'そのまま', '^select,手を出す,出さない']),
+        })
+        (game / 'game.exe').write_bytes(b'BASE')
+        if with_modified:
+            (game / 'game_chs_patch.exe').write_bytes(b'MODIFIED' * 256)
+        write_workbook(game / '文本对照.xlsx', [
+            ('日本語', '中文'),
+            ('別の文', '另一句'),
+            ('手を出す,出さない', '伸手，不伸手'),
+        ])
+        return game
 
-    def test_workbook_parser_rejects_conflicting_duplicates(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            workbook = Path(temporary) / 'translation.xlsx'
-            write_workbook(workbook, [('日本語', '中文'), ('日本語', '另一种翻译')])
-            with self.assertRaisesRegex(RuntimeError, 'conflict'):
-                pc2android.load_translation_workbook(workbook)
-
-    def test_stage_writes_translation_asset_and_marker(self):
+    def test_stage_injects_pack_and_uses_original_executable(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / 'source'
-            source.mkdir()
-            (source / 'GameData').mkdir()
-            write_workbook(source / '文本对照.xlsx', [('日本語', '中文')])
+            source = self.make_game(root)
             staged = root / 'staged'
             result = pc2android.stage_crysirror_game(source, staged)
-            payload = json.loads((staged / 'GameData' / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
-            self.assertEqual(payload, {'日本語': '中文'})
-            self.assertEqual(
-                json.loads((staged / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8')),
-                payload,
-            )
-            self.assertEqual(result['translations'], 1)
-            self.assertIn('tree=', (staged / pc2android.CRYSIRROR_BUILD_MARKER).read_text(encoding='utf-8'))
-            self.assertTrue(any('localized text entries' in item for item in pc2android.REMEDIATION))
+            localization = result['localization']
+            self.assertEqual(localization['catalog_entries'], 3)
+            self.assertEqual(localization['matched_sources'], 2)
+            self.assertEqual(localization['changed_scripts'], 1)
+            self.assertEqual(localization['pack'], 'GameData/data8.pack')
+            self.assertEqual(result['translations'], 2)
+            self.assertFalse((staged / 'game_chs_patch.exe').exists())
+            self.assertEqual((staged / 'game.exe').read_bytes(), b'BASE')
+            marker = (staged / pc2android.CRYSIRROR_BUILD_MARKER).read_text(encoding='utf-8')
+            self.assertIn('variant=game.exe', marker)
+            scripts = qlie_localization.extract_scripts(staged, staged / 'game.exe')
+            text = scripts['scenario\\test.s'].decode('utf-16')
+            self.assertIn('中文', text)
+            self.assertIn('そのまま', text)
+            self.assertIn('^select,伸手,不伸手', text)
+            self.assertTrue(any('localized scripts' in item for item in pc2android.REMEDIATION))
+            self.assertTrue(any('staged original executable' in item for item in pc2android.REMEDIATION))
 
-    def test_missing_workbook_leaves_game_unchanged(self):
+    def test_stage_without_workbook_keeps_modified_executable(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / 'source'
-            source.mkdir()
+            source = self.make_game(root)
+            (source / '文本对照.xlsx').unlink()
             staged = root / 'staged'
             result = pc2android.stage_crysirror_game(source, staged)
+            self.assertIsNone(result['localization'])
             self.assertEqual(result['translations'], 0)
-            self.assertFalse((staged / pc2android.QLIE_TRANSLATION_FILE).exists())
+            self.assertEqual((staged / 'game.exe').read_bytes(), b'MODIFIED' * 256)
+            self.assertFalse((staged / 'GameData/data8.pack').exists())
+
+    def test_unrelated_catalog_fails_instead_of_shipping_untranslated_scripts(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = self.make_game(root)
+            write_workbook(source / '文本对照.xlsx', [('全く別の文', '完全不同的句子')])
+            with self.assertRaisesRegex(RuntimeError, 'matched no catalog text'):
+                pc2android.stage_crysirror_game(source, root / 'staged')
+            self.assertEqual(
+                sorted(path.name for path in (source / 'GameData').glob('data*.pack')),
+                ['data6.pack'],
+            )
+
+    def test_override_pack_uses_next_free_slot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            game = Path(temporary)
+            write_pack(game / 'GameData/data8.pack', {
+                'scenario\\test.s': script_bytes(['日本語']),
+            })
+            write_pack(game / 'GameData/data9.pack', {
+                'scenario\\other.s': script_bytes(['別の文']),
+            })
+            catalog = pc2android.LocalizationCatalog.from_exact_map(
+                {'日本語': '中文'}, 'qlie', source_name='workbook.xlsx',
+            )
+            report = qlie_localization.localize_qlie_game(game, catalog)
+            self.assertEqual(report['pack'], 'GameData/data10.pack')
+            self.assertTrue((game / report['pack']).is_file())
+
+    def test_select_options_are_split_into_two_commands(self):
+        catalog = pc2android.LocalizationCatalog.from_exact_map({
+            '日本語': '中文',
+            '手を出す,出さない': '伸手，不伸手',
+        }, 'qlie')
+        changed, stats = qlie_localization.apply_catalog({
+            'scenario\\test.s': script_bytes(['日本語', '^select,手を出す,出さない']),
+        }, catalog)
+        text = changed['scenario\\test.s'].decode('utf-16')
+        self.assertTrue(changed['scenario\\test.s'].startswith(b'\xFF\xFE'))
+        self.assertEqual(text, '中文\r\n^select,伸手,不伸手\r\n')
+        self.assertEqual(stats['matched_sources'], 2)
+
+    def test_pack_round_trip_preserves_entry_names_and_payloads(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'data8.pack'
+            entries = [
+                ('scenario\\a.s', b'\xFF\xFE' + '中文'.encode('utf-16-le')),
+                ('scenario\\sub\\b.s', b'plain'),
+            ]
+            path.write_bytes(qlie_localization.build_override_pack(entries))
+            qlie_localization._verify_override_pack(path, entries)
+            seed, parsed, _ = qlie_localization._parse_pack(path)
+            self.assertEqual([entry.name for entry in parsed], [name for name, _ in entries])
+            self.assertTrue(all(not entry.encrypted and not entry.compressed for entry in parsed))
+
+    def test_filepack31_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'data8.pack'
+            path.write_bytes(b'\0' * 64 + b'FilePackVer3.1\0\0' + b'\0' * 12)
+            with self.assertRaisesRegex(RuntimeError, 'FilePackVer3.1'):
+                qlie_localization._parse_pack(path)
 
 
 if __name__ == '__main__':

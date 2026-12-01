@@ -1,8 +1,8 @@
 """Engine-neutral localization catalog.
 
-The translation pipeline produces ordered source/target units. Engine adapters
-project that catalog into their runtime asset format; the QLIE adapter still
-writes the legacy exact-map JSON until a second adapter needs a shared schema.
+The translation pipeline produces ordered source/target units. Engine-specific
+packagers consume that catalog and inject the result into ordinary game assets;
+the engine itself has no translation hooks or runtime locale switch.
 """
 from dataclasses import dataclass
 from typing import Mapping

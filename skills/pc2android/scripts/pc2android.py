@@ -39,17 +39,18 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from localization import LocalizationCatalog
+from qlie_localization import localize_qlie_game
 
 WEB_DIRS = ['audio', 'data', 'effects', 'fonts', 'icon', 'img', 'locales', 'models', 'css', 'credits.html']
 BACKUP_PATTERNS = ('*.bak*', '*.before-*', '.mz-timeline-backups', '_backup_*')
-CRYSIRROR_IGNORE = ('.git', '.DS_Store', '__MACOSX', '*.zip', '*.xlsx', 'UnInstall.exe', 'エンジン設定.exe', '上老王论坛当老王')
+CRYSIRROR_IGNORE = ('.git', '.DS_Store', '__MACOSX', '*.zip', '*.xlsx', 'UnInstall.exe', 'エンジン設定.exe')
 QLIE_CONFIG_MARKER = 'QLIE l2 permits an empty thumb'
 QLIE_CONFIG_POSITION_MARKER = 'let mut position = o.position;'
 CRYSIRROR_AUDIO_QUEUE_MARKER = 'Mobile session ticks are bursty'
 CRYSIRROR_AUDIO_CATCHUP_MARKER = 'audio_remainder_us = elapsed_us % 1000;'
 CRYSIRROR_QLIE_EXTERNAL_MARKER = 'pub external_scale: [f32; 32],'
 CRYSIRROR_SNAPSHOT_MARKER = 'pub const MAX_SNAPSHOT_NESTING: usize = 8;'
-CRYSIRROR_QLIE_TRANSLATION_MARKER = 'const TRANSLATION_FILE: &str = "qlie-translations.json";'
+LEGACY_QLIE_TRANSLATION_MARKER = 'const TRANSLATION_FILE: &str = "qlie-translations.json";'
 CRYSIRROR_QLIE_POSITION_TARGET_MARKER = 'for (i, value) in self.objects[&id].position.into_iter().enumerate() {'
 CRYSIRROR_QLIE_BUTTON_MARKER = 'fn pending_system_button(&self) -> bool {'
 CRYSIRROR_QLIE_COLLISION_PLACEHOLDER_MARKER = 'fn collision_placeholder(&mut self, quad:'
@@ -1215,222 +1216,6 @@ pub const MAX_SNAPSHOT_NESTING: usize = 8;'''
     layer.write_text(_replace_patch(text, old, new, layer), encoding='utf-8')
 
 
-def patch_crysirror_qlie_translation(source):
-    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
-    message = Path(source) / 'crates/crysirror-qlie/src/adapter/message.rs'
-    adapter_text = adapter.read_text(encoding='utf-8')
-    message_text = message.read_text(encoding='utf-8')
-    original_adapter = adapter_text
-    original_message = message_text
-
-    def apply(text, old, new, marker, path):
-        if marker in text:
-            if old in text:
-                raise RuntimeError(f'CrySirror source patch marker collision {path}')
-            return text
-        return _replace_patch(text, old, new, path)
-
-    adapter_text = apply(
-        adapter_text,
-        '''    text: BTreeMap<String, String>,
-    objects: BTreeMap<String, Object>,''',
-        '''    text: BTreeMap<String, String>,
-    translations: message::TranslationMap,
-    translations_loaded: bool,
-    objects: BTreeMap<String, Object>,''',
-        '    translations: message::TranslationMap,',
-        adapter,
-    )
-    adapter_text = apply(
-        adapter_text,
-        '''            text: BTreeMap::new(),
-            objects: BTreeMap::new(),''',
-        '''            text: BTreeMap::new(),
-            translations: message::TranslationMap::default(),
-            translations_loaded: false,
-            objects: BTreeMap::new(),''',
-        '            translations_loaded: false,',
-        adapter,
-    )
-    message_text = apply(
-        message_text,
-        '''use crysirror_text::grid::{layout_cells_with_breaks, CellCursor, CellLayoutOptions};
-//5051A4 ->4FF2B4 builds the original sixteen face/style passes.''',
-        '''use crysirror_text::grid::{layout_cells_with_breaks, CellCursor, CellLayoutOptions};
-
-const TRANSLATION_FILE: &str = "qlie-translations.json";
-const MAX_TRANSLATION_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_TRANSLATIONS: usize = 100_000;
-
-#[derive(Default)]
-pub(super) struct TranslationMap {
-    exact: BTreeMap<String, String>,
-    normalized: BTreeMap<String, String>,
-}
-
-impl TranslationMap {
-    fn from_exact(exact: BTreeMap<String, String>) -> Self {
-        let mut normalized = BTreeMap::new();
-        let mut conflicts = BTreeSet::new();
-        for (source, target) in &exact {
-            let key = plain_text(source);
-            if key.is_empty() {
-                continue;
-            }
-            if let Some(previous) = normalized.get(&key) {
-                if previous != target {
-                    conflicts.insert(key);
-                }
-            } else {
-                normalized.insert(key.clone(), target.clone());
-            }
-        }
-        for key in conflicts {
-            normalized.remove(&key);
-        }
-        Self { exact, normalized }
-    }
-}
-//5051A4 ->4FF2B4 builds the original sixteen face/style passes.''',
-        CRYSIRROR_QLIE_TRANSLATION_MARKER,
-        message,
-    )
-    message_text = apply(
-        message_text,
-        '''fn integer(a: &[Value], i: usize, default: i32) -> Result<i32> {
-    a.get(i)
-        .map(Value::integer)
-        .transpose()
-        .map(|v| v.unwrap_or(default))
-}
-fn glyphs(h: &dyn HostServices, message: &mut Message, text: &str) -> Result<()> {''',
-        '''fn integer(a: &[Value], i: usize, default: i32) -> Result<i32> {
-    a.get(i)
-        .map(Value::integer)
-        .transpose()
-        .map(|v| v.unwrap_or(default))
-}
-
-fn plain_text(text: &str) -> String {
-    let mut output = String::new();
-    let mut rest = text;
-    while let Some(at) = rest.find('[') {
-        output.push_str(&rest[..at]);
-        let Some(relative) = rest[at + 1..].find(']') else {
-            output.push_str(&rest[at..]);
-            return output;
-        };
-        rest = &rest[at + relative + 2..];
-    }
-    output.push_str(rest);
-    output
-}
-
-fn leading_markup(text: &str) -> &str {
-    let mut length = 0;
-    while text[length..].starts_with('[') {
-        let Some(relative) = text[length..].find(']') else {
-            break;
-        };
-        length += relative + 1;
-    }
-    &text[..length]
-}
-
-fn translated_text(translations: &TranslationMap, text: &str) -> String {
-    if let Some(value) = translations.exact.get(text) {
-        return value.clone();
-    }
-    let trimmed = text.trim();
-    if trimmed != text {
-        if let Some(value) = translations.exact.get(trimmed) {
-            return value.clone();
-        }
-    }
-    if let Some(value) = translations.normalized.get(&plain_text(text)) {
-        return format!("{}{value}", leading_markup(text));
-    }
-    text.to_owned()
-}
-
-fn glyphs(h: &dyn HostServices, message: &mut Message, text: &str) -> Result<()> {''',
-        'fn translated_text(translations: &TranslationMap, text: &str) -> String {',
-        message,
-    )
-    message_text = apply(
-        message_text,
-        '''impl QlieVm {
-    pub(super) fn publish_message(&mut self, h: &mut dyn HostServices, id: &str) -> Result<()> {''',
-        '''impl QlieVm {
-    fn ensure_translations(&mut self, h: &mut dyn HostServices) -> Result<()> {
-        if self.translations_loaded {
-            return Ok(());
-        }
-        self.translations_loaded = true;
-        let storage = h.storage(self.client)?;
-        let Some(info) = storage.metadata(Mount::Asset, TRANSLATION_FILE)? else {
-            return Ok(());
-        };
-        ensure!(
-            !info.is_directory && info.size.is_none_or(|size| size <= MAX_TRANSLATION_BYTES),
-            "QLIE translation asset budget"
-        );
-        let reader = storage.open_read(&VfsPath::new(Mount::Asset, TRANSLATION_FILE)?)?;
-        let bytes = crysirror_resource::read_all(reader.as_ref(), MAX_TRANSLATION_BYTES)?;
-        let exact = serde_json::from_slice::<BTreeMap<String, String>>(&bytes)?;
-        ensure!(
-            exact.len() <= MAX_TRANSLATIONS
-                && exact.iter().all(|(source, target)| {
-                    !source.is_empty()
-                        && source.len() <= 4096
-                        && !target.is_empty()
-                        && target.len() <= 4096
-                }),
-            "QLIE translation entry budget"
-        );
-        self.translations = TranslationMap::from_exact(exact);
-        Ok(())
-    }
-
-    pub(super) fn publish_message(&mut self, h: &mut dyn HostServices, id: &str) -> Result<()> {''',
-        '    fn ensure_translations(&mut self, h: &mut dyn HostServices) -> Result<()> {',
-        message,
-    )
-    message_text = apply(
-        message_text,
-        '''            "o" | "t" | "n" => {
-                let text = if op == "n" {
-                    "[n]".into()
-                } else if op == "t" {
-                    ins.args.first().cloned().unwrap_or_default()
-                } else {
-                    a.first().map(Value::text).unwrap_or_default()
-                };
-                let layer = self.objects[id].message.as_ref().unwrap().layer;''',
-        '''            "o" | "t" | "n" => {
-                self.ensure_translations(h)?;
-                let text = if op == "n" {
-                    "[n]".into()
-                } else if op == "t" {
-                    ins.args.first().cloned().unwrap_or_default()
-                } else {
-                    a.first().map(Value::text).unwrap_or_default()
-                };
-                let text = if op == "n" {
-                    text
-                } else {
-                    translated_text(&self.translations, &text)
-                };
-                let layer = self.objects[id].message.as_ref().unwrap().layer;''',
-        'translated_text(&self.translations, &text)',
-        message,
-    )
-    if adapter_text != original_adapter:
-        adapter.write_text(adapter_text, encoding='utf-8')
-    if message_text != original_message:
-        message.write_text(message_text, encoding='utf-8')
-
-
 def patch_crysirror_audio(source):
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
@@ -1515,6 +1300,25 @@ const OUTPUT_START_SILENCE: usize = OUTPUT_RATE as usize * 120 / 1000;''',
         embedded.write_text(embedded_text, encoding='utf-8')
 
 
+def remove_legacy_translation_patch(source):
+    source = Path(source)
+    message = source / 'crates/crysirror-qlie/src/adapter/message.rs'
+    adapter = source / 'crates/crysirror-qlie/src/adapter.rs'
+    texts = {
+        message: message.read_text(encoding='utf-8') if message.is_file() else '',
+        adapter: adapter.read_text(encoding='utf-8') if adapter.is_file() else '',
+    }
+    if LEGACY_QLIE_TRANSLATION_MARKER not in texts[message]:
+        return
+    for path in (message, adapter):
+        relative = path.relative_to(source).as_posix()
+        base = subprocess.check_output(
+            ['git', '-C', str(source), 'show', f'HEAD:{relative}'],
+        )
+        path.write_bytes(base)
+    record_remediation('removed the legacy engine-side QLIE translation patch from cached CrySirror source')
+
+
 def ensure_crysirror_source():
     try:
         source = find_crysirror_source()
@@ -1530,6 +1334,7 @@ def ensure_crysirror_source():
         target.parent.mkdir(parents=True, exist_ok=True)
         run([git, 'clone', '--depth', '1', 'https://github.com/xmoezzz/CrySirror.git', str(target)])
         source = find_crysirror_source()
+    remove_legacy_translation_patch(source)
     patch_crysirror_qlie_config(source)
     patch_crysirror_qlie_position_semantics(source)
     patch_crysirror_qlie_button_dispatch(source)
@@ -1539,7 +1344,6 @@ def ensure_crysirror_source():
     patch_crysirror_qlie_collision_placeholder(source)
     patch_crysirror_qlie_external_values(source)
     patch_crysirror_snapshot_nesting(source)
-    patch_crysirror_qlie_translation(source)
     patch_crysirror_audio(source)
     return source
 
@@ -2529,9 +2333,6 @@ def write_crysirror_source_notice(source, licenses):
     scene = Path(source) / 'crates/crysirror-scene/src/layer.rs'
     if scene.is_file() and CRYSIRROR_SNAPSHOT_MARKER in scene.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-scene/src/layer.rs — allow QLIE config/save capture chains within the snapshot nesting bound')
-    message = Path(source) / 'crates/crysirror-qlie/src/adapter/message.rs'
-    if message.is_file() and CRYSIRROR_QLIE_TRANSLATION_MARKER in message.read_text(encoding='utf-8'):
-        modifications.append('crates/crysirror-qlie/src/adapter/message.rs — apply optional exact-match QLIE translation assets to message text')
     output = Path(source) / 'crates/crysirror-audio/src/pcm_output.rs'
     embedded = Path(source) / 'crates/crysirror-desktop/src/app/embedded.rs'
     if output.is_file() and CRYSIRROR_AUDIO_QUEUE_MARKER in output.read_text(encoding='utf-8'):
@@ -2539,7 +2340,7 @@ def write_crysirror_source_notice(source, licenses):
     if embedded.is_file() and CRYSIRROR_AUDIO_CATCHUP_MARKER in embedded.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-desktop/src/app/embedded.rs — carry sub-millisecond frame time and preserve up to two seconds of real-time audio catch-up after stalls')
     if changed:
-        modifications.extend(line[3:] for line in changed.splitlines() if line[3:])
+        modifications.extend(line[2:].strip() for line in changed.splitlines() if line[2:].strip())
     if not modifications:
         modifications = ['None (upstream source)']
     source_url = f'{origin}/tree/{commit}' if origin and commit else origin or 'unknown'
@@ -2572,10 +2373,8 @@ Upstream PR:
 
 CRYSIRROR_SAVE_DIRS = ('SaveData', 'save', 'saves')
 CRYSIRROR_BUILD_MARKER = 'pc2android-build.txt'
-QLIE_TRANSLATION_FILE = 'qlie-translations.json'
 TRANSLATION_WORKBOOK_MARKERS = ('文本对照', '对照', 'translation', 'translate', '汉化', '中文', 'chs', 'cht')
 MAX_TRANSLATION_ENTRIES = 100_000
-MAX_TRANSLATION_BYTES = 64 * 1024 * 1024
 
 
 def select_crysirror_executable(source):
@@ -2694,24 +2493,7 @@ def load_translation_workbook(path, include_unchanged=False):
     return translations
 
 
-def encode_localization_asset(catalog):
-    payload = json.dumps(catalog.exact_map(), ensure_ascii=False, separators=(',', ':'))
-    if len(payload.encode('utf-8')) > MAX_TRANSLATION_BYTES:
-        raise RuntimeError(
-            f'{catalog.adapter} translation byte budget exceeded in '
-            f'{catalog.source_name or "localization"}'
-        )
-    return payload
-
-
-def write_qlie_localization_asset(destination, payload):
-    destination = Path(destination)
-    (destination / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
-    if (destination / 'GameData').is_dir():
-        (destination / 'GameData' / QLIE_TRANSLATION_FILE).write_text(payload, encoding='utf-8')
-
-
-def stage_workbook_localization(source, destination):
+def load_workbook_catalog(source):
     source = Path(source)
     candidates = [
         path for path in source.glob('*.xlsx')
@@ -2719,18 +2501,16 @@ def stage_workbook_localization(source, destination):
     ]
     best = None
     for path in candidates:
-        translations = load_translation_workbook(path)
+        translations = load_translation_workbook(path, include_unchanged=True)
         if translations and (best is None or len(translations) > len(best[1])):
             best = (path, translations)
     if best is None:
-        return 0
+        return None
     path, translations = best
-    catalog = LocalizationCatalog.from_exact_map(
+    record_remediation(f'loaded {len(translations)} localized text entries from {path.name}')
+    return LocalizationCatalog.from_exact_map(
         translations, 'qlie', source_name=path.name,
     )
-    write_qlie_localization_asset(destination, encode_localization_asset(catalog))
-    record_remediation(f'loaded {len(translations)} localized text entries from {path.name}')
-    return len(translations)
 
 
 HYMT3_MODEL_NAME = 'Hy-MT3-1.8B-Q4_K_M.gguf'
@@ -3245,7 +3025,7 @@ def write_json_atomic(path, value):
     os.replace(temporary, path)
 
 
-def stage_hymt3_localization(source, destination, args):
+def prepare_hymt3_catalog(source, args):
     from collections import Counter
     from concurrent.futures import ThreadPoolExecutor, as_completed
     import subprocess
@@ -3420,7 +3200,6 @@ def stage_hymt3_localization(source, destination, args):
         'qlie',
         source_name=workbook.name,
     )
-    write_qlie_localization_asset(destination, encode_localization_asset(catalog))
     report = {
         'engine': 'hymt3',
         'pipeline': HYMT3_PIPELINE_VERSION,
@@ -3438,14 +3217,12 @@ def stage_hymt3_localization(source, destination, args):
         'workers': args.hymt3_workers,
         'elapsed_seconds': round(time.time() - started, 2),
     }
-    destination = Path(destination)
-    write_json_atomic(destination / 'qlie-translations.meta.json', report)
     write_json_atomic(cache, translations)
     record_remediation(
         f'generated {len(sources)} HYMT3 localized text entries from {workbook.name} '
         f'({stats["unresolved"]} unresolved)'
     )
-    return len(sources)
+    return catalog, report
 
 
 def stage_crysirror_game(source, destination, args=None):
@@ -3457,11 +3234,30 @@ def stage_crysirror_game(source, destination, args=None):
         ignore=shutil.ignore_patterns(*CRYSIRROR_IGNORE)
     )
     selected, base, reason = select_crysirror_executable(source)
+    is_qlie = (
+        (destination / 'GameData').is_dir()
+        and any((destination / 'GameData').glob('data*.pack'))
+    )
+    catalog = None
+    hymt3_report = None
+    if is_qlie:
+        if args is not None and getattr(args, 'localization_source', 'workbook') == 'hymt3':
+            catalog, hymt3_report = prepare_hymt3_catalog(source, args)
+        else:
+            catalog = load_workbook_catalog(source)
+    localized = bool(catalog and catalog.units)
     if selected is not None and selected != base:
-        shutil.copy2(destination / selected.name, destination / base.name)
-        record_remediation(
-            f'selected modified executable {selected.name} over {base.name} ({reason})'
-        )
+        if localized:
+            (destination / selected.name).unlink(missing_ok=True)
+            record_remediation(
+                f'staged original executable {base.name} for pack-based localization '
+                f'(ignored {selected.name})'
+            )
+        else:
+            shutil.copy2(destination / selected.name, destination / base.name)
+            record_remediation(
+                f'selected modified executable {selected.name} over {base.name} ({reason})'
+            )
     save_directory = None
     save_files = []
     for name in CRYSIRROR_SAVE_DIRS:
@@ -3476,13 +3272,26 @@ def stage_crysirror_game(source, destination, args=None):
         record_remediation(
             f'bundled {len(save_files)} files from {save_directory} as first-launch save defaults'
         )
-    if args is not None and getattr(args, 'localization_source', 'workbook') == 'hymt3':
-        translations = stage_hymt3_localization(source, destination, args)
-    else:
-        translations = stage_workbook_localization(source, destination)
+    localization = None
+    translations = 0
+    if localized:
+        executable = destination / base.name if base is not None else None
+        localization = localize_qlie_game(destination, catalog, executable)
+        translations = localization['matched_sources']
+        record_remediation(
+            f'injected {localization["changed_scripts"]} localized scripts into '
+            f'{localization["pack"]} ({localization["pack_bytes"]} bytes)'
+        )
+        if hymt3_report is not None and args is not None:
+            write_json_atomic(
+                Path(args.out) / 'qlie-translations.meta.json',
+                {**hymt3_report, 'localization': localization},
+            )
+    variant = base if localized and base is not None else selected
     digest = hashlib.sha256()
-    if selected is not None:
-        digest.update(sha256(selected).encode('ascii'))
+    main_executable = destination / variant.name if variant is not None else None
+    if main_executable is not None and main_executable.is_file():
+        digest.update(sha256(main_executable).encode('ascii'))
     for path in save_files:
         digest.update(path.relative_to(destination).as_posix().encode('utf-8'))
         digest.update(sha256(path).encode('ascii'))
@@ -3493,7 +3302,7 @@ def stage_crysirror_game(source, destination, args=None):
         digest.update(path.relative_to(destination).as_posix().encode('utf-8'))
         digest.update(f'{stat.st_size}:{stat.st_mtime_ns}'.encode('ascii'))
     marker = (
-        f'variant={selected.name if selected else "none"}\n'
+        f'variant={variant.name if variant else "none"}\n'
         f'saves={save_directory or "none"}:{len(save_files)}\n'
         f'tree={digest.hexdigest()}\n'
     )
@@ -3505,6 +3314,7 @@ def stage_crysirror_game(source, destination, args=None):
         'save_directory': save_directory,
         'save_files': len(save_files),
         'translations': translations,
+        'localization': localization,
     }
 
 

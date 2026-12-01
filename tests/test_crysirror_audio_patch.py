@@ -125,7 +125,8 @@ class CrySirrorAudioPatchTests(unittest.TestCase):
                     ('rev-parse', 'HEAD'): 'a' * 40,
                     ('branch', '--show-current'): 'main',
                     ('log', '-1', '--format=%s'): 'upstream',
-                    ('status', '--porcelain'): '',
+                    ('status', '--porcelain'): 'M crates/crysirror-audio/src/pcm_output.rs\n'
+                        ' M crates/crysirror-desktop/src/app/embedded.rs',
                 }
                 return values[args]
 
@@ -135,6 +136,8 @@ class CrySirrorAudioPatchTests(unittest.TestCase):
             self.assertIn('larger mobile output queue', notice)
             self.assertIn('sub-millisecond frame time', notice)
             self.assertIn('two seconds of real-time audio catch-up', notice)
+            self.assertIn('  - crates/crysirror-audio/src/pcm_output.rs\n', notice)
+            self.assertIn('  - crates/crysirror-desktop/src/app/embedded.rs\n', notice)
 
 
 if __name__ == '__main__':

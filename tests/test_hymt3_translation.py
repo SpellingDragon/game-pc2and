@@ -193,11 +193,9 @@ class HyMt3TranslationTests(unittest.TestCase):
 
             with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
-                count = pc2android.stage_hymt3_localization(source, destination, args)
-            self.assertEqual(count, 2)
-            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
-            self.assertEqual(payload, {'日本語': '中文', '同じ': '相同'})
-            report = json.loads((destination / 'qlie-translations.meta.json').read_text(encoding='utf-8'))
+                catalog, report = pc2android.prepare_hymt3_catalog(source, args)
+            self.assertEqual(len(catalog.units), 2)
+            self.assertEqual(catalog.exact_map(), {'日本語': '中文', '同じ': '相同'})
             self.assertEqual(report['engine'], 'hymt3')
             self.assertEqual(report['pipeline'], 'hy-mt3-single-v1')
             self.assertEqual(report['entries'], 2)
@@ -207,7 +205,7 @@ class HyMt3TranslationTests(unittest.TestCase):
             self.assertEqual(report['license'], 'Apache-2.0')
             self.assertEqual(report['models'], {'primary': 'model.gguf'})
             cache = json.loads((root / 'cache.json').read_text(encoding='utf-8'))
-            self.assertEqual(cache, payload)
+            self.assertEqual(cache, catalog.exact_map())
 
     def test_stage_reuses_final_cache_checkpoint(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -237,11 +235,10 @@ class HyMt3TranslationTests(unittest.TestCase):
 
             with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
-                count = pc2android.stage_hymt3_localization(source, destination, args)
-            self.assertEqual(count, 2)
+                catalog, _ = pc2android.prepare_hymt3_catalog(source, args)
+            self.assertEqual(len(catalog.units), 2)
             self.assertEqual(structured, [['同じ']])
-            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
-            self.assertEqual(payload, {'日本語': '中文', '同じ': '相同'})
+            self.assertEqual(catalog.exact_map(), {'日本語': '中文', '同じ': '相同'})
 
     def test_complete_cache_builds_without_model_server(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -264,13 +261,12 @@ class HyMt3TranslationTests(unittest.TestCase):
             with mock.patch.object(pc2android, 'start_hymt3_server') as start_server, \
                     mock.patch.object(pc2android, 'bootstrap_hymt3_glossary') as bootstrap, \
                     mock.patch.object(pc2android, 'hymt3_request') as request:
-                count = pc2android.stage_hymt3_localization(source, destination, args)
-            self.assertEqual(count, 1)
+                catalog, _ = pc2android.prepare_hymt3_catalog(source, args)
+            self.assertEqual(len(catalog.units), 1)
             start_server.assert_not_called()
             bootstrap.assert_not_called()
             request.assert_not_called()
-            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
-            self.assertEqual(payload, {'日本語': '中文'})
+            self.assertEqual(catalog.exact_map(), {'日本語': '中文'})
 
     def test_stage_survives_single_request_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -306,11 +302,9 @@ class HyMt3TranslationTests(unittest.TestCase):
 
             with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
-                count = pc2android.stage_hymt3_localization(source, destination, args)
-            self.assertEqual(count, 1)
-            payload = json.loads((destination / pc2android.QLIE_TRANSLATION_FILE).read_text(encoding='utf-8'))
-            self.assertEqual(payload, {'日本語': '中文'})
-            report = json.loads((destination / 'qlie-translations.meta.json').read_text(encoding='utf-8'))
+                catalog, report = pc2android.prepare_hymt3_catalog(source, args)
+            self.assertEqual(len(catalog.units), 1)
+            self.assertEqual(catalog.exact_map(), {'日本語': '中文'})
             self.assertEqual(report['stats']['primary_batch_failed'], 1)
             self.assertEqual(report['stats']['primary_single'], 1)
             self.assertEqual(report['stats']['retry'], 1)

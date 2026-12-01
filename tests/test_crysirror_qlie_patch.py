@@ -81,8 +81,7 @@ class CrySirrorPreparationTests(unittest.TestCase):
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_sound_fallback'), \
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_collision_placeholder'), \
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_translation'):
+                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'):
                 for _ in range(2):
                     shutil.rmtree(target, ignore_errors=True)
                     source = pc2android.ensure_crysirror_source()
@@ -157,3 +156,38 @@ class CrySirrorPreparationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LegacyTranslationPatchTests(unittest.TestCase):
+    def test_cached_engine_translation_patch_is_reverted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / 'crysirror'
+            message = source / 'crates/crysirror-qlie/src/adapter/message.rs'
+            adapter = source / 'crates/crysirror-qlie/src/adapter.rs'
+            message.parent.mkdir(parents=True)
+            message.write_text(pc2android.LEGACY_QLIE_TRANSLATION_MARKER, encoding='utf-8')
+            adapter.write_text('patched adapter', encoding='utf-8')
+            base = {
+                'crates/crysirror-qlie/src/adapter/message.rs': b'base message',
+                'crates/crysirror-qlie/src/adapter.rs': b'base adapter',
+            }
+
+            def base_file(command):
+                relative = command[-1].split('HEAD:', 1)[1]
+                return base[relative]
+
+            with mock.patch.object(pc2android.subprocess, 'check_output', side_effect=base_file):
+                pc2android.remove_legacy_translation_patch(source)
+            self.assertEqual(message.read_bytes(), b'base message')
+            self.assertEqual(adapter.read_bytes(), b'base adapter')
+            self.assertTrue(any('legacy engine-side QLIE translation patch' in item for item in pc2android.REMEDIATION))
+
+    def test_clean_source_does_not_touch_git(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / 'crysirror'
+            message = source / 'crates/crysirror-qlie/src/adapter/message.rs'
+            message.parent.mkdir(parents=True)
+            message.write_text('clean message', encoding='utf-8')
+            with mock.patch.object(pc2android.subprocess, 'check_output') as check:
+                pc2android.remove_legacy_translation_patch(source)
+            check.assert_not_called()
