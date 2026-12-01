@@ -52,7 +52,9 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 
 ### CrySirror：视觉小说原生运行时
 
-Android 宿主由本仓库维护，只消费 `libcrysirror_mobile.so`，不复制或修改上游 `platform/android`。APK 携带源码版本、本地修改说明、依赖清单和可获取的许可证文本。
+Android 宿主由本仓库维护，只消费 `libcrysirror_mobile.so`，不复制或修改上游 `platform/android`。APK 携带源码版本、本地修改说明、依赖清单和可获取的许可证文本。宿主把鼠标滚轮事件转成原生滚轮输入，并把 PageUp/PageDown 转成原生翻页输入，连接鼠标或键盘时可滚动 QLIE 设置页。脚本会优先选择带 `_chs`、`_cht`、`_cn`、`_zh`、`汉化`、`mod`、`patch` 等标记的汉化/修改版 exe，并覆盖暂存副本中的主 exe。`SaveData`、`save` 或 `saves` 中的文件会在首次启动时种入应用存档目录；已有玩家存档不会被覆盖，升级时资产标记变化会重新解包。带 `文本对照`、`translation`、`汉化`、`中文` 标记的 XLSX 会转成 `qlie-translations.json`，在运行时对消息文本做精确或标记归一化替换。
+
+需要本地 HYMT3 翻译时，先安装 llama.cpp 的 `llama-server`，再使用 `--qlie-translation-engine hymt3`。脚本首次会下载 Apache-2.0 的 `tencent/Hy-MT3-1.8B-GGUF` Q4_K_M 模型并启动本地 OpenAI 兼容服务。默认采用单模型管线：批量直译、确定性校验，仅对失败条目使用同一模型重试。选择 `hymt3` 时通过运行时 JSON 资产应用翻译，exe 选择逻辑保持不变。`--hymt3-model` 可指定其他本地 GGUF，`--hymt3-workers` 控制并发（默认为 CPU 核数的 60%，向上取整），`--hymt3-server` 可复用已有服务，`--hymt3-cache` 指定检查点。暂存游戏会包含 `qlie-translations.meta.json`，记录模型来源、源文件哈希、条目数、重试统计、未变化数和日文残留数。
 
 ### Godot：GDScript 工程恢复
 
@@ -60,7 +62,7 @@ gore 定位游戏包，GDRE Tools 恢复脚本和 imported resources，匹配版
 
 ## 触屏输入与可选作弊
 
-输入检测让菜单、ADV 和回合制游戏保持直接触控；连续输入游戏注入半透明虚拟键盘，支持多指、按下/松开事件、透明度调整和隐藏。追加 `--cheat` 会把 RPG Maker 正数物品价格取负、零价格写成 `-0`，并在非零敌人经验最高位前加 `1`；暴露 `window.__GAME_DATA__` 的 Electron 游戏会递归修改价格，所有变更只落在打包暂存副本。
+输入检测让菜单、ADV 和回合制游戏保持直接触控；连续输入游戏注入半透明虚拟键盘，支持多指、按下/松开事件、透明度调整和隐藏。虚拟按键簇使用显式网格宽高，避免 Android WebView 在按下后收缩或重排。追加 `--cheat` 会把 RPG Maker 正数物品价格取负、零价格写成 `-0`，并在非零敌人经验最高位前加 `1`；暴露 `window.__GAME_DATA__` 的 Electron 游戏会递归修改价格，所有变更只落在打包暂存副本。
 
 ## 通过校验代表什么
 

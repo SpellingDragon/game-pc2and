@@ -52,7 +52,9 @@ The WebView route packages game assets and a local runtime, then launches the st
 
 ### CrySirror: native visual-novel runtime
 
-The Android host is maintained here and consumes `libcrysirror_mobile.so`; upstream `platform/android` is not copied or patched. The APK carries the source revision, local modification notice, dependency inventory, and available license texts.
+The Android host is maintained here and consumes `libcrysirror_mobile.so`; upstream `platform/android` is not copied or patched. The APK carries the source revision, local modification notice, dependency inventory, and available license texts. The host forwards mouse-wheel events to native wheel input and maps PageUp/PageDown to native page input, so QLIE config scrolling works with a connected mouse or keyboard. Localized or modified executables (`_chs`, `_cht`, `_cn`, `_zh`, `汉化`, `mod`, `patch`, and similar markers) are preferred and staged over the canonical launcher. Files in `SaveData`, `save`, or `saves` seed the app's save directory on first launch; existing player saves are never overwritten, and changed bundled assets are re-extracted on upgrade. XLSX files named with `文本对照`, `translation`, `汉化`, or `中文` markers become `qlie-translations.json` and apply exact or markup-normalized message replacements at runtime.
+
+For local HYMT3 translation, install `llama-server` from llama.cpp and opt in with `--qlie-translation-engine hymt3`. The packager downloads the Apache-2.0 `tencent/Hy-MT3-1.8B-GGUF` Q4_K_M model on first use and starts a local OpenAI-compatible server. The default pipeline is single-model: batched translation, deterministic validation, and same-model retry only for failed entries. When `hymt3` is selected, translations are applied through the runtime JSON asset; executable selection remains unchanged. Use `--hymt3-model` to select another local GGUF, `--hymt3-workers` to control concurrency (default: 60% of CPU cores, rounded up), `--hymt3-server` to reuse an existing server, and `--hymt3-cache` to keep the checkpoint. The staged game includes `qlie-translations.meta.json` with model provenance, source hash, entry count, retry statistics, unchanged count, and kana-residue count.
 
 ### Godot: GDScript project recovery
 
@@ -60,7 +62,7 @@ gore locates the game packs, GDRE Tools recovers scripts and imported resources,
 
 ## Touch input and optional cheats
 
-Input detection keeps direct touch for menu, ADV, and turn-based games; continuous-input games receive a translucent virtual keyboard with multi-touch, press/release key events, adjustable opacity, and a hide control. Add `--cheat` to negate positive RPG Maker item prices, preserve zero as `-0`, and prepend `1` to nonzero enemy experience; Electron games exposing `window.__GAME_DATA__` receive recursive price updates in the staged copy only.
+Input detection keeps direct touch for menu, ADV, and turn-based games; continuous-input games receive a translucent virtual keyboard with multi-touch, press/release key events, adjustable opacity, and a hide control. Virtual-key clusters use explicit grid dimensions so Android WebView cannot shrink or reflow them after a press. Add `--cheat` to negate positive RPG Maker item prices, preserve zero as `-0`, and prepend `1` to nonzero enemy experience; Electron games exposing `window.__GAME_DATA__` receive recursive price updates in the staged copy only.
 
 ## What a verified build means
 

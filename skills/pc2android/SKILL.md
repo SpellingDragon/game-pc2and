@@ -50,7 +50,7 @@ python3 <skill-dir>/scripts/pc2android.py <project-path> --cheat
 python3 <skill-dir>/scripts/pc2android.py /path/to/game
 ```
 
-按 CrySirror 支持列表自动识别 KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus、CatSystem2、QLIE、Majiro、AliceSoft System 4、System-NNN、SugarPot、codeX RScript、N-System、N2System、Malie、WillPlus/AdvHD、CMVS/CVNS、ExHibit、minori、CM3D2/COM3D2、AmanatsuLocation 等引擎；首次运行自动准备 CrySirror 源码、Rust 1.95、Android NDK 与 Gradle 9.1，生成 `<name>-CrySirror.apk`。依赖许可证清单和可获取的许可证文本随 APK 放在 `assets/licenses/`。宿主使用 game-pc2and 自有的最小 Activity/Surface 模板，只消费 `libcrysirror_mobile.so`，不复制或修改上游 `platform/android`。需要 git、rustup、curl；首次运行下载量较大。原生运行时不走 Chromium 预检，APK 构建/签名/CRC 通过后退出码为 0；游戏是否完整可玩需实机验证。CrySirror 与 WebView 是并列的后端，按引擎/游戏分别验证。
+按 CrySirror 支持列表自动识别 KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus、CatSystem2、QLIE、Majiro、AliceSoft System 4、System-NNN、SugarPot、codeX RScript、N-System、N2System、Malie、WillPlus/AdvHD、CMVS/CVNS、ExHibit、minori、CM3D2/COM3D2、AmanatsuLocation 等引擎；首次运行自动准备 CrySirror 源码、Rust 1.95、Android NDK 与 Gradle 9.1，生成 `<name>-CrySirror.apk`。宿主把鼠标滚轮事件转成原生滚轮输入，并把 PageUp/PageDown 转成原生翻页输入。带 `_chs`、`_cht`、`_cn`、`_zh`、`汉化`、`mod`、`patch` 等标记的修改版 exe 会优先覆盖暂存主 exe；`SaveData`、`save`、`saves` 会作为首次启动默认存档，已有玩家存档不覆盖，资产标记变化时重新解包。带 `文本对照`、`translation`、`汉化`、`中文` 标记的 XLSX 会转成 `qlie-translations.json`，在运行时对消息文本做精确或标记归一化替换。安装 llama.cpp 的 `llama-server` 后，可用 `--qlie-translation-engine hymt3` 启用本地 HYMT3 翻译；默认使用 Apache-2.0 的 Hy-MT3-1.8B GGUF Q4_K_M 单模型批量直译，确定性校验后仅对失败条目重试；翻译通过运行时 JSON 资产应用，exe 选择逻辑保持不变。`--hymt3-model` 可指定其他本地 GGUF，`--hymt3-workers` 默认取 CPU 核数的 60% 并向上取整，`--hymt3-server` 可复用服务，`--hymt3-cache` 支持断点续跑，并生成 `qlie-translations.meta.json` 验收报告。依赖许可证清单和可获取的许可证文本随 APK 放在 `assets/licenses/`。宿主使用 game-pc2and 自有的最小 Activity/Surface 模板，只消费 `libcrysirror_mobile.so`，不复制或修改上游 `platform/android`。需要 git、rustup、curl；首次运行下载量较大。原生运行时不走 Chromium 预检，APK 构建/签名/CRC 通过后退出码为 0；游戏是否完整可玩需实机验证。CrySirror 与 WebView 是并列的后端，按引擎/游戏分别验证。
 
 ## Godot 恢复导出后端
 
@@ -82,7 +82,7 @@ RPG Maker MV/MZ 走通用标准数据文件；自定义 Electron 引擎（暴露
 
 若 MZ3D 与 MessageSkip 同时存在，打包会把 MessageSkip 自动键从 A 改为 M，避免 A 被 MZ3D 的移动映射占用（写入 `remediation`）。
 
-虚拟键盘按住=keydown、松开=keyup，支持多指；事件同时带 `key`/`code`/`keyCode`/`which`，兼容 MZ Input 与 BackLog 的 `code` 监听；顶部可隐藏、可调透明度，切后台自动释放按键。预检报告含 `inputProfile`（class/evidence/entropy/recommended_keys）。
+虚拟键盘按住=keydown、松开=keyup，支持多指；事件同时带 `key`/`code`/`keyCode`/`which`，兼容 MZ Input 与 BackLog 的 `code` 监听；顶部可隐藏、可调透明度，切后台自动释放按键。按键簇使用显式网格宽高，避免 Android WebView 按下后收缩或重排。预检报告含 `inputProfile`（class/evidence/entropy/recommended_keys）。
 
 ## 成功契约：先穷尽自动修复，再判失败
 
