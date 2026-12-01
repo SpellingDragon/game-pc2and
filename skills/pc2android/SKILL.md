@@ -52,6 +52,29 @@ python3 <skill-dir>/scripts/pc2android.py /path/to/game
 
 按 CrySirror 支持列表自动识别 KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus、CatSystem2、QLIE、Majiro、AliceSoft System 4、System-NNN、SugarPot、codeX RScript、N-System、N2System、Malie、WillPlus/AdvHD、CMVS/CVNS、ExHibit、minori、CM3D2/COM3D2、AmanatsuLocation 等引擎；首次运行自动准备 CrySirror 源码、Rust 1.95、Android NDK 与 Gradle 9.1，生成 `<name>-CrySirror.apk`。宿主把鼠标滚轮事件转成原生滚轮输入，并把 PageUp/PageDown 转成原生翻页输入。未启用本地化时，带 `_chs`、`_cht`、`_cn`、`_zh`、`汉化`、`mod`、`patch` 等标记的修改版 exe 会优先覆盖暂存主 exe；启用本地化时保留原始主 exe，避免修改版 exe 覆盖项目生成的译文。`SaveData`、`save`、`saves` 会作为首次启动默认存档，已有玩家存档不覆盖，资产标记变化时重新解包。带 `文本对照`、`translation`、`汉化`、`中文` 标记的 XLSX 会作为译文来源；打包器从原始 `dataN.pack` 读取剧本，把命中的文本改写为新增的覆盖包（UTF-16LE），原始加密档案保持不变，引擎只看到普通数据包。安装 llama.cpp 的 `llama-server` 后，可用 `--localization-source hymt3` 启用本地 HYMT3 翻译；默认使用 Apache-2.0 的 Hy-MT3-1.8B GGUF Q4_K_M 单模型批量直译，确定性校验后仅对失败条目重试；译文只写入生成的覆盖包，引擎无翻译钩子。`--hymt3-model` 可指定其他本地 GGUF，`--hymt3-workers` 默认取 CPU 核数的 60% 并向上取整，`--hymt3-server` 可复用服务，`--hymt3-cache` 支持断点续跑，并在输出目录生成 `qlie-translations.meta.json` 验收报告。依赖许可证清单和可获取的许可证文本随 APK 放在 `assets/licenses/`。宿主使用 game-pc2and 自有的最小 Activity/Surface 模板，只消费 `libcrysirror_mobile.so`，不复制或修改上游 `platform/android`。需要 git、rustup、curl；首次运行下载量较大。原生运行时不走 Chromium 预检，APK 构建/签名/CRC 通过后退出码为 0；游戏是否完整可玩需实机验证。CrySirror 与 WebView 是并列的后端，按引擎/游戏分别验证。
 
+## 模拟器验收（CrySirror 原生后端）
+
+APK 构建通过不等于可玩；真机之外可在 Apple Silicon 模拟器完成基础验收。以下均为实测结论。
+
+1. **启动**：`-gpu host` 且保留 Vulkan：
+
+   ```bash
+   ~/Library/Android/sdk/emulator/emulator -avd <AVD> \
+     -no-window -no-audio -no-boot-anim -no-snapshot -gpu host
+   ```
+
+   启动日志出现 `vulkan_mode_selected:host` 与 `Selecting Vulkan device: Apple M3...` 才说明走了 Metal/MoltenVK。`-gpu auto` 会落到 lavapipe 软件渲染，`swiftshader` 也是软渲染，都不能代表真机表现；`-gpu host -feature -Vulkan` 走 GLES，CrySirror 会在 `max_compute_workgroups_per_dimension ... allowed 0` 处初始化失败，只适合纯 GLES 应用。
+2. **存储**：GB 级 APK 安装前确认 `/data` 至少约 3G 可用。不足会 `INSTALL_FAILED_INSUFFICIENT_STORAGE`；用 `emulator -wipe-data` 重置后重装。
+3. **ADB 输入**：`input tap/swipe` 使用横屏显示坐标（与 `screencap` 像素一致），不是自然方向坐标；越界事件会被 InputDispatcher 丢弃（logcat `Dropping event ... pointers=[...]`），表现为点了没反应。可先 `adb logcat -c`、注入、再看是否出现 dropping 判断命中。按钮命中区小，先截图用 Pillow 裁剪放大测中心像素。标题 START 用 `adb shell input keyevent 66`（Enter）更稳。首次进入全屏的系统提示点右上 X 关闭。
+4. **标准验收链路**（截图留档，不入库）：
+   - `adb install -r <apk>`；`adb shell pm clear <pkg>`；`adb shell am start -n <pkg>/org.crysirror.player.MainActivity`。
+   - 截标题；Enter 进游戏，等待加载/淡入（可能黑屏数秒）后截首句中文对白；点对白框翻到下一句。
+   - 打开游戏内 CONFIG 并确认渲染；点 RETURN 确认回到对白。
+   - `adb logcat -d -b crash` 为空，main/system 无 `FATAL EXCEPTION` / `ANR in`；`dumpsys activity activities` 的 topResumedActivity 仍为宿主 Activity。
+   - `adb emu kill` 结束模拟器。
+
+   参考 `docs/device-demo.sh`。
+
 ## Godot 恢复导出后端
 
 命令不变，不加参数：
