@@ -1,4 +1,11 @@
-"""Patch the icon resources of the Go launcher without hard-coded PE offsets."""
+"""Patch icon resource data entries in the Go launcher.
+
+The GAS ``.rva`` fields in ``resource.s`` are not relocated by the Go linker,
+so the data entries initially point at the resource directory base.  The
+resource directory tree tells us where each entry lives; the blobs themselves
+are emitted in type/ID order after the directory tables.  Resolve both from the
+PE structures instead of assuming fixed file offsets.
+"""
 import struct
 import sys
 
@@ -54,11 +61,12 @@ def rva_to_offset(rva, sections):
     raise ValueError(f'RVA not mapped to a section: {rva:#x}')
 
 
-def resource_entries(data, base, directory, sections, resource_rva):
+def resource_leaves(data, base, directory):
+    """Return (type, id, entry_file_offset, size) for every leaf, in tree order."""
     seen = set()
     entries = []
 
-    def walk(offset, depth):
+    def walk(offset, depth, resource_type):
         if depth > 4 or offset in seen:
             return
         seen.add(offset)
@@ -70,17 +78,16 @@ def resource_entries(data, base, directory, sections, resource_rva):
             name = u32(data, item)
             target = u32(data, item + 4)
             if name & 0x80000000:
-                continue  # named resources are not emitted by icon.py
+                continue
             resource_id = name & 0x7fffffff
+            kind = resource_id if depth == 0 else resource_type
             if target & 0x80000000:
-                walk(target & 0x7fffffff, depth + 1)
+                walk(target & 0x7fffffff, depth + 1, kind)
             else:
                 entry = base + (target & 0x7fffffff)
-                rva = u32(data, entry)
-                size = u32(data, entry + 4)
-                entries.append((resource_id, rva_to_offset(rva, sections), size))
+                entries.append((kind, resource_id, entry, u32(data, entry + 4)))
 
-    walk(directory, 0)
+    walk(directory, 0, None)
     return entries
 
 
@@ -88,22 +95,28 @@ def patch(path):
     data = bytearray(open(path, 'rb').read())
     resource_rva, resource_size, sections = pe_sections(data)
     base = rva_to_offset(resource_rva, sections)
-    entries = resource_entries(data, base, 0, sections, resource_rva)
-    icons = sorted((offset, size) for resource_id, offset, size in entries if resource_id != 0 and size >= 8)
-    # Resource IDs are per language directory; distinguish icon blobs by signature instead of ID.
-    png_entries = [(offset, size) for offset, size in icons if data[offset:offset + 8] == PNG or data[offset:offset + 4] == PNG[:4]]
-    group_entries = [(offset, size) for offset, size in icons if data[offset:offset + 4] == GROUP]
-    if len(png_entries) != 7:
-        raise ValueError(f'Expected 7 icon resources, found {len(png_entries)}')
-    if len(group_entries) != 1:
-        raise ValueError(f'Expected 1 icon group, found {len(group_entries)}')
-    for offset, size in png_entries + group_entries:
-        if offset + size > len(data):
-            raise ValueError('Resource entry extends beyond the file')
-    for offset, _ in png_entries:
-        data[offset:offset + 8] = PNG
-    offset, _ = group_entries[0]
-    data[offset:offset + 4] = GROUP
+    leaves = resource_leaves(data, base, 0)
+    icon_leaves = [item for item in leaves if item[0] == RT_ICON]
+    group_leaves = [item for item in leaves if item[0] == RT_GROUP_ICON]
+    if len(icon_leaves) != 7:
+        raise ValueError(f'Expected 7 icon resources, found {len(icon_leaves)}')
+    if len(group_leaves) != 1:
+        raise ValueError(f'Expected 1 icon group, found {len(group_leaves)}')
+
+    blob = data.find(PNG, base, base + resource_size)
+    if blob < 0:
+        raise ValueError('PNG icon blobs are missing from the resource section')
+    pointer = blob
+    expected = icon_leaves + group_leaves
+    for kind, resource_id, entry, size in expected:
+        if pointer + size > len(data):
+            raise ValueError(f'Resource {resource_id} extends beyond the file')
+        signature = PNG if kind == RT_ICON else GROUP
+        if bytes(data[pointer:pointer + len(signature)]) != signature:
+            raise ValueError(f'Unexpected resource signature for {kind}:{resource_id}')
+        struct.pack_into('<I', data, entry, resource_rva + (pointer - base))
+        pointer = (pointer + size + 3) & ~3
+
     open(path, 'wb').write(data)
 
 
