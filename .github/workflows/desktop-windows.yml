@@ -25,4 +25,39 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PC2Android-Studio-win-x64
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/SHA256SUMS
+  windows-smoke:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PC2Android-Studio-win-x64
+          path: desktop/dist
+      - name: Parse PowerShell sources
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem desktop -Filter *.ps1 | ForEach-Object {
+            [void][ScriptBlock]::Create((Get-Content -Raw -LiteralPath $_.FullName))
+            Write-Host "Parsed $($_.Name)"
+          }
+      - name: Smoke-test installer version and checksum
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content -Raw desktop/VERSION).Trim()
+          $exe = Get-ChildItem desktop/dist/*.exe | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'version.txt'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @('--version', $out) -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer --version exited $($p.ExitCode)" }
+          $actual = (Get-Content -Raw $out).Trim()
+          if ($actual -ne "PC2Android Studio $version") { throw "version mismatch: '$actual' != 'PC2Android Studio $version'" }
+          $sums = Get-Content -Raw desktop/dist/SHA256SUMS
+          $expected = ($sums -split '\s+')[0]
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe.FullName).Hash.ToLowerInvariant()
+          if ($hash -ne $expected) { throw "checksum mismatch: $hash != $expected" }
+          Write-Host "Installer $version OK ($hash)"

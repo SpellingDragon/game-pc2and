@@ -39,6 +39,14 @@ var ico []byte
 //go:embed ShellIdentity.ps1
 var identity []byte
 
+//go:embed VERSION
+var versionFile string
+
+//go:embed backend.sha256
+var backendSha string
+
+var version = "dev"
+
 func msg(s string) {
 	u, _ := syscall.UTF16PtrFromString(s)
 	t, _ := syscall.UTF16PtrFromString("PC2Android Studio Setup")
@@ -105,6 +113,25 @@ func closeOld(dir string) bool {
 	return false
 }
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "--version" {
+		text := "PC2Android Studio " + version
+		if len(os.Args) >= 3 {
+			if e := os.WriteFile(os.Args[2], []byte(text+"\n"), 0644); e != nil {
+				msg(e.Error())
+			}
+		} else {
+			msg(text)
+		}
+		return
+	}
+	if strings.TrimSpace(versionFile) != version {
+		msg("版本信息不一致，请重新构建安装程序。")
+		return
+	}
+	if len(strings.TrimSpace(backendSha)) != 64 {
+		msg("内置后端校验文件损坏，请重新构建安装程序。")
+		return
+	}
 	defer func() {
 		if r := recover(); r != nil {
 			msg(fmt.Sprint("安装异常：", r))
@@ -121,7 +148,7 @@ func main() {
 	for _, f := range []struct {
 		name string
 		b    []byte
-	}{{"PC2Android-Studio.exe", launcher}, {"Studio.ico", ico}, {"Studio.ps1", studio}, {"Prepare.ps1", prepare}, {"Launch.py", launch}, {"websocket_client-1.9.0-py3-none-any.whl", wheel}, {"game-pc2and-2.4.0.zip", backend}, {"ShellIdentity.ps1", identity}} {
+	}{{"PC2Android-Studio.exe", launcher}, {"Studio.ico", ico}, {"Studio.ps1", studio}, {"Prepare.ps1", prepare}, {"Launch.py", launch}, {"websocket_client-1.9.0-py3-none-any.whl", wheel}, {"game-pc2and-2.4.0.zip", backend}, {"ShellIdentity.ps1", identity}, {"VERSION", []byte(strings.TrimSpace(versionFile) + "\n")}, {"backend.sha256", []byte(strings.TrimSpace(backendSha) + "\n")}} {
 		if e := os.WriteFile(filepath.Join(dir, f.name), f.b, 0644); e != nil {
 			msg("无法覆盖文件，请确认旧版已退出后重试。\n" + e.Error())
 			return

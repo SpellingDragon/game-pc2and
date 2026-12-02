@@ -94,74 +94,40 @@ try {
  Write-Output '[3/5] Checking OpenJDK 17...'
  $jdk='set -e; export DEBIAN_FRONTEND=noninteractive; if ! /usr/lib/jvm/java-17-openjdk-amd64/bin/java -version || ! /usr/lib/jvm/java-17-openjdk-amd64/bin/javac -version; then apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y openjdk-17-jdk-headless; fi; /usr/lib/jvm/java-17-openjdk-amd64/bin/java -version; /usr/lib/jvm/java-17-openjdk-amd64/bin/javac -version'
  $b=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($jdk)); Invoke-WSL -wslArguments @('-d',$distro,'-u','root','--','bash','-lc',('echo '+$b+' | base64 -d | bash 2>&1'))
- Write-Output '[4/5] Installing Rust and Python dependencies...'
+ Write-Output '[4/5] Deploying the bundled backend and verifying the public environment contract...'
+ $archive=Join-Path $PSScriptRoot 'game-pc2and-2.4.0.zip'
+ $shaFile=Join-Path $PSScriptRoot 'backend.sha256'
  $wheelPath=Join-Path $PSScriptRoot 'websocket_client-1.9.0-py3-none-any.whl'
- $wheelPath64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($wheelPath))
+ foreach($required in @($archive,$shaFile,$wheelPath)){if(!(Test-Path -LiteralPath $required)){throw ('安装包缺少文件: '+$required)}}
+ $backendSha=(Get-Content -LiteralPath $shaFile -Raw).Trim().ToLowerInvariant()
+ if($backendSha -notmatch '^[0-9a-f]{64}$'){throw '内置后端校验文件损坏，请重新安装。'}
+ $payloadJson=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(([pscustomobject]@{archive=$archive;sha=$backendSha;wheel=$wheelPath}|ConvertTo-Json -Compress)))
  $user=@'
 set -eu
-export PATH="$HOME/.cargo/bin:$PATH" RUSTUP_INIT_SKIP_PATH_CHECK=yes PYTHONUNBUFFERED=1 PIP_NO_INPUT=1
-export TERM=dumb
-printf '[4/5.1] Checking Rust 1.95.0...\n'
-if ! command -v rustup >/dev/null; then
-  echo '[4/5.2] Downloading rustup installer (HTTPS)...'
-  tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
-  curl --proto '=https' --tlsv1.2 -fL --connect-timeout 20 --max-time 180 --retry 2 --retry-max-time 240 https://sh.rustup.rs -o "$tmp"
-  echo '[4/5.3] Installing Rust toolchain (maximum 30 minutes)...'
-  timeout -k 15s 30m sh "$tmp" -y --no-modify-path --profile minimal --default-toolchain none
+export PATH="$HOME/.cargo/bin:$PATH" PYTHONUNBUFFERED=1 PIP_NO_INPUT=1 TERM=dumb
+payload=$(printf %s "$PC2_STUDIO_PAYLOAD64" | base64 -d)
+archive=$(printf %s "$payload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["archive"])')
+sha=$(printf %s "$payload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
+wheel=$(printf %s "$payload" | python3 -c 'import json,sys; print(json.load(sys.stdin)["wheel"])')
+a=$(wslpath -a "$archive"); wheel=$(wslpath -a "$wheel")
+root="$HOME/.local/share/pc2android-studio"; backend="$root/backend-2.4.0-${sha:0:12}"
+printf '[4/5.1] Verifying bundled backend SHA-256...\n'
+mkdir -p "$root"
+printf "%s  %s\n" "$sha" "$a" | sha256sum -c -
+if [ ! -f "$backend/skills/pc2android/scripts/pc2android.py" ]; then
+  printf '[4/5.2] Deploying bundled backend...\n'
+  tmp=$(mktemp -d "$root/backend-XXXXXX"); trap 'rm -rf "$tmp"' EXIT
+  python3 -m zipfile -e "$a" "$tmp"
+  test -f "$tmp/skills/pc2android/scripts/pc2android.py"
+  if [ -e "$backend" ]; then echo "Backend directory incomplete; remove or rename it before retrying" >&2; exit 1; fi
+  mv "$tmp" "$backend"; trap - EXIT
 fi
-if ! rustup run 1.95.0 rustc --version; then
-  echo '[4/5.3] Downloading Rust 1.95.0 (maximum 30 minutes)...'
-  timeout -k 15s 30m rustup toolchain install 1.95.0 --profile minimal
-fi
-if [ "$(rustup default | cut -d ' ' -f 1)" != '1.95.0-x86_64-unknown-linux-gnu' ]; then rustup default 1.95.0; fi
-export RUSTUP_TOOLCHAIN=1.95.0
-for target in aarch64-linux-android x86_64-linux-android; do
-  echo "[4/5.3] Checking Android Rust target $target..."
-  if ! rustup target list --installed --toolchain 1.95.0 | grep -Fxq "$target"; then
-    echo "[4/5.3] Downloading Android Rust standard library $target..."
-    timeout -k 15s 15m rustup target add --toolchain 1.95.0 "$target"
-  fi
-  probe=$(mktemp -d)
-  printf '#![no_std]\npub fn probe() {}\n' > "$probe/probe.rs"
-  if ! rustup run 1.95.0 rustc --target "$target" --crate-type lib --emit=metadata -o "$probe/probe.rmeta" "$probe/probe.rs"; then rm -rf "$probe"; exit 1; fi
-  rm -rf "$probe"
-  echo "Android Rust target verified: $target"
-done
-rustc --version; python3 --version; git --version; curl --version
- echo '[4/5.4] Preparing Python virtual environment...'
-mkdir -p "$HOME/.pc2android"
-if [ ! -x "$HOME/.pc2android/venv/bin/python" ]; then timeout -k 10s 5m python3 -m venv "$HOME/.pc2android/venv"; fi
-py="$HOME/.pc2android/venv/bin/python"
-# Make Ubuntu's compatible Pillow accessible without reinstalling the venv.
-if ! "$py" -c 'import PIL; assert 10 <= int(PIL.__version__.split(".")[0]) < 13' && python3 -c 'import PIL; assert 10 <= int(PIL.__version__.split(".")[0]) < 13'; then
-  echo '[4/5.5] Reusing Pillow from Ubuntu package repository...'
-  site=$("$py" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-  printf '%s\n' /usr/lib/python3/dist-packages > "$site/pc2studio-ubuntu.pth"
-fi
-if ! "$py" -c 'import websocket; from importlib.metadata import version; v=version("websocket-client"); assert int(v.split(".")[0])==1 and int(v.split(".")[1])>=8'; then
-  echo '[4/5.5] Installing bundled websocket-client 1.9.0 (offline)...'
-  wheel=$(wslpath -a "$(printf %s "$PC2_WHEEL_PATH64" | base64 -d)")
-  "$py" -m pip --isolated install --no-index --no-deps --disable-pip-version-check --no-input --ignore-installed "$wheel"
-fi
-check_deps() {
- "$py" -c 'from importlib.metadata import version; import PIL, websocket; p=version("Pillow"); w=version("websocket-client"); assert 10 <= int(p.split(".")[0]) < 13 and int(w.split(".")[0]) == 1 and int(w.split(".")[1]) >= 8; print("Python dependencies OK: Pillow",p,"websocket-client",w)'
-}
-if ! check_deps; then
- echo '[4/5.5] Installing Python packages from official PyPI or HTTPS mirror...'
- # Ignore inherited pip configuration, including no-index and custom indexes.
- for key in $(env | cut -d= -f1 | grep '^PIP_' || true); do unset "$key"; done
- export PIP_CONFIG_FILE=/dev/null PIP_NO_INPUT=1
- ok=0
- for index in https://pypi.org/simple/ https://pypi.tuna.tsinghua.edu.cn/simple/ https://mirrors.aliyun.com/pypi/simple/; do
-  echo "Trying Python package index: $index"
-  if timeout -k 15s 3m "$py" -u -m pip --isolated install --index-url "$index" --disable-pip-version-check --no-input --timeout 15 --retries 1 --progress-bar on 'Pillow>=10,<13' 'websocket-client>=1.8,<2' && check_deps; then ok=1; break; fi
-  echo "Package index failed: $index"
- done
- if [ "$ok" -ne 1 ]; then echo 'ERROR: All Python package indexes failed. Check WSL network/proxy/TLS connectivity. Existing environment preserved.' >&2; exit 1; fi
-fi
-check_deps
+printf '[4/5.3] Installing Rust toolchain, Android targets and Python packages through the backend contract...\n'
+cd "$backend"
+python3 skills/pc2android/scripts/pc2android.py --ensure-env --wheel "$wheel"
+printf '[4/5.4] Environment contract verified.\n'
 '@
- $user=('export PC2_WHEEL_PATH64='+$wheelPath64+"`n"+$user)
+ $user=('export PC2_STUDIO_PAYLOAD64='+$payloadJson+"`n"+$user)
  $b=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($user)); Invoke-WSL -wslArguments @('-d',$distro,'-u','pc2studio','--','bash','-lc',('echo '+$b+' | base64 -d | bash 2>&1'))
  Write-Output '[5/5] System environment ready. Backend deployment follows in Studio.'
  exit 0
