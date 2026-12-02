@@ -200,7 +200,7 @@ $Start.Add_Click({
  }catch{[Windows.MessageBox]::Show($_.Exception.Message,'无法开始任务')|Out-Null}
 })
 $Open.Add_Click({if($script:result){$p=$script:result.Substring(0,$script:result.LastIndexOf('/'));$unc=('\\wsl.localhost\'+(Get-StudioDistro))+$p.Replace('/','\');if($p -match '^/mnt/([a-zA-Z])(/.*)?$'){$unc=$Matches[1]+':'+$Matches[2].Replace('/','\')};if(Test-Path -LiteralPath $unc){Start-Process explorer.exe -ArgumentList (ArgQuote $unc)}else{[Windows.MessageBox]::Show($script:result)|Out-Null}}})
-$win.Add_Closing({param($s,$e)Save-Preferences;if($script:proc -and !$script:proc.HasExited){$r=[Windows.MessageBox]::Show('任务正在运行。取消任务并退出？Linux 工作目录会保留。','关闭 PC2Android Studio','YesNo','Warning');if($r -ne 'Yes'){$e.Cancel=$true;return};Request-Cancel;if(!$script:proc.WaitForExit(12000)){try{& taskkill.exe /PID $script:proc.Id /T /F | Out-Null}catch{};$script:proc.WaitForExit(3000)|Out-Null}}})
+$win.Add_Closing({param($s,$e)Save-Preferences;if($script:proc -and !$script:proc.HasExited){$r=[Windows.MessageBox]::Show('任务正在运行。取消任务并退出？Linux 工作目录会保留。','关闭 PC2Android Studio','YesNo','Warning');if($r -ne 'Yes'){$e.Cancel=$true;return};Request-Cancel;if(!$script:proc.WaitForExit(12000)){try{& taskkill.exe /PID $script:proc.Id /T /F | Out-Null}catch{};$script:proc.WaitForExit(3000)|Out-Null};$timer.Stop()};if($script:proc -and $script:proc.HasExited){try{Finish-TaskProgress $script:proc.ExitCode;Save-TaskHistory $script:proc.ExitCode}catch{}}})
 $Start.IsEnabled=$false
 $win.Add_ContentRendered({
  if($script:initialized){return};$script:initialized=$true
