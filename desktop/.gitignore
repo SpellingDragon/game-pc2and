@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.exe
+*.syso
+*.whl
+backend.zip
+/dist/
