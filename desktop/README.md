@@ -47,7 +47,7 @@ python desktop/build.py
 
 默认从当前 Git HEAD 打包原仓库文件，排除 desktop 与本工作流；请在提交源码后构建。针对 2.4.0 原始 ZIP 可使用 `python desktop/build.py --backend /path/to/game-pc2and-2.4.0.zip`。归档必须直接包含 `skills/pc2android/scripts/pc2android.py`（不能有额外顶层目录）。脚本读取 `desktop/VERSION` 作为唯一版本源，生成图标资源、下载并校验官方 websocket-client 1.9.0 wheel、编译启动器及安装器，输出安装包和 `SHA256SUMS` 到 `desktop/dist`。后端归档的 SHA-256 写入 `backend.sha256` 并嵌入安装器。可用 `--wheel` 提供本地可信 wheel 以便离线构建。其他后端版本兼容性未经验证。不要提交生成的 EXE、后端 ZIP、wheel 或缓存。CI 构建工件供测试，非自动发布。
 
-测试包括 11 个使用 fake backend 的契约测试（单/多/缺失 APK、SHA 不匹配、参数形态、requires_toolchain、取消、dry-run、契约版本不匹配），`fixpe.py` 对旧安装包的字节级等价检查，以及一次完整本地交叉构建。CI 的 `windows-smoke` 会解析 PowerShell、运行安装器 `--version` 并核对 `SHA256SUMS`；WPF 交互仍需人工验证。
+测试包括 11 个使用 fake backend 的契约测试（单/多/缺失 APK、SHA 不匹配、参数形态、requires_toolchain、取消、dry-run、契约版本不匹配）；另外单独做了 `fixpe.py` 对旧安装包的字节级等价检查，以及一次完整本地交叉构建。CI 的 `windows-smoke` 会解析 PowerShell、运行安装器 `--version` 并核对 `SHA256SUMS`；WPF 交互仍需人工验证。
 
 ## Layout
 
