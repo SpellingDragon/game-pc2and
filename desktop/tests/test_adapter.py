@@ -29,8 +29,11 @@ def studio_inspect(source):
     problems = []
     if os.environ.get('FAKE_PROBLEM') == '1':
         problems.append('fake problem: missing game executable')
-    return {'contract': CONTRACT, 'source': str(path), 'engine': 'rmmz',
+    info = {'contract': CONTRACT, 'source': str(path), 'engine': 'rmmz',
             'name': 'FakeGame', 'application_id': 'com.example.fake', 'problems': problems}
+    if os.environ.get('FAKE_NO_TOOLCHAIN') == '1':
+        info['requires_toolchain'] = False
+    return info
 
 
 def studio_layout(out):
@@ -53,6 +56,8 @@ def studio_result(out):
 
 
 def ensure_toolchain(need_browser=True, need_gradle=True):
+    if os.environ.get('FAKE_NO_TOOLCHAIN') == '1':
+        raise RuntimeError('ensure_toolchain must not be called for this engine')
     return {'sdk': '/fake/sdk', 'java_home': '/fake/java', 'gradle': '/fake/gradle',
             'browser': '/fake/browser'}
 
@@ -144,6 +149,15 @@ class AdapterTests(unittest.TestCase):
         self.assertIn('--engine', argv)
         self.assertIn('--cheat', argv)
         self.assertEqual(argv[argv.index('--engine') + 1], 'rmmz')
+
+    def test_contract_toolchain_flag_is_respected(self):
+        marker = self.root / 'argv.json'
+        env = dict(self.env, FAKE_ARGV_FILE=str(marker), FAKE_NO_TOOLCHAIN='1')
+        result = self.run_adapter('--keep-work', env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads(marker.read_text(encoding='utf-8'))
+        self.assertNotIn('--preflight', argv)
+        self.assertNotIn('--java-home', argv)
 
     def test_missing_apk_is_a_named_error(self):
         result = self.run_adapter('--fake-no-apk')
