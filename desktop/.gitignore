@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.exe
+*.syso
+*.whl
+backend.zip
+/dist/
+*.log
+studio-history.jsonl
+studio-preferences.json
+setup-ready-v3.txt
+distro.txt
+wsl-restart-v3.txt
+cancel-*.flag
+download-*.jsonl

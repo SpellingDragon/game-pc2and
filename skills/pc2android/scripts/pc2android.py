@@ -3474,6 +3474,7 @@ def run_crysirror_pipeline(args):
         'source': str(args.source), 'engine': 'crysirror', 'name': args.name,
         'application_id': args.application_id, 'abi': abi,
     }, ensure_ascii=False, indent=2))
+    studio_event('build', engine='crysirror')
     workdir = args.out / '.crysirror-work'
     shutil.rmtree(workdir, ignore_errors=True)
     workdir.mkdir(parents=True, exist_ok=True)
@@ -3500,7 +3501,9 @@ def run_crysirror_pipeline(args):
     shutil.move(str(apk), temporary)
     os.replace(temporary, final)
     print(f'APK={final}')
-    print(f'SHA256={sha256(final)}')
+    digest = sha256(final)
+    print(f'SHA256={digest}')
+    studio_event('export', engine='crysirror', apk=str(final), sha256=digest)
     print('Scope=CrySirror native Android runtime; build/signature verified; headless preflight not applicable')
     if REMEDIATION:
         print(f'Remediation ({len(REMEDIATION)}):')
@@ -4410,6 +4413,7 @@ def apply_cheats(assets):
 
 def run_pipeline(args):
     engine = detect_engine(args.source) if args.engine == 'auto' else args.engine
+    studio_event('inspect', engine=engine, source=str(args.source))
     if engine == 'godot':
         if args.dry_run:
             from godot_backend import detect_godot_source
@@ -4419,6 +4423,7 @@ def run_pipeline(args):
             print(json.dumps({'source': str(args.source), 'engine': engine, 'inputs': source.as_dict()['inputs']}, ensure_ascii=False, indent=2))
             return
         from godot_backend import run_godot_pipeline
+        studio_event('build', engine='godot')
         return run_godot_pipeline(args)
     if not args.source.is_dir():
         raise RuntimeError(f'Source directory not found: {args.source}')
@@ -4446,9 +4451,12 @@ def run_pipeline(args):
         args.cheat_summary = apply_cheats(assets)
     if args.dry_run:
         print(f'Dry run complete. Staged project: {workdir}')
+        studio_event('dry-run', engine=engine, staged=str(workdir))
         return
+    studio_event('build', engine=engine)
     apk = build(args, workdir, engine)
     verify(args, apk)
+    studio_event('verify', engine=engine, apk=str(apk))
     if args.preflight:
         report_dir = args.out / f'{args.name}-preflight'
         for attempt in range(3):
@@ -4469,7 +4477,9 @@ def run_pipeline(args):
     shutil.move(str(apk), temporary)
     os.replace(temporary, final)
     print(f'APK={final}')
-    print(f'SHA256={sha256(final)}')
+    digest = sha256(final)
+    print(f'SHA256={digest}')
+    studio_event('export', engine=engine, apk=str(final), sha256=digest)
     if REMEDIATION:
         print(f'Remediation ({len(REMEDIATION)}):')
         for item in REMEDIATION:
@@ -4754,15 +4764,271 @@ def one_command(project, cheat=False):
     run_pipeline(args)
 
 
+# --- PC2Android Studio public contract -------------------------------------
+# Additive API for desktop frontends. These helpers only describe the existing
+# pipeline; they do not change engine detection or build behaviour.
+STUDIO_CONTRACT_VERSION = 1
+STUDIO_RUST_TOOLCHAIN = '1.95.0'
+STUDIO_RUST_TARGETS = ('aarch64-linux-android', 'x86_64-linux-android')
+STUDIO_PYTHON_REQUIREMENTS = ('Pillow>=10,<13', 'websocket-client>=1.8,<2')
+STUDIO_RUSTUP_INIT_URL = 'https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init'
+STUDIO_RUSTUP_INIT_SHA256 = 'b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55'
+STUDIO_IGNORED_EXECUTABLES = frozenset({
+    'uninstall.exe',
+    'unins000.exe',
+    'エンジン設定.exe',
+})
+
+
+def studio_event(phase, **fields):
+    payload = {'contract': STUDIO_CONTRACT_VERSION, 'phase': phase}
+    payload.update(fields)
+    print('STUDIO_EVENT ' + json.dumps(payload, ensure_ascii=False), flush=True)
+
+
+def studio_layout(out):
+    out = Path(out).expanduser().resolve()
+    return {
+        'contract': STUDIO_CONTRACT_VERSION,
+        'work_dirs': [str(out / '.android-port-work'), str(out / '.crysirror-work')],
+        'cache': str(out / '.android-port-cache'),
+    }
+
+
+def studio_inspect(source):
+    path = Path(source).expanduser()
+    if not path.exists():
+        raise RuntimeError(f'Source not found: {path}')
+    if path.is_file():
+        from godot_backend import detect_godot_source
+        try:
+            godot_source = detect_godot_source(path)
+        except Exception:
+            godot_source = None
+        if godot_source is None:
+            path = path.parent
+    path = path.resolve()
+    engine = detect_engine(path)
+    identity_path = path.parent if path.is_file() else path
+    name, application_id = derive_identity(identity_path)
+    problems = []
+    if engine in ('windows', 'unknown'):
+        problems.append(
+            '不支持的游戏类型：仅支持 RPG Maker MV/MZ、NW.js、Electron、'
+            'CrySirror 支持的视觉小说和 Godot。Windows 原生引擎请使用 Winlator。'
+        )
+    elif engine == 'crysirror':
+        root = game_root(path)
+        files = []
+        if root.is_dir():
+            for current, directories, names in os.walk(root):
+                directories[:] = [name for name in directories if not name.startswith('.')]
+                for name in names:
+                    entry = Path(current) / name
+                    if entry.is_file() and not entry.is_symlink():
+                        files.append(entry)
+        if any(entry.suffix.lower() == '.xp3' for entry in files):
+            if not any(
+                entry.suffix.lower() == '.exe' and entry.name.lower() not in STUDIO_IGNORED_EXECUTABLES
+                for entry in files
+            ):
+                problems.append(
+                    'KRKR/XP3 源目录缺少游戏可执行文件（.exe）。请使用完整的游戏目录；'
+                    '卸载程序、设置程序不算游戏本体。'
+                )
+    return {
+        'contract': STUDIO_CONTRACT_VERSION,
+        'source': str(path),
+        'engine': engine,
+        'name': name,
+        'application_id': application_id,
+        'requires_toolchain': engine not in ('crysirror', 'godot'),
+        'problems': problems,
+    }
+
+
+def studio_result(out):
+    out = Path(out).expanduser().resolve()
+    apks = sorted(
+        entry for entry in out.glob('*.apk')
+        if entry.is_file() and not entry.is_symlink()
+    )
+    reports = []
+    if out.is_dir():
+        for entry in out.iterdir():
+            if entry.is_symlink():
+                continue
+            if entry.is_dir() and entry.name.endswith(('-preflight', '-Godot-recovery')):
+                reports.append(str(entry))
+            elif entry.is_file() and entry.name == 'qlie-translations.meta.json':
+                reports.append(str(entry))
+    layout = studio_layout(out)
+    return {
+        'contract': STUDIO_CONTRACT_VERSION,
+        'out': str(out),
+        'apk': str(apks[0]) if len(apks) == 1 else None,
+        'apk_count': len(apks),
+        'sha256': sha256(apks[0]) if len(apks) == 1 else None,
+        'reports': sorted(reports),
+        'work_dirs': layout['work_dirs'],
+        'cache': layout['cache'],
+    }
+
+
+def _studio_run(command, **kwargs):
+    subprocess.run(command, check=True, **kwargs)
+
+
+def _studio_rustup():
+    rustup = shutil.which('rustup')
+    if rustup:
+        return rustup
+    candidate = Path.home() / '.cargo/bin/rustup'
+    if candidate.is_file():
+        return str(candidate)
+    if sys.platform != 'linux' or platform.machine().lower() not in ('x86_64', 'amd64'):
+        raise RuntimeError(
+            '自动安装 Rust 仅支持 Linux x86_64（WSL2）。请先手动安装 rustup 和 '
+            f'{STUDIO_RUST_TOOLCHAIN}，再重试。'
+        )
+    temporary = Path(tempfile.mkdtemp(prefix='pc2android-rustup-'))
+    target = temporary / 'rustup-init'
+    try:
+        studio_event('env', step='rustup-download')
+        download_file(STUDIO_RUSTUP_INIT_URL, target)
+        digest = sha256(target)
+        if digest.lower() != STUDIO_RUSTUP_INIT_SHA256:
+            raise RuntimeError(
+                f'rustup-init SHA-256 mismatch: expected {STUDIO_RUSTUP_INIT_SHA256}, got {digest}'
+            )
+        target.chmod(0o755)
+        studio_event('env', step='rustup-install')
+        _studio_run([
+            str(target), '-y', '--no-modify-path', '--profile', 'minimal',
+            '--default-toolchain', 'none',
+        ])
+    finally:
+        shutil.rmtree(temporary, ignore_errors=True)
+    candidate = Path.home() / '.cargo/bin/rustup'
+    if not candidate.is_file():
+        raise RuntimeError('rustup installation finished but the rustup binary was not found.')
+    return str(candidate)
+
+
+def studio_ensure_env(wheel=None):
+    if sys.platform != 'linux':
+        raise RuntimeError('PC2Android Studio 的环境契约只在 Linux（WSL2 Ubuntu）中执行。')
+    rustup = _studio_rustup()
+    probe = subprocess.run(
+        [rustup, 'run', STUDIO_RUST_TOOLCHAIN, 'rustc', '--version'],
+        capture_output=True, text=True
+    )
+    if probe.returncode != 0:
+        studio_event('env', step='toolchain', toolchain=STUDIO_RUST_TOOLCHAIN)
+        _studio_run([
+            rustup, 'toolchain', 'install', STUDIO_RUST_TOOLCHAIN, '--profile', 'minimal',
+        ])
+        _studio_run([rustup, 'default', STUDIO_RUST_TOOLCHAIN])
+    installed = subprocess.run(
+        [rustup, 'target', 'list', '--installed', '--toolchain', STUDIO_RUST_TOOLCHAIN],
+        capture_output=True, text=True, check=True
+    ).stdout
+    for target_name in STUDIO_RUST_TARGETS:
+        if target_name not in installed:
+            studio_event('env', step='target', target=target_name)
+            _studio_run([rustup, 'target', 'add', '--toolchain', STUDIO_RUST_TOOLCHAIN, target_name])
+    with tempfile.TemporaryDirectory(prefix='pc2android-rust-probe-') as temporary:
+        source = Path(temporary) / 'probe.rs'
+        source.write_text('#![no_std]\n#[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! { loop {} }\n', encoding='utf-8')
+        for target_name in STUDIO_RUST_TARGETS:
+            studio_event('env', step='probe', target=target_name)
+            _studio_run([
+                rustup, 'run', STUDIO_RUST_TOOLCHAIN, 'rustc', '--target', target_name,
+                '--crate-type', 'lib', '--emit', 'metadata', str(source),
+                '-o', str(Path(temporary) / f'{target_name}.rmeta'),
+            ], stdout=subprocess.DEVNULL)
+
+    venv_dir = TOOLCHAIN_HOME / 'venv'
+    python = venv_dir / 'bin/python'
+    if not python.is_file():
+        studio_event('env', step='venv', path=str(venv_dir))
+        import venv
+        venv.EnvBuilder(with_pip=True, system_site_packages=True).create(str(venv_dir))
+    wheel_path = Path(wheel).expanduser().resolve() if wheel else None
+    if wheel_path and not wheel_path.is_file():
+        raise RuntimeError(f'Wheel not found: {wheel_path}')
+    studio_event('env', step='python-deps')
+    if wheel_path:
+        _studio_run([
+            str(python), '-m', 'pip', '--isolated', 'install', '--no-index',
+            '--disable-pip-version-check', '--no-input', str(wheel_path),
+        ], stdout=subprocess.DEVNULL)
+    check = (
+        'import json, PIL, websocket; from importlib.metadata import version;'
+        'p=version("Pillow"); w=version("websocket-client");'
+        'assert 10 <= int(p.split(".")[0]) < 13;'
+        'assert int(w.split(".")[0]) == 1 and int(w.split(".")[1]) >= 8;'
+        'print(json.dumps({"pillow": p, "websocket": w}))'
+    )
+    probe = subprocess.run([str(python), '-c', check], capture_output=True, text=True)
+    if probe.returncode != 0:
+        studio_event('env', step='python-packages')
+        _studio_run([
+            str(python), '-m', 'pip', '--isolated', 'install',
+            '--disable-pip-version-check', '--no-input', *STUDIO_PYTHON_REQUIREMENTS,
+        ], stdout=subprocess.DEVNULL)
+        probe = subprocess.run([str(python), '-c', check], capture_output=True, text=True, check=True)
+    versions = probe.stdout.strip()
+    rustc = subprocess.run(
+        [rustup, 'run', STUDIO_RUST_TOOLCHAIN, 'rustc', '--version'],
+        capture_output=True, text=True, check=True
+    ).stdout.strip()
+    return {
+        'contract': STUDIO_CONTRACT_VERSION,
+        'rustup': rustup,
+        'rustc': rustc,
+        'toolchain': STUDIO_RUST_TOOLCHAIN,
+        'targets': list(STUDIO_RUST_TARGETS),
+        'venv': str(venv_dir),
+        'python': str(python),
+        'packages': json.loads(versions),
+    }
+
+
+def studio_cli(argv):
+    if not argv or argv[0] not in ('--studio-inspect', '--studio-result', '--ensure-env'):
+        return False
+    flag = argv[0]
+
+    def option(name):
+        return Path(argv[argv.index(name) + 1]).expanduser() if name in argv else None
+
+    if flag == '--studio-inspect':
+        path = option('--studio-inspect')
+        if path is None:
+            raise SystemExit('--studio-inspect requires a source path')
+        print(json.dumps(studio_inspect(path), ensure_ascii=False))
+    elif flag == '--studio-result':
+        path = option('--studio-result')
+        if path is None:
+            raise SystemExit('--studio-result requires an output directory')
+        print(json.dumps(studio_result(path), ensure_ascii=False))
+    else:
+        print(json.dumps(studio_ensure_env(option('--wheel')), ensure_ascii=False))
+    return True
+
+
 def main():
     run_pipeline(parse_args())
 
 
 if __name__ == '__main__':
     try:
-        if '--help' not in sys.argv and '-h' not in sys.argv:
+        if not any(flag in sys.argv for flag in ('--help', '-h', '--studio-inspect', '--studio-result', '--ensure-env')):
             ensure_python_deps()
-        if len(sys.argv) >= 2 and not sys.argv[1].startswith('-'):
+        if studio_cli(sys.argv[1:]):
+            pass
+        elif len(sys.argv) >= 2 and not sys.argv[1].startswith('-'):
             one_command(Path(sys.argv[1]), cheat='--cheat' in sys.argv[2:])
         else:
             main()
