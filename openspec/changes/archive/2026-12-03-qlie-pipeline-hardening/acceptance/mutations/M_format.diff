@@ -1,0 +1,11 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -252,7 +252,7 @@
+     memory: Option<Vec<StackEntry>>,
+     /// RNG table state (seed + per-ring cursors); absent in saves written
+     /// before 04.1 and replayed with the deterministic default.
+-    #[serde(default, skip_serializing_if = "Option::is_none")]
++    #[serde(default, skip_serializing_if = "Option::is_some")]
+     random: Option<SavedRandom>,
+ }
+ /// Saved object map that keeps the order the objects appear in the save

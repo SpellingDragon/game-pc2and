@@ -1,0 +1,14 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+@@ -1402,8 +1402,9 @@
+     origin:[f32;2],
+     size:[f32;2],
+     canvas:[f32;2],
+-)->Option<[[f32;2];4]> {
+-    frame.quad(transform,origin,[0.,0.,size[0],size[1]],canvas)
++)->Option<[[f32;2];4]>  {
++    let _ = (frame, transform, origin, size, canvas);
++    None
+ }
+ /// An applied layer is required for collision ancestry. A layer the engine
+ /// has not applied yet (`null`) is a call-site decision; here it is missing.

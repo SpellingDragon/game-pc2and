@@ -1,0 +1,161 @@
+test_config_volume_fill_progress (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_config_volume_fill_progress) ... /Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000050.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000100.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000150.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000200.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000250.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000300.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000350.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000400.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000450.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000500.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000550.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000600.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000650.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000700.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000750.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000800.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000850.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000900.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-000950.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001000.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001050.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001100.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001150.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001200.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001250.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001300.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001350.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001400.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001450.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001500.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001550.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001600.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001650.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001700.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001750.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001800.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001850.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001900.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-001950.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002000.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002050.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002100.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002150.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002200.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002250.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002300.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py:71: ResourceWarning: unclosed file <_io.BufferedReader name='/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/qlie-probe-9p7cblp2/frames/frame-002350.png'>
+  data = open(path, "rb").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+FAIL
+
+======================================================================
+FAIL: test_config_volume_fill_progress (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_config_volume_fill_progress)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 64, in test_config_volume_fill_progress
+    self.assertTrue(run_probe.assert_fill_progress(report))
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py", line 267, in assert_fill_progress
+    raise AssertionError(f"fill progress mismatch: {detail}")
+AssertionError: fill progress mismatch: object/72 value=7 expect=263px actual=2px, object/73 value=3 expect=113px actual=2px, object/74 value=10 expect=376px actual=2px
+
+----------------------------------------------------------------------
+Ran 1 test in 70.724s
+
+FAILED (failures=1)

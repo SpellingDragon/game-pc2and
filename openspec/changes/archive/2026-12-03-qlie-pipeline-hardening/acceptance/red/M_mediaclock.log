@@ -1,0 +1,1021 @@
+
+running 17 tests
+test adapter::save_state::hardening_save_restore_tests::test_hardening_cover_order_authoritative ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_camera_reattach ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_load_failure_rolls_back ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_load_failure_logged ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_load_roundtrip_object_set ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_media_capture_restored ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_motion_timeline_restored ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_restore_matrix_covers_saved_fields ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_missing_phase_matrix_entry_fails ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_restore_id_order_stable ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_generator_content_restored ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_thumbnail_visible_root ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_save_format_stable ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_snapshot_nesting_observed ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_media_cache_rebuild ... FAILED
+test adapter::save_state::hardening_save_restore_tests::test_hardening_snapshot_nesting_overflow_detected ... ok
+test adapter::save_state::hardening_save_restore_tests::test_hardening_restore_prefetch_bounded ... ok
+
+failures:
+
+---- adapter::save_state::hardening_save_restore_tests::test_hardening_media_cache_rebuild stdout ----
+
+thread 'adapter::save_state::hardening_save_restore_tests::test_hardening_media_cache_rebuild' (47390160) panicked at crates/crysirror-qlie/src/adapter/save_state.rs:2397:9:
+assertion `left == right` failed
+  left: EmbeddedMediaClock { slot: 3, native_ms: 480, clock_ms: 0 }
+ right: EmbeddedMediaClock { slot: 3, native_ms: 480, clock_ms: 960 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    adapter::save_state::hardening_save_restore_tests::test_hardening_media_cache_rebuild
+
+test result: FAILED. 16 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.01s
+
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-softpal/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-rfvp-native/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-bgi-integrated/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-reallive-dll/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-rfvp-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-reallive/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-avg32/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-codec-theora/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-codec-emote/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-bgi/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-codec-omv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-codec-wmv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-bgi-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-codec-amv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: /Users/pengweiye/.pc2android/crysirror/crates/crysirror-codec-mpeg/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: unnecessary parentheses around block return value
+   --> crates/crysirror-image/src/radial_wave_pair.rs:146:21
+    |
+146 |                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+    |                     ^                                                                             ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+146 -                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+146 +                     (i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16
+    |
+
+warning: value assigned to `start` is never read
+   --> crates/crysirror-image/src/integer_raster/perspective_blit.rs:184:25
+    |
+184 |         let mut start = self.end;
+    |                         ^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `make_pattern` is never used
+   --> crates/crysirror-image/src/wipe_mask.rs:149:4
+    |
+149 | fn make_pattern<const N: usize>(
+    |    ^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `mul_progress` is never used
+   --> crates/crysirror-image/src/fixed_projection.rs:199:12
+    |
+199 |         fn mul_progress(delta: i32, progress: i32) -> i32 {
+    |            ^^^^^^^^^^^^
+
+warning: method `remaining` is never used
+   --> crates/crysirror-image/src/cbg/cbg.rs:845:8
+    |
+836 | impl<'a> Reader<'a> {
+    | ------------------- method in this implementation
+...
+845 |     fn remaining(&self) -> &'a [u8] {
+    |        ^^^^^^^^^
+
+warning: `crysirror-image` (lib) generated 5 warnings (run `cargo fix --lib -p crysirror-image` to apply 1 suggestion)
+warning: unused variable: `frames`
+   --> crates/crysirror-scene/src/layer/queued.rs:583:26
+    |
+583 |                 channel, frames, ..
+    |                          ^^^^^^ help: try ignoring the field: `frames: _`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `start_degrees`
+   --> crates/crysirror-scene/src/layer/queued.rs:979:25
+    |
+979 |                         start_degrees,
+    |                         ^^^^^^^^^^^^^ help: try ignoring the field: `start_degrees: _`
+
+warning: method `tick_owner` is never used
+   --> crates/crysirror-scene/src/layer/motion.rs:405:19
+    |
+258 | impl MotionTracks {
+    | ----------------- method in this implementation
+...
+405 |     pub(crate) fn tick_owner(
+    |                   ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `crysirror-scene` (lib) generated 3 warnings (run `cargo fix --lib -p crysirror-scene` to apply 2 suggestions)
+warning: unexpected `cfg` condition value: `psx`
+   --> crates/crysirror-text/src/vn_slot.rs:832:20
+    |
+832 |     #[cfg_attr(not(feature = "psx"), allow(unused_mut))]
+    |                    ^^^^^^^^^^^^^^^ help: remove the condition
+    |
+    = note: no expected values for `feature`
+    = help: consider adding `psx` as a feature in `Cargo.toml`
+    = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+    = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: unused import: `Context`
+ --> crates/crysirror-text/src/sdf.rs:7:14
+  |
+7 | use anyhow::{Context, Result, ensure};
+  |              ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ScaleFont`
+ --> crates/crysirror-text/src/decoration.rs:6:40
+  |
+6 | use ab_glyph::{Font, GlyphId, PxScale, ScaleFont, point};
+  |                                        ^^^^^^^^^
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2234:9
+     |
+2234 |         line_has_any = false;
+     |         ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:1907:25
+     |
+1907 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2022:25
+     |
+2022 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2096:25
+     |
+2096 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: function `fontitem_char_count` is never used
+   --> crates/crysirror-text/src/vn_slot.rs:127:4
+    |
+127 | fn fontitem_char_count(it: &FontItem) -> usize {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `primary` is never used
+   --> crates/crysirror-text/src/vn_slot.rs:290:8
+    |
+281 | impl FontFallbackSet {
+    | -------------------- method in this implementation
+...
+290 |     fn primary(&self) -> &Font {
+    |        ^^^^^^^
+
+warning: methods `gaiji_draw_bounds`, `draw_gaiji_unit`, `draw_string_unit`, `clear_visible_surface`, and `rebuild_visible_surface_from_cache` are never used
+    --> crates/crysirror-text/src/vn_slot.rs:1364:8
+     |
+ 451 | impl SlotTextItem {
+     | ----------------- methods in this implementation
+...
+1364 |     fn gaiji_draw_bounds(
+     |        ^^^^^^^^^^^^^^^^^
+...
+1555 |     fn draw_gaiji_unit(
+     |        ^^^^^^^^^^^^^^^
+...
+1591 |     fn draw_string_unit(
+     |        ^^^^^^^^^^^^^^^^
+...
+1735 |     fn clear_visible_surface(&mut self) {
+     |        ^^^^^^^^^^^^^^^^^^^^^
+...
+1789 |     fn rebuild_visible_surface_from_cache(&mut self) {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: value assigned to `init_l` is never read
+   --> crates/crysirror-audio/src/nwa.rs:245:26
+    |
+245 |         let mut init_l = 0i32;
+    |                          ^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `samples_per_sec`, `original_size`, and `pack_size` are never read
+  --> crates/crysirror-audio/src/nwa.rs:19:9
+   |
+16 | pub struct NwaHeader {
+   |            --------- fields in this struct
+...
+19 |     pub samples_per_sec: u32,
+   |         ^^^^^^^^^^^^^^^
+...
+23 |     pub original_size: u32,
+   |         ^^^^^^^^^^^^^
+24 |     pub pack_size: u32,
+   |         ^^^^^^^^^
+   |
+   = note: `NwaHeader` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `is_uncompressed` and `frame_count` are never used
+  --> crates/crysirror-audio/src/nwa.rs:32:12
+   |
+31 | impl NwaHeader {
+   | -------------- methods in this implementation
+32 |     pub fn is_uncompressed(&self) -> bool {
+   |            ^^^^^^^^^^^^^^^
+...
+36 |     pub fn frame_count(&self) -> u32 {
+   |            ^^^^^^^^^^^
+
+warning: method `header` is never used
+   --> crates/crysirror-audio/src/nwa.rs:124:12
+    |
+ 88 | impl NwaReader {
+    | -------------- method in this implementation
+...
+124 |     pub fn header(&self) -> &NwaHeader {
+    |            ^^^^^^
+
+warning: method `reset` is never used
+   --> crates/crysirror-audio/src/iir_design.rs:115:8
+    |
+114 | impl Layout {
+    | ----------- method in this implementation
+115 |     fn reset(&mut self) {
+    |        ^^^^^
+
+warning: `crysirror-text` (lib) generated 10 warnings (run `cargo fix --lib -p crysirror-text` to apply 1 suggestion)
+warning: `crysirror-audio` (lib) generated 5 warnings
+warning: value assigned to `out` is never read
+   --> crates/crysirror-siglus-vm/src/key_recovery.rs:501:19
+    |
+501 |     let mut out = 0usize;
+    |                   ^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `ctx`
+   --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:686:5
+    |
+686 |     ctx: &CommandContext,
+    |     ^^^ help: if this is intentional, prefix it with an underscore: `_ctx`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `b_exists`
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2244:9
+     |
+2244 |     let b_exists = pb_existing.is_some();
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_b_exists`
+
+warning: unused variable: `b_exists`
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2304:9
+     |
+2304 |     let b_exists = pb_existing.is_some();
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_b_exists`
+
+warning: variable does not need to be mutable
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2391:9
+     |
+2391 |     let mut deleted = SaveSlotState {
+     |         ----^^^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unreachable statement
+  --> crates/crysirror-network/src/native_io.rs:66:9
+   |
+53 | /             match url.split_once("://").map(|v| v.0) {
+54 | |                 #[cfg(feature = "nfs")]
+55 | |                 Some("nfs") => {
+56 | |                     let (s, p) = crate::NfsRoot::connect(url)?;
+...  |
+64 | |                 _ => anyhow::bail!("enable the requested nfs or smb feature"),
+65 | |             };
+   | |_____________- any code following this `match` expression is unreachable, as all arms diverge
+66 |           validate(&prefix)?;
+   |           ^^^^^^^^^^^^^^^^^^^ unreachable statement
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `crysirror-siglus-vm` (lib) generated 5 warnings (run `cargo fix --lib -p crysirror-siglus-vm` to apply 4 suggestions)
+warning: `crysirror-network` (lib) generated 1 warning
+warning: function `inflate` is never used
+  --> crates/crysirror-formats-arc/src/images_a/common.rs:44:8
+   |
+44 | pub fn inflate(b: &[u8], limit: usize) -> Result<Vec<u8>> {
+   |        ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `g00` is never used
+   --> crates/crysirror-formats-arc/src/images_a/pdt.rs:128:8
+    |
+128 | pub fn g00(bytes: &[u8]) -> Result<ImageSurface> {
+    |        ^^^
+
+warning: `crysirror-formats-arc` (lib) generated 2 warnings
+   Compiling crysirror-qlie v0.2.0 (/Users/pengweiye/.pc2android/crysirror/crates/crysirror-qlie)
+warning: unused import: `SavedRandom`
+    --> crates/crysirror-qlie/src/adapter/save_state.rs:2526:67
+     |
+2526 |     use super::{random_state_value, restore_random_state, QlieVm, SavedRandom};
+     |                                                                   ^^^^^^^^^^^
+     |
+     = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `super::super::animation_clock`
+    --> crates/crysirror-qlie/src/adapter/save_state.rs:2527:9
+     |
+2527 |     use super::super::animation_clock;
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `h`
+  --> crates/crysirror-qlie/src/adapter/pointer_pick.rs:63:29
+   |
+63 |     fn collision_hit(&self, h: &mut dyn HostServices, id: &str, x: i32, y: i32) -> Result<bool> {
+   |                             ^ help: if this is intentional, prefix it with an underscore: `_h`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `adapter::save_state::Phase` is more private than the item `SavedObject::restore_phases`
+   --> crates/crysirror-qlie/src/adapter/save_state.rs:654:5
+    |
+654 |     pub(super) fn restore_phases(&self) -> Vec<Phase> {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method `SavedObject::restore_phases` is reachable at visibility `pub(in crate::adapter)`
+    |
+note: but type `adapter::save_state::Phase` is only usable at visibility `pub(self)`
+   --> crates/crysirror-qlie/src/adapter/save_state.rs:585:1
+    |
+585 | enum Phase {
+    | ^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: field `hit_mask_bounds` is never read
+   --> crates/crysirror-qlie/src/adapter.rs:133:5
+    |
+ 88 | struct Object {
+    |        ------ field in this struct
+...
+133 |     hit_mask_bounds: Option<[f32; 4]>,
+    |     ^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `easing` is never used
+   --> crates/crysirror-qlie/src/adapter/animation.rs:293:15
+    |
+293 | pub(super) fn easing(mode: i32) -> Result<crysirror_scene::layer::Easing> {
+    |               ^^^^^^
+
+warning: method `delay_clock` is never used
+  --> crates/crysirror-qlie/src/adapter/generator.rs:24:19
+   |
+16 | impl Group {
+   | ---------- method in this implementation
+...
+24 |     pub(super) fn delay_clock(&mut self, delta: u64) {
+   |                   ^^^^^^^^^^^
+
+warning: struct `Text` is never constructed
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:15:19
+   |
+15 | pub(super) struct Text(pub Vec<u16>);
+   |                   ^^^^
+
+warning: struct `Reader` is never constructed
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:17:19
+   |
+17 | pub(super) struct Reader<'a> {
+   |                   ^^^^^^
+
+warning: multiple associated items are never used
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:22:12
+   |
+21 | impl<'a> Reader<'a> {
+   | ------------------- associated items in this implementation
+22 |     pub fn new(source: &'a [u8]) -> Result<Self> {
+   |            ^^^
+...
+29 |     pub fn bytes(&mut self, len: usize) -> Result<&'a [u8]> {
+   |            ^^^^^
+...
+43 |     pub fn byte(&mut self) -> Result<u8> {
+   |            ^^^^
+...
+46 |     pub fn int(&mut self) -> Result<i32> {
+   |            ^^^
+...
+49 |     pub fn count(&mut self, max: usize) -> Result<usize> {
+   |            ^^^^^
+...
+54 |     pub fn text(&mut self) -> Result<Text> {
+   |            ^^^^
+...
+64 |     fn texts(&mut self, count: usize) -> Result<Vec<Text>> {
+   |        ^^^^^
+...
+67 |     fn ints(&mut self, count: usize) -> Result<Vec<i32>> {
+   |        ^^^^
+...
+70 |     fn header(&mut self, tag: &[u8; 8]) -> Result<()> {
+   |        ^^^^^^
+...
+79 |     pub fn remaining(&self) -> &'a [u8] {
+   |            ^^^^^^^^^
+
+warning: function `put_int` is never used
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:83:4
+   |
+83 | fn put_int(out: &mut Vec<u8>, value: i32) {
+   |    ^^^^^^^
+
+warning: function `put_count` is never used
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:86:4
+   |
+86 | fn put_count(out: &mut Vec<u8>, count: usize) -> Result<()> {
+   |    ^^^^^^^^^
+
+warning: function `put_text` is never used
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:90:4
+   |
+90 | fn put_text(out: &mut Vec<u8>, text: &Text) -> Result<()> {
+   |    ^^^^^^^^
+
+warning: function `put_texts` is never used
+  --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:97:4
+   |
+97 | fn put_texts(out: &mut Vec<u8>, texts: &[Text]) -> Result<()> {
+   |    ^^^^^^^^^
+
+warning: function `put_ints` is never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:103:4
+    |
+103 | fn put_ints(out: &mut Vec<u8>, values: &[i32]) {
+    |    ^^^^^^^^
+
+warning: struct `Block` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:110:19
+    |
+110 | pub(super) struct Block {
+    |                   ^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:117:8
+    |
+116 | impl Block {
+    | ---------- associated items in this implementation
+117 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+130 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `CallValues` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:141:19
+    |
+141 | pub(super) struct CallValues {
+    |                   ^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:153:8
+    |
+152 | impl CallValues {
+    | --------------- associated items in this implementation
+153 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+166 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Routine` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:179:19
+    |
+179 | pub(super) struct Routine {
+    |                   ^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:188:8
+    |
+187 | impl Routine {
+    | ------------ associated items in this implementation
+188 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+210 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Thread` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:229:19
+    |
+229 | pub(super) struct Thread {
+    |                   ^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:233:8
+    |
+232 | impl Thread {
+    | ----------- associated items in this implementation
+233 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+242 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `ReplaceRule` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:253:19
+    |
+253 | pub(super) struct ReplaceRule {
+    |                   ^^^^^^^^^^^
+
+warning: struct `ScriptReader` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:261:19
+    |
+261 | pub(super) struct ScriptReader {
+    |                   ^^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:267:8
+    |
+266 | impl ScriptReader {
+    | ----------------- associated items in this implementation
+267 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+290 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Paths` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:306:19
+    |
+306 | pub(super) struct Paths {
+    |                   ^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:311:8
+    |
+310 | impl Paths {
+    | ---------- associated items in this implementation
+311 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+318 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `TextLogEntry` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:326:19
+    |
+326 | pub(super) struct TextLogEntry {
+    |                   ^^^^^^^^^^^^
+
+warning: struct `TextLog` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:333:19
+    |
+333 | pub(super) struct TextLog {
+    |                   ^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:338:8
+    |
+337 | impl TextLog {
+    | ------------ associated items in this implementation
+338 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+354 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `DiscreteSound` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:365:19
+    |
+365 | pub(super) struct DiscreteSound {
+    |                   ^^^^^^^^^^^^^
+
+warning: struct `StreamSound` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:370:19
+    |
+370 | pub(super) struct StreamSound {
+    |                   ^^^^^^^^^^^
+
+warning: struct `Sound` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:379:19
+    |
+379 | pub(super) struct Sound {
+    |                   ^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:384:8
+    |
+383 | impl Sound {
+    | ---------- associated items in this implementation
+384 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+423 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `ImageMember` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:443:19
+    |
+443 | pub(super) struct ImageMember {
+    |                   ^^^^^^^^^^^
+
+warning: struct `GeneratorRecord` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:451:19
+    |
+451 | pub(super) struct GeneratorRecord {
+    |                   ^^^^^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:455:8
+    |
+454 | impl GeneratorRecord {
+    | -------------------- associated items in this implementation
+455 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+463 |     fn write(&self, out: &mut Vec<u8>) {
+    |        ^^^^^
+
+warning: struct `StringGenerators` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:468:19
+    |
+468 | pub(super) struct StringGenerators {
+    |                   ^^^^^^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:473:8
+    |
+472 | impl StringGenerators {
+    | --------------------- associated items in this implementation
+473 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+491 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Image` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:503:19
+    |
+503 | pub(super) struct Image {
+    |                   ^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:517:8
+    |
+516 | impl Image {
+    | ---------- associated items in this implementation
+517 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+565 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Graphic` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:596:19
+    |
+596 | pub(super) struct Graphic {
+    |                   ^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:603:8
+    |
+602 | impl Graphic {
+    | ------------ associated items in this implementation
+603 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+633 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `ScreenObject` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:658:19
+    |
+658 | pub(super) struct ScreenObject {
+    |                   ^^^^^^^^^^^^
+
+warning: struct `ScreenSlot` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:663:19
+    |
+663 | pub(super) struct ScreenSlot {
+    |                   ^^^^^^^^^^
+
+warning: struct `Screen` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:670:19
+    |
+670 | pub(super) struct Screen {
+    |                   ^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:677:8
+    |
+676 | impl Screen {
+    | ----------- associated items in this implementation
+677 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+710 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Camera` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:729:19
+    |
+729 | pub(super) struct Camera {
+    |                   ^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:733:8
+    |
+732 | impl Camera {
+    | ----------- associated items in this implementation
+733 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+    |        ^^^^
+...
+738 |     fn write(&self, out: &mut Vec<u8>) {
+    |        ^^^^^
+
+warning: struct `ReaderSections` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:746:19
+    |
+746 | pub(super) struct ReaderSections {
+    |                   ^^^^^^^^^^^^^^
+
+warning: associated items `decode` and `encode` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:759:12
+    |
+758 | impl ReaderSections {
+    | ------------------- associated items in this implementation
+759 |     pub fn decode(bytes: &[u8]) -> Result<Self> {
+    |            ^^^^^^
+...
+783 |     pub fn encode(&self) -> Result<Vec<u8>> {
+    |            ^^^^^^
+
+warning: trait `ObjectCodec` is never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:808:18
+    |
+808 | pub(super) trait ObjectCodec {
+    |                  ^^^^^^^^^^^
+
+warning: struct `ObjectValue` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:817:19
+    |
+817 | pub(super) struct ObjectValue {
+    |                   ^^^^^^^^^^^
+
+warning: enum `Values` is never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:822:17
+    |
+822 | pub(super) enum Values {
+    |                 ^^^^^^
+
+warning: struct `ValueRecord` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:841:19
+    |
+841 | pub(super) struct ValueRecord {
+    |                   ^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:851:8
+    |
+850 | impl ValueRecord {
+    | ---------------- associated items in this implementation
+851 |     fn read(r: &mut Reader<'_>, objects: &mut dyn ObjectCodec) -> Result<Self> {
+    |        ^^^^
+...
+905 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |        ^^^^^
+
+warning: struct `Calculator` is never constructed
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:956:19
+    |
+956 | pub(super) struct Calculator {
+    |                   ^^^^^^^^^^
+
+warning: associated items `bank`, `read`, and `write` are never used
+   --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:961:8
+    |
+960 | impl Calculator {
+    | --------------- associated items in this implementation
+961 |     fn bank(r: &mut Reader<'_>, objects: &mut dyn ObjectCodec) -> Result<Vec<ValueRecord>> {
+    |        ^^^^
+...
+965 |     pub fn read(r: &mut Reader<'_>, objects: &mut dyn ObjectCodec) -> Result<Self> {
+    |            ^^^^
+...
+987 |     pub fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+    |            ^^^^^
+
+warning: struct `CameraTransform` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1011:19
+     |
+1011 | pub(super) struct CameraTransform {
+     |                   ^^^^^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1023:8
+     |
+1022 | impl CameraTransform {
+     | -------------------- associated items in this implementation
+1023 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+     |        ^^^^
+...
+1051 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+     |        ^^^^^
+
+warning: struct `RetainedCamera` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1069:19
+     |
+1069 | pub(super) struct RetainedCamera {
+     |                   ^^^^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1078:8
+     |
+1077 | impl RetainedCamera {
+     | ------------------- associated items in this implementation
+1078 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+     |        ^^^^
+...
+1099 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+     |        ^^^^^
+
+warning: struct `TemporarySave` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1115:19
+     |
+1115 | pub(super) struct TemporarySave {
+     |                   ^^^^^^^^^^^^^
+
+warning: struct `TemporaryStore` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1122:19
+     |
+1122 | pub(super) struct TemporaryStore {
+     |                   ^^^^^^^^^^^^^^
+
+warning: associated items `read` and `write` are never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1127:8
+     |
+1126 | impl TemporaryStore {
+     | ------------------- associated items in this implementation
+1127 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+     |        ^^^^
+...
+1149 |     fn write(&self, out: &mut Vec<u8>) -> Result<()> {
+     |        ^^^^^
+
+warning: trait `CallbackCodec` is never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1164:18
+     |
+1164 | pub(super) trait CallbackCodec {
+     |                  ^^^^^^^^^^^^^
+
+warning: struct `Body` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1170:19
+     |
+1170 | pub(super) struct Body {
+     |                   ^^^^
+
+warning: associated items `decode` and `encode` are never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1185:12
+     |
+1184 | impl Body {
+     | --------- associated items in this implementation
+1185 |     pub fn decode(
+     |            ^^^^^^
+...
+1237 |     pub fn encode(&self) -> Result<Vec<u8>> {
+     |            ^^^^^^
+
+warning: struct `TextLayout` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1260:19
+     |
+1260 | pub(super) struct TextLayout {
+     |                   ^^^^^^^^^^
+
+warning: associated function `read` is never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1266:8
+     |
+1265 | impl TextLayout {
+     | --------------- associated function in this implementation
+1266 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+     |        ^^^^
+
+warning: struct `MessageObject` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1285:19
+     |
+1285 | pub(super) struct MessageObject {
+     |                   ^^^^^^^^^^^^^
+
+warning: associated function `read` is never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1292:8
+     |
+1291 | impl MessageObject {
+     | ------------------ associated function in this implementation
+1292 |     fn read(r: &mut Reader<'_>) -> Result<Self> {
+     |        ^^^^
+
+warning: enum `ObjectPayload` is never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1310:17
+     |
+1310 | pub(super) enum ObjectPayload {
+     |                 ^^^^^^^^^^^^^
+
+warning: struct `NativeObject` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1336:19
+     |
+1336 | pub(super) struct NativeObject {
+     |                   ^^^^^^^^^^^^
+
+warning: associated function `read` is never used
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1342:12
+     |
+1341 | impl NativeObject {
+     | ----------------- associated function in this implementation
+1342 |     pub fn read(kind: &Text, r: &mut Reader<'_>) -> Result<Self> {
+     |            ^^^^
+
+warning: struct `BuiltinObjectCodec` is never constructed
+    --> crates/crysirror-qlie/src/adapter/save_metadata/native.rs:1431:19
+     |
+1431 | pub(super) struct BuiltinObjectCodec;
+     |                   ^^^^^^^^^^^^^^^^^^
+
+warning: `crysirror-qlie` (lib test) generated 77 warnings (run `cargo fix --lib -p crysirror-qlie --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 5.66s
+     Running unittests src/lib.rs (target/debug/deps/crysirror_qlie-8b3d34e112414dd6)
+error: test failed, to rerun pass `-p crysirror-qlie --lib`

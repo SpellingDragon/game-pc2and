@@ -1,0 +1,10 @@
+--- a/tests/engine_acceptance/check_pr_scope.sh
++++ b/tests/engine_acceptance/check_pr_scope.sh
+@@ -21,6 +21,7 @@
+     crates/crysirror-qlie/*) continue ;;
+     crates/crysirror-scene/src/ui.rs) continue ;;
+     crates/crysirror-scene/src/layer.rs) continue ;;
++    crates/crysirror-malie/src/lib.rs) continue ;;
+     docs/*) continue ;;
+   esac
+   # Root-level Markdown only (README.md, AGENTS.md, ...): `*.md` in a plain case

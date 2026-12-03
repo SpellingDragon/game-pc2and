@@ -1,0 +1,19 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter.rs
+@@ -446,13 +446,9 @@
+     /// A process halt ends any System reader too: reset the input owner and
+     /// the paused game clocks so a later boot in the same host starts clean
+     /// (audit E5; the thrd 0 path resets separately).
+-    pub(super) fn reset_system_input_on_halt(&mut self) {
+-        if self.system_input_active {
+-            self.system_input_active = false;
+-            self.game_pause_ms = None;
+-            self.paused_random = None;
+-        }
+-    }
++    pub(super) fn reset_system_input_on_halt(&mut self)  {
++    let _ = self;
++}
+     fn pending_system_button(&self) -> bool {
+         self.button_callbacks
+             .front()

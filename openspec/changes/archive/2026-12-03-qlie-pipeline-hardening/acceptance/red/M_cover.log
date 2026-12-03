@@ -1,0 +1,18 @@
+test_config_volume_fill_progress (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_config_volume_fill_progress) ... ok
+test_load_restores_object_set (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_load_restores_object_set) ... ok
+test_load_window_no_black (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_load_window_no_black) ... FAIL
+test_save_blocking_budget (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_save_blocking_budget) ... ok
+
+======================================================================
+FAIL: test_load_window_no_black (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_load_window_no_black)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 304, in test_load_window_no_black
+    self.assertTrue(run_probe.has_stable_cover_window(report))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 4 tests in 284.851s
+
+FAILED (failures=1)

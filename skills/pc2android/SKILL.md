@@ -4,7 +4,7 @@ description: 将 PC 上的 HTML5 / RPG Maker MV/MZ（NW.js）/ Electron、CrySir
 license: MIT
 metadata:
   author: SpellingDragon
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # pc2android
@@ -51,6 +51,27 @@ python3 <skill-dir>/scripts/pc2android.py /path/to/game
 ```
 
 按 CrySirror 支持列表自动识别 KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus、CatSystem2、QLIE、Majiro、AliceSoft System 4、System-NNN、SugarPot、codeX RScript、N-System、N2System、Malie、WillPlus/AdvHD、CMVS/CVNS、ExHibit、minori、CM3D2/COM3D2、AmanatsuLocation 等引擎；首次运行自动准备 CrySirror 源码、Rust 1.95、Android NDK 与 Gradle 9.1，生成 `<name>-CrySirror.apk`。宿主把鼠标滚轮事件转成原生滚轮输入，并把 PageUp/PageDown 转成原生翻页输入。未启用本地化时，带 `_chs`、`_cht`、`_cn`、`_zh`、`汉化`、`mod`、`patch` 等标记的修改版 exe 会优先覆盖暂存主 exe；启用本地化时保留原始主 exe，避免修改版 exe 覆盖项目生成的译文。`SaveData`、`save`、`saves` 会作为首次启动默认存档，已有玩家存档不覆盖，资产标记变化时重新解包。带 `文本对照`、`translation`、`汉化`、`中文` 标记的 XLSX 会作为译文来源；打包器从原始 `dataN.pack` 读取剧本，把命中的文本改写为新增的覆盖包（UTF-16LE），原始加密档案保持不变，引擎只看到普通数据包。安装 llama.cpp 的 `llama-server` 后，可用 `--localization-source hymt3` 启用本地 HYMT3 翻译；默认使用 Apache-2.0 的 Hy-MT3-1.8B GGUF Q4_K_M 单模型批量直译，确定性校验后仅对失败条目重试；译文只写入生成的覆盖包，引擎无翻译钩子。`--hymt3-model` 可指定其他本地 GGUF，`--hymt3-workers` 默认取 CPU 核数的 60% 并向上取整，`--hymt3-server` 可复用服务，`--hymt3-cache` 支持断点续跑，并在输出目录生成 `qlie-translations.meta.json` 验收报告。依赖许可证清单和可获取的许可证文本随 APK 放在 `assets/licenses/`。宿主使用 game-pc2and 自有的最小 Activity/Surface 模板，只消费 `libcrysirror_mobile.so`，不复制或修改上游 `platform/android`。需要 git、rustup、curl；首次运行下载量较大。原生运行时不走 Chromium 预检，APK 构建/签名/CRC 通过后退出码为 0；游戏是否完整可玩需实机验证。CrySirror 与 WebView 是并列的后端，按引擎/游戏分别验证。
+
+## QLIE 管线加固补丁清单
+
+`ensure_crysirror_source` 在既有 8 个 QLIE 旧补丁（config/position_semantics/button_dispatch/input_thread/system_cleanup/sound_fallback/collision_placeholder/external_values）与 snapshot/audio 基线补丁之后，按固定顺序追加五个加固阶段（四个域补丁 + 终态同步）。各阶段都跨 5–8 个文件，因此每个阶段分两阶段执行：
+
+1. 阶段一先给**全部目标文件**定态：文件里没有任何本补丁插入的串 → 未打；每个插入串（锚）恰好出现一次 → 已打；介于两者之间 → 漂移。同一补丁内出现「已打 + 未打」混合 → 半套。漂移与半套一律硬失败，报函数名、文件路径与不符的锚串，**不写任何文件**。
+2. 阶段二只对未打文件逐个套用替换，写临时文件后 `os.replace` 原子替换；任一文件失败即恢复本次已写文件的跑前字节再抛错。
+
+由此：重复运行全已打则零 diff 早退；marker 在位但补丁体被改会被锚校验拦下（冲突检测，不静默改写）；半套树不会被「补齐剩下的一半」而掩盖。**硬化门**：`ensure_crysirror_source` 用 presentation 的五个目标文件定态，全部已打才跳过被它取代的旧三补丁（`patch_crysirror_qlie_config`、`patch_crysirror_qlie_position_semantics`、`patch_crysirror_qlie_collision_placeholder`）；半套/漂移树在这一步就报错，不会先跳过旧补丁再产出半套引擎。报错后的恢复方式：删除 `~/.pc2android/crysirror` 重新克隆，或按报出的文件与锚手工补齐；删 marker 无效（定态以锚为准，锚不全照样报漂移）。
+
+应用顺序（文件重叠决定，禁止重排）：
+
+1. `patch_crysirror_qlie_presentation`（marker `CRYSIRROR_QLIE_PRESENTATION_MARKER`，锚 `CRYSIRROR_QLIE_PRESENTATION_ANCHORS`）：bar 自有绘制几何（`bar_fill_geometry`/`publish_bar_part`，子对象遍历跳过）、`?p`/`?p4` 位姿同源（`ObjectPose`，不再回读引擎 Layer）、命中矩形画布空间统一（pointer_pick/UI rect 同源）、全局命中覆盖预算、fail-closed 碰撞发布（取代 `patch_crysirror_qlie_collision_placeholder` 注入的全幅 AABB fail-open 语义）。触碰 render.rs、objects.rs、objects/bar.rs、pointer_pick.rs、adapter.rs。
+2. `patch_crysirror_qlie_save_restore`（marker `CRYSIRROR_QLIE_SAVE_RESTORE_MARKER`，锚 `CRYSIRROR_QLIE_SAVE_RESTORE_ANCHORS`）：恢复矩阵（`restore_phase_table`/`restore_matrix_entry`，未知 kind 具名失败）、读档事务化（失败回滚 + `append_log`）、LoadCover 顶端 z 权威、缩略图可见根（Game+System）、creation_seq 身份序、motion 时间线/theora/嵌入媒体时钟/命中面恢复、相机 anchor 重挂、generator 绑对象层。触碰 save_state.rs、save_metadata.rs、capture.rs、visual.rs、animated_transition.rs、render.rs、adapter.rs。
+3. `patch_crysirror_qlie_pacing`（marker `CRYSIRROR_QLIE_PACING_MARKER`，锚 `CRYSIRROR_QLIE_PACING_ANCHORS`）：save/load 编解码与 JSON 移出帧线程（`encode_capture`/`parse_save_body`/`encode_system_data`/`CheckpointSource` 池化）、dirty 帧门（`sample_frame_inputs`/`should_rebuild`，输入不变跳过重建）、`qlie-save-blocking`/`qlie-save-pool` pacing 插桩与 `SAVE_BLOCKING_BUDGET_MS`、system_data/sdat/teardown 预取、System 读档 halt 复位。触碰 save_state.rs、save_metadata.rs、render.rs、sdat.rs、system_data.rs、machine.rs、machine/checkpoint.rs、adapter.rs。
+4. `patch_crysirror_qlie_determinism`（marker `CRYSIRROR_QLIE_DETERMINISM_MARKER`，锚 `CRYSIRROR_QLIE_DETERMINISM_ANCHORS`）：`RandomTable` 双随机环（帧抖动/时间驱动延迟游标分离）与可往返 state（`SavedRandom` 入档、旧档确定性默认）、`restore_clock` 时钟对齐。触碰 animation_clock.rs、adapter.rs、save_state.rs。
+5. `patch_crysirror_qlie_final_sync`（marker `CRYSIRROR_QLIE_FINAL_SYNC_MARKER`，锚 `CRYSIRROR_QLIE_FINAL_SYNC_ANCHORS`）：回放 W5 快照之后 F 修复波的后继增量（帧指纹时钟、fail_load 处置、system_data 哈希门控、pacing 预算日志、02.2 行为锚等），覆盖 8 个提交白名单文件（adapter.rs、adapter/{animation_clock,render,save_metadata,save_state,system_data,visual}.rs、machine.rs）。等价锚：`TestEquivalence.test_clean_upstream_patch_matches_tree` 以 `CRYSIRROR_CLONE` 指向的验收检出做 `git archive HEAD`，执行全链后要求白名单文件与验收树逐字节一致且二次应用零 diff（未设 env 时显式 Skip）；音频/桌面等范围外前序工作不参与等价。
+
+失败日志关键字：`patch_crysirror_qlie_<名字> patch body drifted: <文件> missing [<锚>]`（已打但被改）、`… half-applied: patched […] but unpatched […]`（半套）、`… CrySirror source patch does not match <文件>: anchor '<锚首行>'`（未打但缺上游锚，已回滚）。
+
+锚测试：`python3 -m unittest tests.test_pc2android_qlie_patch_backport -v`（TestApply 全应用；TestIdempotent 二次应用零 diff 与整文件漂移；TestDrift marker+补丁体漂移、插入行缺失；TestHalfApplied 半套硬失败、缺锚具名、写后失败回滚；TestAnchors 锚表在干净树缺席/打完恰好一次；TestEnsure 硬化门跳过旧三补丁、干净树照打、五阶段调用顺序；TestEquivalence 干净上游全链等价（需 `CRYSIRROR_CLONE`，否则 Skip）；TestDocs 本清单）。
 
 ## 模拟器验收（CrySirror 原生后端）
 

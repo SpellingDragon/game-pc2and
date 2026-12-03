@@ -1,0 +1,16 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+@@ -85,9 +85,10 @@
+         }
+     }
+     /// Native `?p`: x, y and the object priority kept in the third slot.
+-    pub(super) fn position_query(self) -> [i32; 3] {
+-        self.position
+-    }
++    pub(super) fn position_query(self) -> [i32; 3]  {
++    let _ = self;
++    [0, 0, 0]
++}
+     /// Native `?p4`: x, y, z, scale x/y/z (percent), rotation x/y/z
+     /// (degrees) and priority. The adapter objects carry no separate
+     /// scale/rotation state — those live in the ABMP tracks — so the middle

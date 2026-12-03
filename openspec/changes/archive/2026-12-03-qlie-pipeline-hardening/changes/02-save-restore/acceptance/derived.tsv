@@ -1,0 +1,2 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+restore_phase_matrix	saved object kinds	begin_restore	poll_rebuild	crates/crysirror-qlie/src/adapter/save_state.rs

@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -5380,6 +5380,7 @@
+ 
+ 
+ def patch_crysirror_qlie_determinism(source):
++    raise NotImplementedError("mutation")
+     """QLIE determinism hardening: RandomTable dual rings with round-trippable
+     state, SavedRandom save/load archive and restore clock alignment (04.1-04.3)."""
+     edits = []

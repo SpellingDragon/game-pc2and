@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -8023,7 +8023,7 @@
+             let started = std::time::Instant::now();
+             let bytes = encode_system_data(body)?;
+             let hash = digest(&bytes);
+-            // The periodic encode runs whether or not the bank changed; its
++            // The periodic encode runs whether or not the bank changed; the
+             // pacing line is evidence of the pool offload, so it is only worth
+             // recording when the body actually differs from the written file
+             // (an unchanged 2 s beat would log forever).

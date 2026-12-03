@@ -1,0 +1,51 @@
+PASS scrollbar-thumb-moves: thumb start 149 -> 389
+PASS config-list-scrolls: region pixel (230, 230, 230) -> (227, 227, 227)
+test_black_frame_detection_thresholds (tests.engine_acceptance.test_harness.TestProbe.test_black_frame_detection_thresholds) ... FAIL
+test_capture_dir_drops_stale_frames (tests.engine_acceptance.test_harness.TestProbe.test_capture_dir_drops_stale_frames) ... ok
+test_config_scroll_probe (tests.engine_acceptance.test_harness.TestProbe.test_config_scroll_probe) ... ok
+test_load_assertions_fail_when_begin_outruns_captures (tests.engine_acceptance.test_harness.TestProbe.test_load_assertions_fail_when_begin_outruns_captures) ... ok
+test_load_assertions_fail_without_engine_markers (tests.engine_acceptance.test_harness.TestProbe.test_load_assertions_fail_without_engine_markers) ... ok
+test_pacing_log_parses_hyphen_and_fractional_phase (tests.engine_acceptance.test_harness.TestProbe.test_pacing_log_parses_hyphen_and_fractional_phase) ... ok
+test_pixel_out_of_bounds_rejected (tests.engine_acceptance.test_harness.TestProbe.test_pixel_out_of_bounds_rejected) ... ok
+test_png_unknown_filter_rejected (tests.engine_acceptance.test_harness.TestProbe.test_png_unknown_filter_rejected) ... ok
+test_prepare_out_dir_drops_stale_report (tests.engine_acceptance.test_harness.TestProbe.test_prepare_out_dir_drops_stale_report) ... ok
+test_probe_font_env_override_and_size_limit (tests.engine_acceptance.test_harness.TestProbe.test_probe_font_env_override_and_size_limit) ... ok
+test_probe_missing_game_rejected (tests.engine_acceptance.test_harness.TestProbe.test_probe_missing_game_rejected) ... ok
+test_probe_unknown_scenario_rejected (tests.engine_acceptance.test_harness.TestProbe.test_probe_unknown_scenario_rejected) ... ok
+test_read_canvas_png_rejects_other_sizes (tests.engine_acceptance.test_harness.TestProbe.test_read_canvas_png_rejects_other_sizes) ... ok
+test_run_headless_passes_data_dir_and_times_out (tests.engine_acceptance.test_harness.TestProbe.test_run_headless_passes_data_dir_and_times_out) ... ok
+test_save_slots_lists_isolated_state (tests.engine_acceptance.test_harness.TestProbe.test_save_slots_lists_isolated_state) ... ok
+test_stable_cover_window_semantics (tests.engine_acceptance.test_harness.TestProbe.test_stable_cover_window_semantics) ... FAIL
+test_stable_window_grouping (tests.engine_acceptance.test_harness.TestProbe.test_stable_window_grouping) ... ok
+
+======================================================================
+FAIL: test_black_frame_detection_thresholds (tests.engine_acceptance.test_harness.TestProbe.test_black_frame_detection_thresholds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 109, in test_black_frame_detection_thresholds
+    self.assertEqual(run_probe.classify_black([1.0, 4.99, 5.0, 40.0]), [True, True, False, False])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [False, False, False, False] != [True, True, False, False]
+
+First differing element 0:
+False
+True
+
+- [False, False, False, False]
++ [True, True, False, False]
+
+======================================================================
+FAIL: test_stable_cover_window_semantics (tests.engine_acceptance.test_harness.TestProbe.test_stable_cover_window_semantics)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 143, in test_stable_cover_window_semantics
+    self.assertFalse(run_probe.has_stable_cover_window(
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        report([black], {"start": 10, "end": 20})))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 17 tests in 29.677s
+
+FAILED (failures=2)

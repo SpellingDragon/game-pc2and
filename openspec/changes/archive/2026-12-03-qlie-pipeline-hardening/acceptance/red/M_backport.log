@@ -1,0 +1,23 @@
+test_clean_upstream_patch_matches_tree (tests.test_pc2android_qlie_patch_backport.TestEquivalence.test_clean_upstream_patch_matches_tree) ... FAIL
+
+======================================================================
+FAIL: test_clean_upstream_patch_matches_tree (tests.test_pc2android_qlie_patch_backport.TestEquivalence.test_clean_upstream_patch_matches_tree)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_pc2android_qlie_patch_backport.py", line 879, in test_clean_upstream_patch_matches_tree
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        (source / relative).read_bytes(),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (clone / relative).read_bytes(),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f'patched clean upstream differs from the tested tree: {relative}',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: b'//![14281 chars]ged; the\n            // pacing line is eviden[668 chars]n}\n' != b'//![14281 chars]ged; its\n            // pacing line is eviden[668 chars]n}\n' : patched clean upstream differs from the tested tree: crates/crysirror-qlie/src/adapter/system_data.rs
+
+----------------------------------------------------------------------
+Ran 1 test in 2.424s
+
+FAILED (failures=1)

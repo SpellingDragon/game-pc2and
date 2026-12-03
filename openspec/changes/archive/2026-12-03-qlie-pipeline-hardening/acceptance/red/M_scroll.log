@@ -1,0 +1,17 @@
+FAIL scrollbar-thumb-moves: thumb start 149 -> 389
+PASS config-list-scrolls: region pixel (230, 230, 230) -> (227, 227, 227)
+test_config_scroll_probe (tests.engine_acceptance.test_harness.TestProbe.test_config_scroll_probe) ... FAIL
+
+======================================================================
+FAIL: test_config_scroll_probe (tests.engine_acceptance.test_harness.TestProbe.test_config_scroll_probe)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 119, in test_config_scroll_probe
+    self.assertEqual(result, 0, "config-scroll probe must pass")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : config-scroll probe must pass
+
+----------------------------------------------------------------------
+Ran 1 test in 29.213s
+
+FAILED (failures=1)

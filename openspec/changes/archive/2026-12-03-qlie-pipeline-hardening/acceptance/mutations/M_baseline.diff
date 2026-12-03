@@ -1,0 +1,11 @@
+--- a/tests/engine_acceptance/baselines.py
++++ b/tests/engine_acceptance/baselines.py
+@@ -106,7 +106,7 @@
+     """Return a list of named failures; empty list means the frame matches."""
+     manifest = load_manifest(store)
+     if scenario not in manifest:
+-        return [f"missing baseline: {scenario}"]
++        return [f"gone: {scenario}"]
+     entry = manifest[scenario]
+     baseline_path = os.path.join(store, entry["frame"])
+     if not os.path.isfile(baseline_path):

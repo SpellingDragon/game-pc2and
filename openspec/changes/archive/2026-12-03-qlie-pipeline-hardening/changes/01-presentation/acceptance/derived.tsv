@@ -1,0 +1,3 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+bar_fill_geometry	bar/value	update_bars	update_bars	crates/crysirror-qlie/src/adapter/render.rs
+world_rect_index	engine layer tree	collision_quad	collision_quad	crates/crysirror-qlie/src/adapter/render.rs

@@ -1,0 +1,11 @@
+--- a/tests/engine_acceptance/run_probe.py
++++ b/tests/engine_acceptance/run_probe.py
+@@ -687,7 +687,7 @@
+     for kind, count in saved_kinds.items():
+         if kind in VISUAL_KINDS and restored_kinds.get(kind, 0) < count:
+             return False
+-    return bool(saved_kinds)
++    return False
+ 
+ 
+ def prepare_out_dir(out):

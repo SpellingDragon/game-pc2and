@@ -1,0 +1,20 @@
+test_check_pr_scope_allows_docs_and_root_markdown (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_allows_docs_and_root_markdown) ... ok
+test_check_pr_scope_allows_in_scope (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_allows_in_scope) ... ok
+test_check_pr_scope_missing_base_is_exit_2 (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_missing_base_is_exit_2) ... ok
+test_check_pr_scope_nonempty (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_nonempty) ... FAIL
+test_check_pr_scope_rejects_nested_markdown (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_rejects_nested_markdown) ... ok
+test_check_pr_scope_rejects_other_engines (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_rejects_other_engines) ... ok
+
+======================================================================
+FAIL: test_check_pr_scope_nonempty (tests.engine_acceptance.test_check_pr_scope.TestCheckPrScope.test_check_pr_scope_nonempty)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_check_pr_scope.py", line 40, in test_check_pr_scope_nonempty
+    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0 : 
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.648s
+
+FAILED (failures=1)

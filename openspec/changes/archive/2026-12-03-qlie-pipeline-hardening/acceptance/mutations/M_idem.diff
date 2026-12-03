@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -825,7 +825,7 @@
+         if not any(counts.values()):
+             states[relative] = 'unpatched'
+         elif all(count == 1 for count in counts.values()):
+-            states[relative] = 'patched'
++            states[relative] = 'unpatched'
+         else:
+             detail = ', '.join(f'{anchor!r}: {count}' for anchor, count in counts.items())
+             drifted.append(f'{relative} anchors {{{detail}}}')

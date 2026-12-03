@@ -1,0 +1,12 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/animation_clock.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/animation_clock.rs
+@@ -37,7 +37,8 @@
+         self.sample_ring(range, 0)
+     }
+     pub(super) fn sample_ring(&mut self, range: i64, ring: u8) -> i64 {
+-        let slot = &mut self.cursors[usize::from(ring) & 1];
++        let _ = ring;
++        let slot = &mut self.cursors[0];
+         *slot = (*slot + 1) & 1023;
+         if range == 0 {
+             return 0;

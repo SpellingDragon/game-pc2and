@@ -1,0 +1,46 @@
+PASS selftest: record+check match
+PASS selftest: record+check mismatch
+FAIL selftest: missing baseline
+test_check_detects_frame_mismatch (tests.engine_acceptance.test_harness.TestBaselines.test_check_detects_frame_mismatch) ... ok
+test_cli_requires_explicit_store (tests.engine_acceptance.test_harness.TestBaselines.test_cli_requires_explicit_store) ... usage: python3.15 -m unittest check [-h] --scenario SCENARIO --frame FRAME
+                                    --store STORE
+python3.15 -m unittest check: error: the following arguments are required: --store
+usage: python3.15 -m unittest record [-h] --scenario SCENARIO --frame FRAME
+                                     --store STORE [--regions REGIONS]
+python3.15 -m unittest record: error: the following arguments are required: --store
+ok
+test_missing_baseline_is_named_failure (tests.engine_acceptance.test_harness.TestBaselines.test_missing_baseline_is_named_failure) ... FAIL
+test_record_check_roundtrip_and_manifest_contract (tests.engine_acceptance.test_harness.TestBaselines.test_record_check_roundtrip_and_manifest_contract) ... ok
+test_selftest_three_states (tests.engine_acceptance.test_harness.TestBaselines.test_selftest_three_states) ... FAIL
+
+======================================================================
+FAIL: test_missing_baseline_is_named_failure (tests.engine_acceptance.test_harness.TestBaselines.test_missing_baseline_is_named_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 370, in test_missing_baseline_is_named_failure
+    self.assertEqual(baselines.check(store, "load-window", frame),
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     ["missing baseline: load-window"])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['gone: load-window'] != ['missing baseline: load-window']
+
+First differing element 0:
+'gone: load-window'
+'missing baseline: load-window'
+
+- ['gone: load-window']
++ ['missing baseline: load-window']
+
+======================================================================
+FAIL: test_selftest_three_states (tests.engine_acceptance.test_harness.TestBaselines.test_selftest_three_states)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 319, in test_selftest_three_states
+    self.assertEqual(baselines.main(["--selftest"]), 0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.005s
+
+FAILED (failures=2)

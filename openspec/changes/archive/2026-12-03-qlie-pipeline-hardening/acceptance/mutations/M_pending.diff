@@ -1,0 +1,17 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+@@ -1423,11 +1423,9 @@
+     previous:Option<([f32;4],crysirror_scene::ui::WidgetHitMask)>,
+     regions:&[([f32;4],crysirror_scene::ui::WidgetHitMask)],
+     clip:[f32;4],
+-)->Result<Option<([f32;4],crysirror_scene::ui::WidgetHitMask)>> {
+-    if pending {
+-        return Ok(previous);
+-    }
+-    crysirror_scene::ui::WidgetHitMask::union(regions,clip)
++)->Result<Option<([f32;4],crysirror_scene::ui::WidgetHitMask)>>  {
++    let _ = (pending, previous, regions, clip);
++    Ok(None)
+ }
+ fn member_message_surface(member:&resources::Member)->bool {
+     member.metadata["native_name"].as_str().unwrap_or("").split('*').skip(1).any(|part|{

@@ -1,0 +1,17 @@
+test_patch_backport_applies_all (tests.test_pc2android_qlie_patch_backport.TestApply.test_patch_backport_applies_all) ... ERROR
+
+======================================================================
+ERROR: test_patch_backport_applies_all (tests.test_pc2android_qlie_patch_backport.TestApply.test_patch_backport_applies_all)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_pc2android_qlie_patch_backport.py", line 768, in test_patch_backport_applies_all
+    patch(fixture.source)
+    ~~~~~^^^^^^^^^^^^^^^^
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 5383, in patch_crysirror_qlie_determinism
+    raise NotImplementedError("mutation")
+NotImplementedError: mutation
+
+----------------------------------------------------------------------
+Ran 1 test in 0.010s
+
+FAILED (errors=1)

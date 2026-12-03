@@ -1,0 +1,11 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -1985,7 +1985,7 @@
+         ("simg", ASSET_PRESENT),
+         ("csr", ASSET_PRESENT),
+         ("scsr", ASSET_PRESENT),
+-        ("theora", &[RestorePhase::Present, RestorePhase::Media]),
++        ("theora", &[RestorePhase::Present]),
+         (
+             "eff",
+             &[

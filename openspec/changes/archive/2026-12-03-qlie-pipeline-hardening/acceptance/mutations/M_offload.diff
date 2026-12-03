@@ -1,0 +1,17 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -327,11 +327,9 @@
+     pub(super) thread: String,
+     pub(super) ms: u64,
+ }
+-fn worker_thread_name() -> String {
+-    std::thread::current()
+-        .name()
+-        .unwrap_or("unnamed-worker")
+-        .to_owned()
++fn worker_thread_name() -> String  {
++    let _ = ();
++    "frame".to_owned()
+ }
+ /// Pool-side capture encoding: machine checkpoint serialize + parse (the
+ /// native double JSON pass) and the SavedState document, never on the frame

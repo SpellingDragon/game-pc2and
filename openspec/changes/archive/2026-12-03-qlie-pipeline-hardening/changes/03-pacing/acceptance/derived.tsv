@@ -1,0 +1,2 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+frame_input_fingerprint	object table + clock + values	update	update	crates/crysirror-qlie/src/adapter/render.rs

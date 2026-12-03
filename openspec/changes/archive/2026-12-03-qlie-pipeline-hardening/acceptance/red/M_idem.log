@@ -1,0 +1,30 @@
+test_patch_backport_idempotent_apply (tests.test_pc2android_qlie_patch_backport.TestIdempotent.test_patch_backport_idempotent_apply) ... ERROR
+test_patch_backport_marker_collision_detected (tests.test_pc2android_qlie_patch_backport.TestIdempotent.test_patch_backport_marker_collision_detected) ... ok
+
+======================================================================
+ERROR: test_patch_backport_idempotent_apply (tests.test_pc2android_qlie_patch_backport.TestIdempotent.test_patch_backport_idempotent_apply)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 879, in _apply_crysirror_patch
+    text = _replace_patch(text, old, new, path)
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 807, in _replace_patch
+    raise RuntimeError(f'CrySirror source patch does not match {path}')
+RuntimeError: CrySirror source patch does not match /var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmph8wg8xhp/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/test_pc2android_qlie_patch_backport.py", line 790, in test_patch_backport_idempotent_apply
+    patch(fixture.source)
+    ~~~~~^^^^^^^^^^^^^^^^
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 2395, in patch_crysirror_qlie_presentation
+    _apply_crysirror_patch(source, 'patch_crysirror_qlie_presentation', CRYSIRROR_QLIE_PRESENTATION_ANCHORS, edits)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/skills/pc2android/scripts/pc2android.py", line 882, in _apply_crysirror_patch
+    raise RuntimeError(f'{patch} {error}: anchor {anchor!r}') from error
+RuntimeError: patch_crysirror_qlie_presentation CrySirror source patch does not match /var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmph8wg8xhp/crysirror/crates/crysirror-qlie/src/adapter/render.rs: anchor '}'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.016s
+
+FAILED (errors=1)

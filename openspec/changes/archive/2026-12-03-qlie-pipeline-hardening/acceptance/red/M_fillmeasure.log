@@ -1,0 +1,20 @@
+test_config_volume_fill_progress (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_config_volume_fill_progress) ... FAIL
+test_load_restores_object_set (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_load_restores_object_set) ... ok
+test_load_window_no_black (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_load_window_no_black) ... ok
+test_save_blocking_budget (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_save_blocking_budget) ... ok
+
+======================================================================
+FAIL: test_config_volume_fill_progress (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_config_volume_fill_progress)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 296, in test_config_volume_fill_progress
+    self.assertTrue(run_probe.assert_fill_progress(report))
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/run_probe.py", line 594, in assert_fill_progress
+    raise AssertionError(f"fill progress mismatch: {detail}")
+AssertionError: fill progress mismatch: 
+
+----------------------------------------------------------------------
+Ran 4 tests in 281.407s
+
+FAILED (failures=1)

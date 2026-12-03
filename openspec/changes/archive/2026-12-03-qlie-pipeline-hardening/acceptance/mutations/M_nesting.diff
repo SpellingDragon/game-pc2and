@@ -1,0 +1,20 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -2060,14 +2060,9 @@
+ /// number the capture path records.
+ pub(super) fn observed_snapshot_nesting(
+     specs: &[crysirror_scene::layer::LayerSpec],
+-) -> usize {
+-    let observed = crysirror_scene::layer::snapshot_nesting(specs);
+-    log::info!(
+-        target: "crysirror_qlie::save_restore",
+-        "qlie-snapshot-nesting observed={observed} ceiling={}",
+-        crysirror_scene::layer::MAX_SNAPSHOT_NESTING
+-    );
+-    observed
++) -> usize  {
++    let _ = specs;
++    0
+ }
+ 
+ /// Restore identity allocation order: the order objects appear in the save

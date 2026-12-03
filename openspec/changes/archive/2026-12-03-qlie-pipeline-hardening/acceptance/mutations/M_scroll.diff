@@ -1,0 +1,11 @@
+--- a/tests/engine_acceptance/run_probe.py
++++ b/tests/engine_acceptance/run_probe.py
+@@ -393,7 +393,7 @@
+     assertions = [
+         {
+             "name": "scrollbar-thumb-moves",
+-            "pass": abs(after_thumb[0] - before_thumb[0]) > 40,
++            "pass": abs(after_thumb[0] - before_thumb[0]) > 100000,
+             "detail": f"thumb start {before_thumb[0]} -> {after_thumb[0]}",
+         },
+         {

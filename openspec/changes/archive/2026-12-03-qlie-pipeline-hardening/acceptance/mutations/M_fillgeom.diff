@@ -1,0 +1,40 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+@@ -2272,35 +2272,8 @@
+     current: f32,
+     maximum: i32,
+     vertical: bool,
+-) -> Option<([f32; 4], [f32; 4])> {
+-    if maximum <= 0 || !current.is_finite() {
+-        return None;
+-    }
+-    let norm = (current / maximum as f32).clamp(0., 1.);
+-    if norm <= 0. {
+-        return None;
+-    }
+-    let image = [image[0] as f32, image[1] as f32];
+-    if image.iter().any(|value| *value <= 0.) {
+-        return None;
+-    }
+-    if vertical {
+-        let height = (track[1] * norm).min(image[1]);
+-        if height <= 0. {
+-            return None;
+-        }
+-        let x = ((track[0] - image[0]) * 0.5).floor();
+-        let uv_top = 1. - height / image[1];
+-        Some(([x, track[1] - height, image[0], height], [0., uv_top, 1., 1.]))
+-    } else {
+-        let width = (track[0] * norm).min(image[0]);
+-        if width <= 0. {
+-            return None;
+-        }
+-        let y = ((track[1] - image[1]) * 0.5).floor();
+-        let uv_right = width / image[0];
+-        Some(([0., y, width, image[1]], [0., 0., uv_right, 1.]))
+-    }
++) -> Option<([f32; 4], [f32; 4])>  {
++    None
+ }
+ 
+ #[cfg(test)]

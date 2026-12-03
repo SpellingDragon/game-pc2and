@@ -1,0 +1,17 @@
+test_save_blocking_budget (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_save_blocking_budget) ... FAIL
+
+======================================================================
+FAIL: test_save_blocking_budget (tests.engine_acceptance.test_harness.TestSymptomAnchorsRed.test_save_blocking_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/Qoder/2026-11-25/game-pc2and/tests/engine_acceptance/test_harness.py", line 313, in test_save_blocking_budget
+    self.assertLessEqual(max(entry["ms"] for entry in report["blocking_frames"]),
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                         run_probe.SAVE_BLOCKING_BUDGET_MS)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 not less than or equal to 0
+
+----------------------------------------------------------------------
+Ran 1 test in 45.494s
+
+FAILED (failures=1)

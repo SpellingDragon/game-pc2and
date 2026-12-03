@@ -1,0 +1,30 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -2197,20 +2197,13 @@
+     Ok(nested)
+ }
+ 
+-pub(super) fn load_failure_disposition() -> LoadFailureDisposition {
+-    LoadFailureDisposition::Rollback
+-}
+-
+-pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+-    // The line names the handling the failed load actually gets, so a player
+-    // log never reads as a bare failure while the scene was reinstated.
+-    let disposition = match load_failure_disposition() {
+-        LoadFailureDisposition::Rollback => "Rollback",
+-        LoadFailureDisposition::VmError => "VmError",
+-    };
+-    Some(format!(
+-        "QLIE load failed at {step} for {object} ({kind}) disposition={disposition}"
+-    ))
++pub(super) fn load_failure_disposition() -> LoadFailureDisposition  {
++    LoadFailureDisposition::VmError
++}
++
++pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String>  {
++    let _ = (step, object, kind);
++    None
+ }
+ 
+ /// Frozen frame-thread blocking budget for one save/load (ms), measured by

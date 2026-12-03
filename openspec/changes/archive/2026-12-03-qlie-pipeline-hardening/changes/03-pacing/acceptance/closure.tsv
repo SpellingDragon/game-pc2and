@@ -1,0 +1,3 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+03.2	crates/crysirror-qlie/src/adapter/save_state.rs	capture_state	test_hardening_save_offloads_parse	test_hardening_save_blocking_budget_recorded	存档写盘原子（临时文件+rename）	pool 任务无泄漏	重试一致	test_hardening_save_blocking_budget_recorded	
+03.4	crates/crysirror-qlie/src/adapter/render.rs	update	test_hardening_idle_frames_skip_rebuild	test_hardening_idle_cache_invalidates_on_change	无磁盘写	缓存有界（对象数*帧指纹）	重跑一致	test_hardening_idle_frames_skip_rebuild	frame_input_fingerprint

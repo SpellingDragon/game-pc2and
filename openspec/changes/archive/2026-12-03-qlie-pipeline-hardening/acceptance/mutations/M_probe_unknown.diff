@@ -1,0 +1,11 @@
+--- a/tests/engine_acceptance/run_probe.py
++++ b/tests/engine_acceptance/run_probe.py
+@@ -565,7 +565,7 @@
+ 
+ def probe(binary, game, scenario):
+     if scenario not in SCENARIOS:
+-        raise ValueError(f"unknown scenario '{scenario}'")
++        raise ValueError("bad")
+     if not os.path.isdir(game):
+         raise ValueError(f"game directory not found: {game}")
+     with tempfile.TemporaryDirectory(prefix="qlie-probe-") as out_dir:

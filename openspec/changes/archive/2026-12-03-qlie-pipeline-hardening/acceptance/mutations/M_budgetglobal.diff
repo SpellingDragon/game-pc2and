@@ -1,0 +1,33 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+@@ -19,27 +19,9 @@
+ }
+ /// Admit one coverage plane into the process-wide budget. A rejected plane
+ /// consumes nothing; the failure names the budget.
+-pub(super) fn reserve_hit_coverage(bytes: usize) -> Result<()> {
+-    let bytes = u64::try_from(bytes).context("QLIE hit coverage plane size")?;
+-    let mut used = HIT_COVERAGE_BYTES.load(Ordering::Acquire);
+-    loop {
+-        let total = used
+-            .checked_add(bytes)
+-            .context("QLIE hit coverage total overflow")?;
+-        ensure!(
+-            total <= HIT_COVERAGE_BUDGET,
+-            "QLIE hit coverage budget: {total} bytes over {HIT_COVERAGE_BUDGET}"
+-        );
+-        match HIT_COVERAGE_BYTES.compare_exchange_weak(
+-            used,
+-            total,
+-            Ordering::AcqRel,
+-            Ordering::Acquire,
+-        ) {
+-            Ok(_) => return Ok(()),
+-            Err(actual) => used = actual,
+-        }
+-    }
++pub(super) fn reserve_hit_coverage(bytes: usize) -> Result<()>  {
++    let _ = bytes;
++    Ok(())
+ }
+ /// Return a plane to the process-wide budget (object retirement or source
+ /// replacement). Saturating: a double release must not wrap the counter.

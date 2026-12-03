@@ -1,0 +1,14 @@
+[
+ {"frame": 1500},
+ {"frame": 1502, "pressed": ["right"]},
+ {"frame": 1504},
+ {"frame": 1506, "pressed": ["right"]},
+ {"frame": 1508},
+ {"frame": 1510, "pressed": ["enter"]},
+ {"frame": 1820, "pointer": [1133, 420]},
+ {"frame": 1860, "pointer": [1133, 420]},
+ {"frame": 1862, "pointer": [1133, 420], "down": ["mouse_left"], "pressed": ["mouse_left"]},
+ {"frame": 1890, "pointer": [1133, 420], "down": ["mouse_left"]},
+ {"frame": 1900, "pointer": [1133, 420], "down": []},
+ {"frame": 2400}
+]

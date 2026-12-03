@@ -1,0 +1,18 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/render.rs
+@@ -2347,12 +2347,9 @@
+ 
+ /// Frame input fingerprint: rebuilt only when the sampled inputs change.
+ /// FNV-1a over the sampled values in order.
+-pub(super) fn frame_input_fingerprint(values: &[i64]) -> u64 {
+-    values.iter().fold(0xcbf29ce484222325u64, |hash, value| {
+-        value.to_le_bytes().iter().fold(hash, |hash, byte| {
+-            (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+-        })
+-    })
++pub(super) fn frame_input_fingerprint(values: &[i64]) -> u64  {
++    let _ = values;
++    0
+ }
+ 
+ pub(super) fn should_rebuild(previous: u64, current: u64) -> bool {

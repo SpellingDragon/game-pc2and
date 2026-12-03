@@ -1,0 +1,11 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -2217,7 +2217,7 @@
+ /// 03.1 from the `crysirror_qlie::pacing` segments; a segment over this budget
+ /// logs a `budget-exceeded` line. The L2 probe mirrors this constant as
+ /// run_probe.SAVE_BLOCKING_BUDGET_MS.
+-pub(super) const SAVE_BLOCKING_BUDGET_MS: u64 = 50;
++pub(super) const SAVE_BLOCKING_BUDGET_MS: u64 = 0;
+ 
+ /// RNG snapshot carried by a save: table seed plus each consumer ring cursor
+ /// (0 frame jitter, 1 time-driven delays).

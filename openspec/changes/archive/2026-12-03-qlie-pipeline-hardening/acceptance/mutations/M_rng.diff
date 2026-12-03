@@ -1,0 +1,12 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/animation_clock.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/animation_clock.rs
+@@ -30,7 +30,8 @@
+     }
+     pub(super) fn restore_state(seed: u32, cursors: [usize; 2]) -> Self {
+         let mut table = Self::new(seed);
+-        table.cursors = cursors;
++        let _ = cursors;
++        table.cursors = [0, 0];
+         table
+     }
+     pub(super) fn sample(&mut self, range: i64) -> i64 {

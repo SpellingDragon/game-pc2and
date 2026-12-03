@@ -1,0 +1,11 @@
+--- a/tests/engine_acceptance/run_probe.py
++++ b/tests/engine_acceptance/run_probe.py
+@@ -587,7 +587,7 @@
+ def assert_fill_progress(report):
+     failures = [entry for entry in report.get("fill_progress", [])
+                 if abs(entry["actual_px"] - entry["expect_px"]) > 2]
+-    if failures:
++    if True:
+         detail = ", ".join(
+             f"{entry['object']} value={entry['value']} expect={entry['expect_px']}px actual={entry['actual_px']}px"
+             for entry in failures)

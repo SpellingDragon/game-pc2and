@@ -1,0 +1,14 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -2142,8 +2142,9 @@
+ /// on its old camera group keeps a stale hierarchy (audit E3). `stored` is the
+ /// parent already issued for the proxy (None: none yet), so a repeat frame with
+ /// an unchanged selection emits no `set_parent` (C30).
+-pub(super) fn anchor_needs_reattach(stored: Option<u32>, current: u32) -> bool {
+-    stored != Some(current)
++pub(super) fn anchor_needs_reattach(stored: Option<u32>, current: u32) -> bool  {
++    let _ = (stored, current);
++    false
+ }
+ 
+ /// Parent-edge budget for the restore teardown prefetch: at most one edge per

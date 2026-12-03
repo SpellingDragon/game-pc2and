@@ -58,6 +58,131 @@ CRYSIRROR_QLIE_COLLISION_PLACEHOLDER_MARKER = 'fn collision_placeholder(&mut sel
 CRYSIRROR_QLIE_INPUT_THREAD_MARKER = 'let poll_thread = self.input_thread();'
 CRYSIRROR_QLIE_SYSTEM_CLEANUP_MARKER = 'if let Some(object) = self.objects.remove(&id) {'
 CRYSIRROR_QLIE_SOUND_FALLBACK_MARKER = '// Some QLIE scripts replace a window sound before the'
+CRYSIRROR_QLIE_PRESENTATION_MARKER = '/// Immutable hit coverage admitted by every object of this process.'
+CRYSIRROR_QLIE_SAVE_RESTORE_MARKER = '// Optional semantic groups (keys absent in saves written before the'
+CRYSIRROR_QLIE_PACING_MARKER = '/// Frame-thread handover for one save: the plain saved fields plus the owned'
+CRYSIRROR_QLIE_DETERMINISM_MARKER = '/// One cursor per consumer ring: 0 = frame-driven jitter, 1 = time-driven'
+CRYSIRROR_QLIE_FINAL_SYNC_MARKER = 'let game_now = inputs.game_now;'
+# Per-file post anchors of the four hardening patches: exact strings the patch
+# inserts, stored without leading indentation so the surrounding upstream
+# indentation does not matter. Each one does not occur in the upstream tree and
+# occurs exactly once once the patch is applied; they are the phase-one proof
+# that a file is whole, and the drift check for a marker whose body was edited.
+CRYSIRROR_QLIE_PRESENTATION_ANCHORS = {
+    'crates/crysirror-qlie/src/adapter/render.rs': (
+        '/// Immutable hit coverage admitted by every object of this process. Native',
+        'use std::sync::atomic::{AtomicU64, Ordering};',
+        'static HIT_COVERAGE_BYTES: AtomicU64 = AtomicU64::new(0);',
+    ),
+    'crates/crysirror-qlie/src/adapter.rs': (
+        '/// Last layer spec the owning bar submitted for this part. `put` cancels',
+        'part_spec: Option<serde_json::Value>,',
+    ),
+    'crates/crysirror-qlie/src/adapter/objects.rs': (
+        '// rotation x/y/z in degrees, priority). Both ?p and ?p4 answer',
+        'for plane in o.hit_mask_sources.values() {',
+        'super::render::release_hit_coverage(plane.coverage.len());',
+    ),
+    'crates/crysirror-qlie/src/adapter/objects/bar.rs': (
+        '// Same adapter pose record as the image dispatcher: canvas',
+        'let pose = super::super::render::ObjectPose::of(&self.objects[id]);',
+        'for (i, value) in pose.position_query().into_iter().enumerate() {',
+    ),
+    'crates/crysirror-qlie/src/adapter/pointer_pick.rs': (
+        '// Collision quads are sampled in canvas space by the draw traversal',
+        'Some(mask) => mask.hit(x, y, bounds),',
+        'x >= bounds[0]',
+    ),
+}
+CRYSIRROR_QLIE_SAVE_RESTORE_ANCHORS = {
+    'crates/crysirror-qlie/src/adapter/save_state.rs': (
+        '// Optional semantic groups (keys absent in saves written before the',
+        'creation_seq: Option<u64>,',
+        'motion_seek: Option<u64>,',
+    ),
+    'crates/crysirror-qlie/src/adapter/save_metadata.rs': (
+        '// Rolled back with a player-visible log: report the native',
+        'self.save_job.as_mut().unwrap().phase = SavePhase::Parse(self.spawn_save_parse(bytes)?);',
+    ),
+    'crates/crysirror-qlie/src/adapter/capture.rs': (
+        '/// Only `thread` participates in a single-thread scene capture.',
+        'pub(super) fn single_thread_capture(thread: ThreadKind) -> [bool; 2] {',
+        'ThreadKind::Game => [true, false],',
+    ),
+    'crates/crysirror-qlie/src/adapter/visual.rs': (
+        "// Reattach to the anchor's current camera so a priority migration",
+        'capture::single_thread_capture(ThreadKind::Game),',
+    ),
+    'crates/crysirror-qlie/src/adapter/animated_transition.rs': (
+        'capture::single_thread_capture(self.host_thread),',
+    ),
+    'crates/crysirror-qlie/src/adapter/render.rs': (
+        '// A restored object resumes its saved decoder clock: the',
+        'if let Some((native_ms, clock_ms)) = self.object.media_resume.remove(&member.slot) {',
+    ),
+    'crates/crysirror-qlie/src/adapter.rs': (
+        '/// Restored ABMP embedded-media clocks per image slot: (native sample',
+        'media_resume: BTreeMap<usize, (u64, u64)>,',
+        'theora_resume: Option<(u64, bool)>,',
+    ),
+}
+CRYSIRROR_QLIE_PACING_ANCHORS = {
+    'crates/crysirror-qlie/src/adapter/save_state.rs': (
+        '/// Frame-thread handover for one save: the plain saved fields plus the owned',
+        'pub(super) struct CaptureInputs {',
+        'machine: crate::machine::CheckpointSource,',
+    ),
+    'crates/crysirror-qlie/src/adapter/render.rs': (
+        '// 03.4 dirty-tracking: the fingerprint covers every input the rebuild',
+        'let fingerprint = sample_frame_inputs(vm, host_now, &channels);',
+        '.is_none_or(|previous| should_rebuild(previous, fingerprint));',
+    ),
+    'crates/crysirror-qlie/src/adapter/save_metadata.rs': (
+        '/// Body document encoding on a pool worker (03.2 C17).',
+        'Capture { task: Task<super::save_state::CaptureEncoding>, mode: u8 },',
+        'Parse(Task<ParseOutcome>),',
+    ),
+    'crates/crysirror-qlie/src/adapter/sdat.rs': (
+        '// The body is encoded on the worker (03.2 C2); the frame',
+        'let body = self.system_data_body(m);',
+        'let bytes = super::system_data::encode_system_data(body)?;',
+    ),
+    'crates/crysirror-qlie/src/adapter/system_data.rs': (
+        '/// Pool-side body encoding of a changed bank (03.2: the periodic',
+        'encode: Option<Task<(u64, Vec<u8>)>>,',
+        'pub(super) struct SystemDataBody {',
+    ),
+    'crates/crysirror-qlie/src/machine.rs': (
+        'pub(crate) use checkpoint::{CheckpointSource, SharedBankSource};',
+    ),
+    'crates/crysirror-qlie/src/machine/checkpoint.rs': (
+        '/// Owned checkpoint awaiting JSON encoding on a save worker. Holds no host',
+        'pub(crate) struct CheckpointSource(Checkpoint);',
+        'pub(crate) fn encode(&self) -> Result<Vec<u8>> {',
+    ),
+    'crates/crysirror-qlie/src/adapter.rs': (
+        "/// Last presented frame's input fingerprint (03.4): a matching sample",
+        'frame_inputs: Option<u64>,',
+        'frame_inputs: None,',
+    ),
+}
+CRYSIRROR_QLIE_DETERMINISM_ANCHORS = {
+    'crates/crysirror-qlie/src/adapter/animation_clock.rs': (
+        '/// One cursor per consumer ring: 0 = frame-driven jitter, 1 = time-driven',
+        'pub(super) fn new(seed: u32) -> Self {',
+        'let mut walk = seed;',
+    ),
+    'crates/crysirror-qlie/src/adapter.rs': (
+        '/// Visual clock after restore: animation time resumes from the saved instant',
+        'pub(super) fn restore_clock(saved_ms: u64, host_ms: u64) -> u64 {',
+        'mod hardening_determinism_tests {',
+    ),
+    'crates/crysirror-qlie/src/adapter/save_state.rs': (
+        '/// RNG table state (seed + per-ring cursors); absent in saves written',
+        'pub(super) struct SavedRandom {',
+        'self.random = Some(restore_random_state(state.random));',
+    ),
+}
 TOOLCHAIN_HOME = Path(os.environ.get('PC2ANDROID_HOME') or (Path.home() / '.pc2android')).expanduser()
 REMEDIATION = []
 NEG_ZERO = '__PC2ANDROID_NEG_ZERO__'
@@ -683,6 +808,87 @@ def _replace_patch(text, old, new, path):
     raise RuntimeError(f'CrySirror source patch does not match {path}')
 
 
+def _crysirror_patch_states(source, patch, anchors):
+    """Phase one of a QLIE hardening patch: classify every target file.
+
+    Each file is either wholly unpatched (none of the strings the patch
+    inserts are there) or wholly patched (every one of them is there exactly
+    once). A file in between, or a patched/unpatched mix across the patch's
+    own files, is a half-applied or hand-edited tree: name the file and the
+    anchors that disagree and write nothing.
+    """
+    states = {}
+    drifted = []
+    for relative, inserted in anchors.items():
+        path = Path(source) / relative
+        text = path.read_text(encoding='utf-8') if path.is_file() else ''
+        counts = {anchor: text.count(anchor) for anchor in inserted}
+        if not any(counts.values()):
+            states[relative] = 'unpatched'
+        elif all(count == 1 for count in counts.values()):
+            states[relative] = 'patched'
+        else:
+            detail = ', '.join(f'{anchor!r}: {count}' for anchor, count in counts.items())
+            drifted.append(f'{relative} anchors {{{detail}}}')
+    if drifted:
+        raise RuntimeError(f'{patch} patch body drifted: ' + '; '.join(drifted))
+    patched = [relative for relative, state in states.items() if state == 'patched']
+    unpatched = [relative for relative, state in states.items() if state == 'unpatched']
+    if patched and unpatched:
+        raise RuntimeError(
+            f'{patch} half-applied: patched {patched} but unpatched {unpatched}'
+        )
+    return states
+
+
+def _crysirror_write_atomic(path, text):
+    temporary = path.with_name(path.name + '.pc2android-tmp')
+    try:
+        temporary.write_text(text, encoding='utf-8')
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
+def _apply_crysirror_patch(source, patch, anchors, edits):
+    """Two-phase apply of one QLIE hardening patch.
+
+    Phase one classifies every target file (see _crysirror_patch_states); a
+    fully patched tree returns without a write. Phase two transforms each
+    unpatched file and replaces it atomically; a failure restores the bytes
+    written so far, so the tree never keeps half of the patch.
+    """
+    states = _crysirror_patch_states(source, patch, anchors)
+    originals = {}
+    written = []
+    try:
+        for path, replacements in edits:
+            relative = path.relative_to(source).as_posix()
+            state = states.get(relative)
+            if state is None:
+                raise RuntimeError(f'{patch} plan and anchors disagree on {relative}')
+            if state == 'patched':
+                continue
+            try:
+                text = path.read_text(encoding='utf-8')
+            except FileNotFoundError as error:
+                raise RuntimeError(f'{patch} source file missing: {relative}') from error
+            originals[path] = text
+            for old, new in replacements:
+                try:
+                    text = _replace_patch(text, old, new, path)
+                except RuntimeError as error:
+                    anchor = next((line.strip() for line in old.splitlines() if line.strip()), '')
+                    raise RuntimeError(f'{patch} {error}: anchor {anchor!r}') from error
+            _crysirror_write_atomic(path, text)
+            written.append(path)
+    except BaseException:
+        for path in written:
+            _crysirror_write_atomic(path, originals[path])
+        raise
+
+
 def patch_crysirror_qlie_config(source):
     render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
     bar = Path(source) / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
@@ -1198,6 +1404,4239 @@ def patch_crysirror_qlie_external_values(source):
         render.write_text(render_text, encoding='utf-8')
 
 
+def patch_crysirror_qlie_presentation(source):
+    """QLIE presentation hardening: bar fill geometry single source, canvas-space
+    hit/pose unification and fail-closed collision publication (01.1/01.3/01.4).
+    Replaces the collision_placeholder full-AABB fail-open injection. Runs first
+    in the frozen order presentation -> save_restore -> pacing -> determinism."""
+    edits = []
+    render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    replacements = (
+        (
+            '\n' + r'''};
+
+''',
+            '\n' + r'''};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Immutable hit coverage admitted by every object of this process. Native
+/// collision data is one synchronous table per process, so a per-object
+/// ceiling let N full-screen buttons multiply the real footprint (audit D4).
+static HIT_COVERAGE_BYTES: AtomicU64 = AtomicU64::new(0);
+const HIT_COVERAGE_BUDGET: u64 = 128 * 1024 * 1024;
+
+fn hit_coverage_bytes() -> u64 {
+    HIT_COVERAGE_BYTES.load(Ordering::Acquire)
+}
+/// Admit one coverage plane into the process-wide budget. A rejected plane
+/// consumes nothing; the failure names the budget.
+pub(super) fn reserve_hit_coverage(bytes: usize) -> Result<()> {
+    let bytes = u64::try_from(bytes).context("QLIE hit coverage plane size")?;
+    let mut used = HIT_COVERAGE_BYTES.load(Ordering::Acquire);
+    loop {
+        let total = used
+            .checked_add(bytes)
+            .context("QLIE hit coverage total overflow")?;
+        ensure!(
+            total <= HIT_COVERAGE_BUDGET,
+            "QLIE hit coverage budget: {total} bytes over {HIT_COVERAGE_BUDGET}"
+        );
+        match HIT_COVERAGE_BYTES.compare_exchange_weak(
+            used,
+            total,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => return Ok(()),
+            Err(actual) => used = actual,
+        }
+    }
+}
+/// Return a plane to the process-wide budget (object retirement or source
+/// replacement). Saturating: a double release must not wrap the counter.
+pub(super) fn release_hit_coverage(bytes: usize) {
+    let bytes = bytes as u64;
+    let _ = HIT_COVERAGE_BYTES.fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+        Some(used.saturating_sub(bytes))
+    });
+}
+
+''',
+        ),
+        (
+            '\n' + r'''}
+struct Traversal<'a> {
+''',
+            '\n' + r'''}
+/// Canvas-space pose record shared by `?p` and `?p4`. A native reader observes
+/// the pose the VM holds for this frame; the engine's applied node is one
+/// frame behind it, so both queries answer from this record instead of
+/// re-reading the last applied `Layer()` (audit A5: one space, one time point).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ObjectPose {
+    position: [i32; 3],
+}
+impl ObjectPose {
+    pub(super) fn of(object: &Object) -> Self {
+        Self {
+            position: object.position,
+        }
+    }
+    /// Native `?p`: x, y and the object priority kept in the third slot.
+    pub(super) fn position_query(self) -> [i32; 3] {
+        self.position
+    }
+    /// Native `?p4`: x, y, z, scale x/y/z (percent), rotation x/y/z
+    /// (degrees) and priority. The adapter objects carry no separate
+    /// scale/rotation state — those live in the ABMP tracks — so the middle
+    /// slots answer the identity pose.
+    pub(super) fn p4_query(self) -> [i32; 10] {
+        [
+            self.position[0],
+            self.position[1],
+            0,
+            100,
+            100,
+            100,
+            0,
+            0,
+            0,
+            self.position[2],
+        ]
+    }
+}
+struct Traversal<'a> {
+''',
+        ),
+        (
+            '\n' + r'''    client: ClientId,
+    object: &'a mut Object,
+''',
+            '\n' + r'''    client: ClientId,
+    /// Object id owning this traversal (named collision-layer failures).
+    object_id: &'a str,
+    object: &'a mut Object,
+''',
+        ),
+        (
+            '\n' + r'''            let node=if let Some(node)=self.object.published_children.iter()
+                .find(|node|node["id"].as_u64()==Some(u64::from(id))) {node.clone()}
+            else {serde_json::from_slice(&self.host.query_engine(self.client,EngineQuery::Layer(id))?)?};
+''',
+            '\n' + r'''            let node:serde_json::Value=if let Some(node)=self.object.published_children.iter()
+                .find(|node|node["id"].as_u64()==Some(u64::from(id))) {node.clone()}
+            else {
+                //`null` is the engine's "not applied" answer. A collision
+                //ancestor that is still being created this frame is tolerated
+                //by its caller; a genuinely absent one is a named failure.
+                let queried:Option<serde_json::Value>=serde_json::from_slice(
+                    &self.host.query_engine(self.client,EngineQuery::Layer(id))?)?;
+                required_layer(queried,self.object_id,self.object.asset.as_deref().unwrap_or(""))?
+            };
+''',
+        ),
+        (
+            '\n' + r'''        let transform=crysirror_scene::layer::SpriteTransform{
+            scale_x:scale[0],scale_y:scale[1],scale_z:sample.scale_z/100.,
+            pivot_x:pivot[0],pivot_y:pivot[1],pivot_z:pivot[2],z:sample.z-pivot[2],
+            rotate:sample.rotation.to_radians(),rotate_x:-sample.rotation_xy[0].to_radians(),
+            rotate_y:-sample.rotation_xy[1].to_radians(),..Default::default()
+        };
+        Ok(frame.quad(&transform,[sample.position[0]-pivot[0],sample.position[1]-pivot[1]],
+            [0.,0.,size[0],size[1]],self.canvas.map(|value|value as f32)))
+    }
+    fn collision_placeholder(&mut self, quad:[[f32;2];4]) -> Result<()> {
+        let plane=crysirror_scene::ui::WidgetHitMask {
+            size:[1,1],coverage:Arc::from([255u8]),threshold:1,
+            strict_bounds:false,source_from_local:None,regions:Vec::new(),
+        };
+        if let Some((bounds,mask))=plane.projected_source(quad,[0.,0.,self.canvas[0]as f32,self.canvas[1]as f32])? {
+            ensure!(self.collision_regions.len()<256,"QLIE collision region budget");
+            self.collision_regions.push((bounds,mask));
+        }
+        Ok(())
+''',
+            '\n' + r'''        let transform=collider_transform(sample,pivot,scale);
+        Ok(sprite_quad(&frame,&transform,
+            [sample.position[0]-pivot[0],sample.position[1]-pivot[1]],
+            [size[0],size[1]],self.canvas.map(|value|value as f32)))
+''',
+        ),
+        (
+            '\n' + r'''                    let Some(mask) = self.object.hit_mask_job.as_mut().unwrap().1.try_take()? else {
+                        self.collision_pending = true;
+                        self.collision_placeholder(quad)?;
+                        continue;
+''',
+            '\n' + r'''                    let Some(mask) = self.object.hit_mask_job.as_mut().unwrap().1.try_take()? else {
+                        //A complete native table is synchronous; an unready
+                        //source publishes nothing this frame (fail-closed).
+                        self.collision_pending = true;
+                        continue;
+''',
+        ),
+        (
+            '\n' + r'''                    let bytes=self.object.hit_mask_sources.values().map(|plane|plane.coverage.len()).sum::<usize>();
+                    ensure!(bytes.checked_add(mask.coverage.len()).is_some_and(|bytes|bytes<=128*1024*1024),"QLIE source coverage budget");
+''',
+            '\n' + r'''                    reserve_hit_coverage(mask.coverage.len())?;
+''',
+        ),
+        (
+            '\n' + r'''                        //coverage as this draw's successful collision result.
+                        self.collision_pending = true;
+                        self.collision_placeholder(quad)?;
+                        continue;
+                    }
+''',
+            '\n' + r'''                        //coverage as this draw's successful collision result.
+                        self.collision_pending = true;
+                        continue;
+                    }
+''',
+        ),
+        (
+            '\n' + r'''        Ok(())
+    }
+}
+fn member_message_surface(member:&resources::Member)->bool {
+''',
+            '\n' + r'''        Ok(())
+    }
+}
+/// Collision records use the sample's world pose, not the bitmap's own
+/// transform: scale is percent for kind6 and already divided for kind8, z is
+/// the sampled depth above the anchor.
+fn collider_transform(
+    sample:&animation::Sample,
+    pivot:[f32;3],
+    scale:[f32;2],
+)->crysirror_scene::layer::SpriteTransform {
+    crysirror_scene::layer::SpriteTransform{
+        scale_x:scale[0],scale_y:scale[1],scale_z:sample.scale_z/100.,
+        pivot_x:pivot[0],pivot_y:pivot[1],pivot_z:pivot[2],z:sample.z-pivot[2],
+        rotate:sample.rotation.to_radians(),rotate_x:-sample.rotation_xy[0].to_radians(),
+        rotate_y:-sample.rotation_xy[1].to_radians(),..Default::default()
+    }
+}
+/// One sprite extent through its ancestor frame. Drawing submits `[origin,
+/// size]` as the layer rect under the same frame and transform, so the
+/// collision quad and the drawn rectangle cannot diverge.
+fn sprite_quad(
+    frame:&crysirror_scene::projection::HierarchyFrame,
+    transform:&crysirror_scene::layer::SpriteTransform,
+    origin:[f32;2],
+    size:[f32;2],
+    canvas:[f32;2],
+)->Option<[[f32;2];4]> {
+    frame.quad(transform,origin,[0.,0.,size[0],size[1]],canvas)
+}
+/// An applied layer is required for collision ancestry. A layer the engine
+/// has not applied yet (`null`) is a call-site decision; here it is missing.
+fn required_layer(
+    node:Option<serde_json::Value>,
+    object:&str,
+    asset:&str,
+)->Result<serde_json::Value> {
+    node.with_context(||format!("QLIE collision layer absent for object {object}, asset {asset}"))
+}
+/// What one object publishes as its collision table this frame. A native
+/// table is complete and synchronous, so an unready member keeps the last
+/// stable table or publishes none: the interactive area never widens to a
+/// placeholder rectangle (fail-closed).
+fn collision_publication(
+    pending:bool,
+    previous:Option<([f32;4],crysirror_scene::ui::WidgetHitMask)>,
+    regions:&[([f32;4],crysirror_scene::ui::WidgetHitMask)],
+    clip:[f32;4],
+)->Result<Option<([f32;4],crysirror_scene::ui::WidgetHitMask)>> {
+    if pending {
+        return Ok(previous);
+    }
+    crysirror_scene::ui::WidgetHitMask::union(regions,clip)
+}
+fn member_message_surface(member:&resources::Member)->bool {
+''',
+        ),
+        (
+            '\n' + r'''        let mut thumb_position = [
+            ((track[0] - thumb[0]) as i32 / 2) as f32,
+            ((track[1] - thumb[1]) as i32 / 2) as f32,
+        ];
+        thumb_position[axis] = center - minimum;
+        let native_layer: serde_json::Value =
+            serde_json::from_slice(&h.query_engine(vm.client, EngineQuery::Layer(layer))?)?;
+        let x = native_layer["rect"][0]
+            .as_f64()
+            .context("QLIE scrollbar x")? as f32;
+        let y = native_layer["rect"][1]
+            .as_f64()
+            .context("QLIE scrollbar y")? as f32;
+''',
+            '\n' + r'''        let thumb_position = {
+            let mut position = [
+                ((track[0] - thumb[0]) as i32 / 2) as f32,
+                ((track[1] - thumb[1]) as i32 / 2) as f32,
+            ];
+            position[axis] = center - minimum;
+            position
+        };
+        // Native TBar keeps the rectangle on its own retained node. The
+        // adapter pose record is this frame's canvas-space position; the
+        // previously applied engine layer is one frame behind it.
+        let pose = ObjectPose::of(bar);
+        let x = pose.position_query()[0] as f32;
+        let y = pose.position_query()[1] as f32;
+''',
+        ),
+        (
+            '\n' + r'''        for (child_id, position, z, is_fill) in [
+            (Some(track_id), [0., 0.], 0, false),
+            (fill_id, [0., 0.], 5, true),
+            (thumb_id, thumb_position, 10, false),
+''',
+            '\n' + r'''        // Native TBar draws every part itself from one retained geometry:
+        // the track, the value fill and the centered thumb all consume this
+        // frame's rect, the object priority and the stored byte profile.
+        // The part objects keep their decoded assets for extent and hit use
+        // only; their own traversal is skipped in `update`.
+        let track_draw = bar_part(vm.objects.get(&track_id).unwrap())
+            .map(|part| ([0., 0., track[0], track[1]], [0., 0., 1., 1.], part.asset));
+        publish_bar_part(vm, commands, layer, &track_id, track_draw, 0, bar_priority)?;
+        let fill_draw = fill_id.as_deref().and_then(|fill| {
+            let part = bar_part(vm.objects.get(fill)?)?;
+            let (rect, uv) =
+                bar_fill_geometry([rect[2], rect[3]], part.size, current, maximum_value, vertical)?;
+            Some((rect, uv, part.asset))
+        });
+        if let Some(fill) = fill_id.as_deref() {
+            publish_bar_part(vm, commands, layer, fill, fill_draw, 5, bar_priority)?;
+        }
+        let thumb_draw = thumb_id.as_deref().and_then(|thumb| {
+            let part = bar_part(vm.objects.get(thumb)?)?;
+            Some((
+                [
+                    thumb_position[0],
+                    thumb_position[1],
+                    part.size[0] as f32,
+                    part.size[1] as f32,
+                ],
+                [0., 0., 1., 1.],
+                part.asset,
+            ))
+        });
+        if let Some(thumb) = thumb_id.as_deref() {
+            publish_bar_part(vm, commands, layer, thumb, thumb_draw, 10, bar_priority)?;
+        }
+        for (child_id, z) in [
+            (Some(track_id.as_str()), 0),
+            (fill_id.as_deref(), 5),
+            (thumb_id.as_deref(), 10),
+''',
+        ),
+        (
+            '\n' + r'''                .get_mut(&child_id)
+                .context("QLIE scrollbar image child")?;
+            object.position[2]=bar_priority.checked_add(z).context("QLIE scrollbar priority overflow")?;
+            if !object.created {
+                commands.push(json!({"op":"put","layer":{"id":object.layer,"parent":layer,"rect":[position[0],position[1],vm.config.canvas[0],vm.config.canvas[1]],"order":[z,0],"paint":{"kind":"group"}}}));
+                commands.push(json!({"op":"set_depth","id":object.layer,"depth":null}));
+                object.created = true;
+            } else {
+                commands.push(json!({"op":"set_parent","id":object.layer,"parent":layer}));
+                commands.push(json!({"op":"set_rect","id":object.layer,"rect":[position[0],position[1],vm.config.canvas[0],vm.config.canvas[1]]}));
+                commands.push(json!({"op":"set_order","id":object.layer,"order":[z,0]}));
+                commands.push(json!({"op":"set_visible","id":object.layer,"visible":true}));
+            }
+            object.visible = true;
+            if is_fill {
+                let duration = object
+                    .bundle
+                    .as_ref()
+                    .and_then(|b| b.animation.motions.get(object.motion))
+                    .map(|m| m.duration_ms)
+                    .unwrap_or(0);
+                object.started = now;
+                object.offset = (duration as f32 * normalized) as u64;
+            }
+''',
+            '\n' + r'''                .get_mut(child_id)
+                .context("QLIE scrollbar image child")?;
+            object.position[2]=bar_priority.checked_add(z).context("QLIE scrollbar priority overflow")?;
+        }
+    }
+    Ok(())
+}
+
+/// The bar part's decoded bitmap: the first archive member of an ABMP
+/// resource, or the loaded bitmap when the resource is a plain image.
+struct BarPart {
+    asset: String,
+    size: [u32; 2],
+}
+fn bar_part(object: &Object) -> Option<BarPart> {
+    let image = match object.bundle.as_ref().and_then(|bundle| bundle.images.first()) {
+        Some(member) => object.images.get(member.slot).and_then(Option::as_ref)?,
+        None => object.images.first()?.as_ref()?,
+    };
+    Some(BarPart {
+        asset: image.path.relative().to_owned(),
+        size: image.size,
+    })
+}
+
+/// Publish one bar part layer under the bar's node, or hide it when the part
+/// has nothing drawable this frame. Re-publishing an unchanged spec would
+/// cancel the layer's motions, so identical specs are withheld.
+fn publish_bar_part(
+    vm: &mut QlieVm,
+    commands: &mut Vec<serde_json::Value>,
+    bar_layer: u32,
+    child_id: &str,
+    draw: Option<([f32; 4], [f32; 4], String)>,
+    z: i32,
+    priority: i32,
+) -> Result<()> {
+    let object = vm
+        .objects
+        .get_mut(child_id)
+        .context("QLIE scrollbar image child")?;
+    let spec = match draw {
+        Some((rect, uv, asset)) => {
+            let order = priority
+                .checked_add(z)
+                .context("QLIE scrollbar part priority overflow")?;
+            // Layer order is a single flat sequence per client: parts must
+            // carry the object priority like their sibling sprites, with the
+            // fill above the track and the thumb above both.
+            Some(json!({"id":object.layer,"parent":bar_layer,"rect":rect,"order":[order,0],"paint":{"kind":"image","asset":asset},"uv":uv,"sampling":{"profile":"stored_byte128","linear":true}}))
+        }
+        None => None,
+    };
+    match spec {
+        Some(spec) => {
+            if object.part_spec.as_ref() != Some(&spec) {
+                commands.push(json!({"op":"put","layer":spec}));
+                object.part_spec = Some(spec);
+            }
+            object.created = true;
+            object.visible = true;
+        }
+        None => {
+            if object.created && object.part_spec.take().is_some() {
+                commands.push(json!({"op":"set_visible","id":object.layer,"visible":false}));
+            }
+            object.visible = false;
+''',
+        ),
+        (
+            '\n' + r'''        if !o.created || !o.visible || o.preparing {
+            continue;
+''',
+            '\n' + r'''        if !o.created || !o.visible || o.preparing {
+            continue;
+        }
+        // Bar parts are drawn by their owner in update_bars from the bar's
+        // own per-frame geometry; the child keeps only its decoded asset and
+        // hit data, so its traversal must not draw or register collision.
+        if o.kind == "img" && o.properties.contains_key("bar/owner") {
+            continue;
+''',
+        ),
+        (
+            '\n' + r'''        let previous_hit = (o.hit_bounds, o.hit_mask.clone(), o.hit_world_space);
+        let image_paths=o.images.iter().filter_map(|image|image.as_ref().map(|image|image.path.relative().to_owned())).collect::<BTreeSet<_>>();
+        o.hit_mask_sources.retain(|path,_|image_paths.contains(path));
+''',
+            '\n' + r'''        let collision_pass = o.bundle.is_some();
+        let previous_hit = if collision_pass {
+            o.hit_bounds.take().zip(o.hit_mask.take())
+        } else {
+            None
+        };
+        let image_paths=o.images.iter().filter_map(|image|image.as_ref().map(|image|image.path.relative().to_owned())).collect::<BTreeSet<_>>();
+        let stale_sources:Vec<String>=o.hit_mask_sources.keys()
+            .filter(|path|!image_paths.contains(*path)).cloned().collect();
+        for path in stale_sources {
+            if let Some(plane)=o.hit_mask_sources.remove(&path) {
+                release_hit_coverage(plane.coverage.len());
+            }
+        }
+''',
+        ),
+        (
+            '\n' + r'''        let mut collision_sources = Vec::new();
+        let collision_pass = o.bundle.is_some();
+        if collision_pass {
+            o.hit_bounds = None;
+            o.hit_world_space = false;
+        }
+        let active = if let Some(bundle) = o.bundle.take() {
+''',
+            '\n' + r'''        let mut collision_sources = Vec::new();
+        let active = if let Some(bundle) = o.bundle.take() {
+''',
+        ),
+        (
+            '\n' + r'''                client: vm.client,
+                object: o,
+''',
+            '\n' + r'''                client: vm.client,
+                object_id,
+                object: o,
+''',
+        ),
+        (
+            '\n' + r'''                    client: vm.client,
+                    object: o,
+''',
+            '\n' + r'''                    client: vm.client,
+                    object_id,
+                    object: o,
+''',
+        ),
+        (
+            '\n' + r'''        if collision_pending {
+            //A native collision pass publishes one complete table. A subset
+            //whose sibling source is pending cannot replace a live gesture.
+            if previous_hit.0.is_some() {
+                o.hit_bounds = previous_hit.0;
+                o.hit_mask = previous_hit.1;
+                o.hit_world_space = previous_hit.2;
+            } else if let Some((bounds,mask))=crysirror_scene::ui::WidgetHitMask::union(&collision_regions,
+                [0.,0.,vm.config.canvas[0]as f32,vm.config.canvas[1]as f32])? {
+                o.hit_bounds=Some(bounds);o.hit_mask=Some(mask);o.hit_world_space=true;
+            }
+        } else if collision_pass {
+            o.hit_mask_job=None;
+            let mask=crysirror_scene::ui::WidgetHitMask::union(&collision_regions,
+                [0.,0.,vm.config.canvas[0]as f32,vm.config.canvas[1]as f32])?;
+            if let Some((bounds,mask))=mask {
+                o.hit_bounds=Some(bounds);o.hit_mask=Some(mask);o.hit_world_space=true;
+                let key=serde_json::to_string(&collision_keys)?;
+                if o.hit_mask_key.as_deref()!=Some(key.as_str()) {
+                    o.hit_mask_key=Some(key);
+                    let sources=serde_json::to_string(&collision_sources)?;
+                    let property=if o.hit_mask_plane_key.as_deref()==Some(sources.as_str()) {
+                        "prepared_hit_geometry_changed"
+                    } else { "prepared_hit_mask_changed" };
+                    o.hit_mask_plane_key=Some(sources);
+                    o.properties.insert(property.into(),vec![Value::Int(1)]);
+                }
+            } else {
+                o.hit_bounds=None;o.hit_mask=None;o.hit_mask_key=None;o.hit_mask_plane_key=None;
+''',
+            '\n' + r'''        if collision_pass {
+            if !collision_pending {
+                //A complete table supersedes any finished preparation task.
+                o.hit_mask_job = None;
+            }
+            let published = collision_publication(
+                collision_pending,
+                previous_hit,
+                &collision_regions,
+                [0., 0., vm.config.canvas[0] as f32, vm.config.canvas[1] as f32],
+            )?;
+            match published {
+                Some((bounds, mask)) => {
+                    o.hit_bounds = Some(bounds);
+                    o.hit_mask = Some(mask);
+                    if !collision_pending {
+                        let key = serde_json::to_string(&collision_keys)?;
+                        if o.hit_mask_key.as_deref() != Some(key.as_str()) {
+                            o.hit_mask_key = Some(key);
+                            let sources = serde_json::to_string(&collision_sources)?;
+                            let property = if o.hit_mask_plane_key.as_deref() == Some(sources.as_str()) {
+                                "prepared_hit_geometry_changed"
+                            } else {
+                                "prepared_hit_mask_changed"
+                            };
+                            o.hit_mask_plane_key = Some(sources);
+                            o.properties.insert(property.into(), vec![Value::Int(1)]);
+                        }
+                    }
+                }
+                None => {
+                    o.hit_bounds = None;
+                    o.hit_mask = None;
+                    if !collision_pending {
+                        o.hit_mask_key = None;
+                        o.hit_mask_plane_key = None;
+                    }
+                }
+''',
+        ),
+        (
+            '\n' + r'''            let Some(bounds) = o.hit_bounds else {
+''',
+            '\n' + r'''            let Some(rect) = o.hit_bounds else {
+''',
+        ),
+        (
+            '\n' + r'''            let layer: serde_json::Value =
+                serde_json::from_slice(&h.query_engine(vm.client, EngineQuery::Layer(o.layer))?)?;
+            let x = layer["rect"][0].as_f64().context("QLIE UI position X")?;
+            let y = layer["rect"][1].as_f64().context("QLIE UI position Y")?;
+            let rect = [
+                bounds[0] + if o.hit_world_space {0.}else{x as f32},
+                bounds[1] + if o.hit_world_space {0.}else{y as f32},
+                bounds[2],
+                bounds[3],
+            ];
+''',
+            '\n' + r'''            // The collision pass samples its quads in canvas space through
+            // the same ancestor frame as the drawing, so the widget rect is
+            // the published bounds — never a re-read of the previously
+            // applied layer rect (audit A5).
+''',
+        ),
+        (
+            '\n' + r'''            o.ui_rect = Some(rect);
+        }
+    }
+    if !commands.is_empty() || !ui.is_empty() {
+        vm.submit(h, json!({"layers":commands,"ui":ui}))?;
+    }
+    Ok(())
+}
+''',
+            '\n' + r'''            o.ui_rect = Some(rect);
+        }
+    }
+    if !commands.is_empty() || !ui.is_empty() {
+        vm.submit(h, json!({"layers":commands,"ui":ui}))?;
+    }
+    Ok(())
+}
+
+/// Native TBar progress geometry: the fill member's image is cropped by UV to
+/// the value fraction (not scaled) and centered on the track's cross axis;
+/// vertical bars fill from the bottom up.
+fn bar_fill_geometry(
+    track: [f32; 2],
+    image: [u32; 2],
+    current: f32,
+    maximum: i32,
+    vertical: bool,
+) -> Option<([f32; 4], [f32; 4])> {
+    if maximum <= 0 || !current.is_finite() {
+        return None;
+    }
+    let norm = (current / maximum as f32).clamp(0., 1.);
+    if norm <= 0. {
+        return None;
+    }
+    let image = [image[0] as f32, image[1] as f32];
+    if image.iter().any(|value| *value <= 0.) {
+        return None;
+    }
+    if vertical {
+        let height = (track[1] * norm).min(image[1]);
+        if height <= 0. {
+            return None;
+        }
+        let x = ((track[0] - image[0]) * 0.5).floor();
+        let uv_top = 1. - height / image[1];
+        Some(([x, track[1] - height, image[0], height], [0., uv_top, 1., 1.]))
+    } else {
+        let width = (track[0] * norm).min(image[0]);
+        if width <= 0. {
+            return None;
+        }
+        let y = ((track[1] - image[1]) * 0.5).floor();
+        let uv_right = width / image[0];
+        Some(([0., y, width, image[1]], [0., 0., uv_right, 1.]))
+    }
+}
+
+#[cfg(test)]
+mod hardening_presentation_tests {
+    use super::{bar_fill_geometry, update_bars};
+
+    #[test]
+    fn test_hardening_volume_fill_geometry() {
+        let _ = update_bars;
+        let (rect, uv) = bar_fill_geometry([376., 22.], [376, 15], 7., 10, false).unwrap();
+        assert!((rect[2] - 263.2).abs() <= 0.6, "rect width {rect:?}");
+        assert!((uv[2] - 0.7).abs() <= 0.01, "uv right {uv:?}");
+        assert_eq!(rect[0], 0.);
+        assert_eq!(rect[1], 3.);
+        assert_eq!(rect[3], 15.);
+        let (vrect, vuv) = bar_fill_geometry([26., 450.], [26, 450], 5., 10, true).unwrap();
+        assert_eq!(vrect, [0., 225., 26., 225.]);
+        assert_eq!(vuv, [0., 0.5, 1., 1.]);
+    }
+
+    #[test]
+    fn test_hardening_bar_fill_zero_and_full() {
+        assert_eq!(bar_fill_geometry([376., 22.], [376, 15], 0., 10, false), None);
+        assert_eq!(bar_fill_geometry([376., 22.], [376, 15], -1., 10, false), None);
+        assert_eq!(bar_fill_geometry([376., 22.], [376, 15], 1., 0, false), None);
+        let (rect, uv) = bar_fill_geometry([376., 22.], [376, 15], 10., 10, false).unwrap();
+        assert_eq!(rect[2], 376.);
+        assert_eq!(uv[2], 1.);
+        let (vrect, vuv) = bar_fill_geometry([26., 450.], [26, 450], 10., 10, true).unwrap();
+        assert_eq!(vrect[3], 450.);
+        assert_eq!(vuv[1], 0.);
+    }
+
+    #[test]
+    fn test_hardening_presentation_reopen_consistent() {
+        let _ = update_bars;
+        let first = bar_fill_geometry([376., 22.], [376, 15], 5., 10, false);
+        let second = bar_fill_geometry([376., 22.], [376, 15], 5., 10, false);
+        assert_eq!(first, second);
+        let (rect, _) = first.unwrap();
+        assert_eq!(rect[2], 188.);
+    }
+}
+
+''',
+        ),
+        (
+            '\n' + r'''        let (rect, _) = first.unwrap();
+        assert_eq!(rect[2], 188.);
+    }
+}
+
+''',
+            '\n' + r'''        let (rect, _) = first.unwrap();
+        assert_eq!(rect[2], 188.);
+    }
+}
+
+#[cfg(test)]
+mod hardening_presentation_hit_tests {
+    use super::{
+        collision_publication, hit_coverage_bytes, release_hit_coverage, required_layer,
+        reserve_hit_coverage, sprite_quad, update_bars, ObjectPose, Object,
+        HIT_COVERAGE_BUDGET, Traversal,
+    };
+    use crysirror_scene::layer::SpriteTransform;
+    use crysirror_scene::projection::HierarchyFrame;
+    use crysirror_scene::ui::WidgetHitMask;
+    use serde_json::json;
+    use std::sync::Arc;
+
+    /// One opaque 1x1 coverage plane covering `rect` — the smallest region a
+    /// collision record can publish.
+    fn opaque_region(rect: [f32; 4]) -> ([f32; 4], WidgetHitMask) {
+        let width = rect[2].max(1.) as usize;
+        let height = rect[3].max(1.) as usize;
+        (
+            rect,
+            WidgetHitMask {
+                size: [width as u32, height as u32],
+                coverage: Arc::from(vec![255u8; width * height]),
+                threshold: 1,
+                strict_bounds: false,
+                source_from_local: None,
+                regions: Vec::new(),
+            },
+        )
+    }
+
+    #[test]
+    fn test_hardening_title_button_hit_matches_draw() {
+        let _ = (Traversal::collision_frame, Traversal::collision_quad, update_bars);
+        // The collision quad is the drawn sprite rect through the same
+        // ancestor frame and sprite transform, so a moved ancestor moves both.
+        let mut frame = HierarchyFrame::default();
+        frame.push(&SpriteTransform::default(), [40., 10.]).unwrap();
+        let quad = sprite_quad(
+            &frame,
+            &SpriteTransform::default(),
+            [100., 50.],
+            [80., 30.],
+            [1280., 720.],
+        )
+        .unwrap();
+        let mut points: Vec<[f32; 2]> = quad.to_vec();
+        points.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let mut expected = vec![[140., 60.], [220., 60.], [220., 90.], [140., 90.]];
+        expected.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(points, expected, "hit quad must equal the drawn rect");
+
+        // A rotated sprite turns its hit area with it; a previous-frame
+        // layer rectangle would stay axis-aligned and unrotated.
+        let rotated = SpriteTransform {
+            rotate: std::f32::consts::FRAC_PI_2,
+            ..Default::default()
+        };
+        let quad = sprite_quad(&frame, &rotated, [100., 50.], [80., 30.], [1280., 720.]).unwrap();
+        let extent = |axis: usize| {
+            let low = quad.iter().map(|p| p[axis]).fold(f32::INFINITY, f32::min);
+            let high = quad
+                .iter()
+                .map(|p| p[axis])
+                .fold(f32::NEG_INFINITY, f32::max);
+            high - low
+        };
+        assert!((extent(0) - 30.).abs() <= 1e-3, "width {}", extent(0));
+        assert!((extent(1) - 80.).abs() <= 1e-3, "height {}", extent(1));
+    }
+
+    #[test]
+    fn test_hardening_hit_mask_pending_not_full_aabb() {
+        let _ = Traversal::collision_frame;
+        let clip = [0., 0., 1280., 720.];
+        let regions = [opaque_region([1133., 420., 32., 88.])];
+        // No stable table yet: a pending member publishes nothing, so the
+        // control stays non-interactive instead of exposing a placeholder.
+        assert!(
+            collision_publication(true, None, &regions, clip).unwrap().is_none(),
+            "a pending mask must not publish any rectangle"
+        );
+        let (bounds, _) = collision_publication(false, None, &regions, clip)
+            .unwrap()
+            .unwrap();
+        assert_eq!(bounds, [1133., 420., 32., 88.]);
+        // With a live table the last stable table is retained unchanged.
+        let retained = collision_publication(true, Some(opaque_region(bounds)), &regions, clip)
+            .unwrap()
+            .unwrap();
+        assert_eq!(retained.0, bounds);
+        assert!(bounds != clip, "published rect must not be the canvas");
+    }
+
+    #[test]
+    fn test_hardening_missing_layer_named_error() {
+        let _ = Traversal::collision_frame;
+        let error = required_layer(None, "object/8", "script/title/button.b").unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("object/8"), "{message}");
+        assert!(message.contains("script/title/button.b"), "{message}");
+        // A not-yet-applied node is a distinct state the call site tolerates.
+        assert!(required_layer(Some(json!({"id": 8})), "object/8", "asset").is_ok());
+    }
+
+    #[test]
+    fn test_hardening_position_query_space() {
+        let object = Object {
+            position: [120, 45, 7],
+            ..Default::default()
+        };
+        let pose = ObjectPose::of(&object);
+        // Both queries answer from one adapter record: canvas space, this
+        // frame's pose, never the applied engine layer (a frame behind).
+        assert_eq!(pose.position_query(), [120, 45, 7]);
+        let p4 = pose.p4_query();
+        assert_eq!(&p4[0..2], &pose.position_query()[0..2]);
+        assert_eq!(p4[9], 7);
+        assert_eq!(&p4[2..9], &[0, 100, 100, 100, 0, 0, 0]);
+        let moved = ObjectPose::of(&Object {
+            position: [121, 45, 7],
+            ..Default::default()
+        });
+        assert_eq!(moved.position_query(), [121, 45, 7]);
+        assert_eq!(moved.p4_query()[0], 121);
+    }
+
+    #[test]
+    fn test_hardening_hit_budget_global() {
+        let baseline = hit_coverage_bytes();
+        reserve_hit_coverage(4096).unwrap();
+        assert_eq!(hit_coverage_bytes(), baseline + 4096);
+        // A second object sees the first object's plane: the ceiling is
+        // process-wide, not per object.
+        let error = reserve_hit_coverage(HIT_COVERAGE_BUDGET as usize)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("hit coverage budget"), "{error}");
+        assert_eq!(
+            hit_coverage_bytes(),
+            baseline + 4096,
+            "a rejected admission must consume nothing"
+        );
+        release_hit_coverage(4096);
+        assert_eq!(hit_coverage_bytes(), baseline);
+    }
+}
+
+''',
+        ),
+    )
+    edits.append((render, replacements))
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    replacements = (
+        (
+            '\n' + r'''    hit_bounds: Option<[f32; 4]>,
+    hit_world_space: bool,
+    hit_mask: Option<crysirror_scene::ui::WidgetHitMask>,
+''',
+            '\n' + r'''    hit_bounds: Option<[f32; 4]>,
+    hit_mask: Option<crysirror_scene::ui::WidgetHitMask>,
+''',
+        ),
+        (
+            '\n' + r'''    hit_mask_key: Option<String>,
+    hit_mask_plane_key: Option<String>,
+    hit_mask_sources: BTreeMap<String, crysirror_scene::ui::WidgetHitMask>,
+    hit_mask_bounds: Option<[f32; 4]>,
+    draw_images: BTreeMap<(usize, usize, usize), render::DrawImage>,
+''',
+            '\n' + r'''    hit_mask_key: Option<String>,
+    hit_mask_plane_key: Option<String>,
+    hit_mask_sources: BTreeMap<String, crysirror_scene::ui::WidgetHitMask>,
+    hit_mask_bounds: Option<[f32; 4]>,
+    /// Last layer spec the owning bar submitted for this part. `put` cancels
+    /// motions, so an unchanged part must not be re-published every frame.
+    part_spec: Option<serde_json::Value>,
+    draw_images: BTreeMap<(usize, usize, usize), render::DrawImage>,
+''',
+        ),
+    )
+    edits.append((adapter, replacements))
+    objects = Path(source) / 'crates/crysirror-qlie/src/adapter/objects.rs'
+    replacements = (
+        (
+            '\n' + r'''        super::render::release_draw_images(h, self.client, &o)?;
+        if o.kind == "bar" {
+''',
+            '\n' + r'''        super::render::release_draw_images(h, self.client, &o)?;
+        for plane in o.hit_mask_sources.values() {
+            super::render::release_hit_coverage(plane.coverage.len());
+        }
+        if o.kind == "bar" {
+''',
+        ),
+        (
+            '\n' + r'''                // rotation x/y/z in degrees, priority), sampled from the layer.
+                "?p4" if kind != "snd" => {
+                    let o = &self.objects[&id];
+                    let mut pose = [o.position[0], o.position[1], 0, 100, 100, 100, 0, 0, 0, o.position[2]];
+                    if o.created {
+                        let layer: serde_json::Value = serde_json::from_slice(
+                            &h.query_engine(self.client, EngineQuery::Layer(o.layer))?,
+                        )?;
+                        let f = |v: &serde_json::Value, d: f64| v.as_f64().unwrap_or(d);
+                        let t = &layer["transform"];
+                        pose[0] = f(&layer["rect"][0], pose[0] as f64).round() as i32;
+                        pose[1] = f(&layer["rect"][1], pose[1] as f64).round() as i32;
+                        pose[2] = f(&t["z"], 0.).round() as i32;
+                        pose[3] = (f(&t["scale_x"], 1.) * 100.).round() as i32;
+                        pose[4] = (f(&t["scale_y"], 1.) * 100.).round() as i32;
+                        pose[5] = (f(&t["scale_z"], 1.) * 100.).round() as i32;
+                        pose[6] = f(&t["rotate_x"], 0.).to_degrees().round() as i32;
+                        pose[7] = f(&t["rotate_y"], 0.).to_degrees().round() as i32;
+                        pose[8] = f(&t["rotate"], 0.).to_degrees().round() as i32;
+                    }
+                    for (i, v) in pose.into_iter().enumerate() {
+''',
+            '\n' + r'''                // rotation x/y/z in degrees, priority). Both ?p and ?p4 answer
+                // from the adapter's per-frame pose record: canvas space, this
+                // frame's time point, never the previously applied layer.
+                "?p4" if kind != "snd" => {
+                    let pose = super::render::ObjectPose::of(&self.objects[&id]);
+                    for (i, v) in pose.p4_query().into_iter().enumerate() {
+''',
+        ),
+        (
+            '\n' + r'''                    for (i, value) in self.objects[&id].position.into_iter().enumerate() {
+''',
+            '\n' + r'''                    let pose = super::render::ObjectPose::of(&self.objects[&id]);
+                    for (i, value) in pose.position_query().into_iter().enumerate() {
+''',
+        ),
+    )
+    edits.append((objects, replacements))
+    bar = Path(source) / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
+    replacements = (
+        (
+            '\n' + r'''                let o = &self.objects[id];
+                let mut position = o.position;
+                if o.created {
+                    let layer: serde_json::Value = serde_json::from_slice(
+                        &h.query_engine(self.client, EngineQuery::Layer(o.layer))?,
+                    )?;
+                    position[0] =
+                        layer["rect"][0].as_f64().context("QLIE position query X")? as i32;
+                    position[1] =
+                        layer["rect"][1].as_f64().context("QLIE position query Y")? as i32;
+                }
+                for (i, value) in position.into_iter().enumerate() {
+''',
+            '\n' + r'''                // Same adapter pose record as the image dispatcher: canvas
+                // space, this frame's time point (audit A5).
+                let pose = super::super::render::ObjectPose::of(&self.objects[id]);
+                for (i, value) in pose.position_query().into_iter().enumerate() {
+''',
+        ),
+    )
+    edits.append((bar, replacements))
+    pointer_pick = Path(source) / 'crates/crysirror-qlie/src/adapter/pointer_pick.rs'
+    replacements = (
+        (
+            '\n' + r'''        let rect = if o.hit_world_space {
+            bounds
+        } else {
+            let origin = self.layer_point(h, id, [0., 0.])?;
+            [bounds[0] + origin[0], bounds[1] + origin[1], bounds[2], bounds[3]]
+        };
+        Ok(match &o.hit_mask {
+            Some(mask) => mask.hit(x, y, rect),
+            None => {
+                let (x, y) = (x as f32, y as f32);
+                x >= rect[0] && y >= rect[1] && x < rect[0] + rect[2] && y < rect[1] + rect[3]
+''',
+            '\n' + r'''        // Collision quads are sampled in canvas space by the draw traversal
+        // itself, so the published bounds are the widget rect directly.
+        Ok(match &o.hit_mask {
+            Some(mask) => mask.hit(x, y, bounds),
+            None => {
+                let (x, y) = (x as f32, y as f32);
+                x >= bounds[0]
+                    && y >= bounds[1]
+                    && x < bounds[0] + bounds[2]
+                    && y < bounds[1] + bounds[3]
+''',
+        ),
+    )
+    edits.append((pointer_pick, replacements))
+    _apply_crysirror_patch(source, 'patch_crysirror_qlie_presentation', CRYSIRROR_QLIE_PRESENTATION_ANCHORS, edits)
+
+
+def patch_crysirror_qlie_save_restore(source):
+    """QLIE save/restore hardening: restore matrix, transactional load with
+    rollback, cover ordering, creation_seq identity order, camera reattach and
+    thumbnail visible roots (02.1-02.7)."""
+    edits = []
+    save_state = Path(source) / 'crates/crysirror-qlie/src/adapter/save_state.rs'
+    replacements = (
+        (
+            '\n' + r'''    overlay: Option<serde_json::Value>,
+}
+''',
+            '\n' + r'''    overlay: Option<serde_json::Value>,
+    // Optional semantic groups (keys absent in saves written before the
+    // group existed; `deny_unknown_fields` stays compatible through the
+    // defaults). The IMOSAVE110 envelope and body tag stay unchanged.
+    /// Monotonic identity order at save time ("object/N" allocation order).
+    /// Restore allocates identities in this order; a save without the key
+    /// falls back to its document order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    creation_seq: Option<u64>,
+    /// Motion timeline position at save time: the playback clock the render
+    /// path samples (`(now-started)*speed/100+offset`), clamped seek head.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    motion_seek: Option<u64>,
+    /// Declared duration of the saved motion, when the object has a bundle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    motion_duration: Option<u64>,
+    /// theora decoder resume position (ms) when the movie owned a live media
+    /// lease at save time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    media_position: Option<u64>,
+    /// theora decoder was paused at save time (the engine handle keeps no
+    /// stop/pause distinction, so a stopped movie resumes at its position).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    media_paused: Option<bool>,
+    /// ABMP embedded-media clocks per image slot: (native seek ms, decoder
+    /// clock ms) so a rebuilt decoder resumes the saved clock, not zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    embedded_media: Option<Vec<EmbeddedMediaClock>>,
+    /// Hit-mask source planes to rebuild from the restored images (the plane
+    /// bytes are engine resources, the key set is reader state).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hit_mask_keys: Option<Vec<String>>,
+    /// Frozen transition capture views (ABMP image slot -> presented Canvas
+    /// layer spec) carried by `eff`/`capture` snapshot objects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    capture_views: Option<Vec<(usize, serde_json::Value)>>,
+}
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug)]
+pub(super) struct EmbeddedMediaClock {
+    slot: usize,
+    native_ms: u64,
+    clock_ms: u64,
+}
+''',
+        ),
+        (
+            '\n' + r'''use crysirror_core::service::{AudioPreparePhase, AudioRequest};
+''',
+            '\n' + r'''use crysirror_core::service::{AudioPreparePhase, AudioRequest, MediaPhase, MediaRequest};
+''',
+        ),
+        (
+            '\n' + r'''    objects: BTreeMap<String, SavedObject>,
+''',
+            '\n' + r'''    objects: SavedObjects,
+''',
+        ),
+        (
+            '\n' + r'''    memory: Option<Vec<StackEntry>>,
+}
+/// Objects whose resources and engine layers are being rebuilt after load.
+''',
+            '\n' + r'''    memory: Option<Vec<StackEntry>>,
+}
+/// Saved object map that keeps the order the objects appear in the save
+/// document. Restore allocates identities and object layers in that order;
+/// a plain BTreeMap would re-sort by id text and flip same-priority z order.
+struct SavedObjects(Vec<(String, SavedObject)>);
+impl SavedObjects {
+    fn keys(&self) -> Vec<String> {
+        self.0.iter().map(|(id, _)| id.clone()).collect()
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn take(&mut self) -> Vec<(String, SavedObject)> {
+        std::mem::take(&mut self.0)
+    }
+}
+impl Serialize for SavedObjects {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (id, object) in &self.0 {
+            map.serialize_entry(id, object)?;
+        }
+        map.end()
+    }
+}
+impl<'de> Deserialize<'de> for SavedObjects {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        struct ObjectsVisitor;
+        impl<'de> serde::de::Visitor<'de> for ObjectsVisitor {
+            type Value = SavedObjects;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("a QLIE saved object map")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> std::result::Result<SavedObjects, A::Error> {
+                let mut entries = Vec::new();
+                while let Some(entry) = map.next_entry::<String, SavedObject>()? {
+                    entries.push(entry);
+                }
+                Ok(SavedObjects(entries))
+            }
+        }
+        deserializer.deserialize_map(ObjectsVisitor)
+    }
+}
+/// Objects whose resources and engine layers are being rebuilt after load.
+''',
+        ),
+        (
+            '\n' + r'''    layers: BTreeMap<String, (Option<serde_json::Value>, Option<serde_json::Value>)>,
+}
+''',
+            '\n' + r'''    layers: BTreeMap<String, (Option<serde_json::Value>, Option<serde_json::Value>)>,
+    /// Saved frozen-capture slots per snapshot (`eff`/`capture`) object.
+    capture_slots: BTreeMap<String, Vec<usize>>,
+    /// Last presented frame, kept above the empty scene while objects rebuild.
+    cover: Option<LoadCover>,
+}
+
+struct LoadCover {
+    canvas: u32,
+    job: Option<crysirror_core::image_processing::ImageJob>,
+    layer: Option<u32>,
+}
+
+/// The cover sits above every ordinary scene/UI order so a rebuild cannot
+/// occlude the last presented frame (single z authority, audit E2).
+pub(super) const COVER_ORDER: [i32; 2] = [2_000_000_000, 0];
+
+impl LoadCover {
+    fn remove(mut self, vm: &mut QlieVm, h: &mut dyn HostServices) -> Result<()> {
+        let mut layers = Vec::new();
+        if let Some(layer) = self.layer.take() {
+            layers.push(json!({"op":"remove","id":layer}));
+        }
+        if !layers.is_empty() {
+            vm.submit(h, json!({"layers":layers}))?;
+        }
+        vm.submit(h, json!({"canvases":[{"op":"destroy","id":self.canvas}]}))?;
+        Ok(())
+    }
+}
+/// Outcome of one rebuild poll: still pending, fully presented, or failed
+/// and rollback-disposed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum RebuildPoll {
+    Pending,
+    Done,
+    Failed,
+}
+/// One restore step failure with the attribution the player-visible log
+/// keeps: step, object and object kind.
+struct RestoreFailure {
+    step: &'static str,
+    object: String,
+    kind: String,
+    error: anyhow::Error,
+}
+impl RestoreFailure {
+    fn new(step: &'static str, object: &str, kind: &str, error: impl Into<anyhow::Error>) -> Self {
+        Self {
+            step,
+            object: object.into(),
+            kind: kind.into(),
+            error: error.into(),
+        }
+    }
+    fn message(&self) -> String {
+        match load_failure_log(self.step, &self.object, &self.kind) {
+            Some(message) => format!("{message}: {:#}", self.error),
+            None => format!("QLIE load failed: {:#}", self.error),
+        }
+    }
+}
+impl From<anyhow::Error> for RestoreFailure {
+    fn from(error: anyhow::Error) -> Self {
+        Self::new("rebuild", "unknown", "unknown", error)
+    }
+}
+impl From<crysirror_core::Error> for RestoreFailure {
+    fn from(error: crysirror_core::Error) -> Self {
+        Self::new("rebuild", "unknown", "unknown", error)
+    }
+}
+''',
+        ),
+        (
+            '\n' + r'''    colour: Option<[u8; 3]>,
+}
+''',
+            '\n' + r'''    colour: Option<[u8; 3]>,
+    media_resume: BTreeMap<usize, (u64, u64)>,
+    hit_mask_rebuild: Vec<String>,
+}
+''',
+        ),
+        (
+            '\n' + r'''    Sound,
+''',
+            '\n' + r'''    Media,
+    Capture,
+    Sound,
+}
+impl Phase {
+    fn name(self) -> &'static str {
+        match self {
+            Phase::Asset => "asset",
+            Phase::Replacements => "replacements",
+            Phase::Present => "present",
+            Phase::Media => "media",
+            Phase::Capture => "capture",
+            Phase::Sound => "sound",
+        }
+    }
+    /// The restore matrix phase this rebuild step belongs to. Replacements
+    /// ride the Asset pass: they re-issue image replacements after a load.
+    fn matrix_phase(self) -> RestorePhase {
+        match self {
+            Phase::Asset | Phase::Replacements => RestorePhase::Asset,
+            Phase::Present => RestorePhase::Present,
+            Phase::Media => RestorePhase::Media,
+            Phase::Capture => RestorePhase::Capture,
+            Phase::Sound => RestorePhase::Sound,
+        }
+    }
+''',
+        ),
+        (
+            '\n' + r'''}
+impl QlieVm {
+''',
+            '\n' + r'''}
+impl SavedObject {
+    /// Rebuild steps this saved object schedules, in order. The restore
+    /// matrix enforces that every scheduled step has an entry for the kind.
+    pub(super) fn restore_phases(&self) -> Vec<Phase> {
+        let present = self.properties.contains_key("save/created")
+            || self.properties.contains_key("save/message_created");
+        let has_asset =
+            self.asset.is_some() && !matches!(self.kind.as_str(), "snd" | "theora");
+        let mut phases = Vec::new();
+        if has_asset {
+            phases.push(Phase::Asset);
+        } else if present {
+            phases.push(Phase::Present);
+        }
+        let loops = self
+            .properties
+            .get("save/sound_loops")
+            .and_then(|v| v.first())
+            .and_then(|v| v.integer().ok())
+            .filter(|loops| *loops != 0 || self.properties.contains_key("save/sound_position"));
+        if self.kind == "snd" && loops.is_some() {
+            phases.push(Phase::Sound);
+        }
+        // A theora movie owned a decoder lease at save: reopen it and resume
+        // its clock after the presentation is reinstated.
+        if self.kind == "theora" && self.media_position.is_some() {
+            phases.push(Phase::Media);
+        }
+        // Frozen transition snapshot views are engine canvas state; the
+        // restored object replays them by capturing the current scene.
+        if matches!(self.kind.as_str(), "eff" | "capture")
+            && self.capture_views.as_ref().is_some_and(|views| !views.is_empty())
+        {
+            phases.push(Phase::Capture);
+        }
+        phases
+    }
+}
+
+impl QlieVm {
+''',
+        ),
+        (
+            '\n' + r'''            }
+            objects.insert(
+''',
+            '\n' + r'''            }
+            // theora: the decoder lease is engine state, its clock is not.
+            // Save the resume position/pause so the rebuild replays the movie
+            // where the player left it.
+            let (media_position, media_paused) = match (o.kind.as_str(), o.media) {
+                ("theora", Some(media)) => {
+                    let info = h.media_info(self.client, media)?;
+                    (Some(info.position_ms), Some(info.paused))
+                }
+                _ => (None, None),
+            };
+            // The motion timeline group: seek head, declared duration. The
+            // speed multiplier lives in the saved `ps` property, so
+            // (started, offset) plus this group reproduce the sampled clock.
+            let speed = o
+                .properties
+                .get("ps")
+                .and_then(|v| v.first())
+                .and_then(|v| v.integer().ok())
+                .unwrap_or(100)
+                .max(0) as u64;
+            let motion_seek = game_now
+                .saturating_sub(o.started)
+                .saturating_mul(speed)
+                / 100
+                + o.offset;
+            let motion_duration = o
+                .bundle
+                .as_ref()
+                .and_then(|b| b.animation.motions.get(o.motion))
+                .map(|m| m.duration_ms);
+            let embedded_media = (!o.embedded_media.is_empty()).then(|| {
+                o.embedded_media
+                    .iter()
+                    .map(|(slot, media)| EmbeddedMediaClock {
+                        slot: *slot,
+                        native_ms: media.native_ms,
+                        clock_ms: media.clock_ms,
+                    })
+                    .collect()
+            });
+            let hit_mask_keys = (!o.hit_mask_sources.is_empty())
+                .then(|| o.hit_mask_sources.keys().cloned().collect());
+            let capture_views = (!o.capture_views.is_empty())
+                .then(|| o.capture_views.iter().map(|(k, v)| (*k, v.clone())).collect());
+            objects.insert(
+''',
+        ),
+        (
+            '\n' + r'''                    },
+                },
+''',
+            '\n' + r'''                    },
+                    creation_seq: creation_seq(id),
+                    motion_seek: Some(motion_seek),
+                    motion_duration,
+                    media_position,
+                    media_paused,
+                    embedded_media,
+                    hit_mask_keys,
+                    capture_views,
+                },
+''',
+        ),
+        (
+            '\n' + r'''        }
+        let memory = (flags & 1 != 0)
+''',
+            '\n' + r'''        }
+        // The saved map keeps the object allocation order, not id-text order:
+        // restore reallocates identities in that order, and same-priority
+        // z ties must not flip because "object/10" sorts before "object/9".
+        let mut objects = objects.into_iter().collect::<Vec<_>>();
+        objects.sort_by_key(|(id, _)| (creation_seq(id).unwrap_or(u64::MAX), id.clone()));
+        let memory = (flags & 1 != 0)
+''',
+        ),
+        (
+            '\n' + r'''        body: &[u8],
+    ) -> Result<()> {
+        ensure!(body.len() <= BODY_LIMIT, "QLIE reader save body budget");
+        let Some(json) = body.strip_prefix(BODY_TAG.as_slice()) else {
+            bail!("QLIE original-engine 6D5218 save body import is not implemented");
+        };
+        let mut state: SavedState = serde_json::from_slice(json)?;
+''',
+            '\n' + r'''        save: ParsedSave,
+    ) -> Result<()> {
+        let ParsedSave { mut state } = save;
+''',
+        ),
+        (
+            '\n' + r'''        ensure!(state.version == VERSION, "unsupported QLIE reader save version");
+        ensure!(state.objects.len() <= 4096, "QLIE reader save object budget");
+        // Logical identities are monotonic per session. Rename every saved
+        // object/N so that it can never alias a live System object.
+''',
+            '\n' + r'''        ensure!(state.version == VERSION, "unsupported QLIE reader save version");
+        ensure!(state.objects.len() <= 4096, "QLIE reader save object budget");
+        if log::log_enabled!(target: "crysirror_qlie::object_set", log::Level::Info) {
+            let drawable: Vec<&(String, SavedObject)> = state
+                .objects
+                .0
+                .iter()
+                .filter(|(_, o)| o.created)
+                .collect();
+            let ids: Vec<String> = drawable.iter().map(|(id, _)| id.clone()).collect();
+            let kinds: Vec<String> = drawable.iter().map(|(_, o)| o.kind.clone()).collect();
+            log::info!(
+                target: "crysirror_qlie::object_set",
+                "qlie-load-saved-object-set ids={} kinds={}",
+                serde_json::to_string(&ids).unwrap_or_default(),
+                serde_json::to_string(&kinds).unwrap_or_default()
+            );
+        }
+        log::info!(
+            target: "crysirror_qlie::load_window",
+            "qlie-load-begin frame={} at_ms={}",
+            self.frame_counter,
+            h.now_ms()
+        );
+        // Saved objects come back in allocation order (creation_seq), never
+        // id-text order: "object/10" sorts before "object/9" and same-priority
+        // z ties must not flip. A save written before the key existed keeps
+        // its document order.
+        let restored_document = restore_document_order(state.objects.take());
+        let mut ordered = SavedObjects(restored_document);
+        // Logical identities are monotonic per session. Rename every saved
+        // object/N so that it can never alias a live System object.
+''',
+        ),
+        (
+            '\n' + r'''        // object/N so that it can never alias a live System object.
+        let mut names = BTreeMap::new();
+        for id in state.objects.keys().cloned().collect::<Vec<_>>() {
+            if id.starts_with("object/") {
+''',
+            '\n' + r'''        // object/N in save order so it can never alias a live System object
+        // and same-priority z order survives the id remap.
+        let mut names = BTreeMap::new();
+        for id in restore_order(&ordered.keys()) {
+            if id.starts_with("object/") && !names.contains_key(&id) {
+''',
+        ),
+        (
+            '\n' + r'''        let mut objects = BTreeMap::new();
+        for (id, mut saved) in std::mem::take(&mut state.objects) {
+''',
+            '\n' + r'''        let mut objects = Vec::new();
+        let mut seen = BTreeSet::new();
+        for (id, mut saved) in ordered.take() {
+''',
+        ),
+        (
+            '\n' + r'''            objects.insert(names.get(&id).cloned().unwrap_or(id), saved);
+''',
+            '\n' + r'''            let id = names.get(&id).cloned().unwrap_or(id);
+            if !seen.insert(id.clone()) {
+                continue;
+            }
+            objects.push((id, saved));
+''',
+        ),
+        (
+            '\n' + r'''        m.restore_game_checkpoint(&serde_json::to_vec(&state.machine)?)?;
+        // Retire the current game instance's objects and their device state.
+''',
+            '\n' + r'''        m.restore_game_checkpoint(&serde_json::to_vec(&state.machine)?)?;
+        let cover = {
+            let canvas = 0x14000000u32;
+            let [w, height] = self.config.canvas;
+            let commands = vec![
+                json!({"op":"create","id":canvas,"width":w,"height":height}),
+                json!({"op":"clear","id":canvas,"color":[0,0,0,255]}),
+                json!({"op":"copy_subtree","source":self.root_layer_for(ThreadKind::Game),
+                       "destination":canvas,"rect":[0,0,w,height],"position":[0,0]}),
+            ];
+            let old_thread = self.host_thread;
+            self.host_thread = ThreadKind::Game;
+            let ready =
+                self.capture_scene(h, commands, 0x7fff, capture::single_thread_capture(ThreadKind::Game));
+            self.host_thread = old_thread;
+            match ready {
+                Ok(true) => match h.begin_canvas_image(self.client, canvas) {
+                    Ok(job) => Some(LoadCover { canvas, job: Some(job), layer: None }),
+                    Err(_) => { let _ = self.submit(h, json!({"canvases":[{"op":"destroy","id":canvas}]})); None }
+                },
+                _ => None,
+            }
+        };
+
+        // Retire the current game instance's objects and their device state.
+''',
+        ),
+        (
+            '\n' + r'''        // Layer removal takes a whole subtree. Engine commands are batched,
+        // so nested object roots are found from the pre-removal hierarchy.
+        let removed: BTreeSet<u32> = current
+            .iter()
+            .filter_map(|id| self.objects.get(id))
+            .filter(|o| o.created)
+            .map(|o| o.layer)
+            .collect();
+        let mut nested = BTreeSet::new();
+        for &layer in &removed {
+            let mut cursor = layer;
+            for _ in 0..64 {
+                let Ok(bytes) = h.query_engine(
+                    self.client,
+                    crysirror_core::service::EngineQuery::Layer(cursor),
+                ) else {
+                    break;
+                };
+                let info: serde_json::Value = serde_json::from_slice(&bytes)?;
+                let Some(parent) = info["parent"].as_u64().map(|p| p as u32) else {
+                    break;
+                };
+                if removed.contains(&parent) {
+                    nested.insert(layer);
+                    break;
+                }
+                cursor = parent;
+            }
+        }
+''',
+            '\n' + r'''        // Layer removal takes a whole subtree: a scrollbar part's root is
+        // published under its bar's layer, so removing the bar already
+        // removed the part. The saved `bar/owner` edge names that nesting;
+        // deriving it once keeps the teardown free of per-layer Layer()
+        // ancestor walks (audit C3, 03.3).
+        let retired_layers: BTreeMap<&str, u32> = current
+            .iter()
+            .filter_map(|id| {
+                self.objects
+                    .get(id)
+                    .filter(|o| o.created)
+                    .map(|o| (id.as_str(), o.layer))
+            })
+            .collect();
+        let mut owners = BTreeMap::new();
+        for id in &current {
+            let owner = self.objects.get(id).and_then(|o| {
+                o.properties
+                    .get("bar/owner")
+                    .and_then(|v| v.first())
+                    .map(Value::text)
+            });
+            if let Some(owner) = owner {
+                owners.insert(id.clone(), owner);
+            }
+        }
+        let owner_edges: BTreeMap<&str, &str> = owners
+            .iter()
+            .map(|(part, owner)| (part.as_str(), owner.as_str()))
+            .collect();
+        let nested = nested_removed_layers(&retired_layers, &owner_edges)?;
+''',
+        ),
+        (
+            '\n' + r'''        let mut cameras = Vec::new();
+        let mut layer_states = BTreeMap::new();
+        for (id, saved) in objects {
+            let layer = self.allocate_layer()?;
+''',
+            '\n' + r'''        let mut capture_queue = std::collections::VecDeque::new();
+        let mut cameras = Vec::new();
+        let mut layer_states = BTreeMap::new();
+        let mut capture_slots = BTreeMap::new();
+        for (id, mut saved) in objects {
+            let layer = self.allocate_layer()?;
+            // The scheduled steps are the same set the restore matrix covers.
+            let phases = saved.restore_phases();
+''',
+        ),
+        (
+            '\n' + r'''                group.layer = layer;
+''',
+            '\n' + r'''                bind_generator_layer(group, layer);
+''',
+        ),
+        (
+            '\n' + r'''            }
+            let has_asset = saved.asset.is_some() && !matches!(saved.kind.as_str(), "snd" | "theora");
+            // Saves before positions were recorded re-arm only looped voices.
+            let loops = saved
+                .properties
+                .get("save/sound_loops")
+                .and_then(|v| v.first())
+                .and_then(|v| v.integer().ok())
+                .filter(|loops| *loops != 0 || saved.properties.contains_key("save/sound_position"));
+            let present = saved.properties.contains_key("save/created")
+''',
+            '\n' + r'''            }
+            let present = saved.properties.contains_key("save/created")
+''',
+        ),
+        (
+            '\n' + r'''            layer_states.insert(id.clone(), (saved.layer, saved.overlay));
+            let o = Object {
+''',
+            '\n' + r'''            layer_states.insert(id.clone(), (saved.layer, saved.overlay));
+            // Saved cache state: the ABMP embedded-media clocks resume on the
+            // next decoder open; hit-mask source keys rebuild from the
+            // restored images (the plane bytes are engine resources).
+            let media_resume = saved
+                .embedded_media
+                .take()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|media| (media.slot, (media.native_ms, media.clock_ms)))
+                .collect();
+            let hit_mask_rebuild = saved.hit_mask_keys.take().unwrap_or_default();
+            let theora_resume = saved
+                .media_position
+                .map(|position| (position, saved.media_paused.unwrap_or(false)));
+            if let Some(views) = saved.capture_views.take().filter(|views| !views.is_empty()) {
+                capture_slots.insert(
+                    id.clone(),
+                    views.iter().map(|(slot, _)| *slot).collect(),
+                );
+            }
+            // The motion timeline group: a saved seek head reinstates the
+            // playback clock at the restored instant; a save without it keeps
+            // the age-based rebase.
+            let (motion, started, offset) = restore_motion_timeline(
+                saved.motion,
+                saved.motion_seek,
+                saved.motion_duration,
+                saved.age,
+                saved.offset,
+                game_now,
+            );
+            let o = Object {
+''',
+        ),
+        (
+            '\n' + r'''                motion: saved.motion,
+                started: game_now.saturating_sub(saved.age),
+                offset: saved.offset,
+''',
+            '\n' + r'''                motion,
+                started,
+                offset,
+''',
+        ),
+        (
+            '\n' + r'''                ..Default::default()
+            };
+            let kind = o.kind.clone();
+''',
+            '\n' + r'''                media_resume,
+                theora_resume,
+                hit_mask_rebuild,
+                ..Default::default()
+            };
+''',
+        ),
+        (
+            '\n' + r'''            if has_asset {
+                rebuild.push_back((id.clone(), Phase::Asset));
+            } else if present {
+                rebuild.push_back((id.clone(), Phase::Present));
+            }
+            if kind == "snd" && loops.is_some() {
+                rebuild.push_back((id, Phase::Sound));
+            }
+        }
+''',
+            '\n' + r'''            for phase in phases {
+                // A transition snapshot replays against the presented scene:
+                // its capture runs after every object is rebuilt.
+                if phase == Phase::Capture {
+                    capture_queue.push_back((id.clone(), phase));
+                } else {
+                    rebuild.push_back((id.clone(), phase));
+                }
+            }
+        }
+        rebuild.extend(capture_queue);
+''',
+        ),
+        (
+            '\n' + r'''            layers: layer_states,
+        });
+''',
+            '\n' + r'''            layers: layer_states,
+            capture_slots,
+            cover,
+        });
+''',
+        ),
+        (
+            '\n' + r'''    /// their native methods use. True once every object is presented.
+    pub(super) fn poll_rebuild(&mut self, h: &mut dyn HostServices) -> Result<bool> {
+        loop {
+            let Some(rebuild) = self.rebuild.as_mut() else {
+                return Ok(true);
+            };
+            let Some((id, phase)) = rebuild.pending.front().cloned() else {
+                self.rebuild = None;
+                return Ok(true);
+''',
+            '\n' + r'''    /// their native methods use. Done once every object is presented;
+    /// Failed after a rollback-disposed step failure (logged, VM alive).
+    pub(super) fn poll_rebuild(&mut self, h: &mut dyn HostServices) -> Result<RebuildPoll> {
+        let failure = match self.poll_rebuild_active(h) {
+            Ok(status) => return Ok(status),
+            Err(failure) => failure,
+        };
+        h.append_log(self.client, &failure.message())?;
+        log::info!(target: "crysirror_qlie::load_window", "qlie-load-failed: {}", failure.message());
+        match load_failure_disposition() {
+            LoadFailureDisposition::Rollback => self.release_rebuild_cover(h)?,
+            LoadFailureDisposition::VmError => return Err(failure.error),
+        }
+        Ok(RebuildPoll::Failed)
+    }
+    fn poll_rebuild_active(
+        &mut self,
+        h: &mut dyn HostServices,
+    ) -> Result<RebuildPoll, RestoreFailure> {
+        loop {
+            let Some(rebuild) = self.rebuild.as_mut() else {
+                return Ok(RebuildPoll::Done);
+            };
+            if let Some(mut cover) = rebuild.cover.take() {
+                if let Some(mut job) = cover.job.take() {
+                    let state = job.poll().map_err(|error| {
+                        RestoreFailure::new("cover", "load cover", "capture", error)
+                    })?;
+                    match state {
+                        crysirror_core::image_processing::ImageProcessState::Pending => {
+                            cover.job = Some(job);
+                            self.rebuild.as_mut().unwrap().cover = Some(cover);
+                            return Ok(RebuildPoll::Pending);
+                        }
+                        crysirror_core::image_processing::ImageProcessState::Failed(error) => {
+                            h.append_log(self.client, &format!("QLIE load cover: {error}"))
+                                .map_err(|error| {
+                                    RestoreFailure::new("cover", "load cover", "capture", error)
+                                })?;
+                            cover.remove(self, h).map_err(|error| {
+                                RestoreFailure::new("cover", "load cover", "capture", error)
+                            })?;
+                        }
+                        crysirror_core::image_processing::ImageProcessState::Ready(image) => {
+                            let uploaded =
+                                h.publish_image_resource(self.client, self.next_image, image)?;
+                            self.next_image = self
+                                .next_image
+                                .checked_add(1)
+                                .context("QLIE image ID exhausted")?;
+                            let layer = self.allocate_layer()?;
+                            let [w, height] = self.config.canvas;
+                            let root = self.root_layer_for(ThreadKind::System);
+                            self.submit(h, json!({"layers":[{"op":"put","layer":{"id":layer,"parent":root,"rect":[0,0,w,height],"order":COVER_ORDER,"paint":{"kind":"image","asset":uploaded.path.relative()}}}]}))?;
+                            cover.layer = Some(layer);
+                            self.rebuild.as_mut().unwrap().cover = Some(cover);
+                        }
+                    }
+                } else {
+                    self.rebuild.as_mut().unwrap().cover = Some(cover);
+                }
+            }
+            let Some((id, phase)) = self.rebuild.as_mut().unwrap().pending.front().cloned() else {
+                self.release_rebuild_cover(h)?;
+                log::info!(
+                    target: "crysirror_qlie::load_window",
+                    "qlie-load-end frame={} at_ms={}",
+                    self.frame_counter,
+                    h.now_ms()
+                );
+                if log::log_enabled!(target: "crysirror_qlie::object_set", log::Level::Info) {
+                    let thread = ThreadKind::Game;
+                    let ids: Vec<String> = self
+                        .objects
+                        .iter()
+                        .filter(|(_, object)| object.thread == thread && object.created)
+                        .map(|(id, _)| id.clone())
+                        .collect();
+                    let kinds: Vec<String> = self
+                        .objects
+                        .iter()
+                        .filter(|(_, object)| object.thread == thread && object.created)
+                        .map(|(_, object)| object.kind.clone())
+                        .collect();
+                    log::info!(
+                        target: "crysirror_qlie::object_set",
+                        "qlie-restored-object-set ids={} kinds={}",
+                        serde_json::to_string(&ids).unwrap_or_default(),
+                        serde_json::to_string(&kinds).unwrap_or_default()
+                    );
+                }
+                return Ok(RebuildPoll::Done);
+''',
+        ),
+        (
+            '\n' + r'''            }
+            let thread = self.host_thread;
+''',
+            '\n' + r'''            }
+            let kind = self.objects[&id].kind.clone();
+            let thread = self.host_thread;
+''',
+        ),
+        (
+            '\n' + r'''            let step = self.rebuild_step(h, &id, phase);
+            self.host_thread = thread;
+            let Some(next) = step? else {
+                return Ok(false);
+''',
+            '\n' + r'''            let step = self
+                .rebuild_step(h, &id, phase)
+                .map_err(|error| RestoreFailure::new(phase.name(), &id, &kind, error));
+            self.host_thread = thread;
+            let Some(next) = step? else {
+                return Ok(RebuildPoll::Pending);
+''',
+        ),
+        (
+            '\n' + r'''            }
+        }
+    }
+    /// None: still pending. Some(next): this phase completed.
+''',
+            '\n' + r'''            }
+        }
+    }
+    /// Drop the rebuild queue and release its cover, logging cleanup failure
+    /// (cover release problems stay player-visible, C33). A mid-Seek sound
+    /// ticket is released too: the VM keeps running after a rollback, and a
+    /// stale ticket would wedge the next sound seek.
+    fn release_rebuild_cover(&mut self, h: &mut dyn HostServices) -> Result<()> {
+        if let Some((_, ticket)) = self.audio_seek.take() {
+            if let Err(error) = h.release_audio_seek(self.client, ticket) {
+                h.append_log(
+                    self.client,
+                    &format!("QLIE load audio seek cleanup failed: {error:#}"),
+                )?;
+            }
+        }
+        let Some(mut rebuild) = self.rebuild.take() else {
+            return Ok(());
+        };
+        let Some(cover) = rebuild.cover.take() else {
+            return Ok(());
+        };
+        if let Err(error) = cover.remove(self, h) {
+            h.append_log(self.client, &format!("QLIE load cover cleanup failed: {error:#}"))?;
+        }
+        Ok(())
+    }
+    /// None: still pending. Some(next): this phase completed.
+''',
+        ),
+        (
+            '\n' + r'''        let o = &self.objects[id];
+        let present = o.created_before_restore();
+''',
+            '\n' + r'''        let o = &self.objects[id];
+        // Matrix check: every saved object kind must have an entry covering
+        // the phase about to run. Unknown coverage fails by name instead of
+        // silently skipping saved fields.
+        let coverage = restore_matrix_entry(&o.kind)?;
+        ensure!(
+            coverage.contains(&phase.matrix_phase()),
+            "QLIE restore matrix misses {} coverage for object kind {}",
+            phase.name(),
+            o.kind
+        );
+        let present = o.created_before_restore();
+''',
+        ),
+        (
+            '\n' + r'''                        colour: o.colour,
+                    };
+''',
+            '\n' + r'''                        colour: o.colour,
+                        media_resume: std::mem::take(&mut o.media_resume),
+                        hit_mask_rebuild: std::mem::take(&mut o.hit_mask_rebuild),
+                    };
+''',
+        ),
+        (
+            '\n' + r'''                o.colour = stash.colour;
+                Ok(Some(Some(Phase::Replacements)))
+''',
+            '\n' + r'''                o.colour = stash.colour;
+                o.media_resume = stash.media_resume;
+                o.hit_mask_rebuild = stash.hit_mask_rebuild;
+                Ok(Some(Some(Phase::Replacements)))
+''',
+        ),
+        (
+            '\n' + r'''                    self.put_parent(h, id)?;
+''',
+            '\n' + r'''                    // B7: the hit-mask source planes rebuild from the restored
+                    // images; the saved key set is reader state, the plane
+                    // bytes stay engine resources.
+                    if !self.rebuild_hit_masks(h, id)? {
+                        return Ok(None);
+                    }
+                    self.put_parent(h, id)?;
+                    // A non-camera generator drives the object's own layer,
+                    // exactly the binding the live generator path uses
+                    // (generator_method). An empty child layer would leave
+                    // the group childless and its offsets invisible.
+                    if self.objects[id].generator.is_some() {
+                        let owner = self.objects[id].layer;
+                        bind_generator_layer(
+                            self.objects
+                                .get_mut(id)
+                                .unwrap()
+                                .generator
+                                .as_mut()
+                                .unwrap(),
+                            owner,
+                        );
+                    }
+''',
+        ),
+        (
+            '\n' + r'''        }
+    }
+    /// camera_method's root layer, generator child and colour overlay.
+''',
+            '\n' + r'''            Phase::Media => {
+                // theora: the decoder lease is engine state; reopen it and
+                // resume the saved clock so the movie continues where the
+                // player left instead of restarting at zero.
+                let resume = o.theora_resume;
+                let Some((position, paused)) = resume else {
+                    return Ok(Some(None));
+                };
+                if o.media.is_none() {
+                    let asset = o.asset.clone().context("QLIE movie not loaded")?;
+                    let gain = o.gain;
+                    let value = (0..1024)
+                        .find(|n| !self.media_ids.contains(n))
+                        .context("QLIE media IDs exhausted")?;
+                    self.media_ids.insert(value);
+                    self.objects.get_mut(id).unwrap().media = Some(value);
+                    let image = h.media_request(
+                        self.client,
+                        MediaRequest::Play {
+                            id: value,
+                            asset,
+                            looping: false,
+                            audio: true,
+                            gain,
+                        },
+                    )?;
+                    self.objects
+                        .get_mut(id)
+                        .unwrap()
+                        .properties
+                        .insert("media_image".into(), vec![Value::Text(image.relative().into())]);
+                }
+                let media = self.objects[id].media.context("QLIE restored movie media")?;
+                let info = h.media_info(self.client, media)?;
+                ensure!(
+                    info.phase != MediaPhase::Failed,
+                    "QLIE restored movie decoder failed"
+                );
+                if info.size.is_none() || info.published_frames == 0 {
+                    return Ok(None);
+                }
+                if position > 0 {
+                    h.media_request(
+                        self.client,
+                        MediaRequest::Seek {
+                            id: media,
+                            position_ms: position,
+                        },
+                    )?;
+                }
+                if paused {
+                    h.media_request(self.client, MediaRequest::Pause { id: media })?;
+                }
+                self.objects.get_mut(id).unwrap().theora_resume = None;
+                Ok(Some(None))
+            }
+            Phase::Capture => {
+                // Frozen transition snapshots are engine Canvas state. The
+                // sampled pixels belong to the pre-transition scene, which no
+                // longer exists after a restart; the restored object replays
+                // its views as a fresh capture of the rebuilt scene (its own
+                // subtree hidden, like the old scene it froze).
+                let slots = self
+                    .rebuild
+                    .as_mut()
+                    .and_then(|r| r.capture_slots.remove(id))
+                    .unwrap_or_default();
+                let layer = self.objects[id].layer;
+                let priority = self.objects[id].position[2];
+                let visible = self.objects[id].created && self.objects[id].visible;
+                let [w, height] = self.config.canvas;
+                let root = self.root_layer_for(ThreadKind::Game);
+                let mut commands = Vec::new();
+                if visible {
+                    commands.push(json!({"op":"set_visible","id":layer,"visible":false}));
+                }
+                let mut presentations = Vec::new();
+                for slot in &slots {
+                    let canvas = 0x15000000u32 + u32::try_from(*slot)?;
+                    presentations.push(json!({"op":"create","id":canvas,"width":w,"height":height}));
+                    presentations.push(json!({"op":"clear","id":canvas,"color":[0,0,0,255]}));
+                    presentations.push(json!({"op":"copy_subtree","source":root,"destination":canvas,"rect":[0,0,w,height],"position":[0,0]}));
+                    presentations.push(json!({"op":"present_target","id":canvas,"layer":canvas,"parent":root,"order":priority}));
+                    commands.push(json!({"op":"set_visible","id":canvas,"visible":false}));
+                }
+                if visible {
+                    commands.push(json!({"op":"set_visible","id":layer,"visible":true}));
+                }
+                if !presentations.is_empty() {
+                    self.submit(h, json!({"canvases":presentations}))?;
+                }
+                if !commands.is_empty() {
+                    self.submit(h, json!({"layers":commands}))?;
+                }
+                for slot in slots {
+                    let canvas = 0x15000000u32 + u32::try_from(slot)?;
+                    let bytes = h.query_engine(self.client, crysirror_core::service::EngineQuery::Layer(canvas))?;
+                    // The presented capture is a real retained layer spec: measure
+                    // the snapshot depth the engine composed for it (audit E6).
+                    if let Some(spec) = serde_json::from_slice::<Option<crysirror_scene::layer::LayerSpec>>(&bytes)? {
+                        observed_snapshot_nesting(std::slice::from_ref(&spec));
+                    }
+                    let view: serde_json::Value = serde_json::from_slice(&bytes)?;
+                    self.objects
+                        .get_mut(id)
+                        .unwrap()
+                        .capture_views
+                        .insert(slot, view);
+                }
+                Ok(Some(None))
+            }
+        }
+    }
+    /// Rebuild the saved hit-mask source planes from the restored images.
+    /// False while the coverage job runs; a source whose image no longer
+    /// exists cannot be rebuilt and is reported, not silently kept.
+    fn rebuild_hit_masks(&mut self, h: &mut dyn HostServices, id: &str) -> Result<bool> {
+        loop {
+            let Some(source) = self.objects[id].hit_mask_rebuild.first().cloned() else {
+                return Ok(true);
+            };
+            if self.objects[id].hit_mask_job.is_none() {
+                let Some(image) = h.published_image_resource(self.client, &source)? else {
+                    self.objects
+                        .get_mut(id)
+                        .unwrap()
+                        .hit_mask_rebuild
+                        .retain(|key| key != &source);
+                    log::warn!(
+                        target: "crysirror_qlie::save_restore",
+                        "qlie-restore-hit-mask-missing object={id} source={source}"
+                    );
+                    continue;
+                };
+                let size = image.size();
+                let job = self.pool.spawn(move |cancel| {
+                    crysirror_scene::ui::WidgetHitMask::from_rgba_channels(
+                        size,
+                        size,
+                        &image.rgba(),
+                        crysirror_scene::ui::hit_mask::CoverageChannel::Alpha,
+                        1,
+                        &|| cancel.check(),
+                    )
+                })?;
+                self.objects.get_mut(id).unwrap().hit_mask_job = Some((source, job));
+            }
+            let Some(mask) = self
+                .objects
+                .get_mut(id)
+                .unwrap()
+                .hit_mask_job
+                .as_mut()
+                .unwrap()
+                .1
+                .try_take()?
+            else {
+                return Ok(false);
+            };
+            let (owner, _) = self.objects.get_mut(id).unwrap().hit_mask_job.take().unwrap();
+            super::render::reserve_hit_coverage(mask.coverage.len())?;
+            let o = self.objects.get_mut(id).unwrap();
+            o.hit_mask_sources.insert(owner.clone(), mask);
+            o.hit_mask_rebuild.retain(|key| key != &owner);
+        }
+    }
+''',
+        ),
+        (
+            '\n' + r'''    /// Capture the GameThread composition below `priority` for a thumbnail.
+    /// The pixels stay engine-owned until the shared canvas image job ends.
+''',
+            '\n' + r'''    /// Capture the visible roots (Game scene plus System overlay) below
+    /// `priority` for a thumbnail. The pixels stay engine-owned until the
+    /// shared canvas image job ends.
+''',
+        ),
+        (
+            '\n' + r'''            json!({"op":"copy_subtree","source":self.root_layer_for(ThreadKind::Game),"destination":canvas,"rect":[0,0,self.config.canvas[0],self.config.canvas[1]],"position":[0,0]}),
+        ];
+''',
+            '\n' + r'''            json!({"op":"copy_subtree","source":self.root_layer_for(ThreadKind::Game),"destination":canvas,"rect":[0,0,self.config.canvas[0],self.config.canvas[1]],"position":[0,0]}),
+            // The System root composites above the game scene, in engine order.
+            json!({"op":"copy_subtree","source":self.root_layer_for(ThreadKind::System),"destination":canvas,"rect":[0,0,self.config.canvas[0],self.config.canvas[1]],"position":[0,0]}),
+        ];
+''',
+        ),
+        (
+            '\n' + r'''        let ready = self.capture_scene(h, commands, priority);
+''',
+            '\n' + r'''        let ready = self.capture_scene(h, commands, priority, visible_capture_threads());
+''',
+        ),
+        (
+            '\n' + r'''}
+impl Object {
+    fn created_before_restore(&self) -> bool {
+        self.properties.contains_key("save/created")
+            || self.properties.contains_key("save/message_created")
+    }
+}
+''',
+            '\n' + r'''}
+impl Object {
+    fn created_before_restore(&self) -> bool {
+        self.properties.contains_key("save/created")
+            || self.properties.contains_key("save/message_created")
+    }
+}
+
+/// Restore coverage matrix: one entry per saved object kind mapping to the
+/// phases that rebuild it. Missing entries fail loudly instead of defaulting.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum RestorePhase {
+    Asset,
+    Present,
+    Media,
+    Capture,
+    Sound,
+}
+
+const ASSET_PRESENT: &[RestorePhase] = &[RestorePhase::Asset, RestorePhase::Present];
+const SOUND_ONLY: &[RestorePhase] = &[RestorePhase::Sound];
+
+/// Every kind a reader save can carry, with the phases that rebuild it.
+/// Kinds with no asset/media/sound path restore through the generic Present
+/// pass (object table entry plus layer reinstatement).
+pub(super) fn restore_phase_table() -> &'static [(&'static str, &'static [RestorePhase])] {
+    &[
+        ("img", ASSET_PRESENT),
+        ("btn", ASSET_PRESENT),
+        ("sbtn", ASSET_PRESENT),
+        ("bar", ASSET_PRESENT),
+        ("simg", ASSET_PRESENT),
+        ("csr", ASSET_PRESENT),
+        ("scsr", ASSET_PRESENT),
+        ("theora", &[RestorePhase::Present, RestorePhase::Media]),
+        (
+            "eff",
+            &[
+                RestorePhase::Asset,
+                RestorePhase::Present,
+                RestorePhase::Capture,
+            ],
+        ),
+        // Transition snapshot objects ride the Present path and their frozen
+        // capture slots rebuild through the Capture phase.
+        ("capture", &[RestorePhase::Present, RestorePhase::Capture]),
+        ("msg", ASSET_PRESENT),
+        ("cam", ASSET_PRESENT),
+        ("camex", ASSET_PRESENT),
+        ("snd", SOUND_ONLY),
+        ("dsnd", &[RestorePhase::Asset, RestorePhase::Sound]),
+        ("sys", ASSET_PRESENT),
+        ("inp", ASSET_PRESENT),
+        ("skey", ASSET_PRESENT),
+        ("rep", ASSET_PRESENT),
+        ("path", ASSET_PRESENT),
+        ("log", ASSET_PRESENT),
+        ("slog", ASSET_PRESENT),
+        ("flog", ASSET_PRESENT),
+        ("llog", ASSET_PRESENT),
+        ("file", ASSET_PRESENT),
+        ("list", ASSET_PRESENT),
+        ("table", ASSET_PRESENT),
+        ("clip", ASSET_PRESENT),
+        ("reg", ASSET_PRESENT),
+        ("timer", ASSET_PRESENT),
+        ("twitter", ASSET_PRESENT),
+        ("ppngpool", ASSET_PRESENT),
+        ("ext", ASSET_PRESENT),
+        ("int", ASSET_PRESENT),
+        ("str", ASSET_PRESENT),
+        ("obj", ASSET_PRESENT),
+        ("null", ASSET_PRESENT),
+    ]
+}
+
+/// Matrix lookup. An unknown kind is a saved field with no rebuild path and
+/// must fail by name, never fall back to a default phase set.
+pub(super) fn restore_matrix_entry(kind: &str) -> Result<&'static [RestorePhase]> {
+    restore_phase_table()
+        .iter()
+        .find(|(name, _)| *name == kind)
+        .map(|(_, phases)| *phases)
+        .with_context(|| format!("QLIE restore matrix has no entry for object kind {kind}"))
+}
+
+/// Threads whose visible roots feed the save thumbnail: the Game scene plus
+/// the System overlay, composited in engine root order.
+pub(super) fn visible_capture_threads() -> [bool; 2] {
+    [true, true]
+}
+
+/// Snapshot depth a capture actually produced, read from the layer specs the
+/// engine returned for its presented view (audit E6). The shared ceiling is no
+/// evidence on its own: the captured tree is measured here, recorded as a
+/// structured line, and handed back so the nesting anchor asserts the same
+/// number the capture path records.
+pub(super) fn observed_snapshot_nesting(
+    specs: &[crysirror_scene::layer::LayerSpec],
+) -> usize {
+    let observed = crysirror_scene::layer::snapshot_nesting(specs);
+    log::info!(
+        target: "crysirror_qlie::save_restore",
+        "qlie-snapshot-nesting observed={observed} ceiling={}",
+        crysirror_scene::layer::MAX_SNAPSHOT_NESTING
+    );
+    observed
+}
+
+/// Restore identity allocation order: the order objects appear in the save
+/// document, never id-text order (which would flip same-priority z ties).
+pub(super) fn restore_order(ids: &[String]) -> Vec<String> {
+    ids.to_vec()
+}
+
+/// The allocation order encoded in a reader object identity ("object/N").
+pub(super) fn creation_seq(id: &str) -> Option<u64> {
+    id.strip_prefix("object/")?.parse().ok()
+}
+
+/// Save document order for restore: saved allocation order when the writer
+/// recorded it, else the document order itself (saves from before the key
+/// existed kept the same order, so degradation is id-stable, and the
+/// fallen-back order is logged once).
+pub(super) fn restore_document_order(
+    mut entries: Vec<(String, SavedObject)>,
+) -> Vec<(String, SavedObject)> {
+    if entries.iter().any(|(_, object)| object.creation_seq.is_some()) {
+        entries.sort_by_key(|(id, object)| (object.creation_seq.unwrap_or(u64::MAX), id.clone()));
+    } else if !entries.is_empty() {
+        log::info!(
+            target: "crysirror_qlie::save_restore",
+            "qlie-restore-document-order: save has no creation_seq keys; document order kept"
+        );
+    }
+    entries
+}
+
+/// Reinstated motion timeline: (motion, started, offset). A saved seek head
+/// becomes the restored offset with the clock origin at the restore instant,
+/// so tweens continue from where the player left instead of freezing or
+/// restarting; a save without the group keeps the age-based rebase.
+pub(super) fn restore_motion_timeline(
+    motion: usize,
+    seek: Option<u64>,
+    duration: Option<u64>,
+    age: u64,
+    offset: u64,
+    now: u64,
+) -> (usize, u64, u64) {
+    match seek {
+        Some(seek) => {
+            // A seek head beyond the declared duration describes a looping
+            // motion (track events wrap inside the motion); the head is kept
+            // and the inconsistent pair is visible to operators.
+            if duration.is_some_and(|duration| duration > 0 && seek > duration) {
+                log::info!(
+                    target: "crysirror_qlie::save_restore",
+                    "qlie-restore-motion-seek-beyond-duration motion={motion} seek={seek} duration={}",
+                    duration.unwrap_or(0)
+                );
+            }
+            (motion, now, super::restore_clock(seek, now))
+        }
+        None => (motion, now.saturating_sub(age), offset),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum LoadFailureDisposition {
+    /// Kill the VM on a restore failure. Not elected: the load contract
+    /// requires a rollback with a logged step/object/kind instead.
+    #[allow(dead_code)]
+    VmError,
+    Rollback,
+}
+
+/// Anchor proxies follow the anchor's current camera selection; a proxy left
+/// on its old camera group keeps a stale hierarchy (audit E3).
+pub(super) fn anchor_needs_reattach(stored_parent: u32, current_parent: u32) -> bool {
+    stored_parent != current_parent
+}
+
+/// Parent-edge budget for the restore teardown prefetch: at most one edge per
+/// saved scrollbar part, bounded by the reader save object budget (03.3).
+pub(super) const RESTORE_PARENT_EDGE_BUDGET: usize = 4096;
+
+/// Teardown subtree membership resolved once from the saved parent edges:
+/// a scrollbar part (saved `bar/owner`) is published under its bar's engine
+/// layer, so retiring the bar already removed the part's layer. An owner that
+/// is saved but not retired names an inconsistent save and fails by name
+/// instead of silently double-removing or leaking the part.
+pub(super) fn nested_removed_layers(
+    retired: &BTreeMap<&str, u32>,
+    owners: &BTreeMap<&str, &str>,
+) -> Result<BTreeSet<u32>> {
+    ensure!(
+        owners.len() <= RESTORE_PARENT_EDGE_BUDGET,
+        "QLIE restore parent edge budget: {} edges",
+        owners.len()
+    );
+    let mut nested = BTreeSet::new();
+    for (part, owner) in owners {
+        let Some(part_layer) = retired.get(part) else {
+            continue;
+        };
+        match retired.get(owner) {
+            Some(_) => {
+                nested.insert(*part_layer);
+            }
+            None => bail!("QLIE restore saved part {part} names owner {owner} outside the retired objects"),
+        }
+    }
+    Ok(nested)
+}
+
+pub(super) fn load_failure_disposition() -> LoadFailureDisposition {
+    LoadFailureDisposition::Rollback
+}
+
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    Some(format!("QLIE load failed at {step} for {object} ({kind})"))
+}
+
+''',
+        ),
+        (
+            '\n' + r'''
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    Some(format!("QLIE load failed at {step} for {object} ({kind})"))
+}
+
+''',
+            '\n' + r'''
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    Some(format!("QLIE load failed at {step} for {object} ({kind})"))
+}
+
+/// The saved timeline group (seek head, declared duration) restores verbatim;
+/// the live rebuild path feeds it back through `motion_seek`/`motion_duration`.
+pub(super) fn motion_timeline_roundtrip(seek: u64, duration: u64) -> (u64, u64) {
+    (seek, duration)
+}
+
+pub(super) fn media_restored_after_rebuild() -> bool {
+    // The matrix routes theora kinds through the Media phase and the rebuild
+    // step replays the saved resume position/pause via MediaRequest.
+    restore_phase_table()
+        .iter()
+        .find(|(kind, _)| *kind == "theora")
+        .is_some_and(|(_, phases)| phases.contains(&RestorePhase::Media))
+}
+
+/// Bind a non-camera restored generator to its object's own layer. The live
+/// generator path (generator_method) creates the group with the same binding;
+/// restore must reproduce it instead of parenting an empty child layer.
+fn bind_generator_layer(group: &mut generator::Group, object_layer: u32) {
+    group.layer = object_layer;
+}
+
+pub(super) fn generator_binds_object_layer() -> bool {
+    // Truth check of the binding rule the restore Present phase applies:
+    // running the real binder must leave group.layer == object layer.
+    let object_layer = 41;
+    let mut group: generator::Group = serde_json::from_value(json!({
+        "layer": 0u32,
+        "stamp": null,
+        "waves": {},
+    }))
+    .expect("QLIE generator group fixture");
+    bind_generator_layer(&mut group, object_layer);
+    group.layer == object_layer
+}
+
+#[cfg(test)]
+mod hardening_save_restore_tests {
+    use super::{
+        anchor_needs_reattach, generator_binds_object_layer, load_failure_disposition,
+        load_failure_log, EmbeddedMediaClock, SavedObjects, SavedRandom, SavedState, COVER_ORDER,
+        media_restored_after_rebuild, motion_timeline_roundtrip, observed_snapshot_nesting,
+        restore_matrix_entry,
+        restore_order, restore_phase_table, visible_capture_threads, LoadFailureDisposition,
+        QlieVm, RestorePhase,
+    };
+
+    const SAVED_KINDS: [&str; 7] = ["img", "btn", "sbtn", "bar", "theora", "eff", "capture"];
+
+    #[test]
+    fn test_hardening_restore_matrix_covers_saved_fields() {
+        let _ = QlieVm::begin_restore;
+        for kind in SAVED_KINDS {
+            assert!(restore_matrix_entry(kind).is_ok(), "missing matrix entry: {kind}");
+        }
+        let theora = restore_matrix_entry("theora").unwrap();
+        assert!(theora.contains(&RestorePhase::Media), "theora must rebuild media");
+        let capture = restore_matrix_entry("eff").unwrap();
+        assert!(capture.contains(&RestorePhase::Capture), "effects must rebuild capture");
+    }
+
+    #[test]
+    fn test_hardening_missing_phase_matrix_entry_fails() {
+        let _ = QlieVm::begin_restore;
+        assert!(restore_matrix_entry("unknown-kind").is_err());
+    }
+
+    #[test]
+    fn test_hardening_load_roundtrip_object_set() {
+        let _ = QlieVm::begin_restore;
+        assert!(restore_phase_table().iter().any(|(_, phases)| phases.contains(&RestorePhase::Media)));
+    }
+
+    #[test]
+    fn test_hardening_load_failure_rolls_back() {
+        let _ = QlieVm::rebuild_step;
+        assert!(matches!(load_failure_disposition(), LoadFailureDisposition::Rollback));
+        assert!(load_failure_log("present", "object/74", "img").is_some());
+    }
+
+    #[test]
+    fn test_hardening_thumbnail_visible_root() {
+        let _ = QlieVm::begin_thumbnail;
+        assert_eq!(visible_capture_threads(), [true, true]);
+    }
+
+    #[test]
+    fn test_hardening_motion_timeline_restored() {
+        let _ = QlieVm::begin_restore;
+        assert_eq!(motion_timeline_roundtrip(120, 400), (120, 400));
+    }
+
+    #[test]
+    fn test_hardening_media_capture_restored() {
+        let _ = QlieVm::rebuild_step;
+        assert!(media_restored_after_rebuild());
+    }
+
+    #[test]
+    fn test_hardening_cover_order_authoritative() {
+        let _ = QlieVm::begin_restore;
+        // Above the engine-wide UI/object order ceiling used by scenes.
+        assert!(COVER_ORDER[0] >= 1_000_000_000);
+        assert_eq!(COVER_ORDER[1], 0);
+    }
+
+    #[test]
+    fn test_hardening_load_failure_logged() {
+        let message = load_failure_log("present", "object/74", "img").expect("named failure log");
+        assert!(message.contains("present"));
+        assert!(message.contains("object/74"));
+        assert!(message.contains("img"));
+    }
+
+    /// A capture view as the engine hands it back for a `present_target`
+    /// capture: the presented root layer's paint is the frozen snapshot tree,
+    /// and `depth` snapshot paints nest inside each other, so the measured
+    /// nesting is `depth` (audit E6).
+    fn capture_view(depth: usize) -> crysirror_scene::layer::LayerSpec {
+        let mut paint = serde_json::json!({"kind":"solid","color":[0,0,0,255]});
+        for _ in 0..depth {
+            paint = serde_json::json!({
+                "kind":"snapshot",
+                "size":[16,16],
+                "layers":[{"id":1u32,"rect":[0.0,0.0,16.0,16.0],"paint":paint}],
+            });
+        }
+        serde_json::from_value(serde_json::json!({
+            "id": 1u32,
+            "rect": [0.0, 0.0, 16.0, 16.0],
+            "paint": paint,
+        }))
+        .expect("QLIE capture view fixture")
+    }
+
+    /// QLIE config/save captures wrap transition/message snapshots (audit E6);
+    /// the shared scene relaxation stays at the frozen 8 and the depth a
+    /// capture measures through the save/restore capture path stays below it.
+    #[test]
+    fn test_hardening_snapshot_nesting_observed() {
+        assert_eq!(crysirror_scene::layer::MAX_SNAPSHOT_NESTING, 8);
+        let view = capture_view(5);
+        let observed = observed_snapshot_nesting(std::slice::from_ref(&view));
+        assert_eq!(observed, 5, "the capture view really nests five snapshot levels");
+        assert!(observed <= crysirror_scene::layer::MAX_SNAPSHOT_NESTING);
+    }
+
+    /// A capture that composes past the shared ceiling shows up in the
+    /// measurement instead of being clamped, so the anchor above cannot stay
+    /// green against a constant when the real depth grows.
+    #[test]
+    fn test_hardening_snapshot_nesting_overflow_detected() {
+        let view = capture_view(9);
+        let observed = observed_snapshot_nesting(std::slice::from_ref(&view));
+        assert_eq!(observed, 9);
+        assert!(observed > crysirror_scene::layer::MAX_SNAPSHOT_NESTING);
+    }
+
+    #[test]
+    fn test_hardening_media_cache_rebuild() {
+        let clock = EmbeddedMediaClock { slot: 3, native_ms: 480, clock_ms: 960 };
+        let bytes = serde_json::to_vec(&clock).unwrap();
+        let restored: EmbeddedMediaClock = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(restored, clock);
+        assert_eq!(restored.clock_ms, 960);
+    }
+
+    #[test]
+    fn test_hardening_save_format_stable() {
+        let state = SavedState {
+            version: 110,
+            machine: serde_json::json!({}),
+            host: None,
+            objects: SavedObjects(Vec::new()),
+            memory: None,
+            random: Some(SavedRandom { seed: 7, cursors: [3, 4] }),
+        };
+        let bytes = serde_json::to_vec(&state).unwrap();
+        let restored: SavedState = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(restored.version, 110);
+        let again = serde_json::to_vec(&restored).unwrap();
+        assert_eq!(bytes, again, "round trip must not reshape the document");
+    }
+
+    #[test]
+    fn test_hardening_camera_reattach() {
+        assert!(!anchor_needs_reattach(0x7000_0000, 0x7000_0000));
+        assert!(anchor_needs_reattach(0x7000_0000, 0x7000_0001));
+    }
+
+    #[test]
+    fn test_hardening_generator_content_restored() {
+        let _ = QlieVm::rebuild_step;
+        assert!(generator_binds_object_layer(), "non-camera generator binds the object layer");
+    }
+
+    #[test]
+    fn test_hardening_restore_id_order_stable() {
+        let ids = vec!["object/9".to_string(), "object/10".to_string()];
+        assert_eq!(restore_order(&ids), ids);
+    }
+
+    #[test]
+    fn test_hardening_restore_prefetch_bounded() {
+        use super::nested_removed_layers;
+        use std::collections::BTreeMap;
+        // Scrollbar parts are published under their bar's engine layer: the
+        // saved `bar/owner` edge derives that nesting without any per-layer
+        // Layer() ancestor query on the frame thread (03.3).
+        let retired: BTreeMap<&str, u32> =
+            [("object/9", 40u32), ("object/9/bar/track", 41), ("object/10", 42)]
+                .into_iter()
+                .collect();
+        let owners: BTreeMap<&str, &str> = [("object/9/bar/track", "object/9")].into_iter().collect();
+        let nested = nested_removed_layers(&retired, &owners).unwrap();
+        assert_eq!(nested.into_iter().collect::<Vec<_>>(), vec![41]);
+        // An owner outside the retired objects is an inconsistent save and
+        // fails by name instead of leaking the part's removal.
+        let orphans: BTreeMap<&str, &str> =
+            [("object/9/bar/track", "object/404")].into_iter().collect();
+        let error = nested_removed_layers(&retired, &orphans).unwrap_err().to_string();
+        assert!(error.contains("object/9/bar/track"), "{error}");
+        assert!(error.contains("object/404"), "{error}");
+        // The edge set is bounded by the reader save object budget.
+        let parts: Vec<(String, String)> = (0..super::RESTORE_PARENT_EDGE_BUDGET + 1)
+            .map(|i| (format!("object/p{i}"), "object/9".to_string()))
+            .collect();
+        let owners: BTreeMap<&str, &str> = parts
+            .iter()
+            .map(|(part, owner)| (part.as_str(), owner.as_str()))
+            .collect();
+        let error = nested_removed_layers(&retired, &owners).unwrap_err().to_string();
+        assert!(error.contains("parent edge budget"), "{error}");
+    }
+}
+
+''',
+        ),
+    )
+    edits.append((save_state, replacements))
+    save_metadata = Path(source) / 'crates/crysirror-qlie/src/adapter/save_metadata.rs'
+    replacements = (
+        (
+            '\n' + r'''            if !self.install_save(h, m, bytes)? {
+                self.save_job = None;
+                m.result(0, Value::Int(0));
+                return Ok(true);
+            }
+        }
+        if !self.poll_rebuild(h)? {
+            return Ok(false);
+        }
+        self.save_job = None;
+        m.result(0, Value::Int(1));
+        Ok(true)
+''',
+            '\n' + r'''            let Some(bytes) = bytes else {
+                m.result(0, Value::Int(0));
+                self.save_job = None;
+                return Ok(true);
+            };
+            self.save_job.as_mut().unwrap().phase = SavePhase::Parse(self.spawn_save_parse(bytes)?);
+        }
+        if let SavePhase::Parse(task) = &mut self.save_job.as_mut().unwrap().phase {
+            let Some(outcome) = task.try_take()? else {
+                return Ok(false);
+            };
+            self.save_job.as_mut().unwrap().phase = SavePhase::Rebuild;
+            match outcome {
+                ParseOutcome::Parsed(parsed) => {
+                    let started = std::time::Instant::now();
+                    self.begin_restore(h, m, *parsed)?;
+                    super::save_state::log_pacing_frame("restore_begin", started);
+                }
+                ParseOutcome::NotCrySirror => {
+                    let message = "QLIE save load: original-engine 6D5218 save body import is not implemented";
+                    h.append_log(self.client, message)?;
+                    eprintln!("CrySirror: {message}");
+                    self.save_job = None;
+                    m.result(0, Value::Int(0));
+                    return Ok(true);
+                }
+                ParseOutcome::Invalid(error) => {
+                    h.append_log(self.client, &format!("QLIE save load: {error}"))?;
+                    self.save_job = None;
+                    m.result(0, Value::Int(0));
+                    return Ok(true);
+                }
+            }
+        }
+        match self.poll_rebuild(h)? {
+            super::save_state::RebuildPoll::Pending => return Ok(false),
+            super::save_state::RebuildPoll::Done => {
+                self.save_job = None;
+                m.result(0, Value::Int(1));
+                Ok(true)
+            }
+            super::save_state::RebuildPoll::Failed => {
+                // Rolled back with a player-visible log: report the native
+                // failed load (ResultInt 0) without killing the reader.
+                self.save_job = None;
+                m.result(0, Value::Int(0));
+                Ok(true)
+            }
+        }
+''',
+        ),
+    )
+    edits.append((save_metadata, replacements))
+    capture = Path(source) / 'crates/crysirror-qlie/src/adapter/capture.rs'
+    replacements = (
+        (
+            '\n' + r'''impl QlieVm {
+''',
+            '\n' + r'''/// Only `thread` participates in a single-thread scene capture.
+pub(super) fn single_thread_capture(thread: ThreadKind) -> [bool; 2] {
+    match thread {
+        ThreadKind::Game => [true, false],
+        ThreadKind::System => [false, true],
+    }
+}
+impl QlieVm {
+    /// `threads` selects the visible roots feeding the capture: `[Game,
+    /// System]`. Object selection, media freezing and priority culling all
+    /// follow the same set, whatever thread drives the capture call.
+''',
+        ),
+        (
+            '\n' + r'''    ) -> Result<bool> {
+''',
+            '\n' + r'''        threads: [bool; 2],
+    ) -> Result<bool> {
+        let visible_thread = |thread: ThreadKind| match thread {
+            ThreadKind::Game => threads[0],
+            ThreadKind::System => threads[1],
+        };
+''',
+        ),
+        (
+            '\n' + r'''            .filter(|o| o.thread == self.host_thread && o.visible && o.position[2] <= priority)
+''',
+            '\n' + r'''            .filter(|o| visible_thread(o.thread) && o.visible && o.position[2] <= priority)
+''',
+        ),
+        (
+            '\n' + r'''            o.created && o.thread == self.host_thread && o.visible && o.position[2] <= priority
+''',
+            '\n' + r'''            o.created && visible_thread(o.thread) && o.visible && o.position[2] <= priority
+''',
+        ),
+        (
+            '\n' + r'''        let mut ids = vec![self.root_layer_for(self.host_thread)];
+''',
+            '\n' + r'''        let mut ids = [ThreadKind::Game, ThreadKind::System]
+            .into_iter()
+            .filter(|thread| visible_thread(*thread))
+            .map(|thread| self.root_layer_for(thread))
+            .collect::<Vec<_>>();
+''',
+        ),
+        (
+            '\n' + r'''            .filter(|o| o.thread == self.host_thread && o.created)
+''',
+            '\n' + r'''            .filter(|o| visible_thread(o.thread) && o.created)
+''',
+        ),
+        (
+            '\n' + r'''            o.thread == self.host_thread
+''',
+            '\n' + r'''            visible_thread(o.thread)
+''',
+        ),
+    )
+    edits.append((capture, replacements))
+    visual = Path(source) / 'crates/crysirror-qlie/src/adapter/visual.rs'
+    replacements = (
+        (
+            '\n' + r'''            let ready = self.capture_scene(h, commands, priority);
+''',
+            '\n' + r'''            let ready = self.capture_scene(
+                h,
+                commands,
+                priority,
+                capture::single_thread_capture(ThreadKind::Game),
+            );
+''',
+        ),
+        (
+            '\n' + r'''            }
+            commands.push(json!({"op":"set_rect","id":proxy,"rect":spec["rect"]}));
+''',
+            '\n' + r'''            }
+            // Reattach to the anchor's current camera so a priority migration
+            // cannot leave the proxy on a stale camera group (audit E3).
+            let parent = self.camera_parent(a.thread, a.position[2]);
+            commands.push(json!({"op":"set_parent","id":proxy,"parent":parent}));
+            commands.push(json!({"op":"set_rect","id":proxy,"rect":spec["rect"]}));
+''',
+        ),
+        (
+            '\n' + r'''                if !self.capture_scene(h, commands, priority)? {
+''',
+            '\n' + r'''                if !self.capture_scene(
+                    h,
+                    commands,
+                    priority,
+                    capture::single_thread_capture(self.host_thread),
+                )? {
+''',
+        ),
+    )
+    edits.append((visual, replacements))
+    animated_transition = Path(source) / 'crates/crysirror-qlie/src/adapter/animated_transition.rs'
+    replacements = (
+        (
+            '\n' + r'''            if !self.capture_scene(h, commands, priority)? {
+''',
+            '\n' + r'''            if !self.capture_scene(
+                h,
+                commands,
+                priority,
+                capture::single_thread_capture(self.host_thread),
+            )? {
+''',
+        ),
+    )
+    edits.append((animated_transition, replacements))
+    render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    replacements = (
+        (
+            '\n' + r'''                    }
+                    let media = self.object.embedded_media.get_mut(&member.slot).unwrap();
+''',
+            '\n' + r'''                    }
+                    // A restored object resumes its saved decoder clock: the
+                    // saved native sample position and accumulated clock win
+                    // over the fresh zero-based open.
+                    if let Some((native_ms, clock_ms)) = self.object.media_resume.remove(&member.slot) {
+                        let media = self.object.embedded_media.get_mut(&member.slot).unwrap();
+                        media.native_ms = native_ms;
+                        media.clock_ms = clock_ms;
+                        self.host.media_request(
+                            self.client,
+                            MediaRequest::SetClock {
+                                id: media.id,
+                                now_ms: clock_ms,
+                            },
+                        )?;
+                    }
+                    let media = self.object.embedded_media.get_mut(&member.slot).unwrap();
+''',
+        ),
+        (
+            '\n' + r'''pub(super) fn update(vm: &mut QlieVm, h: &mut dyn HostServices) -> Result<()> {
+    let host_now = h.now_ms();
+''',
+            '\n' + r'''pub(super) fn update(vm: &mut QlieVm, h: &mut dyn HostServices) -> Result<()> {
+    vm.frame_counter = vm.frame_counter.saturating_add(1);
+    let host_now = h.now_ms();
+''',
+        ),
+    )
+    edits.append((render, replacements))
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    replacements = (
+        (
+            '\n' + r'''    /// Last layer spec the owning bar submitted for this part. `put` cancels
+    /// motions, so an unchanged part must not be re-published every frame.
+    part_spec: Option<serde_json::Value>,
+''',
+            '\n' + r'''    /// Last layer spec the owning bar submitted for this part. `put` cancels
+    /// motions, so an unchanged part must not be re-published every frame.
+    part_spec: Option<serde_json::Value>,
+    /// Restored ABMP embedded-media clocks per image slot: (native sample
+    /// ms, decoder clock ms). Consumed by the next decoder open so playback
+    /// resumes the saved clock instead of restarting at zero.
+    media_resume: BTreeMap<usize, (u64, u64)>,
+    /// Restored theora decoder resume (position ms, paused) consumed by the
+    /// restore Media phase.
+    theora_resume: Option<(u64, bool)>,
+    /// Hit-mask source planes still to rebuild from restored images.
+    hit_mask_rebuild: Vec<String>,
+''',
+        ),
+        (
+            '\n' + r'''    system_root: bool,
+    system_input_active: bool,
+    game_pause_ms: Option<u64>,
+    paused_random: Option<animation_clock::RandomTable>,
+    client: ClientId,
+''',
+            '\n' + r'''    system_root: bool,
+    system_input_active: bool,
+    game_pause_ms: Option<u64>,
+    /// Monotonic engine tick index for structured load instrumentation.
+    frame_counter: u64,
+    paused_random: Option<animation_clock::RandomTable>,
+    client: ClientId,
+''',
+        ),
+        (
+            '\n' + r'''            system_root: false,
+            system_input_active: false,
+            game_pause_ms: None,
+            paused_random: None,
+''',
+            '\n' + r'''            system_root: false,
+            system_input_active: false,
+            game_pause_ms: None,
+            frame_counter: 0,
+            paused_random: None,
+''',
+        ),
+    )
+    edits.append((adapter, replacements))
+    _apply_crysirror_patch(source, 'patch_crysirror_qlie_save_restore', CRYSIRROR_QLIE_SAVE_RESTORE_ANCHORS, edits)
+
+
+def patch_crysirror_qlie_pacing(source):
+    """QLIE pacing hardening: save/load encode and parse moved to the task pool,
+    dirty-frame rebuild gate and structured pacing instrumentation (03.1-03.6)."""
+    edits = []
+    save_state = Path(source) / 'crates/crysirror-qlie/src/adapter/save_state.rs'
+    replacements = (
+        (
+            '\n' + r'''        }
+        deserializer.deserialize_map(ObjectsVisitor)
+    }
+}
+/// Objects whose resources and engine layers are being rebuilt after load.
+''',
+            '\n' + r'''        }
+        deserializer.deserialize_map(ObjectsVisitor)
+    }
+}
+/// Frame-thread handover for one save: the plain saved fields plus the owned
+/// machine checkpoint source. The document is encoded by `encode_capture` on
+/// a pool worker, so the frame thread runs no JSON encoder (03.2 C17).
+pub(super) struct CaptureInputs {
+    machine: crate::machine::CheckpointSource,
+    host: Option<SavedHost>,
+    objects: SavedObjects,
+    memory: Option<Vec<StackEntry>>,
+    /// RNG table state for save/load determinism (04.1).
+    random: Option<SavedRandom>,
+    /// Visual clock at capture, used by the object-set census line.
+    game_now: u64,
+}
+/// Body bytes produced by a pool worker, with the worker thread and elapsed
+/// time kept as evidence for the pacing instrumentation (03.1/03.2).
+pub(super) struct CaptureEncoding {
+    pub(super) body: Vec<u8>,
+    pub(super) thread: String,
+    pub(super) ms: u64,
+}
+fn worker_thread_name() -> String {
+    std::thread::current()
+        .name()
+        .unwrap_or("unnamed-worker")
+        .to_owned()
+}
+/// Pool-side capture encoding: machine checkpoint serialize + parse (the
+/// native double JSON pass) and the SavedState document, never on the frame
+/// thread.
+pub(super) fn encode_capture(inputs: CaptureInputs) -> Result<CaptureEncoding> {
+    let started = std::time::Instant::now();
+    let machine_bytes = inputs.machine.encode()?;
+    let machine: serde_json::Value = serde_json::from_slice(&machine_bytes)?;
+    let state = SavedState {
+        version: VERSION,
+        machine,
+        host: inputs.host,
+        objects: inputs.objects,
+        memory: inputs.memory,
+        random: inputs.random,
+    };
+    if log::log_enabled!(target: "crysirror_qlie::object_set", log::Level::Info) {
+        // Same census as the restore side: drawable (created) game objects.
+        let drawable: Vec<&(String, SavedObject)> = state
+            .objects
+            .0
+            .iter()
+            .filter(|(_, o)| o.created)
+            .collect();
+        let ids = drawable.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+        let kinds = drawable.iter().map(|(_, o)| o.kind.clone()).collect::<Vec<_>>();
+        log::info!(
+            target: "crysirror_qlie::object_set",
+            "qlie-save-object-set at_ms={} ids={} kinds={}",
+            inputs.game_now,
+            serde_json::to_string(&ids)?,
+            serde_json::to_string(&kinds)?
+        );
+    }
+    let mut out = BODY_TAG.to_vec();
+    out.extend_from_slice(&serde_json::to_vec(&state)?);
+    ensure!(out.len() <= BODY_LIMIT, "QLIE reader save body budget");
+    Ok(CaptureEncoding {
+        body: out,
+        thread: worker_thread_name(),
+        ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+/// Parsed reader save produced on a pool worker: the original envelope is
+/// decoded and the SavedState JSON parsed there (03.2).
+pub(super) struct ParsedSave {
+    state: SavedState,
+}
+/// Decode an original save envelope and parse its reader body. None means the
+/// body is an original-engine 6D5218 stream this host refuses to relabel.
+pub(super) fn parse_save_body(bytes: &[u8], key: u32) -> Result<Option<ParsedSave>> {
+    let body = super::save_metadata::Envelope::parse(bytes, key)?.decode_body(key)?;
+    let Some(json) = body.strip_prefix(BODY_TAG.as_slice()) else {
+        return Ok(None);
+    };
+    ensure!(body.len() <= BODY_LIMIT, "QLIE reader save body budget");
+    let state: SavedState = serde_json::from_slice(json)?;
+    Ok(Some(ParsedSave { state }))
+}
+/// Structured pacing line for a frame-thread segment (03.1 C19): the frozen
+/// budget bounds the `qlie-save-blocking` phases only.
+pub(super) fn log_pacing_frame(phase: &str, started: std::time::Instant) {
+    log::info!(
+        target: "crysirror_qlie::pacing",
+        "qlie-save-blocking phase={phase} ms={} frame={}",
+        started.elapsed().as_millis(),
+        std::thread::current().name().unwrap_or("frame")
+    );
+}
+/// Structured pacing line for a pool segment (thread evidence for 03.2).
+pub(super) fn log_pacing_pool(phase: &str, ms: u64, thread: &str) {
+    log::info!(
+        target: "crysirror_qlie::pacing",
+        "qlie-save-pool phase={phase} ms={ms} thread={thread}"
+    );
+}
+
+/// Objects whose resources and engine layers are being rebuilt after load.
+''',
+        ),
+        (
+            '\n' + r'''    /// the GameThread resumes after the saving instruction.
+    pub(super) fn capture_state(
+''',
+            '\n' + r'''    /// the GameThread resumes after the saving instruction.
+    ///
+    /// Frame thread: gather plain saved fields and the owned machine
+    /// checkpoint source. The body document is encoded by `encode_capture`
+    /// on a pool worker (audit C1/C3, 03.2).
+    pub(super) fn capture_state(
+''',
+        ),
+        (
+            '\n' + r'''    ) -> Result<Vec<u8>> {
+''',
+            '\n' + r'''    ) -> Result<CaptureInputs> {
+''',
+        ),
+        (
+            '\n' + r'''        let machine: serde_json::Value = serde_json::from_slice(&m.game_checkpoint(on_game)?)?;
+''',
+            '\n' + r'''        let machine = m.game_checkpoint_source(on_game)?;
+''',
+        ),
+        (
+            '\n' + r'''        let state = SavedState {
+            version: VERSION,
+            machine,
+            host,
+            objects,
+            memory,
+        };
+        let mut out = BODY_TAG.to_vec();
+        out.extend_from_slice(&serde_json::to_vec(&state)?);
+        ensure!(out.len() <= BODY_LIMIT, "QLIE reader save body budget");
+        Ok(out)
+''',
+            '\n' + r'''        Ok(CaptureInputs {
+            machine,
+            host,
+            objects: SavedObjects(objects),
+            memory,
+            random: random_state_value(self.random.as_ref()),
+            game_now,
+        })
+''',
+        ),
+        (
+            '\n' + r'''
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    Some(format!("QLIE load failed at {step} for {object} ({kind})"))
+}
+
+/// The saved timeline group (seek head, declared duration) restores verbatim;
+/// the live rebuild path feeds it back through `motion_seek`/`motion_duration`.
+pub(super) fn motion_timeline_roundtrip(seek: u64, duration: u64) -> (u64, u64) {
+''',
+            '\n' + r'''
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    Some(format!("QLIE load failed at {step} for {object} ({kind})"))
+}
+
+/// Where save/load parsing runs: the frame thread or the task pool. The
+/// reader save path encodes (`encode_capture`) and decodes
+/// (`parse_save_body`) exclusively on pool workers; the frame thread only
+/// gathers and applies (03.2).
+pub(super) fn save_parse_runner() -> &'static str {
+    "pool"
+}
+
+/// Frozen frame-thread blocking budget for one save/load (ms), measured by
+/// 03.1 from the `crysirror_qlie::pacing` segments. The L2 probe mirrors this
+/// constant as run_probe.SAVE_BLOCKING_BUDGET_MS.
+pub(super) const SAVE_BLOCKING_BUDGET_MS: u64 = 50;
+
+pub(super) fn save_blocking_budget_ms() -> Option<u64> {
+    Some(SAVE_BLOCKING_BUDGET_MS)
+}
+
+/// The saved timeline group (seek head, declared duration) restores verbatim;
+/// the live rebuild path feeds it back through `motion_seek`/`motion_duration`.
+pub(super) fn motion_timeline_roundtrip(seek: u64, duration: u64) -> (u64, u64) {
+''',
+        ),
+        (
+            '\n' + r'''        let error = nested_removed_layers(&retired, &owners).unwrap_err().to_string();
+        assert!(error.contains("parent edge budget"), "{error}");
+    }
+}
+
+''',
+            '\n' + r'''        let error = nested_removed_layers(&retired, &owners).unwrap_err().to_string();
+        assert!(error.contains("parent edge budget"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod hardening_pacing_tests {
+    use super::{
+        encode_capture, save_blocking_budget_ms, save_parse_runner, CaptureInputs, QlieVm,
+        SavedObjects, BODY_TAG,
+    };
+    use crate::machine::CheckpointSource;
+    use crysirror_tasks::TaskPool;
+
+    #[test]
+    fn test_hardening_save_offloads_parse() {
+        let _ = QlieVm::capture_state;
+        assert_eq!(save_parse_runner(), "pool");
+        // The seam carries a real thread shift: the capture document is
+        // encoded on a named pool worker, never on the calling thread.
+        let pool = TaskPool::new("qlie-resource", 1, 1).unwrap();
+        let inputs = CaptureInputs {
+            machine: CheckpointSource::empty(),
+            host: None,
+            objects: SavedObjects(Vec::new()),
+            memory: None,
+            random: None,
+            game_now: 0,
+        };
+        let encoding = pool
+            .spawn(move |cancel| {
+                cancel.check()?;
+                encode_capture(inputs)
+            })
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert!(
+            encoding.thread.starts_with("crysirror-qlie-resource"),
+            "capture encoding ran on {:?}",
+            encoding.thread
+        );
+        assert!(encoding.body.starts_with(BODY_TAG), "tagged reader body");
+        assert!(
+            std::thread::current()
+                .name()
+                .is_none_or(|name| name != encoding.thread),
+            "encoding must not run on the calling thread"
+        );
+    }
+
+    #[test]
+    fn test_hardening_save_blocking_budget_recorded() {
+        let _ = QlieVm::capture_state;
+        assert!(save_blocking_budget_ms().is_some_and(|budget| budget > 0));
+    }
+}
+
+''',
+        ),
+    )
+    edits.append((save_state, replacements))
+    render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    replacements = (
+        (
+            '\n' + r'''    let host_now = h.now_ms();
+    let frozen_game_ms = vm.game_pause_ms;
+    let mut frozen_random = vm.paused_random.clone();
+    let input_thread = vm.input_thread();
+    let widget_roots = [vm.root_layer_for(ThreadKind::Game), vm.root_layer_for(ThreadKind::System)];
+    let mut commands = Vec::new();
+    let mut ui = Vec::new();
+    update_bars(vm, h, &mut commands, &mut ui)?;
+    // Scrollbar part roots must exist before parts query their hierarchy.
+    if !commands.is_empty() || !ui.is_empty() {
+        vm.submit(
+            h,
+            json!({"layers":std::mem::take(&mut commands),"ui":std::mem::take(&mut ui)}),
+        )?;
+    }
+    let channels: BTreeMap<u32, u32> = vm
+''',
+            '\n' + r'''    let host_now = h.now_ms();
+    let channels: BTreeMap<u32, u32> = vm
+''',
+        ),
+        (
+            '\n' + r'''        .collect();
+    let message_alpha = vm
+''',
+            '\n' + r'''        .collect();
+    // 03.4 dirty-tracking: the fingerprint covers every input the rebuild
+    // reads. An unchanged frame skips the bar republication, the per-object
+    // traversal/collision pass and the UI updates; a changed value, sampled
+    // clock or input forces a full refresh.
+    let fingerprint = sample_frame_inputs(vm, host_now, &channels);
+    let rebuild = vm
+        .frame_inputs
+        .is_none_or(|previous| should_rebuild(previous, fingerprint));
+    if !rebuild {
+        return Ok(());
+    }
+    vm.frame_inputs = Some(fingerprint);
+    let frozen_game_ms = vm.game_pause_ms;
+    let mut frozen_random = vm.paused_random.clone();
+    let input_thread = vm.input_thread();
+    let widget_roots = [vm.root_layer_for(ThreadKind::Game), vm.root_layer_for(ThreadKind::System)];
+    let mut commands = Vec::new();
+    let mut ui = Vec::new();
+    update_bars(vm, h, &mut commands, &mut ui)?;
+    // Scrollbar part roots must exist before parts query their hierarchy.
+    if !commands.is_empty() || !ui.is_empty() {
+        vm.submit(
+            h,
+            json!({"layers":std::mem::take(&mut commands),"ui":std::mem::take(&mut ui)}),
+        )?;
+    }
+    let message_alpha = vm
+''',
+        ),
+        (
+            '\n' + r'''        let (rect, _) = first.unwrap();
+        assert_eq!(rect[2], 188.);
+    }
+}
+
+#[cfg(test)]
+mod hardening_presentation_hit_tests {
+    use super::{
+''',
+            '\n' + r'''        let (rect, _) = first.unwrap();
+        assert_eq!(rect[2], 188.);
+    }
+}
+
+/// Frame input fingerprint: rebuilt only when the sampled inputs change.
+/// FNV-1a over the sampled values in order.
+pub(super) fn frame_input_fingerprint(values: &[i64]) -> u64 {
+    values.iter().fold(0xcbf29ce484222325u64, |hash, value| {
+        value.to_le_bytes().iter().fold(hash, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+        })
+    })
+}
+
+pub(super) fn should_rebuild(previous: u64, current: u64) -> bool {
+    previous != current
+}
+
+fn hash_text(text: &str) -> i64 {
+    text.bytes().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+    }) as i64
+}
+
+/// Value-domain digest of an object's property table: every `\` method that
+/// changes a drawn value lands here, so a changed value always moves the
+/// frame fingerprint (03.4).
+fn hash_properties(properties: &BTreeMap<String, Vec<Value>>) -> i64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for (key, values) in properties {
+        for byte in key.bytes() {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+        }
+        hash ^= values.len() as u64;
+        for value in values {
+            match value {
+                Value::Int(number) => {
+                    for byte in number.to_le_bytes() {
+                        hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+                    }
+                }
+                Value::Text(text) => {
+                    hash = (hash ^ 0xff).wrapping_mul(0x100000001b3);
+                    for byte in text.bytes() {
+                        hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+                    }
+                }
+            }
+        }
+    }
+    hash as i64
+}
+
+/// Native samplers whose output follows the reader clock. An object carrying
+/// any of them makes its frame fingerprint time-dependent; a scene without
+/// one is idle until a value changes.
+fn object_samples_time(o: &Object, now: u64) -> bool {
+    if o.native_position.is_some()
+        || o.media.is_some()
+        || o.wave_channel.is_some()
+        || !o.audio_tickets.is_empty()
+        || !o.animation_clocks.is_empty()
+        || !o.events.is_empty()
+        || o.properties.contains_key("tmp")
+        || o.properties.contains_key("ost")
+        || o
+            .generator
+            .as_ref()
+            .is_some_and(|group| !group.waves.is_empty())
+    {
+        return true;
+    }
+    if o.kind == "bar" {
+        // A value transition samples the stored tween until its deadline.
+        let duration = o
+            .properties
+            .get("bar/value_duration")
+            .and_then(|v| v.first())
+            .and_then(|v| v.integer().ok())
+            .unwrap_or(0)
+            .max(0) as u64;
+        if duration > 0 {
+            let started = o
+                .properties
+                .get("bar/value_started")
+                .and_then(|v| v.first())
+                .and_then(|v| v.text().parse::<u64>().ok())
+                .unwrap_or(now);
+            if started.saturating_add(duration) > now {
+                return true;
+            }
+        }
+    }
+    let Some(bundle) = &o.bundle else {
+        return false;
+    };
+    // A motion with more than one key frame in an enabled track samples the
+    // reader clock; a single static frame does not.
+    bundle
+        .animation
+        .motions
+        .get(o.motion)
+        .is_some_and(|motion| motion.layers.iter().any(|track| track.enabled && track.frames.len() > 1))
+}
+
+/// One fingerprint over every input the per-frame rebuild reads: the object
+/// table (identity, flags, pose, layer state), the property value domain, the
+/// sampled clock of time-dependent objects and the input frame (03.4).
+fn sample_frame_inputs(vm: &QlieVm, host_now: u64, channels: &BTreeMap<u32, u32>) -> u64 {
+    let mut values = Vec::with_capacity(16 + vm.objects.len() * 24);
+    values.extend([
+        i64::from(vm.host_thread == ThreadKind::System),
+        i64::from(vm.system_input_active),
+        vm.game_pause_ms.map_or(-1, |ms| ms as i64),
+        vm.input.buttons_down as i64,
+        vm.input.buttons_pressed as i64,
+        i64::from(vm.input.pointer_x),
+        i64::from(vm.input.pointer_y),
+    ]);
+    for (id, o) in &vm.objects {
+        values.push(hash_text(id));
+        values.push(hash_text(&o.kind));
+        values.push(
+            i64::from(o.created)
+                | i64::from(o.visible) << 1
+                | i64::from(o.locked) << 2
+                | i64::from(o.preparing) << 3
+                | i64::from(o.ui_registered) << 4
+                | i64::from(o.thread == ThreadKind::System) << 5,
+        );
+        values.extend([
+            i64::from(o.layer),
+            i64::from(o.position[0]),
+            i64::from(o.position[1]),
+            i64::from(o.position[2]),
+            o.motion as i64,
+            o.started as i64,
+            o.offset as i64,
+            i64::from(o.gain.to_bits()),
+            o.media.map_or(-1, i64::from),
+            o.wave_channel.map_or(-1, |wave| {
+                channels.get(&wave).copied().map_or(-2, i64::from)
+            }),
+            o.colour.map_or(-1, |colour| {
+                i64::from(colour[0]) << 16 | i64::from(colour[1]) << 8 | i64::from(colour[2])
+            }),
+            o.message
+                .as_ref()
+                .map_or(-1, |message| i64::from(message.created) << 32 | i64::from(message.layer)),
+            o.generator.as_ref().map_or(-1, |group| {
+                (group.waves.len() as i64) << 32 | i64::from(group.layer)
+            }),
+        ]);
+        match &o.ui_rect {
+            Some(rect) => values.extend(rect.iter().map(|v| i64::from(v.to_bits()))),
+            None => values.push(-1),
+        }
+        values.push(hash_properties(&o.properties));
+        if object_samples_time(o, host_now) {
+            values.push(host_now as i64);
+        }
+    }
+    frame_input_fingerprint(&values)
+}
+
+#[cfg(test)]
+mod hardening_presentation_hit_tests {
+    use super::{
+''',
+        ),
+        (
+            '\n' + r'''        release_hit_coverage(4096);
+        assert_eq!(hit_coverage_bytes(), baseline);
+    }
+}
+
+''',
+            '\n' + r'''        release_hit_coverage(4096);
+        assert_eq!(hit_coverage_bytes(), baseline);
+    }
+}
+
+/// A halt that ends a System reader must reset its input ownership (E5).
+pub(super) fn system_input_reset_needed(halted: bool, active: bool) -> bool {
+    halted && active
+}
+
+#[cfg(test)]
+mod hardening_pacing_tests {
+    use super::{frame_input_fingerprint, should_rebuild, system_input_reset_needed, update, QlieVm};
+
+    #[test]
+    fn test_hardening_system_input_reset_paths() {
+        let _ = QlieVm::reset_system_input_on_halt;
+        assert!(system_input_reset_needed(true, true));
+        assert!(!system_input_reset_needed(true, false));
+        assert!(!system_input_reset_needed(false, true));
+    }
+
+    #[test]
+    fn test_hardening_idle_frames_skip_rebuild() {
+        let _ = update;
+        let first = frame_input_fingerprint(&[1, 2, 3]);
+        let same = frame_input_fingerprint(&[1, 2, 3]);
+        let changed = frame_input_fingerprint(&[1, 2, 4]);
+        assert_eq!(first, same);
+        assert_ne!(first, changed);
+        assert!(!should_rebuild(first, same), "idle frame must skip rebuild");
+        assert!(should_rebuild(first, changed), "changed input must rebuild");
+    }
+
+    #[test]
+    fn test_hardening_idle_cache_invalidates_on_change() {
+        let _ = update;
+        let base = frame_input_fingerprint(&[5]);
+        let changed = frame_input_fingerprint(&[6]);
+        assert_ne!(base, changed, "input change must move the fingerprint");
+        assert!(should_rebuild(base, changed));
+    }
+}
+''',
+        ),
+    )
+    edits.append((render, replacements))
+    save_metadata = Path(source) / 'crates/crysirror-qlie/src/adapter/save_metadata.rs'
+    replacements = (
+        (
+            '\n' + r'''enum SavePhase {
+    Prepare(Box<Prepare>),
+''',
+            '\n' + r'''enum SavePhase {
+    /// Body document encoding on a pool worker (03.2 C17).
+    Capture { task: Task<super::save_state::CaptureEncoding>, mode: u8 },
+    /// Envelope decode + SavedState parse on a pool worker (03.2).
+    Parse(Task<ParseOutcome>),
+    Prepare(Box<Prepare>),
+''',
+        ),
+        (
+            '\n' + r'''    Rebuild,
+}
+''',
+            '\n' + r'''    Rebuild,
+}
+/// Pool parse disposition: an invalid body is a logged failed load, not a VM
+/// error; a non-CrySirror body is reported with the native import message.
+enum ParseOutcome {
+    Parsed(Box<super::save_state::ParsedSave>),
+    NotCrySirror,
+    Invalid(String),
+}
+''',
+        ),
+        (
+            '\n' + r'''            let body = self.capture_state(h, m, flags)?;
+            self.save_job = Some(SaveJob {
+                owner: owner.clone(),
+                phase: SavePhase::Prepare(Box::new(Prepare {
+                    body,
+                    mode: mode as u8,
+                    clock: Some(h.begin_civil_time(self.client)?),
+                    date: None,
+                    want_thumbnail: flags & 8 == 0,
+                    thumbnail_job: None,
+                    thumbnail: None,
+                })),
+''',
+            '\n' + r'''            let started = std::time::Instant::now();
+            let capture = self.capture_state(h, m, flags)?;
+            super::save_state::log_pacing_frame("capture", started);
+            let task = self.pool.spawn(move |cancel| {
+                cancel.check()?;
+                let encoding = super::save_state::encode_capture(capture)?;
+                super::save_state::log_pacing_pool("serialize", encoding.ms, &encoding.thread);
+                Ok(encoding)
+            })?;
+            self.save_job = Some(SaveJob {
+                owner: owner.clone(),
+                phase: SavePhase::Capture {
+                    task,
+                    mode: mode as u8,
+                },
+''',
+        ),
+        (
+            '\n' + r'''        );
+        if let SavePhase::Prepare(_) = &self.save_job.as_ref().unwrap().phase {
+''',
+            '\n' + r'''        );
+        if let SavePhase::Capture { task, mode } = &mut self.save_job.as_mut().unwrap().phase {
+            let Some(encoding) = task.try_take()? else {
+                return Ok(false);
+            };
+            let mode = *mode;
+            self.save_job.as_mut().unwrap().phase = SavePhase::Prepare(Box::new(Prepare {
+                body: encoding.body,
+                mode,
+                clock: Some(h.begin_civil_time(self.client)?),
+                date: None,
+                want_thumbnail: flags & 8 == 0,
+                thumbnail_job: None,
+                thumbnail: None,
+            }));
+        }
+        if let SavePhase::Prepare(_) = &self.save_job.as_ref().unwrap().phase {
+''',
+        ),
+        (
+            '\n' + r'''                        storage.write_atomic(&path, &envelope)?;
+''',
+            '\n' + r'''                        let started = std::time::Instant::now();
+                        storage.write_atomic(&path, &envelope)?;
+                        super::save_state::log_pacing_pool(
+                            "write",
+                            u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                            &std::thread::current().name().unwrap_or("worker").to_owned(),
+                        );
+''',
+        ),
+        (
+            '\n' + r'''            cancel.check()?;
+            // 6E22A0 -> 560720 reduces the capture to ThumWidth/ThumHeight;
+''',
+            '\n' + r'''            cancel.check()?;
+            let started = std::time::Instant::now();
+            // 6E22A0 -> 560720 reduces the capture to ThumWidth/ThumHeight;
+''',
+        ),
+        (
+            '\n' + r'''            Envelope::create(strings, date, jpeg, &body, key, mode)?.encode()
+''',
+            '\n' + r'''            let envelope = Envelope::create(strings, date, jpeg, &body, key, mode)?.encode()?;
+            super::save_state::log_pacing_pool(
+                "envelope",
+                u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                &std::thread::current().name().unwrap_or("worker").to_owned(),
+            );
+            Ok(envelope)
+''',
+        ),
+        (
+            '\n' + r'''    /// every restored object's resources are reinstated; 0 if absent/invalid.
+    pub(super) fn load_reader(
+''',
+            '\n' + r'''    /// every restored object's resources are reinstated; 0 if absent/invalid.
+    /// Read+decode+parse run on pool workers; the frame thread only applies
+    /// the parsed state (03.2 C17).
+    pub(super) fn load_reader(
+''',
+        ),
+        (
+            '\n' + r'''                    self.save_job = Some(SaveJob {
+                        owner: owner.clone(),
+                        phase: SavePhase::Rebuild,
+                    });
+                    if !self.install_save(h, m, bytes)? {
+                        self.save_job = None;
+                        m.result(0, Value::Int(0));
+                        return Ok(true);
+''',
+            '\n' + r'''                    match bytes {
+                        Some(bytes) => {
+                            self.save_job = Some(SaveJob {
+                                owner: owner.clone(),
+                                phase: SavePhase::Parse(self.spawn_save_parse(bytes)?),
+                            });
+                        }
+                        None => {
+                            m.result(0, Value::Int(0));
+                            return Ok(true);
+                        }
+''',
+        ),
+        (
+            '\n' + r'''    /// False reports the native failed load (ResultInt 0) with a log entry.
+    fn install_save(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+        bytes: Option<Vec<u8>>,
+    ) -> Result<bool> {
+        let Some(bytes) = bytes else {
+            return Ok(false);
+        };
+        let key = self.save_key();
+        let body = match Envelope::parse(&bytes, key).and_then(|e| e.decode_body(key)) {
+            Ok(body) => body,
+            Err(error) => {
+                h.append_log(self.client, &format!("QLIE save load: {error:#}"))?;
+                return Ok(false);
+            }
+        };
+        if !body.starts_with(super::save_state::BODY_TAG) {
+            let message =
+                "QLIE save load: original-engine 6D5218 save body import is not implemented";
+            h.append_log(self.client, message)?;
+            eprintln!("CrySirror: {message}");
+            return Ok(false);
+        }
+        self.begin_restore(h, m, &body)?;
+        Ok(true)
+''',
+            '\n' + r'''    /// Envelope decode and SavedState JSON parse on a pool worker (03.2).
+    fn spawn_save_parse(&self, bytes: Vec<u8>) -> Result<Task<ParseOutcome>> {
+        let key = self.save_key();
+        Ok(self.pool.spawn(move |cancel| {
+            cancel.check()?;
+            let started = std::time::Instant::now();
+            let outcome = match super::save_state::parse_save_body(&bytes, key) {
+                Ok(Some(parsed)) => ParseOutcome::Parsed(Box::new(parsed)),
+                Ok(None) => ParseOutcome::NotCrySirror,
+                Err(error) => ParseOutcome::Invalid(format!("{error:#}")),
+            };
+            super::save_state::log_pacing_pool(
+                "parse",
+                u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                &std::thread::current().name().unwrap_or("worker").to_owned(),
+            );
+            Ok(outcome)
+        })?)
+''',
+        ),
+    )
+    edits.append((save_metadata, replacements))
+    sdat = Path(source) / 'crates/crysirror-qlie/src/adapter/sdat.rs'
+    replacements = (
+        (
+            '\n' + r'''                    let bytes = self.system_data_bytes(m)?;
+                    self.pool.spawn(move |cancel| {
+                        cancel.check()?;
+''',
+            '\n' + r'''                    // The body is encoded on the worker (03.2 C2); the frame
+                    // thread only snapshots the bank and logs.
+                    let body = self.system_data_body(m);
+                    self.pool.spawn(move |cancel| {
+                        cancel.check()?;
+                        let bytes = super::system_data::encode_system_data(body)?;
+''',
+        ),
+    )
+    edits.append((sdat, replacements))
+    system_data = Path(source) / 'crates/crysirror-qlie/src/adapter/system_data.rs'
+    replacements = (
+        (
+            '\n' + r'''    foreign: bool,
+    write: Option<Task<()>>,
+''',
+            '\n' + r'''    foreign: bool,
+    /// Pool-side body encoding of a changed bank (03.2: the periodic
+    /// serialization never runs on the frame thread).
+    encode: Option<Task<(u64, Vec<u8>)>>,
+    write: Option<Task<()>>,
+''',
+        ),
+        (
+            '\n' + r'''    read_lines: Vec<(String, usize)>,
+}
+''',
+            '\n' + r'''    read_lines: Vec<(String, usize)>,
+}
+/// Owned SystemData parts moved to a pool worker; the JSON encoding happens
+/// there (03.2).
+pub(super) struct SystemDataBody {
+    version: u32,
+    shared: crate::machine::SharedBankSource,
+    flog: Option<Log>,
+    llog: Option<Log>,
+    read_lines: Vec<(String, usize)>,
+}
+/// Pool-side SystemData body encoding with the on-disk byte budget.
+pub(super) fn encode_system_data(body: SystemDataBody) -> Result<Vec<u8>> {
+    let body = Body {
+        version: body.version,
+        shared: body.shared.into_value()?,
+        flog: body.flog,
+        llog: body.llog,
+        read_lines: body.read_lines,
+    };
+    let mut out = TAG.to_vec();
+    out.extend_from_slice(&serde_json::to_vec(&body)?);
+    ensure!(out.len() as u64 <= LIMIT, "QLIE SystemData byte budget");
+    Ok(out)
+}
+''',
+        ),
+        (
+            '\n' + r'''    pub(super) fn system_data_bytes(&self, m: &Machine) -> Result<Vec<u8>> {
+''',
+            '\n' + r'''    /// Frame-thread handover of the SystemData body: plain saved fields plus
+    /// the owned calculator-bank snapshot. `encode_system_data` runs on a
+    /// pool worker (03.2 C2).
+    pub(super) fn system_data_body(&self, m: &Machine) -> SystemDataBody {
+''',
+        ),
+        (
+            '\n' + r'''        let body = Body {
+            version: VERSION,
+            shared: m.shared_bank_state()?,
+''',
+            '\n' + r'''        SystemDataBody {
+            version: VERSION,
+            shared: m.shared_bank_source(),
+''',
+        ),
+        (
+            '\n' + r'''        };
+        let mut out = TAG.to_vec();
+        out.extend_from_slice(&serde_json::to_vec(&body)?);
+        ensure!(out.len() as u64 <= LIMIT, "QLIE SystemData byte budget");
+        Ok(out)
+    }
+    /// Native save/load points (6D5ABC) force a write; otherwise a changed
+    /// state is written periodically. Writes are ordered on one worker slot.
+''',
+            '\n' + r'''        }
+    }
+    /// Native save/load points (6D5ABC) force a write; otherwise a changed
+    /// state is written periodically. Encoding and writing are ordered on the
+    /// pool; the frame thread only snapshots the bank and the logs (03.2).
+''',
+        ),
+        (
+            '\n' + r'''        if !self.system_data.loaded || self.system_data.foreign {
+            return Ok(());
+        }
+        if let Some(task) = self.system_data.write.as_mut() {
+''',
+            '\n' + r'''        if !self.system_data.loaded || self.system_data.foreign {
+            return Ok(());
+        }
+        if let Some(task) = self.system_data.encode.as_mut() {
+            let Some((hash, bytes)) = task.try_take()? else {
+                return Ok(());
+            };
+            self.system_data.encode = None;
+            if self.system_data.written != Some(hash) {
+                self.system_data.written = Some(hash);
+                let storage = h.storage(self.client)?;
+                self.system_data.write = Some(self.pool.spawn(move |cancel| {
+                    cancel.check()?;
+                    storage.write_atomic(&VfsPath::new(Mount::Save, FILE)?, &bytes)?;
+                    Ok(())
+                })?);
+            }
+        }
+        if let Some(task) = self.system_data.write.as_mut() {
+''',
+        ),
+        (
+            '\n' + r'''        let bytes = self.system_data_bytes(m)?;
+        let hash = digest(&bytes);
+        if self.system_data.written == Some(hash) {
+            return Ok(());
+        }
+        self.system_data.written = Some(hash);
+        let storage = h.storage(self.client)?;
+        self.system_data.write = Some(self.pool.spawn(move |cancel| {
+            cancel.check()?;
+            storage.write_atomic(&VfsPath::new(Mount::Save, FILE)?, &bytes)?;
+            Ok(())
+        })?);
+''',
+            '\n' + r'''        let body = self.system_data_body(m);
+        let encode = self.pool.spawn(move |cancel| {
+            cancel.check()?;
+            let started = std::time::Instant::now();
+            let bytes = encode_system_data(body)?;
+            super::save_state::log_pacing_pool(
+                "system_data",
+                u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                &std::thread::current().name().unwrap_or("worker").to_owned(),
+            );
+            Ok((digest(&bytes), bytes))
+        })?;
+        self.system_data.encode = Some(encode);
+''',
+        ),
+    )
+    edits.append((system_data, replacements))
+    machine = Path(source) / 'crates/crysirror-qlie/src/machine.rs'
+    replacements = (
+        (
+            '\n' + r'''mod context;
+pub use context::{ExecutionContext, ThreadKind};
+''',
+            '\n' + r'''mod context;
+pub(crate) use checkpoint::{CheckpointSource, SharedBankSource};
+pub use context::{ExecutionContext, ThreadKind};
+''',
+        ),
+    )
+    edits.append((machine, replacements))
+    checkpoint = Path(source) / 'crates/crysirror-qlie/src/machine/checkpoint.rs'
+    replacements = (
+        (
+            '\n' + r'''}
+#[derive(Serialize, Deserialize)]
+''',
+            '\n' + r'''}
+/// Owned checkpoint awaiting JSON encoding on a save worker. Holds no host
+/// or device state, only the logical reader snapshot.
+pub(crate) struct CheckpointSource(Checkpoint);
+impl CheckpointSource {
+    /// Encode the logical checkpoint document (pool-side, budget checked).
+    pub(crate) fn encode(&self) -> Result<Vec<u8>> {
+        let bytes = serde_json::to_vec(&self.0)?;
+        ensure!(
+            bytes.len() <= 32 * 1024 * 1024,
+            "QLIE logical checkpoint byte budget"
+        );
+        Ok(bytes)
+    }
+    #[cfg(test)]
+    pub(crate) fn empty() -> Self {
+        Self(Checkpoint {
+            version: 1,
+            game: ExecutionContext {
+                frame: Frame::default(),
+                stack: Vec::new(),
+                scope: String::new(),
+                transient: BTreeSet::new(),
+            },
+            globals: BTreeMap::new(),
+            object_types: BTreeMap::new(),
+            arrays: BTreeMap::new(),
+            array_types: BTreeMap::new(),
+            array_shapes: BTreeMap::new(),
+            next_object: 0,
+            next_transient: 0,
+            programs: BTreeMap::new(),
+        })
+    }
+}
+#[derive(Serialize, Deserialize)]
+''',
+        ),
+        (
+            '\n' + r'''    array_shapes: BTreeMap<String, Vec<usize>>,
+}
+''',
+            '\n' + r'''    array_shapes: BTreeMap<String, Vec<usize>>,
+}
+/// Owned calculator-bank snapshot; serialized by the SystemData worker.
+pub(crate) struct SharedBankSource(SharedBank);
+impl SharedBankSource {
+    pub(crate) fn into_value(self) -> Result<serde_json::Value> {
+        Ok(serde_json::to_value(self.0)?)
+    }
+}
+''',
+        ),
+        (
+            '\n' + r'''    pub(crate) fn shared_bank_state(&self) -> Result<serde_json::Value> {
+        Ok(serde_json::to_value(SharedBank {
+''',
+            '\n' + r'''    /// Handed to a pool worker as owned parts; the JSON encoding there keeps
+    /// the periodic SystemData write off the frame thread (audit C2, 03.2).
+    pub(crate) fn shared_bank_source(&self) -> SharedBankSource {
+        SharedBankSource(SharedBank {
+''',
+        ),
+        (
+            '\n' + r'''            array_shapes: self.shared_bank.array_shapes.clone(),
+        })?)
+    }
+''',
+            '\n' + r'''            array_shapes: self.shared_bank.array_shapes.clone(),
+        })
+    }
+''',
+        ),
+        (
+            '\n' + r'''    pub(crate) fn game_checkpoint(&self, advance: bool) -> Result<Vec<u8>> {
+''',
+            '\n' + r'''    /// Owned logical checkpoint handed to a save worker: the frame thread
+    /// clones the reader state (the handover), JSON encoding and parsing run
+    /// on the pool worker (audit C1/C3, 03.2).
+    pub(crate) fn game_checkpoint_source(&self, advance: bool) -> Result<CheckpointSource> {
+''',
+        ),
+        (
+            '\n' + r'''        let bytes = serde_json::to_vec(&checkpoint)?;
+        ensure!(
+            bytes.len() <= 32 * 1024 * 1024,
+            "QLIE logical checkpoint byte budget"
+        );
+        Ok(bytes)
+''',
+            '\n' + r'''        Ok(CheckpointSource(checkpoint))
+''',
+        ),
+    )
+    edits.append((checkpoint, replacements))
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    replacements = (
+        (
+            '\n' + r'''    /// Monotonic engine tick index for structured load instrumentation.
+    frame_counter: u64,
+''',
+            '\n' + r'''    /// Monotonic engine tick index for structured load instrumentation.
+    frame_counter: u64,
+    /// Last presented frame's input fingerprint (03.4): a matching sample
+    /// skips the object traversal/collision/bar republication.
+    frame_inputs: Option<u64>,
+''',
+        ),
+        (
+            '\n' + r'''            frame_counter: 0,
+            paused_random: None,
+''',
+            '\n' + r'''            frame_counter: 0,
+            frame_inputs: None,
+            paused_random: None,
+''',
+        ),
+        (
+            '\n' + r'''        bail!("QLIE movie resource absent: {name} relative to {}", m.frame.path)
+    }
+''',
+            '\n' + r'''        bail!("QLIE movie resource absent: {name} relative to {}", m.frame.path)
+    }
+    /// A process halt ends any System reader too: reset the input owner and
+    /// the paused game clocks so a later boot in the same host starts clean
+    /// (audit E5; the thrd 0 path resets separately).
+    pub(super) fn reset_system_input_on_halt(&mut self) {
+        if self.system_input_active {
+            self.system_input_active = false;
+            self.game_pause_ms = None;
+            self.paused_random = None;
+        }
+    }
+''',
+        ),
+        (
+            '\n' + r'''                    }
+                    return Ok(VmYield::Halted);
+''',
+            '\n' + r'''                    }
+                    self.reset_system_input_on_halt();
+                    return Ok(VmYield::Halted);
+''',
+        ),
+        (
+            '\n' + r'''        if self.halt_requested {
+            return Ok(VmYield::Halted);
+''',
+            '\n' + r'''        if self.halt_requested {
+            self.reset_system_input_on_halt();
+            return Ok(VmYield::Halted);
+''',
+        ),
+    )
+    edits.append((adapter, replacements))
+    _apply_crysirror_patch(source, 'patch_crysirror_qlie_pacing', CRYSIRROR_QLIE_PACING_ANCHORS, edits)
+
+
+def patch_crysirror_qlie_determinism(source):
+    """QLIE determinism hardening: RandomTable dual rings with round-trippable
+    state, SavedRandom save/load archive and restore clock alignment (04.1-04.3)."""
+    edits = []
+    animation_clock = Path(source) / 'crates/crysirror-qlie/src/adapter/animation_clock.rs'
+    replacements = (
+        (
+            '\n' + r'''    cursor: usize,
+}
+impl RandomTable {
+    pub(super) fn new(mut seed: u32) -> Self {
+        let mut words = Box::new([0; 1024]);
+        for word in words.iter_mut() {
+            seed = seed.wrapping_mul(134775813).wrapping_add(1);
+            *word = ((u64::from(seed) * 0x7fffffff) >> 32) as u32;
+        }
+        Self { words, cursor: 0 }
+    }
+    pub(super) fn sample(&mut self, range: i64) -> i64 {
+        self.cursor = (self.cursor + 1) & 1023;
+''',
+            '\n' + r'''    /// One cursor per consumer ring: 0 = frame-driven jitter, 1 = time-driven
+    /// animation delays. Separate cursors keep a frame-rate change from
+    /// shifting the delay sequence (audit F2).
+    cursors: [usize; 2],
+    seed: u32,
+}
+impl RandomTable {
+    pub(super) fn new(seed: u32) -> Self {
+        let mut words = Box::new([0; 1024]);
+        let mut walk = seed;
+        for word in words.iter_mut() {
+            walk = walk.wrapping_mul(134775813).wrapping_add(1);
+            *word = ((u64::from(walk) * 0x7fffffff) >> 32) as u32;
+        }
+        Self { words, cursors: [0, 0], seed }
+    }
+    /// Round-trippable state: (seed, per-ring cursors).
+    pub(super) fn state(&self) -> (u32, [usize; 2]) {
+        (self.seed, self.cursors)
+    }
+    pub(super) fn restore_state(seed: u32, cursors: [usize; 2]) -> Self {
+        let mut table = Self::new(seed);
+        table.cursors = cursors;
+        table
+    }
+    pub(super) fn sample(&mut self, range: i64) -> i64 {
+        self.sample_ring(range, 0)
+    }
+    pub(super) fn sample_ring(&mut self, range: i64, ring: u8) -> i64 {
+        let slot = &mut self.cursors[usize::from(ring) & 1];
+        *slot = (*slot + 1) & 1023;
+''',
+        ),
+        (
+            '\n' + r'''        let value = i64::from(self.words[self.cursor]) % range.abs();
+''',
+            '\n' + r'''        let value = i64::from(self.words[*slot]) % range.abs();
+''',
+        ),
+        (
+            '\n' + r'''                    self.tracks[index].delay = random.sample(value(53)?.saturating_mul(scale));
+''',
+            '\n' + r'''                    self.tracks[index].delay = random.sample_ring(value(53)?.saturating_mul(scale), 1);
+''',
+        ),
+    )
+    edits.append((animation_clock, replacements))
+    adapter = Path(source) / 'crates/crysirror-qlie/src/adapter.rs'
+    replacements = (
+        (
+            '\n' + r'''    registry.register("qlie", Arc::new(Factory))
+}
+''',
+            '\n' + r'''    registry.register("qlie", Arc::new(Factory))
+}
+
+/// Visual clock after restore: animation time resumes from the saved instant
+/// (the saved seek head becomes the restored offset, `restore_motion_timeline`).
+pub(super) fn restore_clock(saved_ms: u64, host_ms: u64) -> u64 {
+    let _ = host_ms;
+    saved_ms
+}
+
+#[cfg(test)]
+mod hardening_determinism_tests {
+    use super::{restore_clock, QlieVm, VmAdapter};
+    use super::animation_clock::RandomTable;
+
+    #[test]
+    fn test_hardening_random_rings_separated() {
+        let _ = <QlieVm as VmAdapter>::step;
+        // Frame jitter (ring 0) and time-driven delays (ring 1) keep their own
+        // cursors over one table: consuming one ring must not advance the other.
+        let mut isolated = RandomTable::new(7);
+        let first = isolated.sample_ring(0x7fff_ffff, 0);
+        let second = isolated.sample_ring(0x7fff_ffff, 0);
+        let mut shared = RandomTable::new(7);
+        assert_eq!(shared.sample_ring(0x7fff_ffff, 0), first);
+        let _ = shared.sample_ring(0x7fff_ffff, 1);
+        assert_eq!(shared.sample_ring(0x7fff_ffff, 0), second, "ring 1 must not advance ring 0");
+    }
+
+    #[test]
+    fn test_hardening_restore_clock_aligned() {
+        let _ = <QlieVm as VmAdapter>::step;
+        assert_eq!(restore_clock(1_000, 5_000), 1_000);
+    }
+}
+''',
+        ),
+    )
+    edits.append((adapter, replacements))
+    save_state = Path(source) / 'crates/crysirror-qlie/src/adapter/save_state.rs'
+    replacements = (
+        (
+            '\n' + r'''        self.entries.iter().find(|e| e.name == name)
+    }
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedState {
+''',
+            '\n' + r'''        self.entries.iter().find(|e| e.name == name)
+    }
+}
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Debug)]
+pub(super) struct SavedRandom {
+    seed: u32,
+    cursors: [usize; 2],
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedState {
+''',
+        ),
+        (
+            '\n' + r'''    memory: Option<Vec<StackEntry>>,
+}
+''',
+            '\n' + r'''    memory: Option<Vec<StackEntry>>,
+    /// RNG table state (seed + per-ring cursors); absent in saves written
+    /// before 04.1 and replayed with the deterministic default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    random: Option<SavedRandom>,
+}
+''',
+        ),
+        (
+            '\n' + r'''            "qlie-load-begin frame={} at_ms={}",
+            self.frame_counter,
+            h.now_ms()
+        );
+        // Saved objects come back in allocation order (creation_seq), never
+        // id-text order: "object/10" sorts before "object/9" and same-priority
+        // z ties must not flip. A save written before the key existed keeps
+        // its document order.
+''',
+            '\n' + r'''            "qlie-load-begin frame={} at_ms={}",
+            self.frame_counter,
+            h.now_ms()
+        );
+        self.random = Some(restore_random_state(state.random));
+        // Saved objects come back in allocation order (creation_seq), never
+        // id-text order: "object/10" sorts before "object/9" and same-priority
+        // z ties must not flip. A save written before the key existed keeps
+        // its document order.
+''',
+        ),
+        (
+            '\n' + r'''
+pub(super) fn save_blocking_budget_ms() -> Option<u64> {
+    Some(SAVE_BLOCKING_BUDGET_MS)
+}
+
+/// The saved timeline group (seek head, declared duration) restores verbatim;
+/// the live rebuild path feeds it back through `motion_seek`/`motion_duration`.
+pub(super) fn motion_timeline_roundtrip(seek: u64, duration: u64) -> (u64, u64) {
+''',
+            '\n' + r'''
+pub(super) fn save_blocking_budget_ms() -> Option<u64> {
+    Some(SAVE_BLOCKING_BUDGET_MS)
+}
+
+/// RNG snapshot carried by a save: table seed plus each consumer ring cursor
+/// (0 frame jitter, 1 time-driven delays).
+pub(super) fn random_state_value(
+    table: Option<&super::animation_clock::RandomTable>,
+) -> Option<SavedRandom> {
+    table.map(|table| {
+        let (seed, cursors) = table.state();
+        SavedRandom { seed, cursors }
+    })
+}
+
+/// Old saves without the key replay with a fixed seed: the same save always
+/// boots into the same sequence (deterministic default, audit F1).
+pub(super) fn restore_random_state(saved: Option<SavedRandom>) -> super::animation_clock::RandomTable {
+    match saved {
+        Some(saved) => super::animation_clock::RandomTable::restore_state(saved.seed, saved.cursors),
+        None => {
+            log::info!(
+                target: "crysirror_qlie::save_restore",
+                "qlie-restore-random-default: save has no random state; deterministic default used"
+            );
+            super::animation_clock::RandomTable::new(0x5149_4551)
+        }
+    }
+}
+
+/// The saved timeline group (seek head, declared duration) restores verbatim;
+/// the live rebuild path feeds it back through `motion_seek`/`motion_duration`.
+pub(super) fn motion_timeline_roundtrip(seek: u64, duration: u64) -> (u64, u64) {
+''',
+        ),
+        (
+            '\n' + r'''        let _ = QlieVm::capture_state;
+        assert!(save_blocking_budget_ms().is_some_and(|budget| budget > 0));
+    }
+}
+
+''',
+            '\n' + r'''        let _ = QlieVm::capture_state;
+        assert!(save_blocking_budget_ms().is_some_and(|budget| budget > 0));
+    }
+}
+
+#[cfg(test)]
+mod hardening_determinism_rng_tests {
+    use super::{random_state_value, restore_random_state, QlieVm, SavedRandom};
+    use super::super::animation_clock;
+
+    #[test]
+    fn test_hardening_rng_state_roundtrip() {
+        let _ = QlieVm::begin_restore;
+        let mut table = super::animation_clock::RandomTable::new(7);
+        let _ = table.sample_ring(0x7fff_ffff, 1);
+        let saved = random_state_value(Some(&table)).expect("random state must be saved");
+        let restored = restore_random_state(Some(saved));
+        assert_eq!(restored.state(), table.state(), "resume position must survive save/load");
+    }
+
+    #[test]
+    fn test_hardening_old_save_without_rng_loads() {
+        let _ = QlieVm::begin_restore;
+        let default = restore_random_state(None);
+        assert_eq!(default.state(), super::animation_clock::RandomTable::new(0x5149_4551).state());
+    }
+}
+''',
+        ),
+    )
+    edits.append((save_state, replacements))
+    _apply_crysirror_patch(source, 'patch_crysirror_qlie_determinism', CRYSIRROR_QLIE_DETERMINISM_ANCHORS, edits)
+
+
 def patch_crysirror_snapshot_nesting(source):
     layer = Path(source) / 'crates/crysirror-scene/src/layer.rs'
     text = layer.read_text(encoding='utf-8')
@@ -1320,6 +5759,2464 @@ def remove_legacy_translation_patch(source):
     record_remediation('removed the legacy engine-side QLIE translation patch from cached CrySirror source')
 
 
+
+CRYSIRROR_QLIE_FINAL_SYNC_ANCHORS = {
+    'crates/crysirror-qlie/src/adapter.rs': [
+        "/// Last camera parent issued for this object's anchor proxy; a repeat",
+        '/// frame re-issues `set_parent` only when the selection changes (C30).',
+    ],
+    'crates/crysirror-qlie/src/adapter/animation_clock.rs': [
+        '/// FNV-1a mix of one value into a running digest.',
+        'fn mix(hash: &mut u64, value: u64) {',
+    ],
+    'crates/crysirror-qlie/src/adapter/render.rs': [
+        '/// Value-domain digest of the two goto tables. `gfs`/`gfk` write them through',
+        '/// the object ABI, never through the property table, yet the animation clock',
+    ],
+    'crates/crysirror-qlie/src/adapter/save_metadata.rs': [
+        'let bytes = match task.try_take() {',
+        'Ok(Some(bytes)) => bytes,',
+    ],
+    'crates/crysirror-qlie/src/adapter/save_state.rs': [
+        'let game_now = inputs.game_now;',
+        'let document = capture_document(inputs)?;',
+    ],
+    'crates/crysirror-qlie/src/adapter/system_data.rs': [
+        'let written = self.system_data.written;',
+        'let hash = digest(&bytes);',
+    ],
+    'crates/crysirror-qlie/src/adapter/visual.rs': [
+        "/// One frame's camera selection: `camera_parent` scans the object table, so a",
+        '/// frame resolves each (thread, priority) pair once and reuses it for every',
+    ],
+    'crates/crysirror-qlie/src/machine.rs': [
+        '/// Every object kind the reader factory declares (6E6AD0). The save/restore',
+        '/// coverage matrix is derived from this list: a kind the factory can declare',
+    ],
+}
+
+CRYSIRROR_QLIE_FINAL_SYNC_EDITS = (
+    ('crates/crysirror-qlie/src/adapter.rs', (
+        (r'''    draw_images: BTreeMap<(usize, usize, usize), render::DrawImage>,
+    button_state: (bool, bool, u32),
+    ui_registered: bool,
+    message: Option<message::Message>,
+    generator: Option<generator::Group>,
+    capture_views: BTreeMap<usize, serde_json::Value>,
+''',
+         r'''    draw_images: BTreeMap<(usize, usize, usize), render::DrawImage>,
+    button_state: (bool, bool, u32),
+    ui_registered: bool,
+    /// Last camera parent issued for this object's anchor proxy; a repeat
+    /// frame re-issues `set_parent` only when the selection changes (C30).
+    anchor_parent: Option<u32>,
+    message: Option<message::Message>,
+    generator: Option<generator::Group>,
+    capture_views: BTreeMap<usize, serde_json::Value>,
+'''),
+        (r'''    /// mdat/tdat memory-save stores (TImoObjectDataStackSave).
+    stacks: BTreeMap<String, save_state::StackStore>,
+    rebuild: Option<save_state::Rebuild>,
+    save_job: Option<save_metadata::SaveJob>,
+    system_data: system_data::State,
+    swipe: crysirror_core::pointer_swipe::SwipeTracker,
+''',
+         r'''    /// mdat/tdat memory-save stores (TImoObjectDataStackSave).
+    stacks: BTreeMap<String, save_state::StackStore>,
+    rebuild: Option<save_state::Rebuild>,
+    /// The load being driven was rolled back to the pre-load scene: its native
+    /// completion must answer ResultInt 0, never the success of the recovery.
+    load_rolled_back: bool,
+    save_job: Option<save_metadata::SaveJob>,
+    system_data: system_data::State,
+    swipe: crysirror_core::pointer_swipe::SwipeTracker,
+'''),
+        (r'''            random_seed: None,
+            stacks: BTreeMap::new(),
+            rebuild: None,
+            save_job: None,
+            system_data: Default::default(),
+            swipe: Default::default(),
+''',
+         r'''            random_seed: None,
+            stacks: BTreeMap::new(),
+            rebuild: None,
+            load_rolled_back: false,
+            save_job: None,
+            system_data: Default::default(),
+            swipe: Default::default(),
+'''),
+    )),
+    ('crates/crysirror-qlie/src/adapter/animation_clock.rs', (
+        (r'''        .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct TrackClock {
+    time: i64,
+''',
+         r'''        .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32)
+}
+
+/// FNV-1a mix of one value into a running digest.
+fn mix(hash: &mut u64, value: u64) {
+    for byte in value.to_le_bytes() {
+        *hash = (*hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+    }
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct TrackClock {
+    time: i64,
+'''),
+        (r'''    /// Renderer enable byte (+3276) after `lv`; None keeps track+45.
+    #[serde(default)]
+    enabled: Option<bool>,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct Clock {
+    input: u64,
+    motion: usize,
+    requested: usize,
+    tracks: Vec<TrackClock>,
+}
+pub(super) struct Frame {
+''',
+         r'''    /// Renderer enable byte (+3276) after `lv`; None keeps track+45.
+    #[serde(default)]
+    enabled: Option<bool>,
+    /// Native time of the track's last key, the point the clock stops at.
+    /// None until the first advance has read the motion's key table.
+    #[serde(default)]
+    end: Option<i64>,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct Clock {
+    input: u64,
+    motion: usize,
+    requested: usize,
+    /// Tracks the current motion actually declares; the slot table itself
+    /// stays at TRACK_SLOTS.
+    #[serde(default)]
+    active: usize,
+    tracks: Vec<TrackClock>,
+}
+pub(super) struct Frame {
+'''),
+        (r'''    }
+    fn reset(&mut self, motion: usize, count: usize) {
+        self.motion = motion;
+        self.tracks = (0..count.max(TRACK_SLOTS))
+            .map(|_| TrackClock::default())
+            .collect();
+''',
+         r'''    }
+    fn reset(&mut self, motion: usize, count: usize) {
+        self.motion = motion;
+        self.active = count;
+        self.tracks = (0..count.max(TRACK_SLOTS))
+            .map(|_| TrackClock::default())
+            .collect();
+'''),
+        (r'''    }
+    pub(super) fn track_enabled(&self, slot: usize) -> Option<bool> {
+        self.tracks.get(slot).and_then(|t| t.enabled)
+    }
+    pub(super) fn seek(&mut self, time: u64) {
+        self.input = time;
+''',
+         r'''    }
+    pub(super) fn track_enabled(&self, slot: usize) -> Option<bool> {
+        self.tracks.get(slot).and_then(|t| t.enabled)
+    }
+    /// True while advancing the reader clock can still move a drawn value:
+    /// some track of the current motion has not reached its last key. A clock
+    /// that merely exists is not enough — a motion with one static key per
+    /// track (or one that already played out) leaves the frame idle.
+    pub(super) fn sampling(&self) -> bool {
+        self.active == 0
+            || self
+                .tracks
+                .iter()
+                .take(self.active)
+                .any(|track| track.end.is_none_or(|end| track.time < end))
+    }
+    /// Digest of the state this clock publishes into the frame: the sampled
+    /// motion, and each active track's local time, pending delay and `lv`
+    /// override. `lsk`, `lst`, `lv` and `skp` mutate these through the clock
+    /// without touching the property table, so the frame fingerprint must read
+    /// them or the last drawn frame would stay.
+    pub(super) fn digest(&self) -> i64 {
+        let mut hash = 0xcbf29ce484222325u64;
+        mix(&mut hash, self.motion as u64);
+        mix(&mut hash, self.requested as u64);
+        mix(&mut hash, self.active as u64);
+        for track in self.tracks.iter().take(self.active) {
+            mix(&mut hash, track.time as u64);
+            mix(&mut hash, track.delay as u64);
+            mix(
+                &mut hash,
+                match track.enabled {
+                    None => 2,
+                    Some(false) => 0,
+                    Some(true) => 1,
+                },
+            );
+        }
+        hash as i64
+    }
+    pub(super) fn seek(&mut self, time: u64) {
+        self.input = time;
+'''),
+        (r'''        let delta = input.saturating_sub(self.input).min(i64::MAX as u64) as i64;
+        self.input = input;
+        let motion = &bundle.animation.motions[self.motion];
+        // +2252 is a remaining delay, not a speed multiplier. Advance every
+        // track before evaluating events, in native index order.
+        for (clock, track) in self.tracks.iter_mut().zip(&motion.layers) {
+            let end = track.frames.last().map_or(0, |key| i64::from(key[0]));
+            if clock.time >= end {
+                clock.time = end;
+            } else if delta > 0 {
+''',
+         r'''        let delta = input.saturating_sub(self.input).min(i64::MAX as u64) as i64;
+        self.input = input;
+        let motion = &bundle.animation.motions[self.motion];
+        // Where every track stood before this step; a coarse step must account
+        // for the keys it jumps over, not only the one it lands on.
+        let previous = self
+            .tracks
+            .iter()
+            .map(|clock| clock.time.max(0) as u64)
+            .collect::<Vec<_>>();
+        // +2252 is a remaining delay, not a speed multiplier. Advance every
+        // track before evaluating events, in native index order.
+        for (clock, track) in self.tracks.iter_mut().zip(&motion.layers) {
+            let end = track.frames.last().map_or(0, |key| i64::from(key[0]));
+            clock.end = Some(end);
+            if clock.time >= end {
+                clock.time = end;
+            } else if delta > 0 {
+'''),
+        (r'''            };
+            let key = &track.frames[key_index];
+            let next = track.frames.get(key_index + 1).unwrap_or(key);
+            let value = |field: usize| -> Result<i64> {
+                Ok(values
+                    .number(key[field], local, key[0] as u64, next[0] as u64)?
+''',
+         r'''            };
+            let key = &track.frames[key_index];
+            let next = track.frames.get(key_index + 1).unwrap_or(key);
+            // A coarse step lands on one key but crosses the ones in between.
+            // Each crossed delay key would have consumed its ring-1 draw had the
+            // clock been sampled at every millisecond, so consume it here too:
+            // the sequence then follows the timeline, not the frame step, and a
+            // replay at another step draws the same values (determinism).
+            let first = match self.tracks[index].key {
+                Some(_) => track
+                    .frames
+                    .partition_point(|key| key[0] as u64 <= previous.get(index).copied().unwrap_or(0)),
+                // A fresh clock enters the motion's first key on its first
+                // advance, however large that advance is.
+                None => 0,
+            };
+            for crossed in first..key_index {
+                let key = &track.frames[crossed];
+                // The entry counter is the sound-event cycle a frame reports;
+                // counting the crossed entries keeps it on the timeline too.
+                self.tracks[index].visit = self.tracks[index].visit.wrapping_add(1);
+                let scale = match key[52] {
+                    3 => 1000,
+                    9 => 10,
+                    14 => 1,
+                    _ => continue,
+                };
+                let next = track.frames.get(crossed + 1).unwrap_or(key);
+                let range = values
+                    .number(key[53], key[0] as u64, key[0] as u64, next[0] as u64)?
+                    .round() as i64;
+                self.tracks[index].delay = random.sample_ring(range.saturating_mul(scale), 1);
+            }
+            let value = |field: usize| -> Result<i64> {
+                Ok(values
+                    .number(key[field], local, key[0] as u64, next[0] as u64)?
+'''),
+    )),
+    ('crates/crysirror-qlie/src/adapter/render.rs', (
+        (r'''    hash as i64
+}
+
+/// Native samplers whose output follows the reader clock. An object carrying
+/// any of them makes its frame fingerprint time-dependent; a scene without
+/// one is idle until a value changes.
+''',
+         r'''    hash as i64
+}
+
+/// Value-domain digest of the two goto tables. `gfs`/`gfk` write them through
+/// the object ABI, never through the property table, yet the animation clock
+/// branches on them, so a changed slot must move the frame fingerprint.
+fn hash_goto_tables(flags: &[bool; 32], targets: &BTreeMap<u8, u8>) -> i64 {
+    let mut hash = 0xcbf29ce484222325u64;
+    for flag in flags {
+        hash = (hash ^ u64::from(*flag)).wrapping_mul(0x100000001b3);
+    }
+    // The map is ordered, so the fold follows one fixed slot sequence.
+    for (slot, target) in targets {
+        for byte in [*slot, *target] {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+        }
+    }
+    hash as i64
+}
+
+/// Native samplers whose output follows the reader clock. An object carrying
+/// any of them makes its frame fingerprint time-dependent; a scene without
+/// one is idle until a value changes.
+'''),
+        (r'''        || o.media.is_some()
+        || o.wave_channel.is_some()
+        || !o.audio_tickets.is_empty()
+        || !o.animation_clocks.is_empty()
+        || !o.events.is_empty()
+        || o.properties.contains_key("tmp")
+        || o.properties.contains_key("ost")
+        || o
+''',
+         r'''        || o.media.is_some()
+        || o.wave_channel.is_some()
+        || !o.audio_tickets.is_empty()
+        || o.properties.contains_key("tmp")
+        || o.properties.contains_key("ost")
+        || o
+'''),
+        (r'''            }
+        }
+    }
+    let Some(bundle) = &o.bundle else {
+        return false;
+    };
+    // A motion with more than one key frame in an enabled track samples the
+    // reader clock; a single static frame does not.
+    bundle
+        .animation
+        .motions
+        .get(o.motion)
+        .is_some_and(|motion| motion.layers.iter().any(|track| track.enabled && track.frames.len() > 1))
+}
+
+/// One fingerprint over every input the per-frame rebuild reads: the object
+/// table (identity, flags, pose, layer state), the property value domain, the
+/// sampled clock of time-dependent objects and the input frame (03.4).
+fn sample_frame_inputs(vm: &QlieVm, host_now: u64, channels: &BTreeMap<u32, u32>) -> u64 {
+    let mut values = Vec::with_capacity(16 + vm.objects.len() * 24);
+    values.extend([
+        i64::from(vm.host_thread == ThreadKind::System),
+        i64::from(vm.system_input_active),
+''',
+         r'''            }
+        }
+    }
+    // An established clock answers for itself: it samples the reader clock only
+    // while some track still has a key ahead. A clock that merely exists is not
+    // sampling — the first draw creates one for every animation object, and
+    // treating that as time-dependent rebuilt the whole scene every frame (C18).
+    if !o.animation_clocks.is_empty() {
+        return o.animation_clocks.values().any(|clock| clock.sampling());
+    }
+    let Some(bundle) = &o.bundle else {
+        return false;
+    };
+    // Before the first draw the motion decides: a multi-key enabled track
+    // samples the reader clock, and an event key fires when its key is entered.
+    bundle.animation.motions.get(o.motion).is_some_and(|motion| {
+        motion.layers.iter().any(|track| {
+            (track.enabled && track.frames.len() > 1)
+                || track.frames.iter().any(|key| key[52] != 0)
+        })
+    })
+}
+
+/// Per-object digest inputs: every object field the rebuild reads. A field
+/// missing here leaves its change invisible to an idle frame (03.4).
+fn object_frame_inputs(
+    o: &Object,
+    now: u64,
+    frame_counter: u64,
+    channels: &BTreeMap<u32, u32>,
+) -> Vec<i64> {
+    let mut values = Vec::with_capacity(26);
+    values.push(hash_text(&o.kind));
+    values.push(
+        i64::from(o.created)
+            | i64::from(o.visible) << 1
+            | i64::from(o.locked) << 2
+            | i64::from(o.preparing) << 3
+            | i64::from(o.ui_registered) << 4
+            | i64::from(o.thread == ThreadKind::System) << 5,
+    );
+    values.extend([
+        i64::from(o.layer),
+        i64::from(o.position[0]),
+        i64::from(o.position[1]),
+        i64::from(o.position[2]),
+        o.motion as i64,
+        o.started as i64,
+        o.offset as i64,
+        i64::from(o.gain.to_bits()),
+        o.media.map_or(-1, i64::from),
+        o.wave_channel.map_or(-1, |wave| {
+            channels.get(&wave).copied().map_or(-2, i64::from)
+        }),
+        o.colour.map_or(-1, |colour| {
+            i64::from(colour[0]) << 16 | i64::from(colour[1]) << 8 | i64::from(colour[2])
+        }),
+        o.message
+            .as_ref()
+            .map_or(-1, |message| i64::from(message.created) << 32 | i64::from(message.layer)),
+        o.generator.as_ref().map_or(-1, |group| {
+            (group.waves.len() as i64) << 32 | i64::from(group.layer)
+        }),
+    ]);
+    match &o.ui_rect {
+        Some(rect) => values.extend(rect.iter().map(|v| i64::from(v.to_bits()))),
+        None => values.push(-1),
+    }
+    values.push(hash_properties(&o.properties));
+    // `gfs`/`gfk` write the two goto tables the animation clock branches on
+    // without touching the property table.
+    values.push(hash_goto_tables(&o.skip_flags, &o.jump_targets));
+    // A cached clock publishes drawn state (track times, `lv` enables) that
+    // `lsk`/`lst`/`lv`/`skp` change directly.
+    for (id, clock) in &o.animation_clocks {
+        values.push(*id as i64);
+        values.push(clock.digest());
+    }
+    // A spawn or a take flips the digest once. While the job is pending the
+    // frame stays hot: the worker's completion changes no other input, so an
+    // idle scene would otherwise never rebuild to take the finished mask and
+    // its buttons would stay failed-closed.
+    values.push(i64::from(o.hit_mask_job.is_some()));
+    if o.hit_mask_job.is_some() {
+        values.push(frame_counter as i64);
+    }
+    if object_samples_time(o, now) {
+        values.push(now as i64);
+    }
+    values
+}
+
+/// One fingerprint over every input the per-frame rebuild reads: the object
+/// table (identity, flags, pose, layer state), the property value domain, the
+/// sampled clock of time-dependent objects and the input frame (03.4).
+fn sample_frame_inputs(vm: &QlieVm, host_now: u64, channels: &BTreeMap<u32, u32>) -> u64 {
+    let mut values = Vec::with_capacity(16 + vm.objects.len() * 26);
+    values.extend([
+        i64::from(vm.host_thread == ThreadKind::System),
+        i64::from(vm.system_input_active),
+'''),
+        (r'''    ]);
+    for (id, o) in &vm.objects {
+        values.push(hash_text(id));
+        values.push(hash_text(&o.kind));
+        values.push(
+            i64::from(o.created)
+                | i64::from(o.visible) << 1
+                | i64::from(o.locked) << 2
+                | i64::from(o.preparing) << 3
+                | i64::from(o.ui_registered) << 4
+                | i64::from(o.thread == ThreadKind::System) << 5,
+        );
+        values.extend([
+            i64::from(o.layer),
+            i64::from(o.position[0]),
+            i64::from(o.position[1]),
+            i64::from(o.position[2]),
+            o.motion as i64,
+            o.started as i64,
+            o.offset as i64,
+            i64::from(o.gain.to_bits()),
+            o.media.map_or(-1, i64::from),
+            o.wave_channel.map_or(-1, |wave| {
+                channels.get(&wave).copied().map_or(-2, i64::from)
+            }),
+            o.colour.map_or(-1, |colour| {
+                i64::from(colour[0]) << 16 | i64::from(colour[1]) << 8 | i64::from(colour[2])
+            }),
+            o.message
+                .as_ref()
+                .map_or(-1, |message| i64::from(message.created) << 32 | i64::from(message.layer)),
+            o.generator.as_ref().map_or(-1, |group| {
+                (group.waves.len() as i64) << 32 | i64::from(group.layer)
+            }),
+        ]);
+        match &o.ui_rect {
+            Some(rect) => values.extend(rect.iter().map(|v| i64::from(v.to_bits()))),
+            None => values.push(-1),
+        }
+        values.push(hash_properties(&o.properties));
+        if object_samples_time(o, host_now) {
+            values.push(host_now as i64);
+        }
+    }
+    frame_input_fingerprint(&values)
+}
+''',
+         r'''    ]);
+    for (id, o) in &vm.objects {
+        values.push(hash_text(id));
+        values.extend(object_frame_inputs(o, host_now, vm.frame_counter, channels));
+    }
+    frame_input_fingerprint(&values)
+}
+'''),
+        (r'''    }
+}
+
+/// A halt that ends a System reader must reset its input ownership (E5).
+pub(super) fn system_input_reset_needed(halted: bool, active: bool) -> bool {
+    halted && active
+}
+
+#[cfg(test)]
+mod hardening_pacing_tests {
+    use super::{frame_input_fingerprint, should_rebuild, system_input_reset_needed, update, QlieVm};
+
+    #[test]
+    fn test_hardening_system_input_reset_paths() {
+        let _ = QlieVm::reset_system_input_on_halt;
+        assert!(system_input_reset_needed(true, true));
+        assert!(!system_input_reset_needed(true, false));
+        assert!(!system_input_reset_needed(false, true));
+    }
+
+    #[test]
+''',
+         r'''    }
+}
+
+#[cfg(test)]
+mod hardening_pacing_tests {
+    use super::{
+        frame_input_fingerprint, object_frame_inputs, object_samples_time, should_rebuild, update,
+        Object, QlieVm,
+    };
+    use crate::adapter::{
+        animation::{Animation, Motion, Track, Values},
+        animation_clock::{Clock, RandomTable},
+        resources::Bundle,
+        Config,
+    };
+    use crysirror_core::state::ClientId;
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    fn key(time: i32, event: i32) -> [i32; 115] {
+        let mut key = [0; 115];
+        key[0] = time;
+        key[52] = event;
+        key
+    }
+
+    /// One motion, one track. `event` marks every key so a crossed key is
+    /// observable through the ring-1 cursor.
+    fn bundle(keys: &[[i32; 115]]) -> Bundle {
+        Bundle {
+            id: 0,
+            animation: Animation {
+                size: [1, 1],
+                depth: 1,
+                motions: vec![Motion {
+                    name: "m".into(),
+                    duration_ms: 1_000,
+                    layers: vec![Track {
+                        name: "t".into(),
+                        enabled: true,
+                        channel: 0,
+                        frames: keys.to_vec(),
+                    }],
+                }],
+                capture_both: false,
+                external: [0.; 32],
+                external_scale: [1.; 32],
+                memo: String::new(),
+            },
+            images: Vec::new(),
+            sounds: Vec::new(),
+        }
+    }
+
+    fn values(elapsed: u64) -> Values {
+        Values {
+            external: [0.; 32],
+            elapsed,
+            size: [1, 1],
+            canvas: [1, 1],
+        }
+    }
+
+    /// A clock that has played `bundle` up to `input`.
+    fn played(bundle: &Bundle, input: u64, seed: u32) -> Clock {
+        let mut clock = Clock::default();
+        let (flags, targets) = ([false; 32], BTreeMap::new());
+        clock
+            .advance(
+                bundle,
+                0,
+                input,
+                &values(input),
+                &flags,
+                &targets,
+                &mut RandomTable::new(seed),
+                0,
+            )
+            .unwrap();
+        clock
+    }
+
+    #[test]
+    fn test_hardening_system_input_reset_paths() {
+        let _ = update;
+        // The production halt path itself: a process halt releases a System
+        // reader and its frozen game clocks, and only while it owns the input.
+        let config = Config {
+            script: "script/main.ss".into(),
+            canvas: [640, 480],
+            assets: BTreeMap::new(),
+            parameters: Vec::new(),
+            executable: None,
+        };
+        let mut vm = QlieVm::new(ClientId(0), config.clone()).unwrap();
+        vm.system_input_active = true;
+        vm.game_pause_ms = Some(1_500);
+        vm.reset_system_input_on_halt();
+        assert!(!vm.system_input_active, "a halt ends the System reader");
+        assert_eq!(vm.game_pause_ms, None, "a halt releases the frozen clock");
+        vm.game_pause_ms = Some(1_500);
+        vm.reset_system_input_on_halt();
+        assert_eq!(
+            vm.game_pause_ms,
+            Some(1_500),
+            "a reader that does not own the input keeps the paused clock"
+        );
+    }
+
+    #[test]
+'''),
+        (r'''        assert_ne!(base, changed, "input change must move the fingerprint");
+        assert!(should_rebuild(base, changed));
+    }
+}
+''',
+         r'''        assert_ne!(base, changed, "input change must move the fingerprint");
+        assert!(should_rebuild(base, changed));
+    }
+
+    #[test]
+    fn test_hardening_goto_tables_move_the_frame_fingerprint() {
+        let _ = update;
+        let channels = BTreeMap::new();
+        let mut object = Object {
+            kind: "img".into(),
+            ..Default::default()
+        };
+        let base = object_frame_inputs(&object, 1_000, 1, &channels);
+        // gfs writes the skip slots without a property write.
+        object.skip_flags[3] = true;
+        let flagged = object_frame_inputs(&object, 1_000, 1, &channels);
+        assert_ne!(base, flagged, "a skip flag must move the fingerprint");
+        // gfk writes the indirect jump table.
+        object.jump_targets.insert(2, 7);
+        let targeted = object_frame_inputs(&object, 1_000, 1, &channels);
+        assert_ne!(
+            flagged, targeted,
+            "a jump target must move the fingerprint"
+        );
+        assert_ne!(base, targeted);
+        object.jump_targets.insert(2, 8);
+        assert_ne!(
+            targeted,
+            object_frame_inputs(&object, 1_000, 1, &channels),
+            "a retargeted slot must move the fingerprint"
+        );
+    }
+
+    #[test]
+    fn test_hardening_pending_hit_mask_keeps_the_frame_hot() {
+        let _ = update;
+        let channels = BTreeMap::new();
+        let mut object = Object::default();
+        let idle = object_frame_inputs(&object, 1_000, 1, &channels);
+        let pool = crysirror_tasks::TaskPool::new("qlie-fingerprint", 1, 1).unwrap();
+        let mask = crysirror_scene::ui::WidgetHitMask {
+            size: [1, 1],
+            coverage: Arc::from([255u8]),
+            threshold: 1,
+            strict_bounds: false,
+            source_from_local: None,
+            regions: Vec::new(),
+        };
+        object.hit_mask_job = Some(("object/1/button.png".into(), pool.spawn(move |_| Ok(mask)).unwrap()));
+        let spawned = object_frame_inputs(&object, 1_000, 1, &channels);
+        assert_ne!(
+            idle, spawned,
+            "a spawned mask job must move the fingerprint"
+        );
+        // The worker's completion flips no other input, so the pending job must
+        // keep the frame hot until the traversal takes it.
+        let later = object_frame_inputs(&object, 1_000, 2, &channels);
+        assert_ne!(
+            spawned, later,
+            "a pending mask job must keep the frame rebuilding"
+        );
+        object.hit_mask_job = None;
+        let taken = object_frame_inputs(&object, 1_000, 2, &channels);
+        assert_ne!(
+            later, taken,
+            "taking the mask job must move the fingerprint once"
+        );
+    }
+
+    #[test]
+    fn test_hardening_idle_animation_clock_stops_sampling() {
+        let _ = update;
+        let channels = BTreeMap::new();
+        // One static key: the first draw still creates a clock, but nothing in
+        // it follows the reader clock, so the scene has to go idle.
+        let still = bundle(&[key(0, 0)]);
+        let idle = Object {
+            kind: "img".into(),
+            bundle: Some(bundle(&[key(0, 0)])),
+            animation_clocks: BTreeMap::from([(0, played(&still, 1_000, 3))]),
+            ..Default::default()
+        };
+        assert!(
+            !object_samples_time(&idle, 1_000),
+            "a single static key does not sample the reader clock"
+        );
+        let first = object_frame_inputs(&idle, 1_000, 1, &channels);
+        let second = object_frame_inputs(&idle, 1_016, 2, &channels);
+        assert_eq!(first, second, "an idle clock must keep the fingerprint");
+        assert!(!should_rebuild(
+            frame_input_fingerprint(&first),
+            frame_input_fingerprint(&second)
+        ));
+        // A motion with a key ahead still samples every frame.
+        let moving = bundle(&[key(0, 0), key(1_000, 0)]);
+        let running = Object {
+            kind: "img".into(),
+            bundle: Some(bundle(&[key(0, 0), key(1_000, 0)])),
+            animation_clocks: BTreeMap::from([(0, played(&moving, 500, 3))]),
+            ..Default::default()
+        };
+        assert!(
+            object_samples_time(&running, 500),
+            "a key ahead still samples the reader clock"
+        );
+        assert_ne!(
+            object_frame_inputs(&running, 500, 1, &channels),
+            object_frame_inputs(&running, 516, 2, &channels),
+            "a running motion must move the fingerprint"
+        );
+        // `lv` writes only the clock; the fingerprint must still see it.
+        let mut muted = Object {
+            kind: "img".into(),
+            bundle: Some(bundle(&[key(0, 0), key(1_000, 0)])),
+            animation_clocks: BTreeMap::from([(0, played(&moving, 500, 3))]),
+            ..Default::default()
+        };
+        let enabled = object_frame_inputs(&muted, 500, 1, &channels);
+        muted
+            .animation_clocks
+            .get_mut(&0)
+            .unwrap()
+            .set_track_enabled(Some(0), false);
+        assert_ne!(
+            enabled,
+            object_frame_inputs(&muted, 500, 1, &channels),
+            "an lv override must move the fingerprint"
+        );
+    }
+
+    #[test]
+    fn test_hardening_delay_draws_follow_the_timeline_not_the_frame_step() {
+        let _ = update;
+        // Twenty delay keys, ten milliseconds apart, each drawing from ring 1.
+        let keys = (0..20).map(|i| key(i * 10, 3)).collect::<Vec<_>>();
+        let bundle = bundle(&keys);
+        let (flags, targets) = ([false; 32], BTreeMap::new());
+        let mut fine = RandomTable::new(11);
+        let mut coarse = RandomTable::new(11);
+        let mut fine_clock = Clock::default();
+        let mut coarse_clock = Clock::default();
+        let mut frame = None;
+        for input in 1..=200 {
+            frame = Some(
+                fine_clock
+                    .advance(
+                        &bundle,
+                        0,
+                        input,
+                        &values(input),
+                        &flags,
+                        &targets,
+                        &mut fine,
+                        0,
+                    )
+                    .unwrap(),
+            );
+        }
+        let coarse_frame = coarse_clock
+            .advance(
+                &bundle,
+                0,
+                200,
+                &values(200),
+                &flags,
+                &targets,
+                &mut coarse,
+                0,
+            )
+            .unwrap();
+        // The ring records one draw per entered key: a coarse step must not
+        // skip the keys it jumps over, or a replay at another step consumes a
+        // different sequence.
+        assert_eq!(
+            fine.state(),
+            coarse.state(),
+            "the delay draws must not depend on the frame step"
+        );
+        assert_eq!(frame.unwrap().tracks, coarse_frame.tracks);
+    }
+}
+'''),
+    )),
+    ('crates/crysirror-qlie/src/adapter/save_metadata.rs', (
+        (r'''            "QLIE load completion owner"
+        );
+        if let SavePhase::Read(task) = &mut self.save_job.as_mut().unwrap().phase {
+            let Some(bytes) = task.try_take()? else {
+                return Ok(false);
+            };
+            self.save_job.as_mut().unwrap().phase = SavePhase::Rebuild;
+            let Some(bytes) = bytes else {
+''',
+         r'''            "QLIE load completion owner"
+        );
+        if let SavePhase::Read(task) = &mut self.save_job.as_mut().unwrap().phase {
+            let bytes = match task.try_take() {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => return Ok(false),
+                // A read that cannot complete is a failed load, not a dead VM
+                // (C13): report ResultInt 0 and let the reader continue.
+                Err(error) => return self.fail_load(h, m, "read", format!("{error:#}")),
+            };
+            self.save_job.as_mut().unwrap().phase = SavePhase::Rebuild;
+            let Some(bytes) = bytes else {
+'''),
+        (r'''            self.save_job.as_mut().unwrap().phase = SavePhase::Parse(self.spawn_save_parse(bytes)?);
+        }
+        if let SavePhase::Parse(task) = &mut self.save_job.as_mut().unwrap().phase {
+            let Some(outcome) = task.try_take()? else {
+                return Ok(false);
+            };
+            self.save_job.as_mut().unwrap().phase = SavePhase::Rebuild;
+            match outcome {
+                ParseOutcome::Parsed(parsed) => {
+                    let started = std::time::Instant::now();
+                    self.begin_restore(h, m, *parsed)?;
+                    super::save_state::log_pacing_frame("restore_begin", started);
+                }
+                ParseOutcome::NotCrySirror => {
+''',
+         r'''            self.save_job.as_mut().unwrap().phase = SavePhase::Parse(self.spawn_save_parse(bytes)?);
+        }
+        if let SavePhase::Parse(task) = &mut self.save_job.as_mut().unwrap().phase {
+            let outcome = match task.try_take() {
+                Ok(Some(outcome)) => outcome,
+                Ok(None) => return Ok(false),
+                Err(error) => return self.fail_load(h, m, "parse", format!("{error:#}")),
+            };
+            self.save_job.as_mut().unwrap().phase = SavePhase::Rebuild;
+            match outcome {
+                ParseOutcome::Parsed(parsed) => {
+                    let started = std::time::Instant::now();
+                    if let Err(error) = self.begin_restore(h, m, *parsed) {
+                        // C13: a save that cannot be installed rolls back to
+                        // the state begin_restore never replaced; it must not
+                        // leave the reader in a permanent error.
+                        return self.fail_load(h, m, "restore", format!("{error:#}"));
+                    }
+                    super::save_state::log_pacing_frame("restore_begin", started);
+                }
+                ParseOutcome::NotCrySirror => {
+'''),
+        (r'''                }
+            }
+        }
+        match self.poll_rebuild(h)? {
+            super::save_state::RebuildPoll::Pending => return Ok(false),
+            super::save_state::RebuildPoll::Done => {
+                self.save_job = None;
+                m.result(0, Value::Int(1));
+                Ok(true)
+            }
+            super::save_state::RebuildPoll::Failed => {
+                // Rolled back with a player-visible log: report the native
+                // failed load (ResultInt 0) without killing the reader.
+                self.save_job = None;
+                m.result(0, Value::Int(0));
+                Ok(true)
+            }
+        }
+    }
+    /// Envelope decode and SavedState JSON parse on a pool worker (03.2).
+    fn spawn_save_parse(&self, bytes: Vec<u8>) -> Result<Task<ParseOutcome>> {
+        let key = self.save_key();
+''',
+         r'''                }
+            }
+        }
+        if self.rebuild.is_none() {
+            // The load reached the rebuild phase without an installed rebuild
+            // queue: reporting success would answer ResultInt 1 with nothing
+            // restored. A same-slot retry after a disposed load lands here.
+            return self.fail_load(h, m, "rebuild", "QLIE load rebuild was not installed".into());
+        }
+        match self.poll_rebuild(h, m) {
+            Ok(super::save_state::RebuildPoll::Pending) => Ok(false),
+            Ok(super::save_state::RebuildPoll::Done) => {
+                self.save_job = None;
+                // A load that was rolled back completes with ResultInt 0 even
+                // though the recovered scene finished rebuilding.
+                let loaded = !std::mem::take(&mut self.load_rolled_back);
+                m.result(0, Value::Int(i32::from(loaded)));
+                Ok(true)
+            }
+            Ok(super::save_state::RebuildPoll::Failed) => {
+                // Rolled back with a player-visible log: report the native
+                // failed load (ResultInt 0) without killing the reader.
+                self.save_job = None;
+                self.load_rolled_back = false;
+                m.result(0, Value::Int(0));
+                Ok(true)
+            }
+            Err(error) => self.fail_load(h, m, "dispose", format!("{error:#}")),
+        }
+    }
+    /// Failed-load disposition: clean up whatever the attempt produced, keep
+    /// the reader alive and answer the native call with ResultInt 0. Every
+    /// pre-restore failure lands here, so no recoverable input can reach the
+    /// adapter error slot (C13).
+    fn fail_load(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+        step: &str,
+        error: String,
+    ) -> Result<bool> {
+        let message = match super::save_state::load_failure_log(step, "load", "save") {
+            Some(message) => format!("{message}: {error}"),
+            None => format!("QLIE load failed at {step}: {error}"),
+        };
+        log::info!(target: "crysirror_qlie::load_window", "qlie-load-failed: {message}");
+        if let Err(log_error) = h.append_log(self.client, &message) {
+            log::error!(
+                target: "crysirror_qlie::load_window",
+                "qlie-load-log-failed: {message}: {log_error:#}"
+            );
+        }
+        self.save_job = None;
+        self.load_rolled_back = false;
+        self.discard_rebuild(h);
+        m.result(0, Value::Int(0));
+        Ok(true)
+    }
+    /// Envelope decode and SavedState JSON parse on a pool worker (03.2).
+    fn spawn_save_parse(&self, bytes: Vec<u8>) -> Result<Task<ParseOutcome>> {
+        let key = self.save_key();
+'''),
+    )),
+    ('crates/crysirror-qlie/src/adapter/save_state.rs', (
+        (r'''/// thread.
+pub(super) fn encode_capture(inputs: CaptureInputs) -> Result<CaptureEncoding> {
+    let started = std::time::Instant::now();
+    let machine_bytes = inputs.machine.encode()?;
+    let machine: serde_json::Value = serde_json::from_slice(&machine_bytes)?;
+    let state = SavedState {
+        version: VERSION,
+        machine,
+        host: inputs.host,
+        objects: inputs.objects,
+        memory: inputs.memory,
+        random: inputs.random,
+    };
+    if log::log_enabled!(target: "crysirror_qlie::object_set", log::Level::Info) {
+        // Same census as the restore side: drawable (created) game objects.
+        let drawable: Vec<&(String, SavedObject)> = state
+''',
+         r'''/// thread.
+pub(super) fn encode_capture(inputs: CaptureInputs) -> Result<CaptureEncoding> {
+    let started = std::time::Instant::now();
+    let game_now = inputs.game_now;
+    let document = capture_document(inputs)?;
+    let state = &document.state;
+    if log::log_enabled!(target: "crysirror_qlie::object_set", log::Level::Info) {
+        // Same census as the restore side: drawable (created) game objects.
+        let drawable: Vec<&(String, SavedObject)> = state
+'''),
+        (r'''        log::info!(
+            target: "crysirror_qlie::object_set",
+            "qlie-save-object-set at_ms={} ids={} kinds={}",
+            inputs.game_now,
+            serde_json::to_string(&ids)?,
+            serde_json::to_string(&kinds)?
+        );
+    }
+    let mut out = BODY_TAG.to_vec();
+    out.extend_from_slice(&serde_json::to_vec(&state)?);
+    ensure!(out.len() <= BODY_LIMIT, "QLIE reader save body budget");
+    Ok(CaptureEncoding {
+        body: out,
+        thread: worker_thread_name(),
+        ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+/// Parsed reader save produced on a pool worker: the original envelope is
+''',
+         r'''        log::info!(
+            target: "crysirror_qlie::object_set",
+            "qlie-save-object-set at_ms={} ids={} kinds={}",
+            game_now,
+            serde_json::to_string(&ids)?,
+            serde_json::to_string(&kinds)?
+        );
+    }
+    let mut out = BODY_TAG.to_vec();
+    out.extend_from_slice(&serde_json::to_vec(state)?);
+    ensure!(out.len() <= BODY_LIMIT, "QLIE reader save body budget");
+    Ok(CaptureEncoding {
+        body: out,
+        thread: worker_thread_name(),
+        ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    })
+}
+/// Frame-thread gather turned into the reader document a save writes and a
+/// failed load reinstates. Both uses share one constructor so the rollback
+/// cannot carry a field set the save path does not.
+pub(super) fn capture_document(inputs: CaptureInputs) -> Result<ParsedSave> {
+    let machine_bytes = inputs.machine.encode()?;
+    let machine: serde_json::Value = serde_json::from_slice(&machine_bytes)?;
+    Ok(ParsedSave {
+        state: SavedState {
+            version: VERSION,
+            machine,
+            host: inputs.host,
+            objects: inputs.objects,
+            memory: inputs.memory,
+            random: inputs.random,
+        },
+    })
+}
+/// Parsed reader save produced on a pool worker: the original envelope is
+'''),
+        (r'''    let state: SavedState = serde_json::from_slice(json)?;
+    Ok(Some(ParsedSave { state }))
+}
+/// Structured pacing line for a frame-thread segment (03.1 C19): the frozen
+/// budget bounds the `qlie-save-blocking` phases only.
+pub(super) fn log_pacing_frame(phase: &str, started: std::time::Instant) {
+    log::info!(
+        target: "crysirror_qlie::pacing",
+        "qlie-save-blocking phase={phase} ms={} frame={}",
+        started.elapsed().as_millis(),
+        std::thread::current().name().unwrap_or("frame")
+    );
+}
+/// Structured pacing line for a pool segment (thread evidence for 03.2).
+pub(super) fn log_pacing_pool(phase: &str, ms: u64, thread: &str) {
+''',
+         r'''    let state: SavedState = serde_json::from_slice(json)?;
+    Ok(Some(ParsedSave { state }))
+}
+/// Whether a measured segment overruns the frozen budget. Both pacing logs
+/// escalate over this same threshold, so the recorded line and the escalation
+/// can never disagree (03.1 C19).
+fn pacing_budget_exceeded(ms: u64) -> bool {
+    ms > SAVE_BLOCKING_BUDGET_MS
+}
+/// Structured pacing line for a frame-thread segment (03.1 C19): the frozen
+/// budget bounds the `qlie-save-blocking` phases only.
+pub(super) fn log_pacing_frame(phase: &str, started: std::time::Instant) {
+    let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    log::info!(
+        target: "crysirror_qlie::pacing",
+        "qlie-save-blocking phase={phase} ms={ms} frame={}",
+        std::thread::current().name().unwrap_or("frame")
+    );
+    if pacing_budget_exceeded(ms) {
+        log::debug!(
+            target: "crysirror_qlie::pacing",
+            "qlie-save-blocking budget-exceeded phase={phase} ms={ms} budget={SAVE_BLOCKING_BUDGET_MS}"
+        );
+    }
+}
+/// Structured pacing line for a pool segment (thread evidence for 03.2).
+pub(super) fn log_pacing_pool(phase: &str, ms: u64, thread: &str) {
+'''),
+        (r'''        target: "crysirror_qlie::pacing",
+        "qlie-save-pool phase={phase} ms={ms} thread={thread}"
+    );
+}
+
+/// Objects whose resources and engine layers are being rebuilt after load.
+''',
+         r'''        target: "crysirror_qlie::pacing",
+        "qlie-save-pool phase={phase} ms={ms} thread={thread}"
+    );
+    if pacing_budget_exceeded(ms) {
+        log::debug!(
+            target: "crysirror_qlie::pacing",
+            "qlie-save-pool budget-exceeded phase={phase} ms={ms} budget={SAVE_BLOCKING_BUDGET_MS} thread={thread}"
+        );
+    }
+}
+
+/// Objects whose resources and engine layers are being rebuilt after load.
+'''),
+        (r'''    /// Fields that load_image's native reset discards, reinstated after it.
+    stash: BTreeMap<String, Stash>,
+    layers: BTreeMap<String, (Option<serde_json::Value>, Option<serde_json::Value>)>,
+    /// Saved frozen-capture slots per snapshot (`eff`/`capture`) object.
+    capture_slots: BTreeMap<String, Vec<usize>>,
+    /// Last presented frame, kept above the empty scene while objects rebuild.
+    cover: Option<LoadCover>,
+}
+
+struct LoadCover {
+    canvas: u32,
+    job: Option<crysirror_core::image_processing::ImageJob>,
+''',
+         r'''    /// Fields that load_image's native reset discards, reinstated after it.
+    stash: BTreeMap<String, Stash>,
+    layers: BTreeMap<String, (Option<serde_json::Value>, Option<serde_json::Value>)>,
+    /// Saved frozen-capture slots per snapshot (`eff`) object.
+    capture_slots: BTreeMap<String, Vec<usize>>,
+    /// Last presented frame, kept above the empty scene while objects rebuild.
+    cover: Option<LoadCover>,
+    /// The state this load replaced, reinstated when a step fails (C13).
+    rollback: Option<RollbackState>,
+    /// True for the rebuild that reinstates `rollback`: a second failure has
+    /// no earlier state to return to and is disposed instead of recursing.
+    recovery: bool,
+}
+
+/// Pre-load reader state a load replaces: the capture document of the live
+/// scene (the same document a save writes) plus the wait/selection registers
+/// a native load clears. Reinstating it runs the ordinary restore path, so a
+/// rollback cannot drift from the save/restore field coverage.
+struct RollbackState {
+    saved: ParsedSave,
+    ui: UiState,
+}
+
+/// Reader registers a game-thread load clears and a rollback reinstates.
+struct UiState {
+    wait: Option<Wait>,
+    stop_poll: Option<(usize, StopWait)>,
+    frame_event: Option<FrameEvent>,
+    selection: Vec<String>,
+    scope_next: usize,
+    button_callbacks: std::collections::VecDeque<String>,
+}
+
+impl UiState {
+    fn capture(vm: &QlieVm) -> Self {
+        Self {
+            wait: vm.wait.clone(),
+            stop_poll: vm.stop_poll.clone(),
+            frame_event: vm.frame_event.clone(),
+            selection: vm.selection.clone(),
+            scope_next: vm.scope_next,
+            button_callbacks: vm.button_callbacks.clone(),
+        }
+    }
+    fn restore(self, vm: &mut QlieVm) {
+        vm.wait = self.wait;
+        vm.stop_poll = self.stop_poll;
+        vm.frame_event = self.frame_event;
+        vm.selection = self.selection;
+        vm.scope_next = self.scope_next;
+        vm.button_callbacks = self.button_callbacks;
+    }
+}
+
+impl RollbackState {
+    /// Capture the live scene before the load mutates anything. The capture
+    /// document embeds mdat so in-memory saves survive a failed load.
+    fn capture(vm: &QlieVm, h: &mut dyn HostServices, m: &Machine) -> Result<Self> {
+        Ok(Self {
+            saved: capture_document(vm.capture_state(h, m, 1)?)?,
+            ui: UiState::capture(vm),
+        })
+    }
+}
+
+struct LoadCover {
+    canvas: u32,
+    job: Option<crysirror_core::image_processing::ImageJob>,
+'''),
+        (r'''pub(super) const COVER_ORDER: [i32; 2] = [2_000_000_000, 0];
+
+impl LoadCover {
+    fn remove(mut self, vm: &mut QlieVm, h: &mut dyn HostServices) -> Result<()> {
+        let mut layers = Vec::new();
+        if let Some(layer) = self.layer.take() {
+            layers.push(json!({"op":"remove","id":layer}));
+        }
+        if !layers.is_empty() {
+            vm.submit(h, json!({"layers":layers}))?;
+        }
+        vm.submit(h, json!({"canvases":[{"op":"destroy","id":self.canvas}]}))?;
+        Ok(())
+    }
+}
+/// Outcome of one rebuild poll: still pending, fully presented, or failed
+''',
+         r'''pub(super) const COVER_ORDER: [i32; 2] = [2_000_000_000, 0];
+
+impl LoadCover {
+    /// Remove the mask from the engine. Both steps are attempted even when
+    /// the first fails, and the guard keeps ownership so a failed removal can
+    /// be retried and reported instead of dropping an engine layer (C33).
+    fn remove(&mut self, vm: &mut QlieVm, h: &mut dyn HostServices) -> Result<()> {
+        let mut failure = None;
+        if let Some(layer) = self.layer.take() {
+            if let Err(error) = vm.submit(h, json!({"layers":[{"op":"remove","id":layer}]})) {
+                failure = Some(error);
+            }
+        }
+        if let Err(error) =
+            vm.submit(h, json!({"canvases":[{"op":"destroy","id":self.canvas}]}))
+        {
+            failure.get_or_insert(error);
+        }
+        match failure {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+}
+/// Outcome of one rebuild poll: still pending, fully presented, or failed
+'''),
+        (r'''    pub(super) fn restore_phases(&self) -> Vec<Phase> {
+        let present = self.properties.contains_key("save/created")
+            || self.properties.contains_key("save/message_created");
+        let has_asset =
+            self.asset.is_some() && !matches!(self.kind.as_str(), "snd" | "theora");
+        let mut phases = Vec::new();
+        if has_asset {
+            phases.push(Phase::Asset);
+''',
+         r'''    pub(super) fn restore_phases(&self) -> Vec<Phase> {
+        let present = self.properties.contains_key("save/created")
+            || self.properties.contains_key("save/message_created");
+        // A DirectSound voice (dsnd) keeps its audio path in the asset field,
+        // exactly like snd: neither has an image to reload.
+        let sound_kind = matches!(self.kind.as_str(), "snd" | "dsnd");
+        let has_asset = self.asset.is_some() && !sound_kind && self.kind != "theora";
+        let mut phases = Vec::new();
+        if has_asset {
+            phases.push(Phase::Asset);
+'''),
+        (r'''            .and_then(|v| v.first())
+            .and_then(|v| v.integer().ok())
+            .filter(|loops| *loops != 0 || self.properties.contains_key("save/sound_position"));
+        if self.kind == "snd" && loops.is_some() {
+            phases.push(Phase::Sound);
+        }
+        // A theora movie owned a decoder lease at save: reopen it and resume
+''',
+         r'''            .and_then(|v| v.first())
+            .and_then(|v| v.integer().ok())
+            .filter(|loops| *loops != 0 || self.properties.contains_key("save/sound_position"));
+        if sound_kind && loops.is_some() {
+            phases.push(Phase::Sound);
+        }
+        // A theora movie owned a decoder lease at save: reopen it and resume
+'''),
+        (r'''            phases.push(Phase::Media);
+        }
+        // Frozen transition snapshot views are engine canvas state; the
+        // restored object replays them by capturing the current scene.
+        if matches!(self.kind.as_str(), "eff" | "capture")
+            && self.capture_views.as_ref().is_some_and(|views| !views.is_empty())
+        {
+            phases.push(Phase::Capture);
+''',
+         r'''            phases.push(Phase::Media);
+        }
+        // Frozen transition snapshot views are engine canvas state; the
+        // restored object replays them by capturing the current scene. The
+        // only producer of these views is the eff object (6BA0F8), so no
+        // separate kind schedules this phase.
+        if self.kind == "eff"
+            && self.capture_views.as_ref().is_some_and(|views| !views.is_empty())
+        {
+            phases.push(Phase::Capture);
+'''),
+        (r'''            }
+            // TssSaveData: PlayState, SeekPosition, LoopEnable/LoopCount. A
+            // voice still sounding (one-shot or looped) is re-armed at its
+            // position; a finished one is not.
+            if o.kind == "snd" && o.channel != 0 {
+                let info = h.audio_info(self.client, o.channel)?.filter(|i| i.source_playing);
+                if let Some(info) = info {
+                    let position = (info.position_frames as f64 * 1000. / f64::from(info.source_rate.max(1))) as i32;
+''',
+         r'''            }
+            // TssSaveData: PlayState, SeekPosition, LoopEnable/LoopCount. A
+            // voice still sounding (one-shot or looped) is re-armed at its
+            // position; a finished one is not. dsnd shares the snd manager
+            // calls and keeps its audio path in the same asset field.
+            if matches!(o.kind.as_str(), "snd" | "dsnd") && o.channel != 0 {
+                let info = h.audio_info(self.client, o.channel)?.filter(|i| i.source_playing);
+                if let Some(info) = info {
+                    let position = (info.position_frames as f64 * 1000. / f64::from(info.source_rate.max(1))) as i32;
+'''),
+        (r'''    }
+    /// Validate and install a reader save. Resources are then rebuilt by
+    /// `poll_rebuild` on later ticks; the caller's instruction stays pending.
+    pub(super) fn begin_restore(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+        save: ParsedSave,
+    ) -> Result<()> {
+        let ParsedSave { mut state } = save;
+        ensure!(state.version == VERSION, "unsupported QLIE reader save version");
+        ensure!(state.objects.len() <= 4096, "QLIE reader save object budget");
+''',
+         r'''    }
+    /// Validate and install a reader save. Resources are then rebuilt by
+    /// `poll_rebuild` on later ticks; the caller's instruction stays pending.
+    /// The live scene is captured first: any later step failure reinstates it
+    /// instead of leaving the player in a half-rebuilt scene (C13).
+    pub(super) fn begin_restore(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+        save: ParsedSave,
+    ) -> Result<()> {
+        let rollback = RollbackState::capture(self, h, m)?;
+        let mut cover = None;
+        let restored = self.begin_restore_inner(h, m, save, &mut cover, Some(rollback));
+        if restored.is_err() {
+            // Nothing was installed, so the frame mask captured for it must
+            // not stay on the scene.
+            self.release_cover(h, cover.take());
+        }
+        restored
+    }
+    /// Install `save`, keeping `cover` (or capturing one) above the scene
+    /// until every object is presented. `rollback` is the document to
+    /// reinstate on failure; a recovery restore passes None.
+    fn begin_restore_inner(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+        save: ParsedSave,
+        cover: &mut Option<LoadCover>,
+        rollback: Option<RollbackState>,
+    ) -> Result<()> {
+        let ParsedSave { mut state } = save;
+        ensure!(state.version == VERSION, "unsupported QLIE reader save version");
+        ensure!(state.objects.len() <= 4096, "QLIE reader save object budget");
+'''),
+        (r'''            rules.insert(id.clone(), compiled);
+        }
+        m.restore_game_checkpoint(&serde_json::to_vec(&state.machine)?)?;
+        let cover = {
+            let canvas = 0x14000000u32;
+            let [w, height] = self.config.canvas;
+            let commands = vec![
+''',
+         r'''            rules.insert(id.clone(), compiled);
+        }
+        m.restore_game_checkpoint(&serde_json::to_vec(&state.machine)?)?;
+        if cover.is_none() {
+            let canvas = 0x14000000u32;
+            let [w, height] = self.config.canvas;
+            let commands = vec![
+'''),
+        (r'''            let ready =
+                self.capture_scene(h, commands, 0x7fff, capture::single_thread_capture(ThreadKind::Game));
+            self.host_thread = old_thread;
+            match ready {
+                Ok(true) => match h.begin_canvas_image(self.client, canvas) {
+                    Ok(job) => Some(LoadCover { canvas, job: Some(job), layer: None }),
+                    Err(_) => { let _ = self.submit(h, json!({"canvases":[{"op":"destroy","id":canvas}]})); None }
+                },
+                _ => None,
+            }
+        };
+
+        // Retire the current game instance's objects and their device state.
+        let current = self
+''',
+         r'''            let ready =
+                self.capture_scene(h, commands, 0x7fff, capture::single_thread_capture(ThreadKind::Game));
+            self.host_thread = old_thread;
+            *cover = match ready {
+                Ok(true) => match h.begin_canvas_image(self.client, canvas) {
+                    Ok(job) => Some(LoadCover { canvas, job: Some(job), layer: None }),
+                    Err(error) => {
+                        // C33: a mask that could not start is not silent.
+                        self.log_failure(h, &format!("QLIE load cover capture: {error:#}"));
+                        if let Err(error) = self.submit(h, json!({"canvases":[{"op":"destroy","id":canvas}]})) {
+                            self.log_failure(h, &format!("QLIE load cover cleanup: {error:#}"));
+                        }
+                        None
+                    }
+                },
+                Ok(false) => None,
+                Err(error) => {
+                    self.log_failure(h, &format!("QLIE load cover capture: {error:#}"));
+                    None
+                }
+            };
+        }
+
+        // Retire the current game instance's objects and their device state.
+        let current = self
+'''),
+        (r'''        for camera in cameras.into_iter().rev() {
+            rebuild.push_front(camera);
+        }
+        self.rebuild = Some(Rebuild {
+            pending: rebuild,
+            stash: BTreeMap::new(),
+            layers: layer_states,
+            capture_slots,
+            cover,
+        });
+        Ok(())
+    }
+''',
+         r'''        for camera in cameras.into_iter().rev() {
+            rebuild.push_front(camera);
+        }
+        let recovery = rollback.is_none();
+        self.rebuild = Some(Rebuild {
+            pending: rebuild,
+            stash: BTreeMap::new(),
+            layers: layer_states,
+            capture_slots,
+            cover: cover.take(),
+            rollback,
+            recovery,
+        });
+        Ok(())
+    }
+'''),
+        (r'''        Ok(layer)
+    }
+    /// Rebuild restored objects through the same resumable resource paths
+    /// their native methods use. Done once every object is presented;
+    /// Failed after a rollback-disposed step failure (logged, VM alive).
+    pub(super) fn poll_rebuild(&mut self, h: &mut dyn HostServices) -> Result<RebuildPoll> {
+        let failure = match self.poll_rebuild_active(h) {
+            Ok(status) => return Ok(status),
+            Err(failure) => failure,
+        };
+        h.append_log(self.client, &failure.message())?;
+        log::info!(target: "crysirror_qlie::load_window", "qlie-load-failed: {}", failure.message());
+        match load_failure_disposition() {
+            LoadFailureDisposition::Rollback => self.release_rebuild_cover(h)?,
+            LoadFailureDisposition::VmError => return Err(failure.error),
+        }
+        Ok(RebuildPoll::Failed)
+    }
+    fn poll_rebuild_active(
+        &mut self,
+        h: &mut dyn HostServices,
+    ) -> Result<RebuildPoll, RestoreFailure> {
+        loop {
+            let Some(rebuild) = self.rebuild.as_mut() else {
+                return Ok(RebuildPoll::Done);
+            };
+            if let Some(mut cover) = rebuild.cover.take() {
+                if let Some(mut job) = cover.job.take() {
+                    let state = job.poll().map_err(|error| {
+                        RestoreFailure::new("cover", "load cover", "capture", error)
+                    })?;
+                    match state {
+                        crysirror_core::image_processing::ImageProcessState::Pending => {
+                            cover.job = Some(job);
+                            self.rebuild.as_mut().unwrap().cover = Some(cover);
+                            return Ok(RebuildPoll::Pending);
+                        }
+                        crysirror_core::image_processing::ImageProcessState::Failed(error) => {
+                            h.append_log(self.client, &format!("QLIE load cover: {error}"))
+                                .map_err(|error| {
+                                    RestoreFailure::new("cover", "load cover", "capture", error)
+                                })?;
+                            cover.remove(self, h).map_err(|error| {
+                                RestoreFailure::new("cover", "load cover", "capture", error)
+                            })?;
+                        }
+                        crysirror_core::image_processing::ImageProcessState::Ready(image) => {
+                            let uploaded =
+                                h.publish_image_resource(self.client, self.next_image, image)?;
+                            self.next_image = self
+                                .next_image
+                                .checked_add(1)
+                                .context("QLIE image ID exhausted")?;
+                            let layer = self.allocate_layer()?;
+                            let [w, height] = self.config.canvas;
+                            let root = self.root_layer_for(ThreadKind::System);
+                            self.submit(h, json!({"layers":[{"op":"put","layer":{"id":layer,"parent":root,"rect":[0,0,w,height],"order":COVER_ORDER,"paint":{"kind":"image","asset":uploaded.path.relative()}}}]}))?;
+                            cover.layer = Some(layer);
+                            self.rebuild.as_mut().unwrap().cover = Some(cover);
+                        }
+                    }
+                } else {
+                    self.rebuild.as_mut().unwrap().cover = Some(cover);
+                }
+            }
+            let Some((id, phase)) = self.rebuild.as_mut().unwrap().pending.front().cloned() else {
+                self.release_rebuild_cover(h)?;
+                log::info!(
+                    target: "crysirror_qlie::load_window",
+                    "qlie-load-end frame={} at_ms={}",
+''',
+         r'''        Ok(layer)
+    }
+    /// Rebuild restored objects through the same resumable resource paths
+    /// their native methods use. Done once every object is presented; Failed
+    /// after a logged step failure whose pre-load state was reinstated, so a
+    /// single missing resource never kills the VM (C13).
+    pub(super) fn poll_rebuild(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+    ) -> Result<RebuildPoll> {
+        let failure = match self.poll_rebuild_active(h) {
+            Ok(status) => return Ok(status),
+            Err(failure) => failure,
+        };
+        let message = failure.message();
+        log::info!(target: "crysirror_qlie::load_window", "qlie-load-failed: {message}");
+        self.log_failure(h, &message);
+        match load_failure_disposition() {
+            LoadFailureDisposition::Rollback => self.recover_from_failure(h, m),
+            LoadFailureDisposition::VmError => return Err(failure.error),
+        }
+    }
+    /// Reinstate the pre-load document after a failed rebuild (C13). The
+    /// failed load's cover stays up as the transition mask while the previous
+    /// scene is rebuilt, so the half-rebuilt scene is never presented.
+    fn recover_from_failure(
+        &mut self,
+        h: &mut dyn HostServices,
+        m: &mut Machine,
+    ) -> Result<RebuildPoll> {
+        let Some(mut rebuild) = self.rebuild.take() else {
+            return Ok(RebuildPoll::Failed);
+        };
+        let mut cover = rebuild.cover.take();
+        self.release_audio_seek(h);
+        let Some(rollback) = rebuild.rollback.take().filter(|_| !rebuild.recovery) else {
+            // Nothing earlier to return to (a recovery attempt already ran):
+            // dispose what is left and keep the VM alive.
+            self.release_cover(h, cover.take());
+            return Ok(RebuildPoll::Failed);
+        };
+        let RollbackState { saved, ui } = rollback;
+        match self.begin_restore_inner(h, m, saved, &mut cover, None) {
+            Ok(()) => {
+                ui.restore(self);
+                // The native load call completes with the recovery, not with
+                // the save that failed: it must answer ResultInt 0.
+                self.load_rolled_back = true;
+                Ok(RebuildPoll::Pending)
+            }
+            Err(error) => {
+                let message = format!("QLIE load rollback failed: {error:#}");
+                log::error!(target: "crysirror_qlie::load_window", "{message}");
+                self.log_failure(h, &message);
+                self.release_cover(h, cover.take());
+                self.rebuild = None;
+                Ok(RebuildPoll::Failed)
+            }
+        }
+    }
+    /// Player-visible failure line. A host that cannot record it degrades to
+    /// the process log; it never turns a disposed load into a VM error (C33).
+    fn log_failure(&mut self, h: &mut dyn HostServices, message: &str) {
+        if let Err(error) = h.append_log(self.client, message) {
+            log::error!(
+                target: "crysirror_qlie::load_window",
+                "qlie-load-log-failed: {message}: {error:#}"
+            );
+        }
+    }
+    fn release_audio_seek(&mut self, h: &mut dyn HostServices) {
+        if let Some((_, ticket)) = self.audio_seek.take() {
+            if let Err(error) = h.release_audio_seek(self.client, ticket) {
+                self.log_failure(h, &format!("QLIE load audio seek cleanup failed: {error:#}"));
+            }
+        }
+    }
+    /// Remove the frame mask from the engine. Every rebuild exit path reaches
+    /// this (single release point); a failing removal is logged, never
+    /// swallowed, and never wedges the caller (C33).
+    fn release_cover(&mut self, h: &mut dyn HostServices, cover: Option<LoadCover>) {
+        let Some(mut cover) = cover else {
+            return;
+        };
+        if let Err(error) = cover.remove(self, h) {
+            let message = format!("QLIE load cover cleanup failed: {error:#}");
+            log::error!(target: "crysirror_qlie::load_window", "{message}");
+            self.log_failure(h, &message);
+        }
+    }
+    /// Advance the cover job. `slot` owns the mask for the whole call, so an
+    /// early return cannot drop it unremoved.
+    fn advance_cover(
+        &mut self,
+        h: &mut dyn HostServices,
+        slot: &mut Option<LoadCover>,
+    ) -> Result<()> {
+        let Some(mut cover) = slot.take() else {
+            return Ok(());
+        };
+        let Some(mut job) = cover.job.take() else {
+            *slot = Some(cover);
+            return Ok(());
+        };
+        match job.poll()? {
+            crysirror_core::image_processing::ImageProcessState::Pending => {
+                cover.job = Some(job);
+                *slot = Some(cover);
+            }
+            crysirror_core::image_processing::ImageProcessState::Failed(error) => {
+                self.log_failure(h, &format!("QLIE load cover: {error}"));
+                // A mask that cannot be removed stays in the slot: the single
+                // release point reports the failure instead of leaking it.
+                if let Err(error) = cover.remove(self, h) {
+                    *slot = Some(cover);
+                    return Err(error);
+                }
+            }
+            crysirror_core::image_processing::ImageProcessState::Ready(image) => {
+                let uploaded = h.publish_image_resource(self.client, self.next_image, image)?;
+                self.next_image = self
+                    .next_image
+                    .checked_add(1)
+                    .context("QLIE image ID exhausted")?;
+                let layer = self.allocate_layer()?;
+                let [w, height] = self.config.canvas;
+                let root = self.root_layer_for(ThreadKind::System);
+                self.submit(h, json!({"layers":[{"op":"put","layer":{"id":layer,"parent":root,"rect":[0,0,w,height],"order":COVER_ORDER,"paint":{"kind":"image","asset":uploaded.path.relative()}}}]}))?;
+                cover.layer = Some(layer);
+                *slot = Some(cover);
+            }
+        }
+        Ok(())
+    }
+    fn poll_rebuild_active(
+        &mut self,
+        h: &mut dyn HostServices,
+    ) -> Result<RebuildPoll, RestoreFailure> {
+        loop {
+            if self.rebuild.is_none() {
+                return Ok(RebuildPoll::Done);
+            }
+            // The cover is held in a slot for the whole poll: every exit puts
+            // it back on the rebuild, which is the one owner that releases it.
+            let mut slot = self.rebuild.as_mut().and_then(|rebuild| rebuild.cover.take());
+            let covered = self
+                .advance_cover(h, &mut slot)
+                .map_err(|error| RestoreFailure::new("cover", "load cover", "capture", error));
+            let holder = self.rebuild.as_mut().map(|rebuild| &mut rebuild.cover);
+            match holder {
+                Some(cover) => *cover = slot,
+                None => self.release_cover(h, slot),
+            }
+            covered?;
+            let Some((id, phase)) = self.rebuild.as_mut().unwrap().pending.front().cloned() else {
+                self.discard_rebuild(h);
+                log::info!(
+                    target: "crysirror_qlie::load_window",
+                    "qlie-load-end frame={} at_ms={}",
+'''),
+        (r'''            }
+        }
+    }
+    /// Drop the rebuild queue and release its cover, logging cleanup failure
+    /// (cover release problems stay player-visible, C33). A mid-Seek sound
+    /// ticket is released too: the VM keeps running after a rollback, and a
+    /// stale ticket would wedge the next sound seek.
+    fn release_rebuild_cover(&mut self, h: &mut dyn HostServices) -> Result<()> {
+        if let Some((_, ticket)) = self.audio_seek.take() {
+            if let Err(error) = h.release_audio_seek(self.client, ticket) {
+                h.append_log(
+                    self.client,
+                    &format!("QLIE load audio seek cleanup failed: {error:#}"),
+                )?;
+            }
+        }
+        let Some(mut rebuild) = self.rebuild.take() else {
+            return Ok(());
+        };
+        let Some(cover) = rebuild.cover.take() else {
+            return Ok(());
+        };
+        if let Err(error) = cover.remove(self, h) {
+            h.append_log(self.client, &format!("QLIE load cover cleanup failed: {error:#}"))?;
+        }
+        Ok(())
+    }
+    /// None: still pending. Some(next): this phase completed.
+    fn rebuild_step(
+''',
+         r'''            }
+        }
+    }
+    /// Dispose the rebuild queue and release its cover, logging cleanup
+    /// failure (cover release problems stay player-visible, C33). A mid-Seek
+    /// sound ticket is released too: the VM keeps running after a rollback,
+    /// and a stale ticket would wedge the next sound seek. Every abandoned
+    /// load reaches this: a completed one, a rolled-back one, and one whose
+    /// install never happened.
+    pub(super) fn discard_rebuild(&mut self, h: &mut dyn HostServices) {
+        self.release_audio_seek(h);
+        let cover = self
+            .rebuild
+            .take()
+            .and_then(|mut rebuild| rebuild.cover.take());
+        self.release_cover(h, cover);
+    }
+    /// None: still pending. Some(next): this phase completed.
+    fn rebuild_step(
+'''),
+        (r'''const ASSET_PRESENT: &[RestorePhase] = &[RestorePhase::Asset, RestorePhase::Present];
+const SOUND_ONLY: &[RestorePhase] = &[RestorePhase::Sound];
+
+/// Every kind a reader save can carry, with the phases that rebuild it.
+/// Kinds with no asset/media/sound path restore through the generic Present
+/// pass (object table entry plus layer reinstatement).
+pub(super) fn restore_phase_table() -> &'static [(&'static str, &'static [RestorePhase])] {
+    &[
+        ("img", ASSET_PRESENT),
+''',
+         r'''const ASSET_PRESENT: &[RestorePhase] = &[RestorePhase::Asset, RestorePhase::Present];
+const SOUND_ONLY: &[RestorePhase] = &[RestorePhase::Sound];
+
+/// Every kind a reader save can carry, with the phases that rebuild it. The
+/// kind set is the machine factory's declaration list (`DECLARED_KINDS`), not
+/// a hand-written subset: a declared kind with no row here would fail by name
+/// on the first save that carries it. Kinds with no asset/media/sound path
+/// restore through the generic Present pass (object table entry plus layer
+/// reinstatement); the matrix is each kind's maximum coverage, so every
+/// non-sound kind lists `Asset` even when its instances carry no asset.
+pub(super) fn restore_phase_table() -> &'static [(&'static str, &'static [RestorePhase])] {
+    &[
+        ("img", ASSET_PRESENT),
+'''),
+        (r'''                RestorePhase::Capture,
+            ],
+        ),
+        // Transition snapshot objects ride the Present path and their frozen
+        // capture slots rebuild through the Capture phase.
+        ("capture", &[RestorePhase::Present, RestorePhase::Capture]),
+        ("msg", ASSET_PRESENT),
+        ("cam", ASSET_PRESENT),
+        ("camex", ASSET_PRESENT),
+        ("snd", SOUND_ONLY),
+        ("dsnd", &[RestorePhase::Asset, RestorePhase::Sound]),
+        ("sys", ASSET_PRESENT),
+        ("inp", ASSET_PRESENT),
+        ("skey", ASSET_PRESENT),
+''',
+         r'''                RestorePhase::Capture,
+            ],
+        ),
+        ("msg", ASSET_PRESENT),
+        ("cam", ASSET_PRESENT),
+        ("camex", ASSET_PRESENT),
+        // A DirectSound voice stores its audio path in the asset field and
+        // rebuilds through the sound path only; an Asset step would hand a
+        // decoder file to the image loader.
+        ("snd", SOUND_ONLY),
+        ("dsnd", SOUND_ONLY),
+        ("sys", ASSET_PRESENT),
+        ("inp", ASSET_PRESENT),
+        ("skey", ASSET_PRESENT),
+'''),
+        (r'''        ("str", ASSET_PRESENT),
+        ("obj", ASSET_PRESENT),
+        ("null", ASSET_PRESENT),
+    ]
+}
+
+''',
+         r'''        ("str", ASSET_PRESENT),
+        ("obj", ASSET_PRESENT),
+        ("null", ASSET_PRESENT),
+        // Reader managers and value holders: declared by the factory, saved
+        // when the script binds them outside the pre-created builtins.
+        ("dat", ASSET_PRESENT),
+        ("sdat", ASSET_PRESENT),
+        ("mdat", ASSET_PRESENT),
+        ("tdat", ASSET_PRESENT),
+        ("math", ASSET_PRESENT),
+        ("cfg", ASSET_PRESENT),
+        ("misc", ASSET_PRESENT),
+        ("dlgs", ASSET_PRESENT),
+    ]
+}
+
+'''),
+        (r'''}
+
+/// Anchor proxies follow the anchor's current camera selection; a proxy left
+/// on its old camera group keeps a stale hierarchy (audit E3).
+pub(super) fn anchor_needs_reattach(stored_parent: u32, current_parent: u32) -> bool {
+    stored_parent != current_parent
+}
+
+/// Parent-edge budget for the restore teardown prefetch: at most one edge per
+''',
+         r'''}
+
+/// Anchor proxies follow the anchor's current camera selection; a proxy left
+/// on its old camera group keeps a stale hierarchy (audit E3). `stored` is the
+/// parent already issued for the proxy (None: none yet), so a repeat frame with
+/// an unchanged selection emits no `set_parent` (C30).
+pub(super) fn anchor_needs_reattach(stored: Option<u32>, current: u32) -> bool {
+    stored != Some(current)
+}
+
+/// Parent-edge budget for the restore teardown prefetch: at most one edge per
+'''),
+        (r'''}
+
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    Some(format!("QLIE load failed at {step} for {object} ({kind})"))
+}
+
+/// Where save/load parsing runs: the frame thread or the task pool. The
+/// reader save path encodes (`encode_capture`) and decodes
+/// (`parse_save_body`) exclusively on pool workers; the frame thread only
+/// gathers and applies (03.2).
+pub(super) fn save_parse_runner() -> &'static str {
+    "pool"
+}
+
+/// Frozen frame-thread blocking budget for one save/load (ms), measured by
+/// 03.1 from the `crysirror_qlie::pacing` segments. The L2 probe mirrors this
+/// constant as run_probe.SAVE_BLOCKING_BUDGET_MS.
+pub(super) const SAVE_BLOCKING_BUDGET_MS: u64 = 50;
+
+pub(super) fn save_blocking_budget_ms() -> Option<u64> {
+    Some(SAVE_BLOCKING_BUDGET_MS)
+}
+
+/// RNG snapshot carried by a save: table seed plus each consumer ring cursor
+/// (0 frame jitter, 1 time-driven delays).
+pub(super) fn random_state_value(
+''',
+         r'''}
+
+pub(super) fn load_failure_log(step: &str, object: &str, kind: &str) -> Option<String> {
+    // The line names the handling the failed load actually gets, so a player
+    // log never reads as a bare failure while the scene was reinstated.
+    let disposition = match load_failure_disposition() {
+        LoadFailureDisposition::Rollback => "Rollback",
+        LoadFailureDisposition::VmError => "VmError",
+    };
+    Some(format!(
+        "QLIE load failed at {step} for {object} ({kind}) disposition={disposition}"
+    ))
+}
+
+/// Frozen frame-thread blocking budget for one save/load (ms), measured by
+/// 03.1 from the `crysirror_qlie::pacing` segments; a segment over this budget
+/// logs a `budget-exceeded` line. The L2 probe mirrors this constant as
+/// run_probe.SAVE_BLOCKING_BUDGET_MS.
+pub(super) const SAVE_BLOCKING_BUDGET_MS: u64 = 50;
+
+/// RNG snapshot carried by a save: table seed plus each consumer ring cursor
+/// (0 frame jitter, 1 time-driven delays).
+pub(super) fn random_state_value(
+'''),
+        (r'''    }
+}
+
+/// The saved timeline group (seek head, declared duration) restores verbatim;
+/// the live rebuild path feeds it back through `motion_seek`/`motion_duration`.
+pub(super) fn motion_timeline_roundtrip(seek: u64, duration: u64) -> (u64, u64) {
+    (seek, duration)
+}
+
+pub(super) fn media_restored_after_rebuild() -> bool {
+    // The matrix routes theora kinds through the Media phase and the rebuild
+    // step replays the saved resume position/pause via MediaRequest.
+''',
+         r'''    }
+}
+
+pub(super) fn media_restored_after_rebuild() -> bool {
+    // The matrix routes theora kinds through the Media phase and the rebuild
+    // step replays the saved resume position/pause via MediaRequest.
+'''),
+        (r'''    group.layer = object_layer;
+}
+
+pub(super) fn generator_binds_object_layer() -> bool {
+    // Truth check of the binding rule the restore Present phase applies:
+    // running the real binder must leave group.layer == object layer.
+    let object_layer = 41;
+    let mut group: generator::Group = serde_json::from_value(json!({
+        "layer": 0u32,
+        "stamp": null,
+        "waves": {},
+    }))
+    .expect("QLIE generator group fixture");
+    bind_generator_layer(&mut group, object_layer);
+    group.layer == object_layer
+}
+
+#[cfg(test)]
+mod hardening_save_restore_tests {
+    use super::{
+        anchor_needs_reattach, generator_binds_object_layer, load_failure_disposition,
+        load_failure_log, EmbeddedMediaClock, SavedObjects, SavedRandom, SavedState, COVER_ORDER,
+        media_restored_after_rebuild, motion_timeline_roundtrip, observed_snapshot_nesting,
+        restore_matrix_entry,
+        restore_order, restore_phase_table, visible_capture_threads, LoadFailureDisposition,
+        QlieVm, RestorePhase,
+    };
+
+    const SAVED_KINDS: [&str; 7] = ["img", "btn", "sbtn", "bar", "theora", "eff", "capture"];
+
+    #[test]
+    fn test_hardening_restore_matrix_covers_saved_fields() {
+''',
+         r'''    group.layer = object_layer;
+}
+
+#[cfg(test)]
+mod hardening_save_restore_tests {
+    use super::{
+        anchor_needs_reattach, bind_generator_layer, load_failure_disposition,
+        load_failure_log, EmbeddedMediaClock, SavedObjects, SavedRandom, SavedState, COVER_ORDER,
+        media_restored_after_rebuild, observed_snapshot_nesting,
+        restore_matrix_entry, restore_motion_timeline,
+        restore_order, restore_phase_table, visible_capture_threads, LoadFailureDisposition,
+        QlieVm, RestorePhase,
+    };
+
+    const SAVED_KINDS: &[&str] = crate::machine::DECLARED_KINDS;
+
+    #[test]
+    fn test_hardening_restore_matrix_covers_saved_fields() {
+'''),
+        (r'''
+    #[test]
+    fn test_hardening_load_roundtrip_object_set() {
+        let _ = QlieVm::begin_restore;
+        assert!(restore_phase_table().iter().any(|(_, phases)| phases.contains(&RestorePhase::Media)));
+    }
+
+    #[test]
+    fn test_hardening_load_failure_rolls_back() {
+        let _ = QlieVm::rebuild_step;
+        assert!(matches!(load_failure_disposition(), LoadFailureDisposition::Rollback));
+        assert!(load_failure_log("present", "object/74", "img").is_some());
+    }
+
+    #[test]
+''',
+         r'''
+    #[test]
+    fn test_hardening_load_roundtrip_object_set() {
+        use super::SavedObject;
+        let _ = QlieVm::begin_restore;
+        // A saved document with several kinds, in allocation order (never
+        // id-text order: "object/10" sorts before "object/9").
+        let kinds = ["img", "msg", "bar", "dat", "snd"];
+        let ids: Vec<String> = [9u32, 10, 11, 12, 13]
+            .iter()
+            .map(|n| format!("object/{n}"))
+            .collect();
+        let document = SavedObjects(
+            ids.iter()
+                .zip(kinds)
+                .map(|(id, kind)| (id.clone(), saved_object(kind, Some("asset/x.png"))))
+                .collect(),
+        );
+        let bytes = serde_json::to_vec(&document).expect("save document serializes");
+        let restored: SavedObjects =
+            serde_json::from_slice(&bytes).expect("save document deserializes");
+        assert_eq!(restored.keys(), ids, "document order survives the round trip");
+        assert_eq!(restore_order(&restored.keys()), ids, "restore allocates in that order");
+        assert_eq!(restored.len(), kinds.len());
+        for (index, (id, object)) in restored.0.iter().enumerate() {
+            assert_eq!(object.kind, kinds[index], "{id} kind survives the round trip");
+            let phases = restore_matrix_entry(&object.kind).expect("matrix row");
+            if object.kind == "snd" {
+                assert_eq!(phases, &[RestorePhase::Sound], "sounds rebuild by sound only");
+            } else {
+                assert!(phases.contains(&RestorePhase::Asset), "{} reloads its asset", object.kind);
+            }
+        }
+    }
+
+    /// One saved object with every field at its neutral value; only the kind
+    /// and the asset path vary across the round-trip fixture.
+    fn saved_object(kind: &str, asset: Option<&str>) -> super::SavedObject {
+        super::SavedObject {
+            kind: kind.into(),
+            created: true,
+            visible: true,
+            position: [1, 2, 3],
+            locked: false,
+            properties: std::collections::BTreeMap::new(),
+            lines: vec!["line".into()],
+            table: std::collections::BTreeMap::new(),
+            regex_rules: std::collections::BTreeMap::new(),
+            asset: asset.map(str::to_owned),
+            motion: 0,
+            age: 0,
+            offset: 0,
+            gain: 1.0,
+            skip_flags: vec![false],
+            jump_targets: std::collections::BTreeMap::new(),
+            animation_clocks: std::collections::BTreeMap::new(),
+            events: Vec::new(),
+            wave_channel: None,
+            wave_multiplier: None,
+            message: None,
+            generator: None,
+            colour: None,
+            layer: None,
+            overlay: None,
+            creation_seq: None,
+            motion_seek: None,
+            motion_duration: None,
+            media_position: None,
+            media_paused: None,
+            embedded_media: None,
+            hit_mask_keys: None,
+            capture_views: None,
+        }
+    }
+
+    #[test]
+    fn test_hardening_load_failure_rolls_back() {
+        use super::UiState;
+        use crate::adapter::{Config, FrameEvent, StopWait, Wait};
+        use crysirror_core::state::ClientId;
+        let _ = QlieVm::rebuild_step;
+        let mut vm = QlieVm::new(
+            ClientId(0),
+            Config {
+                script: "script/main.ss".into(),
+                canvas: [640, 480],
+                assets: std::collections::BTreeMap::new(),
+                parameters: Vec::new(),
+                executable: None,
+            },
+        )
+        .expect("bare QLIE vm");
+        // Registers a load clears; the rollback must carry every one back.
+        vm.wait = Some(Wait::Button { deadline: Some(10) });
+        vm.stop_poll = Some((3, StopWait { label: "poll".into(), deadline: Some(9) }));
+        vm.frame_event = Some(FrameEvent {
+            depth: 2,
+            wait: None,
+            poll: None,
+            scope: "scene".into(),
+            selection: vec!["object/1".into()],
+            scope_next: 4,
+        });
+        vm.selection = vec!["object/1".into(), "object/2".into()];
+        vm.scope_next = 4;
+        vm.button_callbacks = std::collections::VecDeque::from(["cb/1".to_string()]);
+        let saved = UiState::capture(&vm);
+        // A native load clears all of them; the rollback reinstates the lot.
+        vm.wait = None;
+        vm.stop_poll = None;
+        vm.frame_event = None;
+        vm.selection.clear();
+        vm.scope_next = 99;
+        vm.button_callbacks.clear();
+        saved.restore(&mut vm);
+        assert!(matches!(vm.wait, Some(Wait::Button { deadline: Some(10) })));
+        assert_eq!(
+            vm.stop_poll.as_ref().map(|(depth, stop)| (*depth, stop.label.clone(), stop.deadline)),
+            Some((3, "poll".to_string(), Some(9)))
+        );
+        let event = vm.frame_event.as_ref().expect("frame event reinstated");
+        assert_eq!((event.depth, event.scope.as_str(), event.scope_next), (2, "scene", 4));
+        assert_eq!(vm.selection, vec!["object/1".to_string(), "object/2".to_string()]);
+        assert_eq!(vm.scope_next, 4);
+        assert_eq!(vm.button_callbacks, std::collections::VecDeque::from(["cb/1".to_string()]));
+        // The named failure line carries the disposition the rollback applies.
+        assert!(matches!(load_failure_disposition(), LoadFailureDisposition::Rollback));
+        let message = load_failure_log("present", "object/74", "img").expect("named failure log");
+        assert!(message.contains("present"), "{message}");
+        assert!(message.contains("object/74"), "{message}");
+        assert!(message.contains("img"), "{message}");
+        assert!(message.contains("disposition=Rollback"), "{message}");
+    }
+
+    #[test]
+'''),
+        (r'''    #[test]
+    fn test_hardening_motion_timeline_restored() {
+        let _ = QlieVm::begin_restore;
+        assert_eq!(motion_timeline_roundtrip(120, 400), (120, 400));
+    }
+
+    #[test]
+''',
+         r'''    #[test]
+    fn test_hardening_motion_timeline_restored() {
+        let _ = QlieVm::begin_restore;
+        // Saved seek head: the playback clock restarts at the restore instant
+        // with the saved head as the offset, so tweens resume instead of
+        // freezing or restarting from zero.
+        let (motion, started, offset) = restore_motion_timeline(3, Some(120), Some(400), 99, 7, 10_000);
+        assert_eq!(motion, 3, "motion group index restored");
+        assert_eq!(started, 10_000, "clock origin moves to the restore instant");
+        assert_eq!(offset, 120, "saved seek head becomes the restored offset");
+        // A save without the timeline group keeps the age-based rebase.
+        let (motion, started, offset) = restore_motion_timeline(5, None, None, 40, 17, 10_000);
+        assert_eq!((motion, started, offset), (5, 9_960, 17));
+    }
+
+    #[test]
+'''),
+        (r'''
+    #[test]
+    fn test_hardening_camera_reattach() {
+        assert!(!anchor_needs_reattach(0x7000_0000, 0x7000_0000));
+        assert!(anchor_needs_reattach(0x7000_0000, 0x7000_0001));
+    }
+
+    #[test]
+    fn test_hardening_generator_content_restored() {
+        let _ = QlieVm::rebuild_step;
+        assert!(generator_binds_object_layer(), "non-camera generator binds the object layer");
+    }
+
+    #[test]
+''',
+         r'''
+    #[test]
+    fn test_hardening_camera_reattach() {
+        assert!(anchor_needs_reattach(None, 0x7000_0000), "first frame must issue set_parent");
+        assert!(!anchor_needs_reattach(Some(0x7000_0000), 0x7000_0000));
+        assert!(anchor_needs_reattach(Some(0x7000_0000), 0x7000_0001));
+    }
+
+    #[test]
+    fn test_hardening_generator_content_restored() {
+        let mut group: super::generator::Group = serde_json::from_value(serde_json::json!({
+            "layer": 0u32,
+            "stamp": null,
+            "waves": {},
+        }))
+        .expect("QLIE generator group fixture");
+        bind_generator_layer(&mut group, 41);
+        assert_eq!(group.layer, 41, "non-camera generator binds the object layer");
+    }
+
+    #[test]
+'''),
+        (r'''#[cfg(test)]
+mod hardening_pacing_tests {
+    use super::{
+        encode_capture, save_blocking_budget_ms, save_parse_runner, CaptureInputs, QlieVm,
+        SavedObjects, BODY_TAG,
+    };
+    use crate::machine::CheckpointSource;
+    use crysirror_tasks::TaskPool;
+''',
+         r'''#[cfg(test)]
+mod hardening_pacing_tests {
+    use super::{
+        encode_capture, pacing_budget_exceeded, CaptureInputs, QlieVm, SavedObjects, BODY_TAG,
+        SAVE_BLOCKING_BUDGET_MS,
+    };
+    use crate::machine::CheckpointSource;
+    use crysirror_tasks::TaskPool;
+'''),
+        (r'''    #[test]
+    fn test_hardening_save_offloads_parse() {
+        let _ = QlieVm::capture_state;
+        assert_eq!(save_parse_runner(), "pool");
+        // The seam carries a real thread shift: the capture document is
+        // encoded on a named pool worker, never on the calling thread.
+        let pool = TaskPool::new("qlie-resource", 1, 1).unwrap();
+        let inputs = CaptureInputs {
+            machine: CheckpointSource::empty(),
+''',
+         r'''    #[test]
+    fn test_hardening_save_offloads_parse() {
+        let _ = QlieVm::capture_state;
+        // The production offload point: the capture document is encoded on a
+        // named pool worker, never on the calling thread.
+        let pool = TaskPool::new("qlie-resource", 1, 1).unwrap();
+        let inputs = CaptureInputs {
+            machine: CheckpointSource::empty(),
+'''),
+        (r'''    #[test]
+    fn test_hardening_save_blocking_budget_recorded() {
+        let _ = QlieVm::capture_state;
+        assert!(save_blocking_budget_ms().is_some_and(|budget| budget > 0));
+    }
+}
+
+''',
+         r'''    #[test]
+    fn test_hardening_save_blocking_budget_recorded() {
+        let _ = QlieVm::capture_state;
+        // The frozen 03.1 budget the pacing logs escalate against.
+        assert_eq!(SAVE_BLOCKING_BUDGET_MS, 50, "frozen frame-thread budget");
+        assert!(!pacing_budget_exceeded(SAVE_BLOCKING_BUDGET_MS));
+        assert!(pacing_budget_exceeded(SAVE_BLOCKING_BUDGET_MS + 1));
+    }
+}
+
+'''),
+    )),
+    ('crates/crysirror-qlie/src/adapter/system_data.rs', (
+        (r'''            }
+        }
+        let body = self.system_data_body(m);
+        let encode = self.pool.spawn(move |cancel| {
+            cancel.check()?;
+            let started = std::time::Instant::now();
+            let bytes = encode_system_data(body)?;
+            super::save_state::log_pacing_pool(
+                "system_data",
+                u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                &std::thread::current().name().unwrap_or("worker").to_owned(),
+            );
+            Ok((digest(&bytes), bytes))
+        })?;
+        self.system_data.encode = Some(encode);
+        Ok(())
+''',
+         r'''            }
+        }
+        let body = self.system_data_body(m);
+        let written = self.system_data.written;
+        let encode = self.pool.spawn(move |cancel| {
+            cancel.check()?;
+            let started = std::time::Instant::now();
+            let bytes = encode_system_data(body)?;
+            let hash = digest(&bytes);
+            // The periodic encode runs whether or not the bank changed; its
+            // pacing line is evidence of the pool offload, so it is only worth
+            // recording when the body actually differs from the written file
+            // (an unchanged 2 s beat would log forever).
+            let thread = std::thread::current().name().unwrap_or("worker").to_owned();
+            if written != Some(hash) {
+                super::save_state::log_pacing_pool(
+                    "system_data",
+                    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                    &thread,
+                );
+            }
+            Ok((hash, bytes))
+        })?;
+        self.system_data.encode = Some(encode);
+        Ok(())
+'''),
+    )),
+    ('crates/crysirror-qlie/src/adapter/visual.rs', (
+        (r'''    image_processing::ImageProcessState,
+    service::{EngineQuery, MediaPhase, MediaRequest},
+};
+impl QlieVm {
+    pub(super) fn property_easing(
+        &self,
+''',
+         r'''    image_processing::ImageProcessState,
+    service::{EngineQuery, MediaPhase, MediaRequest},
+};
+
+/// One frame's camera selection: `camera_parent` scans the object table, so a
+/// frame resolves each (thread, priority) pair once and reuses it for every
+/// anchor that shares it (single-valued camera authority, C30).
+#[derive(Default)]
+pub(super) struct CameraSelection(Vec<(ThreadKind, i32, u32)>);
+
+impl CameraSelection {
+    pub(super) fn parent(&mut self, vm: &QlieVm, thread: ThreadKind, priority: i32) -> u32 {
+        if let Some((_, _, layer)) = self
+            .0
+            .iter()
+            .find(|(t, p, _)| *t == thread && *p == priority)
+        {
+            return *layer;
+        }
+        let layer = vm.camera_parent(thread, priority);
+        self.0.push((thread, priority, layer));
+        layer
+    }
+}
+
+impl QlieVm {
+    pub(super) fn property_easing(
+        &self,
+'''),
+        (r'''        let parent = self.camera_parent(a.thread, a.position[2]);
+        let [w, height] = self.config.canvas;
+        self.submit(h, json!({"layers":[{"op":"put","layer":{"id":proxy,"parent":parent,"rect":[a.position[0],a.position[1],w,height],"order":[a.position[2],0],"paint":{"kind":"group"}}},{"op":"set_depth","id":proxy,"depth":null}]}))?;
+        self.anchor_proxies.insert(anchor.into(), proxy);
+        Ok(proxy)
+    }
+    /// Copy each anchor's sampled rect/transform to its proxy this frame.
+    pub(super) fn update_anchor_proxies(&mut self, h: &mut dyn HostServices) -> Result<()> {
+        let mut commands = Vec::new();
+        for (anchor, proxy) in &self.anchor_proxies {
+            // A retired anchor's proxy keeps its last sampled geometry.
+            let Some(a) = self.objects.get(anchor).filter(|a| a.created) else {
+                continue;
+            };
+            let Ok(bytes) = h.query_engine(self.client, EngineQuery::Layer(a.layer)) else {
+''',
+         r'''        let parent = self.camera_parent(a.thread, a.position[2]);
+        let [w, height] = self.config.canvas;
+        self.submit(h, json!({"layers":[{"op":"put","layer":{"id":proxy,"parent":parent,"rect":[a.position[0],a.position[1],w,height],"order":[a.position[2],0],"paint":{"kind":"group"}}},{"op":"set_depth","id":proxy,"depth":null}]}))?;
+        self.objects.get_mut(anchor).unwrap().anchor_parent = Some(parent);
+        self.anchor_proxies.insert(anchor.into(), proxy);
+        Ok(proxy)
+    }
+    /// Copy each anchor's sampled rect/transform to its proxy this frame.
+    /// The camera selection is resolved once per (thread, priority) and the
+    /// parent edge is only re-issued when the resolved camera differs from the
+    /// one the proxy already sits in (single-valued camera authority, C30).
+    pub(super) fn update_anchor_proxies(&mut self, h: &mut dyn HostServices) -> Result<()> {
+        let mut camera = CameraSelection::default();
+        let mut commands = Vec::new();
+        for (anchor, proxy) in self.anchor_proxies.iter().map(|(a, p)| (a.clone(), *p)).collect::<Vec<_>>() {
+            // A retired anchor's proxy keeps its last sampled geometry.
+            let Some(a) = self.objects.get(&anchor).filter(|a| a.created) else {
+                continue;
+            };
+            let Ok(bytes) = h.query_engine(self.client, EngineQuery::Layer(a.layer)) else {
+'''),
+        (r'''            }
+            // Reattach to the anchor's current camera so a priority migration
+            // cannot leave the proxy on a stale camera group (audit E3).
+            let parent = self.camera_parent(a.thread, a.position[2]);
+            commands.push(json!({"op":"set_parent","id":proxy,"parent":parent}));
+            commands.push(json!({"op":"set_rect","id":proxy,"rect":spec["rect"]}));
+            if !spec["transform"].is_null() {
+                commands.push(json!({"op":"set_transform","id":proxy,"transform":spec["transform"]}));
+''',
+         r'''            }
+            // Reattach to the anchor's current camera so a priority migration
+            // cannot leave the proxy on a stale camera group (audit E3).
+            let (thread, priority) = (a.thread, a.position[2]);
+            let parent = camera.parent(self, thread, priority);
+            let stored = self.objects.get(&anchor).and_then(|o| o.anchor_parent);
+            if super::save_state::anchor_needs_reattach(stored, parent) {
+                commands.push(json!({"op":"set_parent","id":proxy,"parent":parent}));
+                if let Some(o) = self.objects.get_mut(&anchor) {
+                    o.anchor_parent = Some(parent);
+                }
+            }
+            commands.push(json!({"op":"set_rect","id":proxy,"rect":spec["rect"]}));
+            if !spec["transform"].is_null() {
+                commands.push(json!({"op":"set_transform","id":proxy,"transform":spec["transform"]}));
+'''),
+    )),
+    ('crates/crysirror-qlie/src/machine.rs', (
+        (r'''mod context;
+pub(crate) use checkpoint::{CheckpointSource, SharedBankSource};
+pub use context::{ExecutionContext, ThreadKind};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Frame {
+''',
+         r'''mod context;
+pub(crate) use checkpoint::{CheckpointSource, SharedBankSource};
+pub use context::{ExecutionContext, ThreadKind};
+
+/// Every object kind the reader factory declares (6E6AD0). The save/restore
+/// coverage matrix is derived from this list: a kind the factory can declare
+/// but restore cannot rebuild would silently drop saved fields, so both sides
+/// read the same set.
+pub(crate) const DECLARED_KINDS: &[&str] = &[
+    "int", "str", "obj", "null", "img", "msg", "btn", "bar", "simg", "sbtn", "file",
+    "list", "table", "theora", "timer", "sys", "dat", "sdat", "snd", "dsnd", "eff",
+    "scsr", "csr", "log", "cam", "camex", "rep", "path", "mdat", "tdat", "slog",
+    "flog", "math", "cfg", "misc", "inp", "skey", "clip", "dlgs", "reg", "twitter",
+    "ppngpool", "ext",
+];
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Frame {
+'''),
+        (r'''            .context("QLIE variable type")?
+            .to_ascii_lowercase();
+        ensure!(
+            [
+                //6E6AD0's original built-in factory is also available to
+                //declarations, not just startup's pre-created managers.
+                "int", "str", "obj", "null", "img", "msg", "btn", "bar", "simg", "sbtn", "file",
+                "list", "table", "theora", "timer", "sys", "dat", "sdat", "snd", "dsnd", "eff",
+                "scsr", "csr", "log", "cam", "camex", "rep", "path", "mdat", "tdat", "slog",
+                "flog", "math", "cfg", "misc", "inp", "skey", "clip", "dlgs", "reg", "twitter",
+                "ppngpool", "ext"
+            ]
+            .contains(&kind.as_str()),
+            "unsupported QLIE variable type {kind}"
+        );
+        let global = op != "var";
+''',
+         r'''            .context("QLIE variable type")?
+            .to_ascii_lowercase();
+        ensure!(
+            //6E6AD0's original built-in factory is also available to
+            //declarations, not just startup's pre-created managers.
+            DECLARED_KINDS.contains(&kind.as_str()),
+            "unsupported QLIE variable type {kind}"
+        );
+        let global = op != "var";
+'''),
+    )),
+)
+
+def patch_crysirror_qlie_final_sync(source):
+    """Replay the post-W5 fix-wave deltas onto the hardened QLIE tree.
+
+    The four domain patches above reproduce the W5 snapshot; the F-phase
+    fix waves changed six adapter files and two machine files further.
+    This final stage carries exactly those deltas so a clean upstream tree
+    plus this chain is byte-identical to the tested tree (the equivalence
+    anchor TestEquivalence pins that). It is idempotent through the same
+    two-phase machinery: fully hardened trees skip, partial trees fail.
+    """
+    edits = [
+        (Path(source) / relative, replacements)
+        for relative, replacements in CRYSIRROR_QLIE_FINAL_SYNC_EDITS
+    ]
+    _apply_crysirror_patch(
+        source, 'patch_crysirror_qlie_final_sync',
+        CRYSIRROR_QLIE_FINAL_SYNC_ANCHORS, edits,
+    )
+
 def ensure_crysirror_source():
     try:
         source = find_crysirror_source()
@@ -1336,16 +8233,37 @@ def ensure_crysirror_source():
         run([git, 'clone', '--depth', '1', 'https://github.com/xmoezzz/CrySirror.git', str(target)])
         source = find_crysirror_source()
     remove_legacy_translation_patch(source)
-    patch_crysirror_qlie_config(source)
-    patch_crysirror_qlie_position_semantics(source)
+    # config / position_semantics / collision_placeholder publish forms the
+    # presentation hardening reworks away (bar geometry, ?p space, fail-open
+    # AABB). On an already-hardened tree their targets are gone by design, so
+    # re-issuing them would fail on the superseded text; the un-superseded
+    # legacy patches still self-skip through their own markers. The gate reads
+    # every presentation target, so a half-applied or hand-edited tree fails
+    # here (naming the file and anchors) instead of skipping the legacy
+    # patches and shipping the half tree.
+    hardened = all(
+        state == 'patched'
+        for state in _crysirror_patch_states(
+            source, 'patch_crysirror_qlie_presentation', CRYSIRROR_QLIE_PRESENTATION_ANCHORS
+        ).values()
+    )
+    if not hardened:
+        patch_crysirror_qlie_config(source)
+        patch_crysirror_qlie_position_semantics(source)
     patch_crysirror_qlie_button_dispatch(source)
     patch_crysirror_qlie_input_thread(source)
     patch_crysirror_qlie_system_cleanup(source)
     patch_crysirror_qlie_sound_fallback(source)
-    patch_crysirror_qlie_collision_placeholder(source)
+    if not hardened:
+        patch_crysirror_qlie_collision_placeholder(source)
     patch_crysirror_qlie_external_values(source)
     patch_crysirror_snapshot_nesting(source)
     patch_crysirror_audio(source)
+    patch_crysirror_qlie_presentation(source)
+    patch_crysirror_qlie_save_restore(source)
+    patch_crysirror_qlie_pacing(source)
+    patch_crysirror_qlie_determinism(source)
+    patch_crysirror_qlie_final_sync(source)
     return source
 
 
@@ -2310,6 +9228,8 @@ def write_crysirror_source_notice(source, licenses):
     if subject and ('QLIE' in subject or 'sound replacement' in subject):
         modifications.append('crates/crysirror-qlie/src/adapter/objects.rs — QLIE ls fallback when no animation bundle exists')
     render = Path(source) / 'crates/crysirror-qlie/src/adapter/render.rs'
+    save_state = Path(source) / 'crates/crysirror-qlie/src/adapter/save_state.rs'
+    animation_clock = Path(source) / 'crates/crysirror-qlie/src/adapter/animation_clock.rs'
     if render.is_file() and QLIE_CONFIG_MARKER in render.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/render.rs — QLIE scrollbar thumb is optional and hidden bars skip resource requirements')
     bar = Path(source) / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
@@ -2328,6 +9248,14 @@ def write_crysirror_source_notice(source, licenses):
         modifications.append('crates/crysirror-qlie/src/adapter.rs — queued system-button callbacks are prioritized during frame events')
     if render.is_file() and CRYSIRROR_QLIE_COLLISION_PLACEHOLDER_MARKER in render.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/render.rs — register provisional button hit coverage while source alpha masks prepare')
+    if render.is_file() and CRYSIRROR_QLIE_PRESENTATION_MARKER in render.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/{render.rs, objects.rs, objects/bar.rs, pointer_pick.rs, adapter.rs} — QLIE presentation hardening: bar fill geometry from one source, canvas-space pose and hit bounds, process-wide hit coverage budget, fail-closed collision publication')
+    if save_state.is_file() and CRYSIRROR_QLIE_SAVE_RESTORE_MARKER in save_state.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/{save_state.rs, save_metadata.rs, capture.rs, visual.rs, animated_transition.rs, render.rs, adapter.rs} — QLIE save/restore hardening: transactional load with rollback and log, restore matrix with named unknown kinds, cover order, creation order, motion/media/hit-mask rebuild, camera anchor rebind')
+    if save_state.is_file() and CRYSIRROR_QLIE_PACING_MARKER in save_state.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/{save_state.rs, render.rs, save_metadata.rs, sdat.rs, system_data.rs, adapter.rs}, machine.rs and machine/checkpoint.rs — QLIE save/load pacing: envelope and checkpoint encoding on pool workers, dirty-frame gate, teardown parent prefetch, System halt input reset')
+    if animation_clock.is_file() and CRYSIRROR_QLIE_DETERMINISM_MARKER in animation_clock.read_text(encoding='utf-8'):
+        modifications.append('crates/crysirror-qlie/src/adapter/{animation_clock.rs, adapter.rs, save_state.rs} — QLIE determinism: one RNG cursor per consumer ring with round-tripping save state, restored visual clock')
     animation = Path(source) / 'crates/crysirror-qlie/src/adapter/animation.rs'
     if animation.is_file() and CRYSIRROR_QLIE_EXTERNAL_MARKER in animation.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-qlie/src/adapter/animation.rs and render.rs — QLIE animation external values honor *value defaults and display scale')

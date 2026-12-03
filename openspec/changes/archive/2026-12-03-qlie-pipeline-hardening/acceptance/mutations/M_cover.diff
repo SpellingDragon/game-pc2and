@@ -1,0 +1,13 @@
+--- a/tests/engine_acceptance/run_probe.py
++++ b/tests/engine_acceptance/run_probe.py
+@@ -605,9 +605,7 @@
+     pre-load title window, a zero-width rebuild or a black boot window must
+     never satisfy the load-cover criterion.
+     """
+-    rebuild = report.get("rebuild_window")
+-    if not rebuild:
+-        return False
++    return False
+     start, end = rebuild["start"], rebuild["end"]
+     if end - start <= 0:
+         return False

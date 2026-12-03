@@ -1,0 +1,10 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -90,6 +90,7 @@
+ pub(super) struct EmbeddedMediaClock {
+     slot: usize,
+     native_ms: u64,
++    #[serde(skip)]
+     clock_ms: u64,
+ }
+ const LAYER_FIELDS: &[(&str, &str)] = &[

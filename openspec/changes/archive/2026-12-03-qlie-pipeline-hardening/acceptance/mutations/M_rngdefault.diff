@@ -1,0 +1,23 @@
+--- a/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
++++ b/../../../../.pc2android/crysirror/crates/crysirror-qlie/src/adapter/save_state.rs
+@@ -2217,17 +2217,9 @@
+ 
+ /// Old saves without the key replay with a fixed seed: the same save always
+ /// boots into the same sequence (deterministic default, audit F1).
+-pub(super) fn restore_random_state(saved: Option<SavedRandom>) -> super::animation_clock::RandomTable {
+-    match saved {
+-        Some(saved) => super::animation_clock::RandomTable::restore_state(saved.seed, saved.cursors),
+-        None => {
+-            log::info!(
+-                target: "crysirror_qlie::save_restore",
+-                "qlie-restore-random-default: save has no random state; deterministic default used"
+-            );
+-            super::animation_clock::RandomTable::new(0x5149_4551)
+-        }
+-    }
++pub(super) fn restore_random_state(saved: Option<SavedRandom>) -> super::animation_clock::RandomTable  {
++    let _ = saved;
++    super::animation_clock::RandomTable::new(1)
+ }
+ 
+ /// The saved timeline group (seek head, declared duration) restores verbatim;

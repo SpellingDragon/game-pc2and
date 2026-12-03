@@ -81,6 +81,11 @@ class CrySirrorPreparationTests(unittest.TestCase):
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_sound_fallback'), \
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_collision_placeholder'), \
                     mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_presentation'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_save_restore'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_pacing'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_determinism'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_final_sync'), \
                     mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'):
                 for _ in range(2):
                     shutil.rmtree(target, ignore_errors=True)
@@ -113,6 +118,28 @@ class CrySirrorPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'does not match'):
                 pc2android.patch_crysirror_qlie_config(source)
             self.assertEqual(render.read_text(encoding='utf-8'), 'unrelated source\n')
+
+    def test_ensure_propagates_failed_hardening_patch(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+            source = self.make_source(temporary)
+            with mock.patch.object(pc2android, 'find_crysirror_source', return_value=source), \
+                    mock.patch.object(pc2android, 'remove_legacy_translation_patch'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_config'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_position_semantics'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_button_dispatch'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_input_thread'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_system_cleanup'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_sound_fallback'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_collision_placeholder'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_presentation',
+                                      side_effect=RuntimeError('patch_crysirror_qlie_presentation half-applied')), \
+                    mock.patch.object(pc2android, 'patch_crysirror_qlie_save_restore') as save_restore, \
+                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'), \
+                    mock.patch.object(pc2android, 'patch_crysirror_audio'):
+                with self.assertRaisesRegex(RuntimeError, 'half-applied'):
+                    pc2android.ensure_crysirror_source()
+            save_restore.assert_not_called()
 
     def test_bar_drift_does_not_leave_partial_render_patch(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
