@@ -33,6 +33,10 @@ def main():
     parser.add_argument('--wheel', type=pathlib.Path,
                         help='Optional locally supplied websocket-client 1.9.0 wheel')
     parser.add_argument('--out', type=pathlib.Path, default=HERE / 'dist')
+    parser.add_argument('--uninstaller', type=pathlib.Path,
+                        help='Prebuilt Uninstall.exe to embed (for signing before embedding)')
+    parser.add_argument('--uninstaller-out', type=pathlib.Path,
+                        help='Also copy the built Uninstall.exe here, for signing')
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -43,17 +47,20 @@ def main():
         native = stage / 'native'
         native.mkdir()
         (stage / 'wheels').mkdir()
+        (stage / 'uninstaller').mkdir()
 
         for name in ('Studio.ps1', 'Prepare.ps1', 'ShellIdentity.ps1', 'Launch.py', 'main.go', 'VERSION'):
             shutil.copyfile(HERE / name, stage / name)
         for name in ('main.go', 'icon.py', 'fixpe.py'):
             shutil.copyfile(HERE / 'native' / name, native / name)
+        shutil.copyfile(HERE / 'uninstaller' / 'main.go', stage / 'uninstaller' / 'main.go')
 
         if args.backend:
             shutil.copyfile(args.backend, stage / 'backend.zip')
         else:
             run('git', 'archive', '--format=zip', '-o', stage / 'backend.zip', 'HEAD', '--',
-                '.', ':(exclude)desktop', ':(exclude).github/workflows/desktop-windows.yml', cwd=HERE.parent)
+                '.', ':(exclude)desktop', ':(exclude).github/workflows/desktop-windows.yml',
+                ':(exclude).github/workflows/release.yml', cwd=HERE.parent)
         with zipfile.ZipFile(stage / 'backend.zip') as archive:
             if archive.testzip() or 'skills/pc2android/scripts/pc2android.py' not in archive.namelist():
                 raise ValueError('Invalid backend archive layout')
@@ -82,6 +89,14 @@ def main():
         run('go', 'build', '-trimpath', f'-ldflags={ldflags}', '-o', stage / 'PC2Android-Studio.exe', '.',
             cwd=native, env=env)
         run(sys.executable, native / 'fixpe.py', stage / 'PC2Android-Studio.exe')
+        if args.uninstaller:
+            shutil.copyfile(args.uninstaller, stage / 'Uninstall.exe')
+        else:
+            run('go', 'build', '-trimpath', f'-ldflags={ldflags}', '-o', stage / 'Uninstall.exe', '.',
+                cwd=stage / 'uninstaller', env=env)
+            if args.uninstaller_out:
+                args.uninstaller_out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(stage / 'Uninstall.exe', args.uninstaller_out)
 
         installer = out / f'PC2Android-Studio-v{version}-win-x64-Setup.exe'
         run('go', 'build', '-trimpath', f'-ldflags={ldflags}', '-o', installer, '.', cwd=stage, env=env)
@@ -91,6 +106,7 @@ def main():
         installer_sha = hashlib.sha256(installer.read_bytes()).hexdigest()
         (out / 'SHA256SUMS').write_text(f'{installer_sha}  {installer.name}\n', encoding='ascii')
         print('Backend SHA256:', backend_sha)
+        print('Uninstaller SHA256:', hashlib.sha256((stage / 'Uninstall.exe').read_bytes()).hexdigest())
         print('Installer SHA256:', installer_sha)
         print('Installer:', installer)
 
