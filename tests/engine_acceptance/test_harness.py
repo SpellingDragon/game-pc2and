@@ -19,6 +19,26 @@ from tests.engine_acceptance import baselines, run_probe
 BINARY = os.environ.get(
     "QLIE_PROBE_BINARY", os.path.expanduser("~/.pc2android/crysirror/target/release/crysirror"))
 GAME = os.environ.get("QLIE_PROBE_GAME", "/tmp/qlie-run1")
+PROBE_REQUIRED = os.environ.get("QLIE_PROBE_REQUIRED") == "1"
+
+
+def probe_evidence_available():
+    """The probe anchors need the local engine binary and the game tree.
+
+    A bare CI runner has neither, so the tests skip with a reason there; only
+    QLIE_PROBE_REQUIRED=1 turns an absent resource into a failure (local
+    acceptance runs where the evidence must be present).
+    """
+    return os.path.isfile(BINARY) and os.path.isdir(GAME)
+
+
+def needs_probe_evidence(test):
+    if PROBE_REQUIRED:
+        return test
+    return unittest.skipUnless(
+        probe_evidence_available(),
+        f"QLIE probe evidence unavailable: {BINARY} / {GAME}",
+    )(test)
 
 TRACKS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tracks")
 TRACK_FILES = ("title-config.json", "config-scroll-drag.json", "save.json", "load.json")
@@ -112,6 +132,7 @@ class TestProbe(unittest.TestCase):
         windows = run_probe.stable_windows(["a", "a", "b", "b", "b", "a"])
         self.assertEqual(windows, [(0, 2), (2, 5)])
 
+    @needs_probe_evidence
     def test_config_scroll_probe(self):
         result = run_probe.main([
             "--binary", BINARY, "--game", GAME,
@@ -290,6 +311,7 @@ class TestProbe(unittest.TestCase):
                     os.environ["QLIE_PROBE_FONT"] = previous
 
 
+@needs_probe_evidence
 class TestSymptomAnchorsRed(unittest.TestCase):
     def test_config_volume_fill_progress(self):
         report = probe("config-volume")
