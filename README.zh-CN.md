@@ -1,6 +1,6 @@
 # game-pc2and：PC 游戏转安卓 APK 构建器
 
-一条命令，把 RPG Maker MV/MZ、NW.js、Electron、Godot 与 CrySirror 视觉小说打成已签名、已校验的安装包。引擎识别、工具链安装、触屏适配和本地翻译都内置。
+一条命令，把 PC 视觉小说、RPG Maker MV/MZ 与 Godot 游戏打成已签名、已校验的安卓安装包。引擎识别、工具链安装、触屏适配与本地翻译全部内置，无需 Android Studio。
 
 [![CI](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml/badge.svg)](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SpellingDragon/game-pc2and?label=release)](https://github.com/SpellingDragon/game-pc2and/releases/latest)
@@ -10,12 +10,13 @@
 
 ![PC 游戏转安卓 APK 构建器：自动配置、触屏适配与构建校验](docs/images/hero.png)
 
-## 亮点
+## 项目特点
 
-- **按引擎分流。** 自动识别工程，选择 WebView、CrySirror 或 Godot 恢复导出，直接生成 `<name>-*.apk`。
-- **无需 Android Studio。** 缺失的 JDK、SDK、Gradle、Rust、NDK 会下载到 `~/.pc2android/`，后续构建复用。
-- **可玩的操控。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
-- **翻译内置。** QLIE 对照表会生成带译文的覆盖数据包；HYMT3 通过本地 llama.cpp 服务完成翻译，不依赖云端密钥。
+- **一条命令。** 自动识别工程，选择 WebView、CrySirror 或 Godot 恢复导出，直接生成可安装的 `<name>-*.apk`，并打印 `APK=` 与 `SHA256=`。
+- **零环境负担。** 缺失的 JDK、SDK、Gradle、Rust、NDK 自动装入 `~/.pc2android/`，后续构建复用。
+- **视觉小说覆盖广。** KiriKiri、Siglus、RealLive、QLIE 等二十余种引擎经 CrySirror 原生运行；RPG Maker MV/MZ、NW.js、Electron 走 WebView；Godot GDScript/GL 项目自动恢复并导出。
+- **触屏可玩。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
+- **本地翻译。** QLIE 对照表生成带译文的覆盖数据包；HYMT3 通过本地 llama.cpp 服务完成翻译，无需云端密钥。
 - **失败即拒绝。** 签名、对齐、CRC、资源、存档往返和后端检查必须全部通过，否则返回非零退出码，不交付未检查产物。
 
 ## 快速开始
@@ -28,7 +29,7 @@ cd game-pc2and
 python3 skills/pc2android/scripts/pc2android.py /path/to/game
 ```
 
-可传游戏根目录、`www/`、`data_Win/`、Godot 可执行文件或 PCK，也可传包含它们的父目录。成功后输出 `APK=` 与 `SHA256=`；下载的组件会缓存，`PC2ANDROID_HOME` 可改位置。
+可传游戏根目录、`www/`、`data_Win/`、Godot 可执行文件或 PCK，也可传包含它们的父目录。下载组件会缓存，`PC2ANDROID_HOME` 可改位置。
 
 ## 支持的来源
 
