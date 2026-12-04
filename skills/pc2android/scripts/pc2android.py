@@ -699,17 +699,15 @@ def run(command, env=None, cwd=None):
     subprocess.run(list(map(str, command)), check=True, env=env, cwd=cwd)
 
 
-def game_root(source):
-    source = source.resolve()
-    if (source / 'data_Win').is_dir():
-        return source / 'data_Win'
-    if (source / 'www').is_dir():
-        return source / 'www'
-    return source
+def crysirror_signature(root, families='crysirror'):
+    """The engine signature table, evaluated against one directory.
 
-
-def detect_crysirror_engine(source):
-    root = game_root(source)
+    ``game_root`` descends with ``families='all'`` so a wrapped download tree is
+    resolved by the evidence that makes an engine recognisable at all; the
+    detector asks for ``'crysirror'`` alone. An installer or uninstaller exe is
+    not evidence: those sit in wrapper folders beside the real game.
+    """
+    root = Path(root)
 
     def has(name):
         return (root / name).is_file()
@@ -738,7 +736,8 @@ def detect_crysirror_engine(source):
         ('N-System', has('start.msd') and (has_any('*.mgd') or has_any('*.fjsys'))),
         ('N2System', has('nss.npa') and has('system.npa')),
         ('Malie', has('malie.ini') and has('data1.dat')),
-        ('WillPlus/AdvHD', has_any('*.ws2') and has_any('*.arc')),
+        ('WillPlus/AdvHD', (has_any('*.ws2') and has_any('*.arc'))
+            or (has('AdvHD.exe') and has_any('*.arc'))),
         ('CMVS', has('cmvs.cfg') or has('cvns.cfg') or has('cmvs.exe') or has('cvns.exe')),
         ('ExHibit', has('ExHIBIT.ini')),
         ('minori', has('scr.paz')),
@@ -750,10 +749,87 @@ def detect_crysirror_engine(source):
             and has('GameAssembly.dll') and (root / 'AmanatsuLocation_Data/globalgamemanagers').is_file()),
         ('KiriKiri plugins', has('DLL/wuvorbis.dll') or has('DLL/TheoraLib.dll')),
     ]
-    for _, matched in signatures:
+    for engine, matched in signatures:
         if matched:
-            return 'crysirror'
+            return engine
+    if families != 'all':
+        return None
+    # Roots of the non-CrySirror families, the same files ``detect_engine``
+    # tests after the CrySirror table.
+    for engine, matched in (
+        ('RPG Maker MZ', has('js/rmmz_core.js')),
+        ('RPG Maker MV', has('js/rpg_core.js')),
+        ('Electron', has('app.asar')),
+        ('NW.js', has('package.json') and has('index.html')),
+    ):
+        if matched:
+            return engine
     return None
+
+
+# Folders that only hold an installer's payload; the game sits beside them.
+DESCENT_SKIP = {'MonoBleedingEdge', 'Install', 'GameData', 'data_Win', 'www', 'savedata', 'DLL', 'spt', 'init2'}
+
+
+def game_root(source):
+    """Resolve a user-supplied folder to the directory an engine recognises.
+
+    A download tree is often several wrappers deep (``编号/解压/游戏/``), so the
+    two fixed RPG Maker layouts are checked first, then the tree is descended
+    for the first directory carrying an engine signature. A tree with no
+    signature, or more than one candidate, is not guessed at: the input is
+    returned, or every candidate is named in the error.
+    """
+    source = source.resolve()
+    if (source / 'data_Win').is_dir():
+        return source / 'data_Win'
+    if (source / 'www').is_dir():
+        return source / 'www'
+    if crysirror_signature(source, 'all'):
+        return source
+    found = []
+    pending = [source]
+    while pending:
+        directory = pending.pop()
+        try:
+            entries = sorted(directory.iterdir(), key=lambda item: item.name)
+        except OSError:
+            continue
+        for entry in entries:
+            if not entry.is_dir() or entry.name.startswith('.') or entry.name in DESCENT_SKIP:
+                continue
+            if (entry / 'data_Win').is_dir():
+                found.append(entry / 'data_Win')
+            elif (entry / 'www').is_dir():
+                found.append(entry / 'www')
+            elif crysirror_signature(entry, 'all'):
+                found.append(entry)
+            else:
+                pending.append(entry)
+    if not found:
+        return source
+    unique = sorted(set(found))
+    if len(unique) > 1:
+        listed = ', '.join(str(path) for path in unique)
+        raise RuntimeError(f'multiple game roots under {source}: {listed}; pass the game folder itself')
+    return unique[0]
+
+
+def detect_crysirror_engine(source):
+    return 'crysirror' if crysirror_signature(game_root(source)) else None
+
+
+def willplus_layout(root):
+    """AdvHD scripts sit inside Pulltop ARC files, so a root-level ``*.ws2`` is
+    usually absent; the executable plus ARC catalogue is the same signature the
+    CrySirror detector probes."""
+    root = Path(root)
+    return (root / 'AdvHD.exe').is_file() and any(root.glob('*.arc'))
+
+
+def krkr_layout(root):
+    root = Path(root)
+    return any(path.is_file() for path in root.glob('*.xp3'))
 
 
 def detect_engine(source):
