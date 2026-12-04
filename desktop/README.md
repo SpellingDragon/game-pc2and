@@ -42,7 +42,7 @@ application and it does not reimplement any engine logic.
 Linux 上需要 Python 3.12+（含 pip）、Go 1.23+、Clang（支持 Windows COFF）、Git。在仓库根目录运行：
 
 ```sh
-python -m pip install 'Pillow>=10,<13'
+python -m pip install 'Pillow>=10,<14'
 python -m unittest discover -s desktop/tests -v
 python desktop/build.py
 ```

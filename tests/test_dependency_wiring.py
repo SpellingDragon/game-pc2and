@@ -35,7 +35,7 @@ class TestDependencyWiring(unittest.TestCase):
         self.assertEqual(1, len(matches), entries)
         self.assertEqual('fonttools>=4.50', matches[0])
         self.assertIn('websocket-client>=1.8,<2', entries)
-        self.assertIn('Pillow>=10,<13', entries)
+        self.assertIn('Pillow>=10,<14', entries)
 
     def test_build_declares_the_fonttools_wheel_option(self):
         module = load_build()

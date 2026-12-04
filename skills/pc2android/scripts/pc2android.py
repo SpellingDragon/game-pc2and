@@ -12438,7 +12438,7 @@ def ensure_python_deps():
         import venv
         venv.EnvBuilder(with_pip=True).create(str(venv_dir))
     subprocess.run([str(python), '-m', 'pip', 'install', '--upgrade', 'pip'], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run([str(python), '-m', 'pip', 'install', 'Pillow>=10,<13', 'websocket-client>=1.8,<2'], check=True)
+    subprocess.run([str(python), '-m', 'pip', 'install', 'Pillow>=10,<14', 'websocket-client>=1.8,<2'], check=True)
     record_remediation(f'installed Python dependencies into {venv_dir}')
     os.execv(str(python), [str(python), str(Path(__file__).resolve())] + sys.argv[1:])
 
@@ -12468,7 +12468,7 @@ def one_command(project, cheat=False):
 STUDIO_CONTRACT_VERSION = 1
 STUDIO_RUST_TOOLCHAIN = '1.95.0'
 STUDIO_RUST_TARGETS = ('aarch64-linux-android', 'x86_64-linux-android')
-STUDIO_PYTHON_REQUIREMENTS = ('Pillow>=10,<13', 'websocket-client>=1.8,<2', 'fonttools>=4.50')
+STUDIO_PYTHON_REQUIREMENTS = ('Pillow>=10,<14', 'websocket-client>=1.8,<2', 'fonttools>=4.50')
 STUDIO_RUSTUP_INIT_URL = 'https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init'
 STUDIO_RUSTUP_INIT_SHA256 = 'b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55'
 STUDIO_IGNORED_EXECUTABLES = frozenset({
