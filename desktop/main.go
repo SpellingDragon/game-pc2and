@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -44,6 +45,9 @@ var versionFile string
 
 //go:embed backend.sha256
 var backendSha string
+
+//go:embed Uninstall.exe
+var uninstaller []byte
 
 var version = "dev"
 
@@ -112,6 +116,118 @@ func closeOld(dir string) bool {
 	msg("旧版尚未正常退出。请关闭旧版窗口，确认任务已经结束后再运行安装程序。没有强制结束进程，也没有覆盖文件。\n" + state)
 	return false
 }
+func parseVersion(v string) ([]int, string, bool) {
+	v = strings.TrimSpace(strings.TrimPrefix(v, "v"))
+	core, pre, _ := strings.Cut(v, "-")
+	parts := strings.Split(core, ".")
+	if len(parts) != 3 {
+		return nil, "", false
+	}
+	nums := make([]int, 3)
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 0 {
+			return nil, "", false
+		}
+		nums[i] = n
+	}
+	return nums, pre, true
+}
+
+func comparePrerelease(a, b string) int {
+	if a == b {
+		return 0
+	}
+	if a == "" {
+		return 1
+	}
+	if b == "" {
+		return -1
+	}
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		an, aerr := strconv.Atoi(as[i])
+		bn, berr := strconv.Atoi(bs[i])
+		switch {
+		case aerr == nil && berr == nil:
+			if an != bn {
+				if an < bn {
+					return -1
+				}
+				return 1
+			}
+		case aerr == nil:
+			return -1
+		case berr == nil:
+			return 1
+		default:
+			if c := strings.Compare(as[i], bs[i]); c != 0 {
+				return c
+			}
+		}
+	}
+	if len(as) == len(bs) {
+		return 0
+	}
+	if len(as) < len(bs) {
+		return -1
+	}
+	return 1
+}
+
+func compareVersions(a, b string) int {
+	an, ap, aok := parseVersion(a)
+	bn, bp, bok := parseVersion(b)
+	if !aok || !bok {
+		return 0
+	}
+	for i := 0; i < 3; i++ {
+		if an[i] != bn[i] {
+			if an[i] < bn[i] {
+				return -1
+			}
+			return 1
+		}
+	}
+	return comparePrerelease(ap, bp)
+}
+
+func installedVersion(dir string) string {
+	b, err := os.ReadFile(filepath.Join(dir, "VERSION"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+func registerUninstall(dir string) error {
+	key := `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\PC2AndroidStudio`
+	exe := filepath.Join(dir, "PC2Android-Studio.exe")
+	un := filepath.Join(dir, "Uninstall.exe")
+	values := []struct{ name, typ, value string }{
+		{"DisplayName", "REG_SZ", "PC2Android Studio"},
+		{"DisplayVersion", "REG_SZ", version},
+		{"Publisher", "REG_SZ", "PC2Android Studio contributors"},
+		{"InstallLocation", "REG_SZ", dir},
+		{"DisplayIcon", "REG_SZ", exe + ",0"},
+		{"UninstallString", "REG_SZ", `"` + un + `"`},
+		{"QuietUninstallString", "REG_SZ", `"` + un + `" --yes`},
+		{"InstallDate", "REG_SZ", time.Now().Format("20060102")},
+		{"URLInfoAbout", "REG_SZ", "https://github.com/SpellingDragon/game-pc2and"},
+		{"NoModify", "REG_DWORD", "1"},
+		{"NoRepair", "REG_DWORD", "1"},
+	}
+	reg := filepath.Join(os.Getenv("SystemRoot"), "System32", "reg.exe")
+	for _, v := range values {
+		c := exec.Command(reg, "add", key, "/v", v.name, "/t", v.typ, "/d", v.value, "/f")
+		c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+		if out, err := c.CombinedOutput(); err != nil {
+			return fmt.Errorf("reg add %s: %v: %s", v.name, err, strings.TrimSpace(string(out)))
+		}
+	}
+	return nil
+}
+
 func main() {
 	if len(os.Args) >= 2 && os.Args[1] == "--version" {
 		text := "PC2Android Studio " + version
@@ -132,12 +248,28 @@ func main() {
 		msg("内置后端校验文件损坏，请重新构建安装程序。")
 		return
 	}
+	if len(uninstaller) == 0 {
+		msg("内置卸载程序损坏，请重新构建安装程序。")
+		return
+	}
+	force := false
+	for _, arg := range os.Args[1:] {
+		if arg == "--force" {
+			force = true
+		}
+	}
 	defer func() {
 		if r := recover(); r != nil {
 			msg(fmt.Sprint("安装异常：", r))
 		}
 	}()
 	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "PC2Android Studio")
+	if old := installedVersion(dir); old != "" && !force {
+		if compareVersions(old, version) > 0 {
+			msg("已安装较新版本 " + old + "，不能降级到 " + version + "。\n如需降级，请先卸载旧版，或使用 --force。")
+			return
+		}
+	}
 	if e := os.MkdirAll(dir, 0755); e != nil {
 		msg(e.Error())
 		return
@@ -148,11 +280,15 @@ func main() {
 	for _, f := range []struct {
 		name string
 		b    []byte
-	}{{"PC2Android-Studio.exe", launcher}, {"Studio.ico", ico}, {"Studio.ps1", studio}, {"Prepare.ps1", prepare}, {"Launch.py", launch}, {"websocket_client-1.9.0-py3-none-any.whl", wheel}, {"game-pc2and-2.4.0.zip", backend}, {"ShellIdentity.ps1", identity}, {"VERSION", []byte(strings.TrimSpace(versionFile) + "\n")}, {"backend.sha256", []byte(strings.TrimSpace(backendSha) + "\n")}} {
+	}{{"PC2Android-Studio.exe", launcher}, {"Uninstall.exe", uninstaller}, {"Studio.ico", ico}, {"Studio.ps1", studio}, {"Prepare.ps1", prepare}, {"Launch.py", launch}, {"websocket_client-1.9.0-py3-none-any.whl", wheel}, {"game-pc2and-2.4.0.zip", backend}, {"ShellIdentity.ps1", identity}, {"VERSION", []byte(strings.TrimSpace(versionFile) + "\n")}, {"backend.sha256", []byte(strings.TrimSpace(backendSha) + "\n")}} {
 		if e := os.WriteFile(filepath.Join(dir, f.name), f.b, 0644); e != nil {
 			msg("无法覆盖文件，请确认旧版已退出后重试。\n" + e.Error())
 			return
 		}
+	}
+	if e := registerUninstall(dir); e != nil {
+		msg("程序文件已安装，但无法注册卸载入口。请重新运行安装程序。\n" + e.Error())
+		return
 	}
 	script := `$ErrorActionPreference='Stop'; $d=Join-Path $env:LOCALAPPDATA 'PC2Android Studio'; $w=New-Object -ComObject WScript.Shell; $p=Join-Path $d 'PC2Android-Studio.exe'; try{. (Join-Path $d 'ShellIdentity.ps1')}catch{}; foreach($folder in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'))){$path=Join-Path $folder 'PC2Android Studio.lnk';$s=$w.CreateShortcut($path);$s.TargetPath=$p;$s.Arguments='';$s.IconLocation=$p+',0';$s.WorkingDirectory=$d;$s.Description='PC2Android Studio';$s.Save();try{[StudioShell]::Shortcut($path)}catch{}}`
 	ps := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
