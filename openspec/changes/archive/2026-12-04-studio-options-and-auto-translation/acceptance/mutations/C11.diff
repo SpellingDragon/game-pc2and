@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -9495,7 +9495,7 @@
+ 
+ def hymt3_prompt_for_language(text, language, *, strict=False):
+     """The single translation prompt template every HYMT3 site builds on."""
+-    name = hymt3_language_name(language)
++    name = '简体中文'
+     if strict:
+         return (
+             f'请重新将以下日文游戏文本翻译成{name}。必须原样保留所有方括号标签、占位符、'

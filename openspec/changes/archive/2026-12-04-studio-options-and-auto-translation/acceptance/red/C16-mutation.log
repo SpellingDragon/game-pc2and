@@ -1,0 +1,25 @@
+$ python3 -m unittest tests.test_workbook_template -v
+exit=1
+
+test_content_cache_key_changes_with_rows (tests.test_workbook_template.TestWorkbookTemplate.test_content_cache_key_changes_with_rows) ... FAIL
+test_rows_from_scripts_deduplicates_in_first_seen_order (tests.test_workbook_template.TestWorkbookTemplate.test_rows_from_scripts_deduplicates_in_first_seen_order) ... ok
+test_workbook_absent_returns_none (tests.test_workbook_template.TestWorkbookTemplate.test_workbook_absent_returns_none) ... ok
+test_workbook_prefers_the_richest_table (tests.test_workbook_template.TestWorkbookTemplate.test_workbook_prefers_the_richest_table) ... ok
+test_workbook_recursive_discovery_skips_hidden_and_work_dirs (tests.test_workbook_template.TestWorkbookTemplate.test_workbook_recursive_discovery_skips_hidden_and_work_dirs) ... ok
+test_workbook_root_preferred_on_tie (tests.test_workbook_template.TestWorkbookTemplate.test_workbook_root_preferred_on_tie) ... ok
+test_workbook_subdirectory_candidate_needs_header (tests.test_workbook_template.TestWorkbookTemplate.test_workbook_subdirectory_candidate_needs_header) ... ok
+test_workbook_template_round_trips_through_loader (tests.test_workbook_template.TestWorkbookTemplate.test_workbook_template_round_trips_through_loader) ... ok
+
+======================================================================
+FAIL: test_content_cache_key_changes_with_rows (tests.test_workbook_template.TestWorkbookTemplate.test_content_cache_key_changes_with_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_workbook_template.py", line 101, in test_content_cache_key_changes_with_rows
+    self.assertNotEqual(key, workbook_template.content_cache_key(rows + ['ハルカ']))
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' == 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.010s
+
+FAILED (failures=1)

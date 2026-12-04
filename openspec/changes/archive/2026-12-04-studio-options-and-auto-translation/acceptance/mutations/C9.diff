@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/hymt3_settings.py
++++ b/skills/pc2android/scripts/hymt3_settings.py
+@@ -206,7 +206,7 @@
+     destination.parent.mkdir(parents=True, exist_ok=True)
+     partial = destination.with_name(destination.name + '.part')
+     tried = []
+-    for url in sources:
++    for url in sources[:1]:
+         partial.unlink(missing_ok=True)
+         try:
+             download(url, partial)

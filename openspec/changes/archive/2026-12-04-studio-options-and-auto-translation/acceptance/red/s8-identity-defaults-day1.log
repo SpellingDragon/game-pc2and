@@ -1,0 +1,165 @@
+test_derived_application_id_is_valid_package (tests.test_cli_identity_defaults.TestIdentityDefaults.test_derived_application_id_is_valid_package) ... usage: python3.15 -m unittest [-h] --source SOURCE --name NAME
+                              --application-id APPLICATION_ID [--out OUT]
+                              [--engine {auto,rmmz,rmmv,nwjs,electron,crysirror,godot}]
+                              [--dry-run] [--preflight] [--browser BROWSER]
+                              [--keep-work] [--cheat] [--sdk SDK]
+                              [--java-home JAVA_HOME] [--gradle GRADLE]
+                              [--localization-source {auto,none,workbook,hymt3}]
+                              [--target-language {zh-Hans}]
+                              [--export-workbook EXPORT_WORKBOOK]
+                              [--localization-engine {krkr,reallive,malie,siglus}]
+                              [--hymt3-model HYMT3_MODEL]
+                              [--hymt3-server HYMT3_SERVER]
+                              [--hymt3-workers HYMT3_WORKERS]
+                              [--hymt3-limit HYMT3_LIMIT]
+                              [--hymt3-cache HYMT3_CACHE]
+python3.15 -m unittest: error: the following arguments are required: --name, --application-id
+ERROR
+test_directory_name_used_when_no_title (tests.test_cli_identity_defaults.TestIdentityDefaults.test_directory_name_used_when_no_title) ... usage: python3.15 -m unittest [-h] --source SOURCE --name NAME
+                              --application-id APPLICATION_ID [--out OUT]
+                              [--engine {auto,rmmz,rmmv,nwjs,electron,crysirror,godot}]
+                              [--dry-run] [--preflight] [--browser BROWSER]
+                              [--keep-work] [--cheat] [--sdk SDK]
+                              [--java-home JAVA_HOME] [--gradle GRADLE]
+                              [--localization-source {auto,none,workbook,hymt3}]
+                              [--target-language {zh-Hans}]
+                              [--export-workbook EXPORT_WORKBOOK]
+                              [--localization-engine {krkr,reallive,malie,siglus}]
+                              [--hymt3-model HYMT3_MODEL]
+                              [--hymt3-server HYMT3_SERVER]
+                              [--hymt3-workers HYMT3_WORKERS]
+                              [--hymt3-limit HYMT3_LIMIT]
+                              [--hymt3-cache HYMT3_CACHE]
+python3.15 -m unittest: error: the following arguments are required: --name, --application-id
+ERROR
+test_explicit_name_and_application_id_are_kept (tests.test_cli_identity_defaults.TestIdentityDefaults.test_explicit_name_and_application_id_are_kept) ... ok
+test_name_and_application_id_derived_when_omitted (tests.test_cli_identity_defaults.TestIdentityDefaults.test_name_and_application_id_derived_when_omitted) ... usage: python3.15 -m unittest [-h] --source SOURCE --name NAME
+                              --application-id APPLICATION_ID [--out OUT]
+                              [--engine {auto,rmmz,rmmv,nwjs,electron,crysirror,godot}]
+                              [--dry-run] [--preflight] [--browser BROWSER]
+                              [--keep-work] [--cheat] [--sdk SDK]
+                              [--java-home JAVA_HOME] [--gradle GRADLE]
+                              [--localization-source {auto,none,workbook,hymt3}]
+                              [--target-language {zh-Hans}]
+                              [--export-workbook EXPORT_WORKBOOK]
+                              [--localization-engine {krkr,reallive,malie,siglus}]
+                              [--hymt3-model HYMT3_MODEL]
+                              [--hymt3-server HYMT3_SERVER]
+                              [--hymt3-workers HYMT3_WORKERS]
+                              [--hymt3-limit HYMT3_LIMIT]
+                              [--hymt3-cache HYMT3_CACHE]
+python3.15 -m unittest: error: the following arguments are required: --name, --application-id
+ERROR
+
+======================================================================
+ERROR: test_derived_application_id_is_valid_package (tests.test_cli_identity_defaults.TestIdentityDefaults.test_derived_application_id_is_valid_package)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2188, in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2485, in _parse_known_args
+    raise ArgumentError(None, _('the following arguments are required: %s') %
+               ', '.join(required_actions))
+argparse.ArgumentError: the following arguments are required: --name, --application-id
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_cli_identity_defaults.py", line 42, in test_derived_application_id_is_valid_package
+    args = self.module.parse_args(['--source', str(self.game), '--dry-run'])
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/pc2android.py", line 11418, in parse_args
+    args = parser.parse_args(argv)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2149, in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2159, in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2190, in _parse_known_args2
+    self.error(str(err))
+    ~~~~~~~~~~^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2958, in error
+    self.exit(2, fmt % args)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2940, in exit
+    _sys.exit(status)
+    ~~~~~~~~~^^^^^^^^
+SystemExit: 2
+
+======================================================================
+ERROR: test_directory_name_used_when_no_title (tests.test_cli_identity_defaults.TestIdentityDefaults.test_directory_name_used_when_no_title)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2188, in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2485, in _parse_known_args
+    raise ArgumentError(None, _('the following arguments are required: %s') %
+               ', '.join(required_actions))
+argparse.ArgumentError: the following arguments are required: --name, --application-id
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_cli_identity_defaults.py", line 56, in test_directory_name_used_when_no_title
+    args = self.module.parse_args(['--source', str(self.game), '--dry-run'])
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/pc2android.py", line 11418, in parse_args
+    args = parser.parse_args(argv)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2149, in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2159, in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2190, in _parse_known_args2
+    self.error(str(err))
+    ~~~~~~~~~~^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2958, in error
+    self.exit(2, fmt % args)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2940, in exit
+    _sys.exit(status)
+    ~~~~~~~~~^^^^^^^^
+SystemExit: 2
+
+======================================================================
+ERROR: test_name_and_application_id_derived_when_omitted (tests.test_cli_identity_defaults.TestIdentityDefaults.test_name_and_application_id_derived_when_omitted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2188, in _parse_known_args2
+    namespace, args = self._parse_known_args(args, namespace, intermixed)
+                      ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2485, in _parse_known_args
+    raise ArgumentError(None, _('the following arguments are required: %s') %
+               ', '.join(required_actions))
+argparse.ArgumentError: the following arguments are required: --name, --application-id
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_cli_identity_defaults.py", line 37, in test_name_and_application_id_derived_when_omitted
+    args = self.module.parse_args(['--source', str(self.game), '--dry-run'])
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/pc2android.py", line 11418, in parse_args
+    args = parser.parse_args(argv)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2149, in parse_args
+    args, argv = self.parse_known_args(args, namespace)
+                 ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2159, in parse_known_args
+    return self._parse_known_args2(args, namespace, intermixed=False)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2190, in _parse_known_args2
+    self.error(str(err))
+    ~~~~~~~~~~^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2958, in error
+    self.exit(2, fmt % args)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/argparse.py", line 2940, in exit
+    _sys.exit(status)
+    ~~~~~~~~~^^^^^^^^
+SystemExit: 2
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.067s
+
+FAILED (errors=3)

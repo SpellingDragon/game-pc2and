@@ -1,0 +1,11 @@
+--- a/README.md
++++ b/README.md
+@@ -65,7 +65,7 @@
+ 
+ ## Localization
+ 
+-`--localization-source` defaults to automatic: a shipped translation workbook is used when found, otherwise nothing is translated; details live in the `~/.pc2android/config.json` config file (`PC2ANDROID_HOME` relocates it), and command-line flags override it. Local-model translation (`hymt3`) runs the engine-neutral pipeline: text units, batched requests, deterministic validation, selective repair and a resumable cache. QLIE still requires a workbook in the game folder — the packager rewrites scenario scripts into a generated `dataN.pack` and keeps the original encrypted archives untouched, so the engine sees only ordinary game data — while RPG Maker MV/MZ extracts source text from the game when no table exists and writes translations back into the data files with Source Han Sans injected. An explicit `--localization-source workbook` with no table fails by name. Model, worker, server and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
++`--localization-source` defaults to automatic: a shipped translation workbook is used when found, otherwise nothing is translated; details live in the `~/.pc2android/` config file (`PC2ANDROID_HOME` relocates it), and command-line flags override it. Local-model translation (`hymt3`) runs the engine-neutral pipeline: text units, batched requests, deterministic validation, selective repair and a resumable cache. QLIE still requires a workbook in the game folder — the packager rewrites scenario scripts into a generated `dataN.pack` and keeps the original encrypted archives untouched, so the engine sees only ordinary game data — while RPG Maker MV/MZ extracts source text from the game when no table exists and writes translations back into the data files with Source Han Sans injected. An explicit `--localization-source workbook` with no table fails by name. Model, worker, server and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
+ 
+ ## What a successful run guarantees
+ 

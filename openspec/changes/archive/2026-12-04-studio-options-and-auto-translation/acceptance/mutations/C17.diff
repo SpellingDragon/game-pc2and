@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/font_fallback.py
++++ b/skills/pc2android/scripts/font_fallback.py
+@@ -197,7 +197,7 @@
+         if not _download_font(destination, set(missing), downloader, notes):
+             notes.append('font download failed for every source; '
+                          'falling back to the system font')
+-            return _result(False, missing, None, False, 'system', notes)
++            raise RuntimeError('font download failed')
+     _write_css(root)
+     try:
+         _inject_link(root)

@@ -1,6 +1,6 @@
 # game-pc2and: PC Game to Android APK Builder
 
-One command turns PC visual novels, RPG Maker MV/MZ and Godot titles into a signed, verified Android APK. Engine detection, toolchains, touch adaptation and optional local translation are built in — no Android Studio required.
+One command turns PC visual novels, RPG Maker MV/MZ and Godot titles into a signed, verified Android APK. Engine detection, toolchains, touch adaptation and optional local translation are built in — no Android Studio required. On Windows x64, PC2Android Studio wraps the same engine in a desktop app: drop a game folder and convert.
 
 [![CI](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml/badge.svg)](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SpellingDragon/game-pc2and?label=release)](https://github.com/SpellingDragon/game-pc2and/releases/latest)
@@ -13,15 +13,18 @@ One command turns PC visual novels, RPG Maker MV/MZ and Godot titles into a sign
 ## Why this project
 
 - **One command.** Detects the project, picks WebView, CrySirror or Godot recovery, and emits a ready-to-install `<name>-*.apk` with `APK=` and `SHA256=` printed.
+- **Windows GUI.** PC2Android Studio installs with `Setup.exe`, configures WSL2 and Ubuntu on first launch, and offers drag-and-drop import, live progress, logs and reusable conversion history.
 - **Zero setup debt.** Missing JDK, SDK, Gradle, Rust and NDK components land in `~/.pc2android/` and are reused across builds.
 - **Broad visual-novel coverage.** KiriKiri, Siglus, RealLive, QLIE and twenty-plus more engines run natively through CrySirror; RPG Maker MV/MZ, NW.js and Electron use the WebView backend; Godot GDScript/GL titles are recovered and exported.
 - **Playable on touch.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous play, and forwards wheel/PageUp/PageDown to native QLIE screens.
-- **Local translation.** QLIE workbooks become a generated data pack with translated scripts; HYMT3 translates through a local llama.cpp server without cloud keys.
+- **Local translation.** Covers QLIE and RPG Maker MV/MZ: both extract source text from the game when no table ships; QLIE translations become a generated data pack with translated scripts, while RPG Maker writes them back and injects Source Han Sans glyphs; HYMT3 translates through a local llama.cpp server without cloud keys.
 - **Fails closed.** Signing, alignment, CRC, assets, save round-trip and backend checks must pass, or the command exits nonzero instead of shipping an unchecked build.
 
 ## Quick start
 
-macOS or Linux with Python 3, Git and curl. CrySirror output also needs rustup and Rust 1.95+.
+**Windows 10/11 x64 GUI.** Download the `PC2Android-Studio-win-x64` artifact from the [Windows desktop build](https://github.com/SpellingDragon/game-pc2and/actions/workflows/desktop-windows.yml) workflow (or build it yourself with `python desktop/build.py` from the repository root), run `Setup.exe`, then open PC2Android Studio from the desktop shortcut. The first launch configures WSL2, Ubuntu and dependencies automatically: it needs network access, may ask for administrator rights or a reboot, and hardware virtualization (VT-x/AMD SVM) must be enabled in the BIOS. Builds run inside the WSL2 Linux filesystem; the APK is copied back to Windows and SHA-256 verified. Details in [desktop/README.md](desktop/README.md).
+
+**Command line (macOS / Linux).** Python 3, Git and curl; CrySirror output also needs rustup and Rust 1.95+.
 
 ```bash
 git clone https://github.com/SpellingDragon/game-pc2and.git
@@ -31,11 +34,24 @@ python3 skills/pc2android/scripts/pc2android.py /path/to/game
 
 Pass a game root, `www/`, `data_Win/`, a Godot executable or PCK, or a parent directory. Downloaded tools are cached, and `PC2ANDROID_HOME` relocates them.
 
+## Windows desktop app
+
+![PC2Android Studio: drag-and-drop import with engine detection, one-click environment setup, real progress and logs, reusable history, SHA-256 verified export](docs/images/studio-windows.png)
+
+PC2Android Studio is a Windows desktop frontend (WPF UI plus installer) for the original Python conversion engine. Engine logic is identical to the CLI; the app talks to the backend only through the public Studio contract.
+
+- **Build workbench.** Drop or pick the game folder, set the APK export location, and press Start. Options are generated per game: the translation group appears by engine capability, independent of workbook presence (both RPG Maker and QLIE can use local-model translation without a table), with the target language following the translation mode; the price/EXP cheat shows only for WebView engines.
+- **Environment center.** One-click setup or repair prepares WSL2, Ubuntu, Python, Rust and conversion dependencies, with guidance when hardware virtualization is off.
+- **Tasks and progress.** Stage status, real download progress and build logs; tasks can be cancelled, and a timeout terminates only that task's process tree.
+- **History.** Keeps each task's state, export directory and logs locally, and lets you reuse an import configuration in one click.
+
+Limitations: x64 only (ARM64 Windows is not supported); builds depend on WSL2 and this is not a native Windows backend; Studio is at 1.0.0-rc, the installer is unsigned and SmartScreen may flag an unknown publisher.
+
 ## Supported sources
 
 | Input | Output |
 |---|---|
-| RPG Maker MV/MZ, NW.js, Electron | `<name>-WebView.apk` |
+| RPG Maker MV/MZ (auto-translatable), NW.js, Electron | `<name>-WebView.apk` |
 | KiriKiri, Siglus, RealLive, QLIE and other visual-novel engines | `<name>-CrySirror.apk` |
 | Godot 4 GDScript with GL Compatibility | `<name>-Godot.apk` plus a recovery report |
 | Other Win32-native titles | Use a Windows compatibility layer such as Winlator; arbitrary binaries are not emulated |
@@ -49,7 +65,7 @@ KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSys
 
 ## Localization
 
-`--localization-source hymt3` runs the engine-neutral pipeline: workbook text units, batched requests, deterministic validation, selective repair and a resumable cache. The packager rewrites QLIE scenario scripts into a generated `dataN.pack` and keeps the original encrypted archives untouched; the engine sees only ordinary game data. Model, worker, server and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
+`--localization-source` defaults to automatic: a shipped translation workbook is used when found, otherwise nothing is translated; details live in the `~/.pc2android/config.json` config file (`PC2ANDROID_HOME` relocates it), and command-line flags override it. Local-model translation (`hymt3`) runs the engine-neutral pipeline: engine adapters turn raw game data into standard text rows, the translation core is engine-independent, and results are written back into the staged copy only. Both QLIE and RPG Maker MV/MZ extract source text from the game when no table exists: the QLIE packager rewrites scenario lines into a generated `dataN.pack` and keeps the original encrypted archives untouched, so the engine sees only ordinary game data; RPG Maker writes translations back into the data files with Source Han Sans injected. Translation is table-driven through a standard TSV table (key, source, target): rows sharing one source can carry different per-key translations, `--export-table` writes a blank table template, and a shipped standard table overrides XLSX entries by key. An explicit `--localization-source workbook` with no table fails by name. Model, worker, server and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
 
 ## What a successful run guarantees
 

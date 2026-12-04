@@ -1,0 +1,114 @@
+"""Engine adapters: the engine-neutral translation core and its ingestion seam.
+
+The planner must not know which engine a game uses beyond asking the adapter
+for standard rows; a QLIE game without a workbook gets its text from the
+scripts and translates through the same local-model entry as RPG Maker.
+"""
+import argparse
+import contextlib
+import hashlib
+import io
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / 'skills' / 'pc2android' / 'scripts'
+for entry in (ROOT, SCRIPTS):
+    if str(entry) not in sys.path:
+        sys.path.insert(0, str(entry))
+
+import qlie_localization  # noqa: E402
+from tests.test_studio_options_symptom import pc2android, script_bytes  # noqa: E402
+
+SCRIPT_NAME = 'scenario\\sample.s'
+LINES = ['日本語', 'ABC_123', '^select,手を出す,出さない', '@@label', '   ', 'そのまま', '^command', '\\ans,"x"']
+TRANSLATABLE = ['日本語', '手を出す,出さない', 'そのまま']
+
+
+def hash_tree(root):
+    digest = hashlib.sha256()
+    for path in sorted(p for p in Path(root).rglob('*') if p.is_file()):
+        digest.update(path.relative_to(root).as_posix().encode('utf-8'))
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+class TestQlieExtraction(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='p2a-adapters-'))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def make_game(self, lines=None):
+        game = self.tmp / 'game'
+        (game / 'GameData').mkdir(parents=True)
+        data = script_bytes(lines or LINES)
+        (game / 'GameData' / 'data1.pack').write_bytes(
+            qlie_localization.build_override_pack(sorted({SCRIPT_NAME: data}.items())))
+        return game
+
+    def test_extract_texts_keeps_text_and_skips_commands_labels_and_ascii(self):
+        game = self.make_game()
+        texts = qlie_localization.extract_texts(game)
+        self.assertEqual(TRANSLATABLE, texts[SCRIPT_NAME])
+
+    def test_plan_extracts_qlie_rows_without_a_workbook(self):
+        game = self.make_game()
+        module = pc2android()
+        args = argparse.Namespace(engine='auto', localization_source='hymt3')
+        plan = module.plan_localization(game, args)
+        self.assertEqual('hymt3', plan['route'])
+        self.assertIsNone(plan['workbook'])
+        self.assertEqual(TRANSLATABLE, plan['rows'])
+
+    def test_stage_translates_qlie_without_a_workbook(self):
+        game = self.make_game()
+        before = hash_tree(game)
+        module = pc2android()
+        out = self.tmp / 'out'
+        out.mkdir()
+        args = argparse.Namespace(engine='auto', localization_source='hymt3', out=str(out))
+        seen = {}
+
+        def fake_run(source, rows, args, **kwargs):
+            seen['rows'] = list(rows)
+            return {
+                'translations': {'日本語': '中文', '手を出す,出さない': '伸手，不伸手',
+                                 'そのまま': '保持'},
+                'cache': None, 'workers': 1, 'target_language': 'zh-Hans',
+                'model': None, 'report': {'entries': len(rows)},
+            }
+
+        staged = self.tmp / 'staged'
+        with mock.patch.object(module, 'run_hymt3_translation', side_effect=fake_run), \
+                contextlib.redirect_stdout(io.StringIO()):
+            result = module.stage_crysirror_game(game, staged, args)
+        self.assertEqual(TRANSLATABLE, seen['rows'])
+        localization = result['localization']
+        self.assertEqual(3, localization['matched_sources'])
+        self.assertEqual(1, localization['changed_scripts'])
+        self.assertTrue((staged / localization['pack']).is_file())
+        self.assertEqual(before, hash_tree(game))
+
+    def test_adapter_registry_derives_capabilities(self):
+        module = pc2android()
+        adapters = module.localization_adapters
+        self.assertEqual(('rpgm', True),
+                         (adapters.adapter_for('rmmv').name, adapters.adapter_for('rmmv').can_extract))
+        self.assertEqual(('qlie', True),
+                         (adapters.adapter_for('crysirror', qlie=True).name,
+                          adapters.adapter_for('crysirror', qlie=True).can_extract))
+        pack = adapters.adapter_for('crysirror', localization_engine='krkr')
+        self.assertEqual(('krkr', False), (pack.name, pack.can_extract))
+        self.assertIsNone(adapters.adapter_for('nwjs'))
+        self.assertEqual('qlie', module.ensure_hymt3_engine_supported('crysirror', qlie=True))
+        with self.assertRaises(module.LocalizationEngineError):
+            module.ensure_hymt3_engine_supported('crysirror', qlie=False)
+
+
+if __name__ == '__main__':
+    unittest.main()

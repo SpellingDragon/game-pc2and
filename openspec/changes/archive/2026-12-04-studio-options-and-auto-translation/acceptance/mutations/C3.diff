@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -11591,7 +11591,7 @@
+ 
+ def warn_cheat_inapplicable(engine, cheat):
+     """Warn once when ``--cheat`` cannot apply to ``engine``; never abort."""
+-    if not cheat or engine in CHEAT_APPLICABLE_ENGINES:
++    if True:
+         return False
+     print(
+         f'WARNING: --cheat 对引擎 {engine} 不生效：'

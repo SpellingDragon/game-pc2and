@@ -1,0 +1,17 @@
+--- a/skills/pc2android/scripts/hymt3_settings.py
++++ b/skills/pc2android/scripts/hymt3_settings.py
+@@ -146,11 +146,11 @@
+ 
+     def pick(name, key, default):
+         explicit = _flag(args, name)
++        if key in hymt3:
++            return hymt3[key]
+         if explicit is not None:
+             return explicit
+-        if key in hymt3:
+-            return hymt3[key]
+-        return default
++        return default  # mutant
+ 
+     model = pick('hymt3_model', 'model', None)
+     cache = pick('hymt3_cache', 'cache', None)

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/workbook_template.py
++++ b/skills/pc2android/scripts/workbook_template.py
+@@ -105,7 +105,7 @@
+ 
+ 
+ def _prune(name):
+-    return name.startswith('.') or name in BACKEND_DIRS
++    return False
+ 
+ 
+ def find_workbook(source):

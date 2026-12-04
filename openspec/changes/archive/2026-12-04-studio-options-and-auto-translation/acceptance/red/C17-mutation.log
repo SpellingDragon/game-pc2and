@@ -1,0 +1,39 @@
+$ python3 -m unittest tests.test_font_fallback -v
+exit=1
+
+test_font_control_characters_do_not_force_a_download (tests.test_font_fallback.TestFontFallback.test_font_control_characters_do_not_force_a_download) ... ok
+test_font_coverage_injected_when_missing (tests.test_font_fallback.TestFontFallback.test_font_coverage_injected_when_missing) ... ok
+test_font_download_failure_falls_back_to_system_font (tests.test_font_fallback.TestFontFallback.test_font_download_failure_falls_back_to_system_font) ... ERROR
+test_font_retry_reuses_the_injected_font (tests.test_font_fallback.TestFontFallback.test_font_retry_reuses_the_injected_font) ... ok
+test_font_skipped_when_covered (tests.test_font_fallback.TestFontFallback.test_font_skipped_when_covered) ... ok
+test_font_source_direct_link_is_opentype_and_covers_missing_glyphs (tests.test_font_fallback.TestFontFallback.test_font_source_direct_link_is_opentype_and_covers_missing_glyphs) ... skipped 'set PC2A_NETWORK_TEST=1 to download from the real font source'
+test_font_source_without_the_missing_glyphs_is_rejected (tests.test_font_fallback.TestFontFallback.test_font_source_without_the_missing_glyphs_is_rejected) ... ERROR
+test_font_unreadable_game_font_counts_as_no_coverage (tests.test_font_fallback.TestFontFallback.test_font_unreadable_game_font_counts_as_no_coverage) ... ok
+
+======================================================================
+ERROR: test_font_download_failure_falls_back_to_system_font (tests.test_font_fallback.TestFontFallback.test_font_download_failure_falls_back_to_system_font)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_font_fallback.py", line 74, in test_font_download_failure_falls_back_to_system_font
+    result = font_fallback.ensure_glyph_coverage(self.assets, TRANSLATED, downloader=fetch)
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/font_fallback.py", line 200, in ensure_glyph_coverage
+    raise RuntimeError('font download failed')
+RuntimeError: font download failed
+
+======================================================================
+ERROR: test_font_source_without_the_missing_glyphs_is_rejected (tests.test_font_fallback.TestFontFallback.test_font_source_without_the_missing_glyphs_is_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_font_fallback.py", line 108, in test_font_source_without_the_missing_glyphs_is_rejected
+    result = font_fallback.ensure_glyph_coverage(
+             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        self.assets, TRANSLATED, downloader=self.downloader(text='你好'))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/font_fallback.py", line 200, in ensure_glyph_coverage
+    raise RuntimeError('font download failed')
+RuntimeError: font download failed
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.058s
+
+FAILED (errors=2, skipped=1)

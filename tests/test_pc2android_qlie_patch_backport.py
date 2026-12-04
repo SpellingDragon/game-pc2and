@@ -1028,6 +1028,11 @@ class TestEnsure(unittest.TestCase):
     SUPERSEDED = ('patch_crysirror_qlie_config',
                   'patch_crysirror_qlie_position_semantics',
                   'patch_crysirror_qlie_collision_placeholder')
+    # Once the saved pipeline marker is present (the patch product, also kept
+    # by the merged save-pipeline work), re-issuing these is meaningless.
+    SAVE_PIPELINE = ('patch_crysirror_qlie_save_restore',
+                     'patch_crysirror_qlie_pacing',
+                     'patch_crysirror_qlie_final_sync')
     BACKPORT = ('patch_crysirror_qlie_presentation',
                 'patch_crysirror_qlie_save_restore',
                 'patch_crysirror_qlie_pacing',
@@ -1057,10 +1062,10 @@ class TestEnsure(unittest.TestCase):
             fixture = Fixture(temporary)
             apply_all(fixture.source)
             calls = self.run_ensure(fixture.source)
-            for name in self.SUPERSEDED:
+            for name in self.SUPERSEDED + self.SAVE_PIPELINE:
                 self.assertNotIn(name, calls)
             for name in self.FUNCTIONS:
-                if name not in self.SUPERSEDED:
+                if name not in self.SUPERSEDED + self.SAVE_PIPELINE:
                     self.assertEqual(calls.count(name), 1, name)
 
     def test_clean_tree_applies_superseded_legacy_patches(self):

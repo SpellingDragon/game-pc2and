@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/rpgm_localization.py
++++ b/skills/pc2android/scripts/rpgm_localization.py
+@@ -238,7 +238,7 @@
+                 unmatched += 1
+                 continue
+             target = restore_escapes(target, tokens)
+-            if _line_count(target) != _line_count(source):
++            if False:
+                 unmatched += 1
+                 message = f'rpgm line-count mismatch: {relative}#{position}'
+                 record_remediation(message)

@@ -1,0 +1,11 @@
+--- a/desktop/Studio.ps1
++++ b/desktop/Studio.ps1
+@@ -259,7 +259,7 @@
+ function Update-StudioCatalog {
+  try{
+   $payload=Invoke-StudioInspect $Source.Text
+-  Render-Options $payload
++  Render-Options $null
+   if($payload -and $payload.PSObject.Properties['backend_version'] -and $payload.backend_version){
+    $script:backendVersion=[string]$payload.backend_version
+    Set-VersionLabels

@@ -1,0 +1,35 @@
+$ python3 -m unittest tests.test_rpgm_localization -v
+exit=1
+
+test_apply_is_idempotent_on_staged_assets (tests.test_rpgm_localization.TestRpgmLocalization.test_apply_is_idempotent_on_staged_assets) ... ok
+test_apply_keeps_command_structure (tests.test_rpgm_localization.TestRpgmLocalization.test_apply_keeps_command_structure) ... ok
+test_apply_keeps_the_original_json_indentation (tests.test_rpgm_localization.TestRpgmLocalization.test_apply_keeps_the_original_json_indentation) ... ok
+test_apply_matches_a_catalog_built_from_protected_rows (tests.test_rpgm_localization.TestRpgmLocalization.test_apply_matches_a_catalog_built_from_protected_rows) ... ok
+test_apply_translates_database_records (tests.test_rpgm_localization.TestRpgmLocalization.test_apply_translates_database_records) ... ok
+test_blank_workbook_translations_keep_source_text (tests.test_rpgm_localization.TestRpgmLocalization.test_blank_workbook_translations_keep_source_text) ... ok
+test_dry_run_reports_real_extraction_count (tests.test_rpgm_localization.TestRpgmLocalization.test_dry_run_reports_real_extraction_count) ... ok
+test_extract_covers_all_text_commands (tests.test_rpgm_localization.TestRpgmLocalization.test_extract_covers_all_text_commands) ... ok
+test_extract_preserves_escape_codes (tests.test_rpgm_localization.TestRpgmLocalization.test_extract_preserves_escape_codes) ... ok
+test_extract_rejects_missing_data_dir (tests.test_rpgm_localization.TestRpgmLocalization.test_extract_rejects_missing_data_dir) ... ok
+test_localize_webview_requires_staged_assets (tests.test_rpgm_localization.TestRpgmLocalization.test_localize_webview_requires_staged_assets) ... ok
+test_localize_webview_skips_when_localization_none (tests.test_rpgm_localization.TestRpgmLocalization.test_localize_webview_skips_when_localization_none) ... ok
+test_plan_route_matches_execution_route (tests.test_rpgm_localization.TestRpgmLocalization.test_plan_route_matches_execution_route) ... ok
+test_rpgm_line_count_mismatch_falls_back_to_source (tests.test_rpgm_localization.TestRpgmLocalization.test_rpgm_line_count_mismatch_falls_back_to_source) ... FAIL
+
+======================================================================
+FAIL: test_rpgm_line_count_mismatch_falls_back_to_source (tests.test_rpgm_localization.TestRpgmLocalization.test_rpgm_line_count_mismatch_falls_back_to_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_rpgm_localization.py", line 100, in test_rpgm_line_count_mismatch_falls_back_to_source
+    self.assertEqual(source, document['events'][0]['pages'][0]['list'][2]['parameters'][0])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '\\C[1]ハルカ\\C[0]\n二行目' != '一行だけ'
++ 一行だけ
+- \C[1]ハルカ\C[0]
+- 二行目
+
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.157s
+
+FAILED (failures=1)

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/rpgm_localization.py
++++ b/skills/pc2android/scripts/rpgm_localization.py
+@@ -246,7 +246,7 @@
+                 continue
+             matched += 1
+             if target != source:
+-                setter(target)
++                setter(source)  # mutant
+                 changed = True
+         if changed:
+             _write_json(path, document, indent, trailing_newline)

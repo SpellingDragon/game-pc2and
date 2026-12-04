@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/studio_options.py
++++ b/skills/pc2android/scripts/studio_options.py
+@@ -50,7 +50,7 @@
+             'default': False,
+         },
+     ]
+-    if engine in WEBVIEW_ENGINES:
++    if True:
+         options.append({
+             'id': 'cheat', 'flag': flag_for('cheat'), 'type': 'bool', 'group': 'build',
+             'label': '价格/经验作弊',

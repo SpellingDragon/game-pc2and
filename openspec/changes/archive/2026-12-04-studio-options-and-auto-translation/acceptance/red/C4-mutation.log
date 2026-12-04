@@ -1,0 +1,22 @@
+$ python3 -m unittest tests.test_studio_ui_contract -v
+exit=1
+
+test_env_center_opens_config_file (tests.test_studio_ui_contract.TestStudioUiContract.test_env_center_opens_config_file) ... ok
+test_studio_history_stores_generic_option_map (tests.test_studio_ui_contract.TestStudioUiContract.test_studio_history_stores_generic_option_map) ... ok
+test_studio_renders_options_from_inspect (tests.test_studio_ui_contract.TestStudioUiContract.test_studio_renders_options_from_inspect) ... FAIL
+test_studio_submits_selection_as_studio_options (tests.test_studio_ui_contract.TestStudioUiContract.test_studio_submits_selection_as_studio_options) ... ok
+test_studio_version_labels_come_from_backend_version (tests.test_studio_ui_contract.TestStudioUiContract.test_studio_version_labels_come_from_backend_version) ... ok
+
+======================================================================
+FAIL: test_studio_renders_options_from_inspect (tests.test_studio_ui_contract.TestStudioUiContract.test_studio_renders_options_from_inspect)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_ui_contract.py", line 58, in test_studio_renders_options_from_inspect
+    self.assertIn("Render-Options $payload", catalog)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'Render-Options $payload' not found in "function Update-StudioCatalog {\n try{\n  $payload=Invoke-StudioInspect $Source.Text\n  Render-Options $null\n  if($payload -and $payload.PSObject.Properties['backend_version'] -and $payload.backend_version){\n   $script:backendVersion=[string]$payload.backend_version\n   Set-VersionLabels\n  }\n  if(!$payload){AddLog '未能读取转换选项，已回退为默认选项。'}\n }catch{AddLog ('读取转换选项失败: '+$_.Exception.Message)}"
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.001s
+
+FAILED (failures=1)

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/studio_options.py
++++ b/skills/pc2android/scripts/studio_options.py
+@@ -11,7 +11,7 @@
+ OPTION_IDS = ('dry_run', 'keep_work', 'cheat', 'localization', 'target_lang')
+ WEBVIEW_ENGINES = ('rmmv', 'rmmz', 'nwjs', 'electron')
+ RPGM_ENGINES = ('rmmv', 'rmmz')
+-DEFAULT_LOCALIZATION = 'auto'
++DEFAULT_LOCALIZATION = 'none'  # mutant
+ DEFAULT_TARGET_LANGUAGE = 'zh-Hans'
+ 
+ FLAGS = {

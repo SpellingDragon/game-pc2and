@@ -1,0 +1,11 @@
+--- a/desktop/Launch.py
++++ b/desktop/Launch.py
+@@ -93,7 +93,7 @@
+         value = resolved[option['id']]
+         flag = option.get('flag') or '--' + option['id'].replace('_', '-')
+         if option.get('type', 'bool') == 'bool':
+-            if value:
++            if value is not None:
+                 flags.append(flag)
+         elif value not in (None, '') and value != option.get('default'):
+             flags.extend([flag, str(value)])

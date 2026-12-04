@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -10387,7 +10387,7 @@
+         'translations': catalog.exact_map(),
+         'cache': cache,
+         'workers': workers,
+-        'target_language': settings['target_language'],
++        'target_language': 'ja',
+         'model': model,
+         'report': report,
+     }

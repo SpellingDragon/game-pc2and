@@ -1,0 +1,26 @@
+$ python3 -m unittest tests.test_dependency_wiring tests.test_build_wheel -v
+exit=1
+
+test_build_declares_the_fonttools_wheel_option (tests.test_dependency_wiring.TestDependencyWiring.test_build_declares_the_fonttools_wheel_option) ... ok
+test_fonttools_is_importable_for_the_ensure_env_probe (tests.test_dependency_wiring.TestDependencyWiring.test_fonttools_is_importable_for_the_ensure_env_probe) ... ok
+test_requirements_list_fonttools (tests.test_dependency_wiring.TestDependencyWiring.test_requirements_list_fonttools) ... FAIL
+test_build_fonttools_wheel_missing_file_rejected (tests.test_build_wheel.TestBuildWheel.test_build_fonttools_wheel_missing_file_rejected) ... ok
+test_build_fonttools_wheel_none_falls_back_to_online (tests.test_build_wheel.TestBuildWheel.test_build_fonttools_wheel_none_falls_back_to_online) ... ok
+test_build_fonttools_wheel_resolution (tests.test_build_wheel.TestBuildWheel.test_build_fonttools_wheel_resolution) ... ok
+test_bundled_wheel_is_copied_and_registered_in_sha256sums (tests.test_build_wheel.TestBuildWheel.test_bundled_wheel_is_copied_and_registered_in_sha256sums) ... ok
+test_resolution_is_repeatable (tests.test_build_wheel.TestBuildWheel.test_resolution_is_repeatable) ... ok
+test_sha256sums_keeps_the_installer_line_first (tests.test_build_wheel.TestBuildWheel.test_sha256sums_keeps_the_installer_line_first) ... ok
+
+======================================================================
+FAIL: test_requirements_list_fonttools (tests.test_dependency_wiring.TestDependencyWiring.test_requirements_list_fonttools)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_dependency_wiring.py", line 35, in test_requirements_list_fonttools
+    self.assertEqual(1, len(matches), entries)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0 : ['websocket-client>=1.8,<2', 'Pillow>=10,<13']
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.056s
+
+FAILED (failures=1)

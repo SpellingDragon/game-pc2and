@@ -1,0 +1,16 @@
+# Tasks: 00-catalog
+
+- [x] 00.1 写症状直译锚 `tests/test_studio_options_symptom.py`（六测试名按 D6 冻结，S1–S6 各一）与首日红门禁 `tests/assert_studio_symptom_red.py`；首日以门禁脚本证红并归档红日志到 acceptance/red/，终态以 DoD 红转绿收口（溯源 S1–S6） —— 验证：python3 -m unittest tests.test_studio_options_symptom -v
+- [x] 00.2 产出 `skills/pc2android/scripts/studio_options.py`（build_options/flag_for，条件与 requires 按 D6；校验归适配层不在本模块）并在 `pc2android.py::studio_inspect` 响应接入 `options`/`backend_version`/`workbook`/`qlie` 四字段（契约仍 1；溯源 S1/S5） —— 验证：python3 -m unittest tests.test_studio_options_catalog -v
+- [x] 00.3 产出 `desktop/Launch.py::build_flags_from_options`（校验 id/取值→旗标；无 options 回退 LEGACY_OPTIONS 且旗标逐字相同）并在构建路径接线（溯源 S5） —— 验证：python3 -m unittest discover -s desktop/tests -p test_adapter_options.py -v
+- [x] 00.4 改 `desktop/Studio.ps1`：由 inspect `options` 生成“02 转换选项”控件（bool/choice，requires 显隐，“独立子目录”为 Studio 自有项保留）；历史记录改通用 id→值 存取且旧条目可回放；产出 `tests/test_studio_ui_contract.py` 文本契约测试（溯源 S1） —— 验证：python3 -m unittest tests.test_studio_ui_contract -v
+- [x] 00.5 改 `pc2android.py`：`--cheat` help 文案改为“价格/经验作弊（RPG Maker 数据 + HTML5 GameData）”；新增 `warn_cheat_inapplicable(engine, cheat)` 供 `run_pipeline` 在 engine ∈ crysirror/godot 且作弊开启时调用（打一行 WARNING 不中止）；产出 `tests/test_cheat_scope.py`（溯源 S1；W3 接线单） —— 验证：python3 -m unittest tests.test_cheat_scope -v
+- [x] 00.6 改 `desktop/Studio.ps1`：三处运行时可见版本标签（侧栏「转换核心 X」、环境页、关于页）改为 inspect `backend_version` 运行时填充，删除硬编码；目标文本固定为：侧栏「转换核心 `<v>`」、环境页「内置后端：game-pc2and `<v>` · 原始压缩包」、关于页「Studio `<s>` · Windows 图形界面 · Core `<v>`」（`<v>`=backend_version，`<s>`=desktop/VERSION）；另两处同源字面量一并处置——关于页 `VersionLine` 的 XAML 默认值（现 `Studio 1.0.0-rc.2 · … · Core 2.4.0`）改为**不含版本号的占位**（运行时由赋值行填充，⊘ 留旧值致启动瞬间闪现第二真相）、环境检查日志 `echo "Bundled backend 2.4.0 present"` 删去版本字面量（改为 `Bundled backend present`；该处在 inspect 之前运行，不做运行时填充）；上游原版发行号的归档名字面量（`game-pc2and-2.4.0.zip`）与后端目录名（`backend-2.4.0-<sha12>`）MUST NOT 改（溯源 S5；契约测试同步） —— 验证：python3 -m unittest tests.test_studio_ui_contract -v
+- [x] 00.7 写 `openspec/changes/studio-options-and-auto-translation/acceptance/device-checklist.md`（Windows 真机：动态选项显隐、历史复用、打开配置文件、RPGM 译后包可玩、字体显示；溯源 S6） —— 验证：test -f openspec/changes/studio-options-and-auto-translation/acceptance/device-checklist.md
+- [x] 00.8 改 `desktop/Studio.ps1` 环境中心：加“打开配置文件”入口（经 `\\wsl$\<发行版>\home\<user>\.pc2android\config.json` 打开，文件不存在则创建含分节注释的空模板）；文本契约测试同步（溯源 S2 细节走配置文件） —— 验证：python3 -m unittest tests.test_studio_ui_contract -v
+
+## 三锚（冻结）
+
+- α⁺（正锚）：tests/test_studio_options_symptom.py::test_user_sees_only_applicable_options / ::test_legacy_backend_without_options_still_works —— 验证：python3 -m unittest tests.test_studio_options_symptom -v
+- α⁻（负锚）：test_unknown_option_id_rejected / test_legacy_backend_malformed_options_rejected / test_build_options_rejects_malformed_info / test_cheat_warns_on_inapplicable_engine —— 验证：python3 -m unittest tests.test_studio_options_catalog tests.test_cheat_scope -v && python3 -m unittest discover -s desktop/tests -p test_adapter_options.py -v
+- αᶜ（消费者锚）：pc2android.py::studio_inspect 调 studio_options.build_options；desktop/Launch.py 构建路径调 build_flags_from_options —— 验证：grep -n "build_options" skills/pc2android/scripts/pc2android.py && grep -n "build_flags_from_options" desktop/Launch.py

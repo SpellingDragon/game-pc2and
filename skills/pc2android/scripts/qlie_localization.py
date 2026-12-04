@@ -406,6 +406,149 @@ def extract_scripts(game_root, executable=None):
     return scripts
 
 
+_SELECT_LINE = re.compile(r'^([ \t]*\^select,)(.*)$')
+_TEXT_CHARACTER = re.compile(
+    r'[\u3005\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]')
+
+
+def extract_units(game_root, executable=None):
+    """Return ``[(key, text)]`` with ``qlie:<script>#<line index>`` keys.
+
+    A line is a translation unit when it is not a command (``^``), a label
+    (``@@``) or blank and carries at least one Japanese/CJK character. A
+    ``^select`` line contributes its option list, the same key
+    :func:`apply_catalog` matches for selection menus. The ordinal is the line
+    index inside the decoded script, so a write-back can find the exact line.
+    """
+    scripts = extract_scripts(game_root, executable)
+    units = []
+    for name, data in scripts.items():
+        text, _ = _decode_script(data)
+        for index, body in enumerate(text.splitlines()):
+            selection = _SELECT_LINE.match(body)
+            if selection:
+                candidate = selection.group(2)
+            elif body.lstrip().startswith(('^', '@@', '\\')):
+                continue
+            else:
+                candidate = body
+            if not candidate.strip() or not _TEXT_CHARACTER.search(candidate):
+                continue
+            units.append((f'qlie:{name}#{index}', candidate))
+    return units
+
+
+def extract_texts(game_root, executable=None):
+    """Return ``{script name: [translatable line, ...]}`` for a QLIE game."""
+    texts = {}
+    for key, text in extract_units(game_root, executable):
+        name = key[len('qlie:'):].rsplit('#', 1)[0]
+        texts.setdefault(name, []).append(text)
+    return texts
+
+
+def apply_table(game_root, table, executable=None):
+    """Write a standard table back by line key; every hit verifies the line."""
+    game_root = Path(game_root)
+    entries = {
+        entry.key: entry for entry in table.entries
+        if entry.target and entry.target != entry.source
+    }
+    scripts = extract_scripts(game_root, executable)
+    changed = {}
+    matched = set()
+    replaced_lines = 0
+    multiline = 0
+    unmatched_entries = 0
+    remediations = []
+    for name, data in scripts.items():
+        text, _ = _decode_script(data)
+        output = []
+        modified = False
+        for index, raw in enumerate(text.splitlines(keepends=True)):
+            body = raw.rstrip('\r\n')
+            ending = raw[len(body):]
+            entry = entries.get(f'qlie:{name}#{index}')
+            if entry is None:
+                output.append(raw)
+                continue
+            selection = _SELECT_LINE.match(body)
+            current = selection.group(2) if selection else body
+            if entry.source != current:
+                unmatched_entries += 1
+                message = f'qlie table source drift: {name}#{index}'
+                record_remediation(message)
+                remediations.append(message)
+                output.append(raw)
+                continue
+            target = entry.target
+            if '\r' in target or '\n' in target:
+                multiline += 1
+                unmatched_entries += 1
+                message = f'qlie multiline target skipped: {name}#{index}'
+                record_remediation(message)
+                remediations.append(message)
+                output.append(raw)
+                continue
+            if selection:
+                # Selection menus are a comma list; only a translation with
+                # the same option count is usable, and the stored command keeps
+                # ASCII separators.
+                options = entry.source.split(',')
+                if target.count('，') == len(options) - 1:
+                    translated = target.split('，')
+                elif target.count(',') == len(options) - 1:
+                    translated = target.split(',')
+                else:
+                    translated = []
+                if len(options) < 2 or len(translated) != len(options) or not all(translated):
+                    unmatched_entries += 1
+                    message = f'qlie select options mismatch: {name}#{index}'
+                    record_remediation(message)
+                    remediations.append(message)
+                    output.append(raw)
+                    continue
+                transformed = selection.group(1) + ','.join(translated)
+            else:
+                transformed = target
+            matched.add(entry.key)
+            replaced_lines += 1
+            if transformed != body:
+                modified = True
+            output.append(transformed + ending)
+        if modified:
+            changed[name] = _encode_script(''.join(output))
+    if not entries or not matched:
+        raise RuntimeError(
+            'QLIE localization matched no catalog text in the game scripts; '
+            'check that the translation workbook belongs to this game'
+        )
+    if len(entries) >= 20 and len(matched) / len(entries) < MIN_MATCH_RATIO:
+        raise RuntimeError(
+            f'QLIE localization matched only {len(matched)}/{len(entries)} usable catalog entries')
+    if not changed:
+        raise RuntimeError('QLIE localization produced no translated scripts')
+    ordered = sorted(changed.items())
+    pack_path = write_override_pack(game_root / 'GameData', ordered)
+    _verify_override_pack(pack_path, ordered)
+    return {
+        'adapter': 'qlie',
+        'locale': table.locale,
+        'source': table.source_name,
+        'catalog_entries': len(table.entries),
+        'matched_sources': len(matched),
+        'unmatched_entries': len(table.entries) - len(matched),
+        'scripts': len(scripts),
+        'changed_scripts': len(changed),
+        'replaced_lines': replaced_lines,
+        'multiline_sources': multiline,
+        'pack': pack_path.relative_to(game_root).as_posix(),
+        'pack_bytes': pack_path.stat().st_size,
+        'unmatched_targets': unmatched_entries,
+        'remediations': remediations,
+    }
+
+
 def _decode_script(data):
     if data.startswith(b'\xFE\xFF'):
         raise RuntimeError('QLIE scripts with UTF-16BE BOM are not supported')

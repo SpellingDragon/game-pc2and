@@ -26,14 +26,32 @@ def project_version():
     return value
 
 
+def resolve_fonttools_wheel(path):
+    """Return the locally supplied fontTools wheel, or None to install it online.
+
+    A path that does not exist is an error rather than a silent fallback: an
+    offline build that silently stops bundling fontTools produces an installer
+    whose --ensure-env needs the network.
+    """
+    if path is None:
+        return None
+    wheel = pathlib.Path(path).expanduser()
+    if not wheel.is_file():
+        raise FileNotFoundError(f'fontTools wheel not found: {wheel}')
+    return wheel
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--backend', type=pathlib.Path,
                         help='Original v2.4.0 ZIP; otherwise archive tracked upstream files from HEAD')
     parser.add_argument('--wheel', type=pathlib.Path,
                         help='Optional locally supplied websocket-client 1.9.0 wheel')
+    parser.add_argument('--fonttools-wheel', type=pathlib.Path,
+                        help='Optional locally supplied fontTools wheel bundled into the installer')
     parser.add_argument('--out', type=pathlib.Path, default=HERE / 'dist')
     args = parser.parse_args()
+    fonttools_wheel = resolve_fonttools_wheel(args.fonttools_wheel)
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     version = project_version()
@@ -71,6 +89,11 @@ def main():
         if wheel_sha != WHEEL_SHA256:
             raise ValueError(f'websocket-client wheel SHA-256 mismatch: {wheel_sha}')
 
+        sums = []
+        if fonttools_wheel is not None:
+            shutil.copyfile(fonttools_wheel, stage / 'wheels' / fonttools_wheel.name)
+            sums.append(f'{hashlib.sha256(fonttools_wheel.read_bytes()).hexdigest()}  {fonttools_wheel.name}')
+
         run(sys.executable, 'icon.py', cwd=native)
         run('clang', '--target=x86_64-w64-windows-gnu', '-c', 'resource.s', '-o', 'resource.syso', cwd=native)
         (native / 'resource.s').unlink()
@@ -89,7 +112,8 @@ def main():
         if (stage / 'backend.zip').read_bytes() not in installer.read_bytes():
             raise ValueError('Embedded backend archive was not found in the installer')
         installer_sha = hashlib.sha256(installer.read_bytes()).hexdigest()
-        (out / 'SHA256SUMS').write_text(f'{installer_sha}  {installer.name}\n', encoding='ascii')
+        sums.insert(0, f'{installer_sha}  {installer.name}')
+        (out / 'SHA256SUMS').write_text('\n'.join(sums) + '\n', encoding='ascii')
         print('Backend SHA256:', backend_sha)
         print('Installer SHA256:', installer_sha)
         print('Installer:', installer)

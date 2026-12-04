@@ -44,6 +44,62 @@ def check_contract(payload, what):
         )
 
 
+LEGACY_OPTIONS = ('keep_work', 'dry_run', 'cheat')
+
+
+def option_catalog(payload):
+    options = payload.get('options') if isinstance(payload, dict) else None
+    if options is None:
+        return [{'id': option_id, 'type': 'bool'} for option_id in LEGACY_OPTIONS]
+    if not isinstance(options, list) or not all(isinstance(option, dict) and isinstance(option.get('id'), str) for option in options):
+        raise ValueError('backend options catalog is malformed')
+    return options
+
+
+def validate_selection(options, selection):
+    if not isinstance(selection, dict):
+        raise ValueError('studio selection must be an object')
+    by_id = {option['id']: option for option in options}
+    for option_id in selection:
+        if option_id not in by_id:
+            raise ValueError(f'unknown option id: {option_id}')
+    resolved = {}
+    for option in options:
+        option_id = option['id']
+        kind = option.get('type', 'bool')
+        fallback = option.get('default', False if kind == 'bool' else None)
+        value = selection.get(option_id, fallback)
+        if kind == 'bool':
+            if not isinstance(value, bool):
+                raise ValueError(f'option {option_id} expects true or false')
+        elif kind == 'choice':
+            allowed = [choice['value'] for choice in option.get('choices', [])]
+            if value not in allowed:
+                raise ValueError(f'option {option_id} must be one of {allowed}')
+        elif value is not None and not isinstance(value, (str, int, float)):
+            raise ValueError(f'option {option_id} has an unsupported value type')
+        resolved[option_id] = value
+    return resolved
+
+
+def build_flags_from_options(payload, selection):
+    """Map the UI's option selection to backend CLI flags using the catalog the
+    backend declared. Payloads without `options` come from older backends and fall
+    back to the three hardcoded switches, so their flags stay byte-identical."""
+    options = option_catalog(payload)
+    resolved = validate_selection(options, selection)
+    flags = []
+    for option in options:
+        value = resolved[option['id']]
+        flag = option.get('flag') or '--' + option['id'].replace('_', '-')
+        if option.get('type', 'bool') == 'bool':
+            if value:
+                flags.append(flag)
+        elif value not in (None, '') and value != option.get('default'):
+            flags.extend([flag, str(value)])
+    return flags
+
+
 def load_backend(backend):
     backend = pathlib.Path(backend).resolve()
     if not backend.is_file():
@@ -305,17 +361,34 @@ def configure_cargo_network():
     print('Cargo network: system Git, HTTPS certificate verification, HTTP/1.1, sparse index, 90s low-speed timeout, 4 retries.', flush=True)
 
 
+def split_studio_options(argv):
+    flags = list(argv)
+    selection = None
+    if '--studio-options' in flags:
+        index = flags.index('--studio-options')
+        if index + 1 >= len(flags):
+            fail('--studio-options requires a JSON object')
+        try:
+            selection = json.loads(flags[index + 1])
+        except json.JSONDecodeError as error:
+            fail(f'--studio-options is not valid JSON: {error}')
+        del flags[index:index + 2]
+    return flags, selection
+
+
 def main():
     if len(sys.argv) < 4:
         fail('Usage: Launch.py <backend> <source> <export-dir> [flags...]')
     backend_path = pathlib.Path(sys.argv[1]).resolve()
     source = pathlib.Path(sys.argv[2]).resolve()
     destination = pathlib.Path(sys.argv[3]).resolve()
-    flags = sys.argv[4:]
+    flags, selection = split_studio_options(sys.argv[4:])
 
     backend = load_backend(backend_path)
     print('STUDIO_PHASE: 识别游戏引擎', flush=True)
     info, source = inspect_source(backend, source)
+    if selection is not None:
+        flags = build_flags_from_options(info, selection) + flags
     engine = info['engine']
     name = info['name']
     appid = info['application_id']

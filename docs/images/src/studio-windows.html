@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<!-- Render: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --screenshot=/Users/pengweiye/Documents/codes/game-pc2and/docs/images/studio-windows.png --window-size=1600,1220 file:///Users/pengweiye/Documents/codes/game-pc2and/docs/images/src/studio-windows.html -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PC2Android Studio — Windows desktop app</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box;
+      font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif; }
+  body { width: 1600px; height: 1220px; overflow: hidden;
+         background: linear-gradient(135deg, #e9ecf7 0%, #e3e7f5 55%, #dde2f2 100%);
+         padding: 42px 56px 0; color: #1d2637; }
+
+  /* ---------- header ---------- */
+  .header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .header h1 { font-size: 46px; letter-spacing: 1.5px; color: #2b5ce6; font-weight: 800; }
+  .header .sub { margin-top: 10px; font-size: 21px; color: #38445c; }
+  .pills { display: flex; gap: 12px; margin-top: 14px; }
+  .pill { border: 1.5px solid #2b5ce6; color: #2b5ce6; background: rgba(255,255,255,.75);
+          border-radius: 999px; padding: 8px 18px; font-size: 15px; font-weight: 600; }
+
+  /* ---------- main row ---------- */
+  .main { display: flex; gap: 28px; margin-top: 26px; }
+
+  /* window mockup */
+  .window { width: 924px; height: 656px; background: #151923; border-radius: 14px;
+            box-shadow: 0 24px 60px rgba(35,48,86,.35); overflow: hidden; display: flex; flex-direction: column; }
+  .titlebar { height: 34px; background: #10141c; display: flex; align-items: center;
+              padding: 0 12px; gap: 8px; color: #aeb8c8; font-size: 12.5px; flex: none; }
+  .titlebar .app-ico { width: 16px; height: 16px; border-radius: 4px; background: #2f6fed;
+                       color: #fff; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+  .titlebar .win-btns { margin-left: auto; display: flex; gap: 18px; color: #7c8698; font-size: 13px; }
+  .window-body { display: flex; flex: 1; min-height: 0; }
+
+  .sidebar { width: 170px; background: #1a1f2a; padding: 14px 12px; display: flex; flex-direction: column; flex: none; }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand .chip { width: 34px; height: 34px; border-radius: 9px; background: #91e2b2; color: #14291f;
+                 font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .brand .name { color: #e8edf5; font-weight: 700; font-size: 14.5px; line-height: 1.15; }
+  .brand .name small { display: block; color: #6f7a8d; font-size: 9.5px; letter-spacing: 3px; font-weight: 600; }
+  .nav-label { color: #5d6878; font-size: 10.5px; margin: 16px 6px 6px; }
+  .nav-item { color: #9ba7b7; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; margin-bottom: 2px;
+              display: flex; gap: 8px; align-items: center; }
+  .nav-item.active { background: rgba(145,226,178,.14); color: #91e2b2; font-weight: 600; }
+  .side-card { margin-top: auto; background: #232a37; border-radius: 10px; padding: 10px 12px; }
+  .side-card .dot { color: #91e2b2; font-size: 11.5px; font-weight: 600; }
+  .side-card .ver { color: #8a94a6; font-size: 10.5px; margin-top: 3px; }
+  .side-foot { color: #525d6f; font-size: 9.5px; margin-top: 10px; text-align: center; }
+
+  .content { flex: 1; padding: 14px 18px 12px; background: #1b212c; min-width: 0; }
+  .crumb-row { display: flex; align-items: center; justify-content: space-between; }
+  .crumb { color: #6f7a8d; font-size: 11.5px; }
+  .badge-ok { background: rgba(145,226,178,.14); color: #91e2b2; border-radius: 999px;
+              font-size: 10.5px; padding: 4px 10px; font-weight: 600; }
+  .content h2 { color: #f2f5fa; font-size: 23px; margin-top: 6px; }
+  .content .lead { color: #8a94a6; font-size: 12px; margin-top: 3px; }
+
+  .card { background: #232a37; border: 1px solid #2c3442; border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+  .card-head { display: flex; align-items: center; gap: 10px; }
+  .card-head .num { color: #e8edf5; font-size: 13.5px; font-weight: 700; }
+  .tag { background: rgba(47,111,237,.18); color: #7ba7f7; border-radius: 6px; font-size: 10px;
+         padding: 3px 8px; font-weight: 600; }
+  .dropzone { margin-top: 8px; border: 1.5px dashed #3a4456; border-radius: 10px; height: 54px;
+              display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .dropzone .plus { color: #91e2b2; font-size: 19px; font-weight: 300; }
+  .dropzone .hint { color: #77839a; font-size: 10.5px; }
+  .path-row { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .path-box { flex: 1; background: #1a2029; border: 1px solid #303a49; border-radius: 8px;
+              color: #c4cddd; font-size: 11.5px; padding: 8px 10px; }
+  .mini-btn { background: #2c3542; color: #c4cddd; border-radius: 8px; font-size: 11px; padding: 8px 12px; }
+  .mini-note { color: #66738a; font-size: 10px; margin-top: 8px; }
+
+  .opt-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+  .check { color: #c4cddd; font-size: 11.5px; display: flex; align-items: center; gap: 6px; }
+  .box { width: 13px; height: 13px; border-radius: 4px; border: 1.5px solid #4a5568; display: inline-block; }
+  .box.on { background: #91e2b2; border-color: #91e2b2; }
+  .opt-label { width: 92px; color: #9ba7b7; font-size: 11.5px; flex: none; white-space: nowrap; }
+  .select { flex: 1; background: #1a2029; border: 1px solid #303a49; border-radius: 8px; color: #e8edf5;
+            font-size: 11.5px; padding: 7px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .select .chev { color: #66738a; }
+  .select .opts { color: #66738a; font-size: 10px; }
+  .req { color: #7ba7f7; font-size: 10px; background: rgba(47,111,237,.14); border-radius: 6px; padding: 3px 8px; }
+  .opt-note { color: #66738a; font-size: 10px; margin-top: 7px; }
+  .actions { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-primary { background: #91e2b2; color: #14291f; font-weight: 700; font-size: 13px;
+                 border-radius: 9px; padding: 9px 22px; }
+  .btn-ghost { background: #2c3542; color: #c4cddd; font-size: 13px; border-radius: 9px; padding: 9px 18px; }
+  .content .foot { color: #525d6f; font-size: 10px; margin-top: 8px; }
+
+  /* capability cards */
+  .caps { width: 492px; display: flex; flex-direction: column; gap: 12px; }
+  .cap { background: #ffffff; border-radius: 14px; padding: 13px 16px; display: flex; gap: 13px;
+         box-shadow: 0 8px 22px rgba(35,48,86,.10); align-items: flex-start; flex: 1; }
+  .cap .ico { width: 38px; height: 38px; border-radius: 10px; background: #2f6fed; color: #fff;
+              font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .cap h3 { font-size: 16.5px; color: #1d2637; }
+  .cap p { font-size: 12.5px; color: #55617a; margin-top: 4px; line-height: 1.5; }
+  .cap p b { color: #2b5ce6; font-weight: 700; }
+
+  /* ---------- bottom row ---------- */
+  .bottom { display: flex; gap: 28px; margin-top: 26px; }
+  .panel { flex: 1; background: #ffffff; border-radius: 16px; padding: 18px 20px;
+           box-shadow: 0 10px 26px rgba(35,48,86,.10); height: 322px; }
+  .panel .en { color: #2b5ce6; font-size: 15px; font-weight: 800; letter-spacing: 1px; }
+  .panel .zh { color: #38445c; font-size: 13.5px; margin-top: 4px; font-weight: 600; }
+  .panel .inner { background: #171c26; border-radius: 12px; margin-top: 12px; padding: 14px 16px; height: 232px; }
+  .inner h4 { color: #e8edf5; font-size: 13.5px; }
+  .inner .muted { color: #8a94a6; font-size: 10.5px; margin-top: 5px; line-height: 1.55; }
+  .inner .green { color: #91e2b2; font-size: 11px; margin-top: 8px; }
+  .bar { height: 6px; border-radius: 3px; background: #2c3542; margin-top: 10px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #91e2b2; border-radius: 3px; }
+  .bar.blue i { background: #5b8ef4; }
+  .inner .row { display: flex; justify-content: space-between; align-items: center; }
+  .inner .time { color: #66738a; font-size: 10.5px; }
+  .inner .pct { color: #91e2b2; font-size: 11px; font-weight: 700; }
+  .env-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .env-btn { background: #2c3542; color: #c4cddd; font-size: 10.5px; border-radius: 7px; padding: 7px 11px; }
+  .env-btn.primary { background: #91e2b2; color: #14291f; font-weight: 700; }
+  .inner .tiny { color: #66738a; font-size: 9.5px; margin-top: 10px; }
+  .log-lines { margin-top: 10px; background: #10141c; border-radius: 8px; padding: 9px 11px; }
+  .log-lines div { color: #7ba7f7; font-size: 9.5px; line-height: 1.7; font-family: "SF Mono", Menlo, monospace; }
+  .hist-row { display: flex; gap: 8px; align-items: center; background: #1f2631; border-radius: 8px;
+              padding: 7px 10px; margin-top: 7px; }
+  .hist-row .d { color: #9ba7b7; font-size: 10px; }
+  .hist-row .s { font-size: 10px; font-weight: 700; }
+  .hist-row .s.ok { color: #91e2b2; } .hist-row .s.dry { color: #7ba7f7; } .hist-row .s.cancel { color: #e2a291; }
+  .hist-row .g { color: #c4cddd; font-size: 10.5px; margin-left: auto; }
+  .hist-meta { color: #8a94a6; font-size: 10px; margin-top: 9px; line-height: 1.65; }
+  .hist-btns { display: flex; gap: 7px; margin-top: 10px; }
+  .hist-btn { background: #2c3542; color: #c4cddd; font-size: 9.5px; border-radius: 7px; padding: 6px 9px; }
+
+  .footer { text-align: center; color: #6d7890; font-size: 13px; margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>WINDOWS DESKTOP APP</h1>
+    <div class="sub">PC2Android Studio：拖入游戏文件夹，环境、进度、记录一站搞定</div>
+  </div>
+  <div class="pills">
+    <span class="pill">Setup.exe 安装</span>
+    <span class="pill">WSL2 自动配置</span>
+    <span class="pill">实时进度与日志</span>
+    <span class="pill">转换记录</span>
+  </div>
+</div>
+
+<div class="main">
+  <!-- ================= Studio window ================= -->
+  <div class="window">
+    <div class="titlebar">
+      <span class="app-ico">P2A</span> PC2Android Studio
+      <span class="win-btns">— ▢ ✕</span>
+    </div>
+    <div class="window-body">
+      <div class="sidebar">
+        <div class="brand">
+          <span class="chip">P2A</span>
+          <span class="name">PC2Android<small>STUDIO</small></span>
+        </div>
+        <div class="nav-label">工作空间</div>
+        <div class="nav-item active">▣ 转换工作台</div>
+        <div class="nav-item">⚙ 环境中心</div>
+        <div class="nav-item">☰ 任务与进度</div>
+        <div class="nav-item">↻ 转换记录</div>
+        <div class="nav-label">工具</div>
+        <div class="nav-item">ⓘ 关于应用</div>
+        <div class="nav-item">⏻ 退出应用</div>
+        <div class="side-card">
+          <div class="dot">● 本地运行</div>
+          <div class="ver">转换核心 2.4.0</div>
+        </div>
+        <div class="side-foot">SpellingDragon / game-pc2and</div>
+      </div>
+      <div class="content">
+        <div class="crumb-row">
+          <span class="crumb">PC2Android Studio&nbsp;&nbsp;/&nbsp;&nbsp;工作空间</span>
+          <span class="badge-ok">构建返回成功 · 待实机验证</span>
+        </div>
+        <h2>转换工作台</h2>
+        <div class="lead">将支持的 PC 游戏转换为 Android APK。</div>
+
+        <div class="card">
+          <div class="card-head"><span class="num">01&nbsp;&nbsp;导入游戏</span></div>
+          <div class="dropzone">
+            <span class="plus">＋</span>
+            <span class="hint">将游戏文件夹或文件拖入此区域，或点击下方按钮</span>
+          </div>
+          <div class="path-row">
+            <span class="path-box">D:\Games\Sumire</span>
+            <span class="mini-btn">目录</span>
+            <span class="mini-btn">文件</span>
+          </div>
+          <div class="mini-note">支持 RPG Maker、KRKR、Godot 等；由后端自动识别。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="num">02&nbsp;&nbsp;转换选项</span>
+            <span class="tag">按游戏动态生成</span>
+          </div>
+          <div class="opt-row">
+            <span class="check"><span class="box on"></span>保留构建工程</span>
+            <span class="check"><span class="box"></span>仅检测（Dry-run）</span>
+            <span class="check"><span class="box"></span>价格·经验作弊</span>
+            <span class="req">仅 WebView 引擎</span>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">翻译方式</span>
+            <span class="select">自动（识别到对照表即翻译）<span class="opts">自动 / 关闭 / 本地模型翻译&nbsp;&nbsp;▾</span></span>
+          </div>
+          <div class="opt-note">无对照表时 RPG Maker 与 QLIE 都从游戏数据抽取原文。</div>
+          <div class="opt-row">
+            <span class="opt-label">目标语言</span>
+            <span class="select">简体中文<span class="chev">▾</span></span>
+            <span class="req">翻译方式 = 本地模型翻译 时显示</span>
+          </div>
+          <div class="opt-row">
+            <span class="opt-label">APK 导出位置</span>
+            <span class="path-box">C:\Users\User\Documents\PC2Android Output</span>
+            <span class="mini-btn">浏览…</span>
+          </div>
+          <div class="opt-row">
+            <span class="check"><span class="box"></span>为每次转换创建独立子目录</span>
+            <span class="mini-btn">打开导出目录</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <span class="btn-primary">开始转换&nbsp;&nbsp;→</span>
+          <span class="btn-ghost">打开本次结果</span>
+        </div>
+        <div class="foot">本地工作模式 · APK 构建通过不代表实机可玩</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= capability cards ================= -->
+  <div class="caps">
+    <div class="cap">
+      <span class="ico">⬇</span>
+      <div><h3>拖拽导入，自动识别引擎</h3>
+      <p>RPG Maker MV/MZ、KRKR、Siglus、QLIE、Godot 等 20+ 引擎，无需手动选择。</p></div>
+    </div>
+    <div class="cap">
+      <span class="ico">⚙</span>
+      <div><h3>环境中心一键配置</h3>
+      <p>自动安装 WSL2、Ubuntu、Python 与 Rust；硬件虚拟化未开启时给出操作指引。</p></div>
+    </div>
+    <div class="cap">
+      <span class="ico">译</span>
+      <div><h3>本地翻译闭环</h3>
+      <p><b>对照表模板 → 模型翻译 → 思源黑体</b>；RPG Maker 与 QLIE 无对照表也能从游戏数据抽取原文翻译。</p></div>
+    </div>
+    <div class="cap">
+      <span class="ico">≡</span>
+      <div><h3>真实进度与日志</h3>
+      <p>分阶段进度、下载百分比、原始日志流；随时取消，只结束本任务的进程树。</p></div>
+    </div>
+    <div class="cap">
+      <span class="ico">↻</span>
+      <div><h3>转换记录可复用</h3>
+      <p>保留每次任务的状态、导出目录与日志，一键复用导入配置再跑一次。</p></div>
+    </div>
+    <div class="cap">
+      <span class="ico">✓</span>
+      <div><h3>校验后交付</h3>
+      <p>APK 复制回 Windows 并校验 SHA-256；失败或取消时保留 Linux 工作目录。</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= bottom row ================= -->
+<div class="bottom">
+  <div class="panel">
+    <div class="en">ENVIRONMENT</div>
+    <div class="zh">环境中心：一键配置 / 修复</div>
+    <div class="inner">
+      <h4>运行环境</h4>
+      <div class="green">Windows / WSL2 / Ubuntu</div>
+      <div class="muted">Python、Rust、Git 及转换依赖将通过自动配置安装。Android 工具链由原版后端按需准备。</div>
+      <div class="bar"><i style="width:60%"></i></div>
+      <div class="muted" style="margin-top:7px">已完成 3/5 个配置阶段 · 部署原版后端</div>
+      <div class="env-btns">
+        <span class="env-btn primary">一键配置 / 修复</span>
+        <span class="env-btn">检查环境</span>
+        <span class="env-btn">打开配置文件</span>
+      </div>
+      <div class="tiny">内置后端：game-pc2and 2.4.0 · 原始压缩包</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="en">PROGRESS &amp; LOGS</div>
+    <div class="zh">任务与进度：阶段、下载、日志</div>
+    <div class="inner">
+      <div class="row"><h4>APK 转换任务</h4><span class="time">00:03:12</span></div>
+      <div class="muted" style="margin-top:8px">后端准备工具链、资源与 APK 构建</div>
+      <div class="bar"><i style="width:62%"></i></div>
+      <div class="muted" style="margin-top:7px">已完成 3/5 个配置阶段 · 引擎 kirikiri · Sumire</div>
+      <div class="row" style="margin-top:9px"><span class="muted">当前操作</span><span class="pct">62%</span></div>
+      <div class="bar blue"><i style="width:62%"></i></div>
+      <div class="log-lines">
+        <div>STUDIO_ENGINE: kirikiri | Sumire</div>
+        <div>STUDIO_PHASE: 准备 JDK 与构建工具链</div>
+        <div>STUDIO_PHASE: 后端准备工具链、资源与 APK 构建</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="en">HISTORY</div>
+    <div class="zh">转换记录：状态、目录、复用</div>
+    <div class="inner">
+      <div class="hist-row"><span class="d">12-03 20:41</span><span class="s ok">· 构建完成</span><span class="g">Sumire</span></div>
+      <div class="hist-row"><span class="d">12-02 18:07</span><span class="s dry">· 检测完成</span><span class="g">Haruka</span></div>
+      <div class="hist-row"><span class="d">11-30 21:15</span><span class="s cancel">· 已取消</span><span class="g">Nagi</span></div>
+      <div class="hist-meta">来源: D:\Games\Sumire<br>导出: C:\Users\User\Documents\PC2Android Output<br>耗时: 00:04:38</div>
+      <div class="hist-btns">
+        <span class="hist-btn">打开导出目录</span>
+        <span class="hist-btn">查看原始日志</span>
+        <span class="hist-btn">重新使用导入配置</span>
+        <span class="hist-btn">清空记录</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">PC2Android Studio 1.0.0-rc · Windows 10/11 x64 · 转换在 WSL2 Ubuntu 中执行，APK 复制回 Windows 并校验 SHA-256</div>
+
+</body>
+</html>

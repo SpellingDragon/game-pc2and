@@ -39,12 +39,21 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from localization import LocalizationCatalog
-from localization_dispatch import localize_game
-from qlie_localization import localize_qlie_game
+import font_fallback
+import glossary as glossary_lib
+import hymt3_settings
+import localization_adapters
+import localization_table
+import pipeline_state
+import rpgm_localization
+import studio_options
+import think_leak
+import workbook_template
 
 WEB_DIRS = ['audio', 'data', 'effects', 'fonts', 'icon', 'img', 'locales', 'models', 'css', 'credits.html']
 BACKUP_PATTERNS = ('*.bak*', '*.before-*', '.mz-timeline-backups', '_backup_*')
 CRYSIRROR_IGNORE = ('.git', '.DS_Store', '__MACOSX', '*.zip', '*.xlsx', 'UnInstall.exe', 'エンジン設定.exe')
+CRYSIRROR_REPOSITORY = 'https://github.com/SpellingDragon/CrySirror.git'
 QLIE_CONFIG_MARKER = 'QLIE l2 permits an empty thumb'
 QLIE_CONFIG_POSITION_MARKER = 'let mut position = o.position;'
 CRYSIRROR_AUDIO_QUEUE_MARKER = 'Mobile session ticks are bursty'
@@ -784,7 +793,7 @@ def find_crysirror_source(explicit=None):
         if (path / 'crates/crysirror-mobile').is_dir() and (path / 'Cargo.toml').is_file():
             return path
     raise RuntimeError(
-        'CrySirror source not found. Clone https://github.com/xmoezzz/CrySirror.git '
+        f'CrySirror source not found. Clone {CRYSIRROR_REPOSITORY} '
         'into ~/.pc2android/crysirror, set CRYSIRROR_SOURCE, or pass --crysirror-source.'
     )
 
@@ -8217,6 +8226,43 @@ def patch_crysirror_qlie_final_sync(source):
         CRYSIRROR_QLIE_FINAL_SYNC_ANCHORS, edits,
     )
 
+
+def refresh_crysirror_source(source):
+    """Reset the auto-managed toolchain copy to its remote head.
+
+    Only ``TOOLCHAIN_HOME/crysirror`` is refreshed; an explicit
+    ``CRYSIRROR_SOURCE`` checkout belongs to the caller. A cache cloned from
+    the upstream repository is re-pointed at the fork first, so builds never
+    fall back to upstream. A failed refresh keeps the existing checkout.
+    """
+    source = Path(source).resolve()
+    if source != (TOOLCHAIN_HOME / 'crysirror').resolve() or not (source / '.git').exists():
+        return False
+    git = shutil.which('git')
+    if not git:
+        return False
+
+    def output(*arguments):
+        return subprocess.check_output(
+            [git, '-C', str(source), *arguments],
+            text=True, stderr=subprocess.STDOUT, timeout=60).strip()
+
+    try:
+        origin = output('remote', 'get-url', 'origin')
+        if 'xmoezzz/CrySirror' in origin:
+            run([git, '-C', str(source), 'remote', 'set-url', 'origin', CRYSIRROR_REPOSITORY])
+            origin = CRYSIRROR_REPOSITORY
+        run([git, '-C', str(source), 'fetch', '--depth', '1', 'origin'])
+        run([git, '-C', str(source), 'reset', '--hard', 'FETCH_HEAD'])
+        head = output('rev-parse', '--short=9', 'HEAD')
+        print(f'[crysirror] source {head} from {origin}', flush=True)
+        return True
+    except (OSError, subprocess.SubprocessError) as error:
+        record_remediation(
+            f'crysirror source refresh failed ({error}); using the existing checkout')
+        return False
+
+
 def ensure_crysirror_source():
     try:
         source = find_crysirror_source()
@@ -8230,8 +8276,10 @@ def ensure_crysirror_source():
         elif target.exists():
             target.unlink()
         target.parent.mkdir(parents=True, exist_ok=True)
-        run([git, 'clone', '--depth', '1', 'https://github.com/xmoezzz/CrySirror.git', str(target)])
+        run([git, 'clone', '--depth', '1', CRYSIRROR_REPOSITORY, str(target)])
         source = find_crysirror_source()
+    else:
+        refresh_crysirror_source(source)
     remove_legacy_translation_patch(source)
     # config / position_semantics / collision_placeholder publish forms the
     # presentation hardening reworks away (bar geometry, ?p space, fail-open
@@ -8247,6 +8295,15 @@ def ensure_crysirror_source():
             source, 'patch_crysirror_qlie_presentation', CRYSIRROR_QLIE_PRESENTATION_ANCHORS
         ).values()
     )
+    # PR #26 replaced the save pipeline that the save-restore, pacing and
+    # final-sync patches codify; on that tree their anchor sets are half
+    # present by design, so re-issuing them would misread the merged code as
+    # a drifted half patch. Detect the merged pipeline and leave it alone.
+    save_pipeline_source = Path(source) / 'crates/crysirror-qlie/src/adapter/save_metadata.rs'
+    save_pipeline_merged = save_pipeline_source.is_file() and (
+        'SavePhase::Parse(self.spawn_save_parse(bytes)?)'
+        in save_pipeline_source.read_text(encoding='utf-8')
+    )
     if not hardened:
         patch_crysirror_qlie_config(source)
         patch_crysirror_qlie_position_semantics(source)
@@ -8260,10 +8317,12 @@ def ensure_crysirror_source():
     patch_crysirror_snapshot_nesting(source)
     patch_crysirror_audio(source)
     patch_crysirror_qlie_presentation(source)
-    patch_crysirror_qlie_save_restore(source)
-    patch_crysirror_qlie_pacing(source)
+    if not save_pipeline_merged:
+        patch_crysirror_qlie_save_restore(source)
+        patch_crysirror_qlie_pacing(source)
     patch_crysirror_qlie_determinism(source)
-    patch_crysirror_qlie_final_sync(source)
+    if not save_pipeline_merged:
+        patch_crysirror_qlie_final_sync(source)
     return source
 
 
@@ -9422,36 +9481,79 @@ def load_translation_workbook(path, include_unchanged=False):
     return translations
 
 
-def load_workbook_catalog(source, adapter='qlie'):
-    source = Path(source)
-    candidates = [
-        path for path in source.glob('*.xlsx')
-        if any(marker in path.stem.lower() for marker in TRANSLATION_WORKBOOK_MARKERS)
-    ]
-    best = None
-    for path in candidates:
-        translations = load_translation_workbook(path, include_unchanged=True)
-        if translations and (best is None or len(translations) > len(best[1])):
-            best = (path, translations)
-    if best is None:
-        return None
-    path, translations = best
-    record_remediation(f'loaded {len(translations)} localized text entries from {path.name}')
-    return LocalizationCatalog.from_exact_map(
-        translations, adapter, source_name=path.name,
-    )
+TERM_SOURCE_HEADERS = {'术语', '术语原文', '术语源', '术语表', 'term', 'terms', 'term source'}
+TERM_TARGET_HEADERS = {'术语译文', '术语译名', '术语目标', 'term target', 'term translation'}
+MAX_TERM_ENTRIES = 500
+
+
+def load_workbook_terms(path):
+    """Read the optional ``术语原文``/``术语译文`` columns of a workbook.
+
+    Columns are located by their header cells; only the two-column
+    (source term, target term) form is supported, and files without a term
+    header simply yield no terms.
+    """
+    import xml.etree.ElementTree as ET
+
+    namespace = {'m': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+    terms = []
+    seen = set()
+    with zipfile.ZipFile(path) as archive:
+        names = set(archive.namelist())
+        shared = []
+        if 'xl/sharedStrings.xml' in names:
+            root = ET.fromstring(archive.read('xl/sharedStrings.xml'))
+            shared = [
+                ''.join(node.text or '' for node in item.findall('.//m:t', namespace))
+                for item in root.findall('m:si', namespace)
+            ]
+        sheets = sorted(
+            name for name in names
+            if re.fullmatch(r'xl/worksheets/sheet\d+\.xml', name)
+        )
+        for sheet in sheets:
+            if terms:
+                break
+            root = ET.fromstring(archive.read(sheet))
+            columns = None
+            for row in root.findall('.//m:row', namespace):
+                values = []
+                for cell in row.findall('m:c', namespace):
+                    value = cell.find('m:v', namespace)
+                    text = '' if value is None or value.text is None else value.text
+                    if cell.get('t') == 's' and text:
+                        text = shared[int(text)]
+                    elif cell.get('t') == 'inlineStr':
+                        text = ''.join(
+                            node.text or '' for node in cell.findall('.//m:t', namespace)
+                        )
+                    values.append(text.strip())
+                if columns is None:
+                    lowered = [value.lower() for value in values]
+                    source_at = next(
+                        (index for index, value in enumerate(lowered) if value in TERM_SOURCE_HEADERS),
+                        None)
+                    target_at = next(
+                        (index for index, value in enumerate(lowered) if value in TERM_TARGET_HEADERS),
+                        None)
+                    if source_at is not None and target_at is not None and source_at != target_at:
+                        columns = (source_at, target_at)
+                    continue
+                source_at, target_at = columns
+                if max(source_at, target_at) >= len(values):
+                    continue
+                source, target = values[source_at], values[target_at]
+                if not source or not target or source in seen:
+                    continue
+                seen.add(source)
+                terms.append((source, target))
+                if len(terms) > MAX_TERM_ENTRIES:
+                    raise RuntimeError(f'terminology entry budget exceeded in {path.name}')
+    return terms
 
 
 HYMT3_MODEL_NAME = 'Hy-MT3-1.8B-Q4_K_M.gguf'
 HYMT3_MODEL_URL = f'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/{HYMT3_MODEL_NAME}'
-HYMT3_PROMPT = (
-    '将以下日文游戏文本翻译成简体中文。保留所有方括号标签、占位符、换行和特殊符号，'
-    '只输出译文，不要解释：\n\n{}'
-)
-HYMT3_STRICT_PROMPT = (
-    '请重新将以下日文游戏文本翻译成简体中文。必须原样保留所有方括号标签、占位符、'
-    '换行和特殊符号，只输出译文，不要解释：\n\n{}'
-)
 HYMT3_STYLE_GUIDE = (
     '翻译要求：\n'
     '1. 以日文原文为唯一语义依据，保留人物身份、人物关系、时代感与场景氛围。\n'
@@ -9461,28 +9563,78 @@ HYMT3_STYLE_GUIDE = (
     '5. 数组内相邻文本可能属于同一场景，可利用前后文理解语气、人物关系和指代，但输出仍逐条对应。\n'
     '6. 拟声词按语境自然处理，不机械音译；比喻、夸张、反问必须保留，不得改成平铺直叙。\n'
 )
-HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v1'
+HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v2'
 HYMT3_NEGATIVE_SOURCE = re.compile(r'ない|なし|なく(?!ちゃ|ては|なり|ほしい|て|ても)|まい|ありません|ないで|なくて|ずに|否定|拒否')
 HYMT3_NEGATIVE_TARGET = re.compile(r'不|没|無|无|未|别|非|勿|绝|毫|难以|不愿|不肯|只能|只有|仅仅|仅|唯独|不去|不做|不说|不看|不听|不感|不觉得|不相信|不想要|不需要|不必要|无法|不能|不可|不要|不再|从不|毫无|毫不|并非|并没有|并不意味着')
 HYMT3_OBLIGATION_SOURCE = re.compile(r'なければ|なくちゃ|なきゃ|ないと')
 HYMT3_OBLIGATION_TARGET = re.compile(r'必须|务必|应当|应该|不可|绝不能|一定要|得')
 HYMT3_OBLIGATION_BAD_TARGET = re.compile(r'违背|违反|破坏|打破|忘记|忘掉|欠下|落下|失败')
+# The prompt layer knows two target languages; the CLI only offers the first
+# one for now. Anything outside this set is rejected before a prompt is built
+# and by argparse, so an unknown language never reaches the model.
+HYMT3_LANGUAGE_NAMES = {
+    'zh-Hans': '简体中文',
+    'en': 'English',
+}
+# Languages whose output validation is limited to markup/placeholder checks.
+HYMT3_EXPERIMENTAL_LANGUAGES = frozenset({'en'})
+# Instruction fragments kept verbatim from the official Hy-MT3 templates
+# (Tencent-Hunyuan/Hy-MT3 README, "Translation Task Instruction Examples").
+HYMT3_DELIMITERS_RULE = '你必须在译文中保留等量的分隔符，绝对不可遗漏、转义或翻译该符号，并注意分隔符的位置。'
+HYMT3_NEGATIVE_EXTRA = '特别注意日语否定形式，准确表达“不、没、无法、不能”等含义，绝对不可译反；“隐藏/看不见”不可译成“露出/看见”。'
+# Inference bounds from the same README: max_tokens 4096 with max_context 8192.
+# Batch bounds keep one request plus its answer inside that context.
+HYMT3_MAX_TOKENS = 4096
+HYMT3_BATCH_ITEMS = 8
+HYMT3_BATCH_CHARS = 3000
+# Official sampling for 1.8B/7B. The 30B-A3B entry instead recommends
+# temperature 0.7, top_p 1.0, top_k -1, repetition_penalty 1.0; a 30B model
+# passed through this pipeline keeps the values below, so adjust this table
+# when switching to it.
+HYMT3_SAMPLING = {
+    'temperature': 0.7,
+    'top_p': 0.6,
+    'top_k': 20,
+    'repetition_penalty': 1.05,
+}
+
+
+class LocalizationEngineError(RuntimeError):
+    """A localization route was requested for an engine that cannot carry it."""
+
+
+def hymt3_language_name(language):
+    """Display name of a target language; unknown languages are rejected."""
+    try:
+        return HYMT3_LANGUAGE_NAMES[language]
+    except (KeyError, TypeError):
+        raise ValueError(
+            f'unsupported HYMT3 target language: {language!r}; '
+            f'supported: {sorted(HYMT3_LANGUAGE_NAMES)}'
+        ) from None
+
+
+def hymt3_instruction(text, name, *, retranslate=False):
+    """Official instruction block: Default normally, Delimiters when the source
+    carries markup that must survive translation."""
+    if hymt3_markup_tokens(text):
+        lead = '请重新将以下文本准确翻译为' if retranslate else '请将以下文本准确翻译为'
+        return f'{lead} {name}。\n{HYMT3_DELIMITERS_RULE}'
+    lead = '请重新将以下文本翻译为' if retranslate else '将以下文本翻译为'
+    return f'{lead} {name}，注意只需要输出翻译后的结果，不要额外解释：'
+
+
+def hymt3_prompt_for_language(text, language, *, strict=False):
+    """The single translation prompt template every HYMT3 site builds on."""
+    name = hymt3_language_name(language)
+    return f'{hymt3_instruction(text, name, retranslate=strict)}\n\n{text}'
 
 
 def find_translation_workbook(source):
-    source = Path(source)
-    candidates = [
-        path for path in source.glob('*.xlsx')
-        if any(marker in path.stem.lower() for marker in TRANSLATION_WORKBOOK_MARKERS)
-    ]
-    best = None
-    for path in candidates:
-        rows = load_translation_workbook(path, include_unchanged=True)
-        if rows and (best is None or len(rows) > len(best[1])):
-            best = (path, rows)
-    if best is None:
+    found = workbook_template.find_workbook(source)
+    if found is None:
         raise RuntimeError('HYMT3 localization requires an XLSX workbook in the game folder')
-    return best
+    return found
 
 
 def hymt3_markup_tokens(text):
@@ -9525,6 +9677,7 @@ def hymt3_output_sane(text):
         '%e3%', '%e6%', '\\u4e', '\\u6', '["', '"]',
         '特别注意日语否定形式', '准确表达“不、没、无法、不能”', '隐藏/看不见',
         '参考下面的翻译', '【日文原文】', '【当前译文】', '请输出修正后的简体中文译文',
+        '注意只需要输出翻译后的结果', '保留等量的分隔符',
     )):
         return False
     if ('http://' in lowered or 'https://' in lowered) and '原文' not in text:
@@ -9574,22 +9727,6 @@ def hymt3_plain_kana(text):
     return bool(re.search(r'[\u3040-\u30ff]', re.sub(r'\[[^\]]+\]', '', text)))
 
 
-def hymt3_glossary_candidates(rows):
-    labels = []
-    names = []
-    for source in rows:
-        for label in re.findall(r'【([^】]{1,20})】', source):
-            if label not in labels:
-                labels.append(label)
-        for match in re.finditer(r'(?:^|[「『、。！？\s])([\u3040-\u30ff\u3400-\u9fff]{2,6})さん', source):
-            name = match.group(1)
-            if len(name) > 4 or re.search(r'[をにはがとでものへからまでよりってというなやかねよさしてたりくうすつぬふむゆる]', name):
-                continue
-            if name not in names:
-                names.append(name)
-    return ['【' + label + '】' for label in labels[:24]], names[:24]
-
-
 def normalize_hymt3_labels(text):
     text = text.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
     for source, target in (
@@ -9612,18 +9749,19 @@ def enforce_hymt3_glossary(text, glossary):
     return normalize_hymt3_labels(text)
 
 
-def hymt3_chat(server, source, strict=False):
+def hymt3_max_tokens(text):
+    return min(HYMT3_MAX_TOKENS, max(256, len(text) * 4))
+
+
+def hymt3_chat(server, source, strict=False, language=studio_options.DEFAULT_TARGET_LANGUAGE):
     import urllib.request
 
-    prompt = (HYMT3_STRICT_PROMPT if strict else HYMT3_PROMPT).format(source)
+    prompt = hymt3_prompt_for_language(source, language, strict=strict)
     payload = json.dumps({
         'model': 'hymt3',
         'messages': [{'role': 'user', 'content': prompt}],
-        'max_tokens': min(2048, max(128, len(source) * 2)),
-        'temperature': 0.7,
-        'top_p': 0.6,
-        'top_k': 20,
-        'repetition_penalty': 1.05,
+        'max_tokens': hymt3_max_tokens(source),
+        **HYMT3_SAMPLING,
         'chat_template_kwargs': {'reasoning_effort': 'no_think'},
     }).encode('utf-8')
     request = urllib.request.Request(
@@ -9644,14 +9782,11 @@ def hymt3_request(server, prompt, max_tokens=1024, schema=None):
         'model': 'hymt3',
         'messages': [{'role': 'user', 'content': prompt}],
         'max_tokens': max_tokens,
-        'temperature': 0.7,
-        'top_p': 0.6,
-        'top_k': 20,
-        'repetition_penalty': 1.05,
+        **HYMT3_SAMPLING,
         'chat_template_kwargs': {'reasoning_effort': 'no_think'},
     }
     if schema is not None:
-        payload['json_schema'] = schema
+        payload['response_format'] = {'type': 'json_schema', 'schema': schema}
     request = urllib.request.Request(
         server.rstrip('/') + '/v1/chat/completions',
         data=json.dumps(payload).encode('utf-8'),
@@ -9662,52 +9797,91 @@ def hymt3_request(server, prompt, max_tokens=1024, schema=None):
     return result['choices'][0]['message']['content'].strip()
 
 
-def hymt3_structured_prompt(batch):
+def hymt3_structured_prompt(batch, language=studio_options.DEFAULT_TARGET_LANGUAGE, terms=()):
+    name = hymt3_language_name(language)
+    joined = '\n'.join(batch)
+    relevant = [(source, target) for source, target in glossary_lib.hint_terms(terms)
+                if source and target and source in joined][:40]
+    term_block = ''
+    if relevant:
+        term_block = (
+            '# 术语参考（以下译名必须保持一致）\n'
+            + '\n'.join(f'{source} → {target}' for source, target in relevant) + '\n')
     return (
-        '# 任务目标\n将下方 source_text 中的 JSON 格式数据翻译为 简体中文。\n'
+        f'# 任务目标\n'
+        f'你是一名资深游戏本地化译者，负责把日文游戏剧本翻译成{name}。\n'
+        '下方 source_text 是按顺序排列的游戏对话/文本 JSON 数组。请逐条翻译为自然、口语化的目标语言，'
+        '保持人物语气、身份与场景氛围；相邻条目可能属于同一场景，可利用上下文理解指代与语气，'
+        '但输出仍逐条对应。\n'
+        '# 风格\n'
+        '1. 以日文原文为唯一语义依据，不增删信息。\n'
+        '2. 对话自然口语化，保留省略、犹豫、打断、感叹、反问与句尾语气。\n'
+        '3. 叙述与文学性描述保留意象与修辞。\n'
+        '4. 专有名词、称谓、术语保持一致。\n'
+        '5. 拟声词按语境自然处理，不机械音译。\n'
         '# 严格约束\n'
         '1. 结构锁定：绝对保持原有的 JSON 数据结构、缩进和层级完全不变。\n'
         '2. 选择性翻译：仅翻译面向用户展示的可见文本内容。\n'
         '3. 禁止修改：严禁翻译或更改任何代码标签、键名、变量占位符或代码属性。\n'
         '4. 输出必须是与原数组等长、同顺序的 JSON 字符串数组。\n'
+        + term_block +
         '# 数据输入\n' + json.dumps(batch, ensure_ascii=False)
     )
 
 
-def hymt3_retry_prompt(text, terms, negative=False):
-    extra = '\n特别注意日文否定形式，准确表达“不、没、无法、不能”等含义，绝对不可译反；“隐藏/看不见”不可译成“露出/看见”。' if negative else ''
-    return (
+def hymt3_retry_prompt(text, terms, negative=False, language=studio_options.DEFAULT_TARGET_LANGUAGE):
+    name = hymt3_language_name(language)
+    prompt = (
         f'参考下面的翻译：\n{terms}\n'
-        f'将以下文本翻译为 简体中文，注意只需要输出翻译后的结果，不要额外解释：{extra}\n\n{text}'
+        f'{hymt3_instruction(text, name)}\n\n{text}'
     )
+    if negative:
+        prompt += f'\n\n【补充要求】\n{HYMT3_NEGATIVE_EXTRA}'
+    return prompt
 
 
-def hymt3_plain_prompt(text):
-    return '将以下文本翻译为 简体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n' + text
+def hymt3_plain_prompt(text, language=studio_options.DEFAULT_TARGET_LANGUAGE):
+    return hymt3_prompt_for_language(text, language)
 
 
-def hymt3_repair_prompt(source, target, terms, negative=False, alternate=None, style=False):
-    extra = '\n特别注意日文否定形式，准确表达“不、没、无法、不能”等含义，绝对不可译反；“隐藏/看不见”不可译成“露出/看见”。' if negative else ''
+def hymt3_repair_prompt(source, target, terms, negative=False, alternate=None, style=False,
+                        language=studio_options.DEFAULT_TARGET_LANGUAGE):
+    name = hymt3_language_name(language)
+    prepared = prepare_hymt3_source(source)
     alternate_block = f'【第二参考译文】\n{alternate}\n\n' if alternate else ''
     style_block = HYMT3_STYLE_GUIDE if style else ''
-    return (
+    prompt = (
         f'参考下面的翻译：\n{terms}\n'
         f'{style_block}'
-        f'【日文原文】\n{prepare_hymt3_source(source)}\n\n'
+        f'【日文原文】\n{prepared}\n\n'
         f'【当前译文】\n{target}\n\n'
         f'{alternate_block}'
-        f'请对照原文和参考译文，输出语义准确、术语一致的简体中文译文；'
-        f'若参考译文有误，必须纠正，不要只做同义改写。只输出译文，不要解释。{extra}'
+        f'请对照原文和参考译文，输出语义准确、术语一致的{name}译文；'
+        f'若参考译文有误，必须纠正，不要只做同义改写。只输出译文，不要解释。'
     )
+    if hymt3_markup_tokens(prepared):
+        prompt += f'\n{HYMT3_DELIMITERS_RULE}'
+    if negative:
+        prompt += f'\n\n【补充要求】\n{HYMT3_NEGATIVE_EXTRA}'
+    return prompt
 
 
-def hymt3_acceptable(source, target, glossary):
+def hymt3_acceptable(source, target, glossary, language=studio_options.DEFAULT_TARGET_LANGUAGE):
     prepared = prepare_hymt3_source(source)
     target = enforce_hymt3_glossary(
         restore_hymt3_markup(prepared, clean_hymt3_output(target)),
         glossary,
     )
-    valid = validate_hymt3_translation(prepared, target)[0] and not hymt3_plain_kana(target) and hymt3_output_sane(target)
+    valid = validate_hymt3_translation(prepared, target)[0]
+    # Self-commentary about the translation itself is never part of the game
+    # text; source reverse-checks inside the detector keep legitimate 注/
+    # "note" dialogue from being flagged.
+    valid = valid and not think_leak.detect(target, prepared).leaked
+    if language != 'zh-Hans':
+        # Only markup, placeholder and line-count checks are language neutral;
+        # the Chinese-specific semantic guards below would misread other scripts.
+        return target, valid, False
+    valid = valid and not hymt3_plain_kana(target) and hymt3_output_sane(target)
     negative = hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(target)
     obligation = bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(target)
     if HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(target) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', target):
@@ -9726,20 +9900,23 @@ def hymt3_translation_agreement(first, second):
     return SequenceMatcher(None, normalize(first), normalize(second)).ratio()
 
 
-def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agreement=None):
+def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agreement=None,
+                                 language=studio_options.DEFAULT_TARGET_LANGUAGE):
     prepared = prepare_hymt3_source(source)
     restored = enforce_hymt3_glossary(
         restore_hymt3_markup(prepared, clean_hymt3_output(target)),
         glossary,
     )
     valid, reason = validate_hymt3_translation(prepared, restored)
-    kana_residue = hymt3_plain_kana(restored)
-    output_sane = hymt3_output_sane(restored)
-    negative = hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(restored)
-    obligation = bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(restored)
-    if HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(restored) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', restored):
+    leak = think_leak.detect(restored, prepared).leaked
+    chinese_only = language == 'zh-Hans'
+    kana_residue = chinese_only and hymt3_plain_kana(restored)
+    output_sane = (not chinese_only) or hymt3_output_sane(restored)
+    negative = chinese_only and hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(restored)
+    obligation = chinese_only and bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(restored)
+    if chinese_only and HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(restored) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', restored):
         obligation = True
-    antonym = bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', restored))
+    antonym = chinese_only and bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', restored))
     semantic_risk = negative or obligation or antonym
     source_kana = bool(re.search(r'[\u3040-\u30ff]', prepared))
     tone_sensitive = hymt3_tone_sensitive(prepared)
@@ -9780,13 +9957,16 @@ def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agree
         if not output_sane:
             score -= 0.35
             reasons.append('output_sanity')
+        if leak:
+            score -= 0.45
+            reasons.append('think_leak')
         if semantic_risk:
             score -= 0.40
             reasons.append('negative_or_obligation')
-        if unchanged and source_kana:
+        if unchanged and source_kana and chinese_only:
             score -= 0.45
             reasons.append('unchanged')
-        if not has_cjk and source_kana:
+        if not has_cjk and source_kana and chinese_only:
             score -= 0.30
             reasons.append('no_cjk')
         if label_mismatch:
@@ -9836,50 +10016,27 @@ def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agree
     }
 
 
-def hymt3_should_upgrade(source, target, glossary, threshold=0.85, agreement=None):
-    return hymt3_translation_confidence(source, target, glossary, threshold, agreement)['upgrade']
+def hymt3_should_upgrade(source, target, glossary, threshold=0.85, agreement=None,
+                         language=studio_options.DEFAULT_TARGET_LANGUAGE):
+    return hymt3_translation_confidence(source, target, glossary, threshold, agreement, language)['upgrade']
 
 
-def bootstrap_hymt3_glossary(rows, server):
-    labels, names = hymt3_glossary_candidates(rows)
-    glossary = []
-    for label in labels:
-        target = clean_hymt3_output(hymt3_request(
+def bootstrap_hymt3_glossary(rows, server, language=studio_options.DEFAULT_TARGET_LANGUAGE):
+    """Rules-only glossary bootstrap (labels translated one by one)."""
+    def translate_label(label):
+        return clean_hymt3_output(hymt3_request(
             server,
-            '将以下游戏说话人标签翻译成简体中文，只输出译文，不要解释：\n\n' + label,
+            f'将以下游戏说话人标签翻译成{hymt3_language_name(language)}，只输出译文，不要解释：\n\n'
+            + label,
             128,
         ))
-        target = target.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
-        for source, replacement in (
-            ('男子', '男生'), ('女子', '女生'), ('男性教師', '男教师'),
-            ('女性教師', '女教师'), ('図書委員', '图书委员'), ('数学教師', '数学老师'),
-        ):
-            target = target.replace(source, replacement)
-        glossary.append((label, target or label))
-    family = {
-        '父さん': '爸爸', '母さん': '妈妈', 'お父さん': '爸爸', 'お母さん': '妈妈',
-        '姉さん': '姐姐', 'お姉さん': '姐姐', '兄さん': '哥哥', 'お兄さん': '哥哥',
-        '弟さん': '弟弟', '妹さん': '妹妹', '親御さん': '家长', 'みんなさん': '各位',
-    }
-    roles = {'先生', '教師', '作者', '大人', '方々', 'みんな', 'あなた', '私', '僕', '俺', '君'}
-    for name in names:
-        term = name + 'さん'
-        glossary.append((term, family.get(term, name + '同学' if name not in roles else name)))
-    glossary.extend({
-        '若旦那': '小少爷',
-        '多分': '大概',
-        'たぶん': '大概',
-        'きっと': '一定',
-        'やはり': '果然',
-        'やっぱり': '果然',
-        '本当に': '真的',
-        'すごく': '非常',
-        'ちょっと': '稍微',
-        'ずっと': '一直',
-        'もっと': '更加',
-        '全然': '完全',
-    }.items())
-    return glossary[:80]
+
+    def clean_request(prompt, max_tokens, schema):
+        return hymt3_request(server, prompt, max_tokens, schema)
+
+    bootstrapped, _ = glossary_lib.build(
+        rows, 'rules', translate_label, clean_request, hymt3_language_name(language))
+    return bootstrapped
 
 
 def find_llama_server():
@@ -9894,16 +10051,20 @@ def find_llama_server():
     return candidates[-1] if candidates else None
 
 
-def ensure_hymt3_model(path, url=HYMT3_MODEL_URL, minimum_bytes=100 * 1024 * 1024):
-    path = Path(path)
-    if path.is_file() and path.stat().st_size > minimum_bytes:
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    download_file(url, path)
-    return path
+def hymt3_model_sources(model_url=None):
+    """Download chain for the model: a configured URL wins over the defaults."""
+    if model_url:
+        return [model_url]
+    return list(hymt3_settings.MODEL_SOURCES)
 
 
-def start_hymt3_server(model, workers, port=18080, context=32768, model_url=HYMT3_MODEL_URL):
+def ensure_hymt3_model(path, url=None):
+    """Return a usable Hy-MT3 model file, downloading through the source chain."""
+    destination = Path(path)
+    return hymt3_settings.ensure_model_chain(destination, hymt3_model_sources(url))
+
+
+def start_hymt3_server(model, workers, port=18080, context=32768, model_url=None):
     import subprocess
     import time
     import urllib.error
@@ -9954,56 +10115,167 @@ def write_json_atomic(path, value):
     os.replace(temporary, path)
 
 
-def prepare_hymt3_catalog(source, args):
+def hymt3_cache_path(rows):
+    """Default HYMT3 cache file: keyed by the rows' content, never by a file name."""
+    key = workbook_template.content_cache_key(list(rows))[:12]
+    return hymt3_settings.pc2android_home() / 'hymt3' / 'cache' / f'{HYMT3_PIPELINE_VERSION}-{key}.json'
+
+
+def hymt3_batch_split(texts):
+    """Batches bounded by item count and prompt size: one request plus its
+    answer must stay inside the model's 8192-token context."""
+    batches = []
+    current = []
+    chars = 0
+    for text in texts:
+        length = len(prepare_hymt3_source(text))
+        if current and (len(current) >= HYMT3_BATCH_ITEMS or chars + length > HYMT3_BATCH_CHARS):
+            batches.append(current)
+            current = []
+            chars = 0
+        current.append(text)
+        chars += length
+    if current:
+        batches.append(current)
+    return batches
+
+
+def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=None, workers=None,
+                          cache=None, target_language=None, server=None, model_url=None,
+                          adapter='qlie', extra_terms=None):
     from collections import Counter
     from concurrent.futures import ThreadPoolExecutor, as_completed
     import subprocess
     import time
 
-    workbook, rows = find_translation_workbook(source)
+    language = target_language or getattr(args, 'target_language', None) or studio_options.DEFAULT_TARGET_LANGUAGE
+    hymt3_language_name(language)
+    workbook = None
+    if rows is None:
+        workbook, rows = find_translation_workbook(source)
     sources = list(rows)
-    if args.hymt3_limit:
-        sources = sources[:args.hymt3_limit]
-    workbook_hash = hashlib.sha256(workbook.read_bytes()).hexdigest()
-    cache = args.hymt3_cache or (
-        TOOLCHAIN_HOME / 'hymt3' / 'cache' /
-        f'{workbook.stem}-{HYMT3_PIPELINE_VERSION}-{workbook_hash[:12]}.json'
-    )
+    limit = getattr(args, 'hymt3_limit', None)
+    if limit:
+        sources = sources[:limit]
+    explicit_terms = list(extra_terms or [])
+    resolved = getattr(args, 'hymt3_settings', None) or {}
+    pivot = resolved.get('pivot_language') or getattr(args, 'hymt3_pivot', None)
+    if pivot:
+        hymt3_language_name(pivot)
+        pivot = None if pivot == language else pivot
+    # Translation identity: explicit terms plus model, language, pivot and the
+    # glossary strategy. The bootstrapped glossary itself stays out of the key
+    # because it is model-made and varies from run to run.
+    cache_inputs = sources + [
+        f'{term_source}={term_target}' for term_source, term_target in explicit_terms] + [
+        f'language={language}', f'pivot={pivot or ""}',
+        f'model={Path(model).name if model is not None else ""}',
+        'glossary=hybrid',
+    ]
+    content_key = workbook_template.content_cache_key(cache_inputs)
+    if cache is None:
+        cache = resolved.get('cache') or getattr(args, 'hymt3_cache', None)
+    cache = Path(cache) if cache is not None else hymt3_cache_path(cache_inputs)
     translations = json.loads(cache.read_text(encoding='utf-8')) if cache.is_file() else {}
     pending = [text for text in sources if text not in translations]
-    server = getattr(args, 'hymt3_server', None)
+    server = server or resolved.get('server') or getattr(args, 'hymt3_server', None)
+    model_url = model_url or resolved.get('model_url') or getattr(args, 'hymt3_model_url', None)
     process = None
-    glossary = []
-    if pending:
+    glossary = explicit_terms
+    glossary_meta = {'strategy': 'hybrid'}
+    worker_count = workers if workers is not None else getattr(args, 'hymt3_workers', None)
+    if worker_count is None and resolved.get('workers_explicit'):
+        worker_count = resolved['workers']
+    if worker_count is None:
+        worker_count = hymt3_settings.baseline_workers()
+    # Nothing explicit anywhere: measure the live server before the main pass.
+    measure_automatically = (
+        workers is None and getattr(args, 'hymt3_workers', None) is None
+        and not resolved.get('workers_explicit', False)
+    )
+    if pending and translator is not None:
+        for text in pending:
+            translations[text] = enforce_hymt3_glossary(
+                restore_hymt3_markup(
+                    prepare_hymt3_source(text),
+                    clean_hymt3_output(translator(text)),
+                ),
+                glossary,
+            )
+        pending = []
+    elif pending:
+        model_path = model if model is not None else getattr(args, 'hymt3_model', None)
+        if model_path is None:
+            model_path = hymt3_settings.default_model_path()
         if not server:
             server, process = start_hymt3_server(
-                args.hymt3_model,
-                args.hymt3_workers,
+                model_path,
+                worker_count,
                 port=18080,
                 context=32768,
+                model_url=model_url,
             )
-        glossary = bootstrap_hymt3_glossary(rows, server)
+        def translate_label(label):
+            return clean_hymt3_output(hymt3_request(
+                server,
+                f'将以下游戏说话人标签翻译成{hymt3_language_name(language)}，'
+                '只输出译文，不要解释：\n\n' + label,
+                128,
+            ))
+
+        def clean_request(prompt, max_tokens, schema):
+            return hymt3_request(server, prompt, max_tokens, schema)
+
+        try:
+            # One strategy: the rules layer always runs, the frequency+cleaning
+            # layer extends it. A cleaning failure keeps the rules layer.
+            bootstrapped, glossary_meta = glossary_lib.build(
+                rows, 'hybrid', translate_label, clean_request,
+                hymt3_language_name(language))
+            known = {term_source for term_source, _ in glossary}
+            glossary.extend(pair for pair in bootstrapped if pair[0] not in known)
+        except Exception as error:  # noqa: BLE001 — a bootstrap failure must not abort the run
+            record_remediation(
+                f'hymt3 glossary bootstrap failed ({error}); continuing without model-built terms')
+            glossary_meta = {'strategy': 'hybrid', 'failed': True}
+        if measure_automatically:
+            def measure(candidate):
+                sample = pending[:16]
+                began = time.time()
+                with ThreadPoolExecutor(max_workers=candidate) as pool:
+                    list(pool.map(lambda text: hymt3_chat(server, text, language=language), sample))
+                return len(sample) / max(time.time() - began, 1e-6)
+
+            worker_count = hymt3_settings.autotune_workers(measure, worker_count)
     terms = '\n'.join(f'{source} 翻译成 {target}' for source, target in glossary)
     stats = Counter()
     completed = 0
     started = time.time()
 
-    def batch_translate(batch, target_server):
-        prepared = [prepare_hymt3_source(text) for text in batch]
+    def structured_pass(texts, target, target_server, pass_terms=()):
         schema = {
             'type': 'array',
             'items': {'type': 'string'},
-            'minItems': len(batch),
-            'maxItems': len(batch),
+            'minItems': len(texts),
+            'maxItems': len(texts),
         }
         data = json.loads(hymt3_request(
             target_server,
-            hymt3_structured_prompt(prepared),
-            1536,
+            hymt3_structured_prompt(texts, target, pass_terms),
+            min(HYMT3_MAX_TOKENS, 256 + sum(len(item) for item in texts) * 2),
             schema,
         ))
-        if len(data) != len(batch):
+        if len(data) != len(texts):
             raise ValueError('HYMT3 batch length mismatch')
+        return [str(item) for item in data]
+
+    def batch_translate(batch, target_server):
+        prepared = [prepare_hymt3_source(text) for text in batch]
+        if pivot:
+            # Small languages often translate better through a pivot language;
+            # the retry/repair policy below still runs on the final target text.
+            prepared = structured_pass(prepared, pivot, target_server)
+        data = structured_pass(prepared, language, target_server, glossary)
         return batch, data
 
     def request_or_none(target_server, prompt, max_tokens, schema=None):
@@ -10012,7 +10284,7 @@ def prepare_hymt3_catalog(source, args):
         except Exception:
             return ''
 
-    def translate_group(group, target_server, batch_size, workers, label):
+    def translate_group(group, target_server, workers, label):
         nonlocal completed
 
         def process_one(text, target):
@@ -10027,14 +10299,16 @@ def prepare_hymt3_catalog(source, args):
                             prepare_hymt3_source(text),
                             terms,
                             hymt3_source_negative(text),
+                            language,
                         ),
-                        512,
+                        hymt3_max_tokens(text),
                     ),
                     glossary,
+                    language,
                 )
                 counters[label + '_single'] += 1
             else:
-                target, ok, negative = hymt3_acceptable(text, target, glossary)
+                target, ok, negative = hymt3_acceptable(text, target, glossary, language)
             if not ok:
                 counters['retry'] += 1
                 target, ok, negative = hymt3_acceptable(
@@ -10045,10 +10319,12 @@ def prepare_hymt3_catalog(source, args):
                             prepare_hymt3_source(text),
                             terms,
                             hymt3_source_negative(text) or negative,
+                            language,
                         ),
-                        512,
+                        hymt3_max_tokens(text),
                     ),
                     glossary,
+                    language,
                 )
             if not ok:
                 counters['repair'] += 1
@@ -10061,10 +10337,12 @@ def prepare_hymt3_catalog(source, args):
                             target,
                             terms,
                             hymt3_source_negative(text) or negative,
+                            language=language,
                         ),
-                        512,
+                        hymt3_max_tokens(text),
                     ),
                     glossary,
+                    language,
                 )
             if not ok:
                 counters['plain'] += 1
@@ -10072,17 +10350,18 @@ def prepare_hymt3_catalog(source, args):
                     text,
                     request_or_none(
                         target_server,
-                        hymt3_plain_prompt(prepare_hymt3_source(text)),
-                        512,
+                        hymt3_plain_prompt(prepare_hymt3_source(text), language),
+                        hymt3_max_tokens(text),
                     ),
                     glossary,
+                    language,
                 )
             if not ok:
                 counters['unresolved'] += 1
                 target = text
             return text, enforce_hymt3_glossary(target, glossary), counters
 
-        batches = [group[i:i + batch_size] for i in range(0, len(group), batch_size)]
+        batches = hymt3_batch_split(group)
         with ThreadPoolExecutor(max_workers=workers) as pool:
             batch_futures = {
                 pool.submit(batch_translate, batch, target_server): batch
@@ -10113,7 +10392,8 @@ def prepare_hymt3_catalog(source, args):
         write_json_atomic(cache, translations)
 
     try:
-        translate_group(pending, server, 8, args.hymt3_workers, 'primary')
+        if pending:
+            translate_group(pending, server, worker_count, 'primary')
     finally:
         if process is not None:
             process.terminate()
@@ -10126,32 +10406,302 @@ def prepare_hymt3_catalog(source, args):
         translations.setdefault(text, enforce_hymt3_glossary(text, glossary))
     catalog = LocalizationCatalog.from_exact_map(
         {text: translations[text] for text in sources},
-        'qlie',
-        source_name=workbook.name,
+        adapter,
+        source_name=workbook.name if workbook is not None else '',
     )
+    model_name = model if model is not None else getattr(args, 'hymt3_model', None)
     report = {
         'engine': 'hymt3',
         'pipeline': HYMT3_PIPELINE_VERSION,
+        'pivot': pivot or '',
+        'terms': len(explicit_terms),
+        'glossary': glossary_meta,
         'localization': catalog.manifest(),
         'models': {
-            'primary': Path(getattr(args, 'hymt3_model', None) or HYMT3_MODEL_NAME).name,
+            'primary': Path(model_name).name if model_name else HYMT3_MODEL_NAME,
         },
         'license': 'Apache-2.0',
-        'workbook': workbook.name,
-        'workbook_sha256': workbook_hash,
+        'workbook': workbook.name if workbook is not None else '',
+        'workbook_sha256': hashlib.sha256(workbook.read_bytes()).hexdigest() if workbook is not None else '',
+        'content_key': content_key,
+        'target_language': language,
+        'experimental': language in HYMT3_EXPERIMENTAL_LANGUAGES,
         'entries': len(sources),
         'stats': dict(stats),
         'unchanged': sum(translations[text] == text for text in sources),
         'kana_residue': sum(hymt3_plain_kana(translations[text]) for text in sources),
-        'workers': args.hymt3_workers,
+        'workers': worker_count,
         'elapsed_seconds': round(time.time() - started, 2),
     }
     write_json_atomic(cache, translations)
+    if report['experimental']:
+        record_remediation(
+            f'hymt3 target language {language} is experimental: '
+            'only markup and placeholder validation was applied'
+        )
     record_remediation(
-        f'generated {len(sources)} HYMT3 localized text entries from {workbook.name} '
+        f'generated {len(sources)} HYMT3 localized text entries from '
+        f'{workbook.name if workbook is not None else "in-memory rows"} '
         f'({stats["unresolved"]} unresolved)'
     )
     return catalog, report
+
+
+# --- localization orchestration entry points -------------------------------
+# The pipeline asks these what to do before touching the network: which route a
+# game takes, whether a dry run may translate at all, and how a model run is
+# assembled. None of them writes to the original game directory.
+
+WEBVIEW_RPGM_ENGINES = ('rmmv', 'rmmz')
+
+
+def ensure_hymt3_engine_supported(engine, qlie=False):
+    """Return the adapter a local-model run may target, or raise by name."""
+    adapter = localization_adapters.adapter_for(engine, qlie=qlie)
+    if adapter is not None and adapter.can_extract:
+        return adapter.name
+    raise LocalizationEngineError(
+        f'--localization-source hymt3 不支持引擎 {engine}：'
+        '本地模型翻译仅适用于 QLIE（CrySirror）与 RPG Maker MV/MZ。'
+    )
+
+
+def _fill_table(table, plan):
+    """Merge provided translation sources into an extracted standard table."""
+    filled = table.fill_by_source(plan.get('translations') or {})
+    provided = plan.get('provided') or {}
+    if provided:
+        filled += table.fill_by_key(provided)
+    return filled
+
+
+def dump_translation_table(table, args):
+    """Write the filled standard table next to the APK for review and re-import."""
+    if table is None or not table.filled_count() or getattr(args, 'dry_run', False):
+        return None
+    out = getattr(args, 'out', None)
+    name = getattr(args, 'name', None)
+    if out is None or not name:
+        return None
+    path = Path(out) / f'{name}.table.tsv'
+    localization_table.write_table(path, table)
+    print(f'[table] wrote {path}', flush=True)
+    return path
+
+
+def plan_localization(source, args, executable=None):
+    """Decide the localization route for ``source`` without touching the network.
+
+    Every extractable engine produces one standard table; a shipped workbook
+    (XLSX) or standard table (TSV) only fills target cells of that table, and
+    the local model fills the remaining empty cells. The rest of the pipeline
+    never looks at engine-specific files.
+    """
+    source = Path(source)
+    requested_engine = getattr(args, 'engine', 'auto')
+    engine = detect_engine(source) if requested_engine == 'auto' else requested_engine
+    root = game_root(source)
+    qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
+    adapter = localization_adapters.adapter_for(
+        engine, qlie=qlie, localization_engine=getattr(args, 'localization_engine', None))
+    requested = getattr(args, 'localization_source', None) or studio_options.DEFAULT_LOCALIZATION
+    found = workbook_template.find_workbook(source)
+    workbook = {'path': str(found[0]), 'entries': len(found[1])} if found else None
+    translations = dict(found[1]) if found else {}
+    terms = load_workbook_terms(found[0]) if found else []
+    found_table = localization_table.find_table(source)
+    table_source = None
+    provided = {}
+    if found_table:
+        table_source = {'path': str(found_table[0]), 'entries': found_table[1].filled_count()}
+        provided = {
+            entry.key: (entry.source, entry.target)
+            for entry in found_table[1].entries if entry.target.strip()
+        }
+        known = {term_source for term_source, _ in terms}
+        terms.extend(pair for pair in found_table[1].all_terms() if pair[0] not in known)
+    has_source = found is not None or found_table is not None
+    if requested == 'hymt3':
+        ensure_hymt3_engine_supported(engine, qlie)
+        route = 'hymt3'
+    elif requested == 'workbook' and not has_source:
+        raise RuntimeError(
+            f'--localization-source workbook requires a translation workbook or standard table '
+            f'in or under {source}; none was found')
+    elif requested == 'none':
+        route = 'none'
+    elif has_source:
+        route = 'workbook'
+    else:
+        route = 'none'
+    table = None
+    if route != 'none' and adapter is not None and adapter.can_extract:
+        table = adapter.extract(root, executable)
+        _fill_table(table, {'translations': translations, 'provided': provided})
+        if found_table:
+            table.source_name = Path(found_table[0]).name
+        elif found:
+            table.source_name = Path(found[0]).name
+    rows = table.rows() if table is not None else list(translations)
+    return {'route': route, 'workbook': workbook, 'table_source': table_source,
+            'table': table, 'provided': provided, 'rows': rows,
+            'translations': translations, 'terms': terms, 'engine': engine, 'adapter': adapter}
+
+
+def gate_dry_run_localization(args, plan):
+    """Report what a run would do and stop it before any download or request.
+
+    Returns ``True`` when the caller must not translate; the model chain, the
+    llama-server and the catalog stage are all skipped in that case.
+    """
+    if not getattr(args, 'dry_run', False):
+        return False
+    route = plan.get('route')
+    workbook = plan.get('workbook') or {}
+    table_source = plan.get('table_source') or {}
+    if route == 'workbook':
+        if workbook:
+            print(
+                f'将使用对照表 {workbook.get("path")}（{workbook.get("entries")} 条）',
+                flush=True,
+            )
+        elif table_source:
+            print(
+                f'将使用标准表 {table_source.get("path")}（{table_source.get("entries")} 条）',
+                flush=True,
+            )
+        else:
+            print('不翻译：未识别到对照表', flush=True)
+    elif route == 'hymt3':
+        language = (getattr(args, 'hymt3_settings', None) or {}).get('target_language') \
+            or getattr(args, 'target_language', None) or studio_options.DEFAULT_TARGET_LANGUAGE
+        hymt3_language_name(language)
+        count = len(plan.get('rows') or [])
+        hint = '' if count else '（未在游戏数据中找到可翻译文本）'
+        print(f'将翻译 {count} 条（目标语言 {language}）{hint}', flush=True)
+    else:
+        print('不翻译：未识别到对照表', flush=True)
+    return True
+
+
+def run_hymt3_translation(source, rows, args, *, translator=None, downloader=None, probe=None,
+                          adapter_name=None, terms=None):
+    """Run one local-model translation pass and return its outcome.
+
+    Settings are resolved again here, from the environment as it is now, so a
+    caller that patches ``PC2ANDROID_HOME`` after parsing still gets the right
+    home. An injected ``downloader`` replaces the whole model chain.
+    ``adapter_name`` only tags the report; callers hand in their adapter so the
+    translation core itself never inspects the engine.
+    """
+    settings = hymt3_settings.resolve_settings(args, hymt3_settings.load_settings())
+    sources = list(rows)
+    if settings['limit']:
+        sources = sources[:settings['limit']]
+    sources_for_chain = hymt3_model_sources(settings['model_url'])
+    if downloader is not None:
+        model = Path(downloader(settings['model'], sources_for_chain))
+    else:
+        model = hymt3_settings.ensure_model_chain(settings['model'], sources_for_chain)
+    # An explicit worker count (flag or config) is used as given; otherwise the
+    # injected probe decides here, or the real server is measured in the catalog
+    # stage once it is up.
+    workers = settings['workers'] if settings.get('workers_explicit', True) else None
+    if probe is not None:
+        workers = hymt3_settings.autotune_workers(probe, workers or hymt3_settings.baseline_workers())
+    identity = [
+        f'language={settings["target_language"]}',
+        f'pivot={settings.get("pivot_language") or ""}',
+        f'model={settings["model"].name}',
+        'glossary=hybrid',
+    ]
+    cache = settings['cache'] or hymt3_cache_path(
+        list(sources) + [f'{term_source}={term_target}' for term_source, term_target in (terms or [])]
+        + identity)
+    catalog, report = prepare_hymt3_catalog(
+        source, args, rows=sources, translator=translator, model=model,
+        workers=workers, cache=cache, target_language=settings['target_language'],
+        server=settings['server'], model_url=settings['model_url'],
+        adapter=adapter_name or (
+            'rpgm' if detect_engine(Path(source)) in WEBVIEW_RPGM_ENGINES else 'qlie'),
+        extra_terms=terms,
+    )
+    record_remediation(
+        f'hymt3 run: model={model.name} workers={workers} '
+        f'target_language={settings["target_language"]} entries={report["entries"]}'
+    )
+    return {
+        'translations': catalog.exact_map(),
+        'cache': cache,
+        'workers': workers,
+        'target_language': settings['target_language'],
+        'model': model,
+        'report': report,
+    }
+
+
+def localize_webview_assets(assets, args, info=None):
+    """Translate staged RPG Maker WebView assets in place.
+
+    The staged copy is the only thing written; the game directory stays byte
+    identical. The route comes from ``plan_localization``, so the dry-run report
+    and the real run agree; extraction and write-back are the RPGM adapter's
+    job, so this function only orchestrates the engine-neutral catalog.
+    """
+    assets = Path(assets)
+    engine = (info or {}).get('engine')
+    if engine is None:
+        source = Path(getattr(args, 'source', assets))
+        requested_engine = getattr(args, 'engine', 'auto')
+        engine = detect_engine(source) if requested_engine == 'auto' else requested_engine
+    source = Path(getattr(args, 'source', assets))
+    report = {
+        'engine': engine,
+        'route': 'none',
+        'workbook': None,
+        'localization': None,
+        'font': None,
+        'translated_text': '',
+    }
+    adapter = localization_adapters.adapter_for(engine)
+    if adapter is None or getattr(args, 'localization_source', None) == 'none':
+        return report
+    plan = (info or {}).get('plan') or plan_localization(source, args)
+    route = plan['route']
+    if route == 'none':
+        return report
+    # The staged copy is the write target: extracting it fails by name before
+    # any model work when the data directory is missing.
+    table = adapter.extract(assets)
+    if route == 'workbook':
+        shipped = plan.get('translations') or {}
+        # An empty target means "not translated yet" (the exported template
+        # shape); it must never blank the staged text.
+        skipped = sum(1 for target in shipped.values() if not target or not target.strip())
+        if skipped:
+            record_remediation(f'workbook blank translations skipped: {skipped}')
+        _fill_table(table, plan)
+        source_path = (plan.get('workbook') or {}).get('path') \
+            or (plan.get('table_source') or {}).get('path')
+        report['route'] = 'workbook'
+        report['workbook'] = {'path': source_path, 'entries': table.filled_count()}
+    else:
+        # An explicit model run re-translates every row, so provided targets
+        # are replaced rather than merely filling gaps.
+        rows = table.rows()
+        if rows:
+            result = run_hymt3_translation(source, rows, args, adapter_name=adapter.name,
+                                           terms=plan.get('terms'))
+            table.fill_by_source(result['translations'], overwrite=True)
+        report['route'] = 'hymt3'
+    report['localization'] = adapter.apply(assets, table)
+    report['translated_text'] = '\n'.join(table.targets())
+    dump_translation_table(table, args)
+    if report['route'] == 'hymt3':
+        # The model route closes the glyph gap itself; the workbook route leaves
+        # it to the pipeline.
+        report['font'] = adapter.post_apply(assets, table)
+    return report
 
 
 def install_reallive_override(game_root, override_path):
@@ -10190,7 +10740,7 @@ def install_reallive_override(game_root, override_path):
     return installed
 
 
-def stage_crysirror_game(source, destination, args=None):
+def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=None):
     source = Path(source).resolve()
     destination = Path(destination)
     shutil.copytree(
@@ -10203,28 +10753,52 @@ def stage_crysirror_game(source, destination, args=None):
         (destination / 'GameData').is_dir()
         and any((destination / 'GameData').glob('data*.pack'))
     )
+    table = None
     catalog = None
     hymt3_report = None
     requested_engine = getattr(args, 'localization_engine', None) if args is not None else None
-    requested_source = getattr(args, 'localization_source', 'workbook') if args is not None else 'workbook'
-    if is_qlie:
-        if requested_engine:
-            raise ValueError(
-                '--localization-engine only applies to non-QLIE games; '
-                'this game ships GameData/data*.pack and takes the QLIE pack route'
-            )
-        if requested_source == 'hymt3':
-            catalog, hymt3_report = prepare_hymt3_catalog(source, args)
-        else:
-            catalog = load_workbook_catalog(source)
-    elif requested_source == 'hymt3':
+    if not localize:
+        requested_source = 'none'
+    else:
+        requested_source = getattr(args, 'localization_source', 'auto') if args is not None else 'auto'
+    if is_qlie and requested_engine:
         raise ValueError(
-            '--localization-source hymt3 requires a QLIE game; '
-            'non-QLIE adapters read the workbook'
+            '--localization-engine only applies to non-QLIE games; '
+            'this game ships GameData/data*.pack and takes the QLIE pack route'
         )
-    elif requested_engine:
-        catalog = load_workbook_catalog(source, adapter=requested_engine)
-    localized = bool(catalog and catalog.units)
+    adapter = localization_adapters.adapter_for(
+        'crysirror', qlie=is_qlie, localization_engine=requested_engine)
+    if requested_source != 'none' and adapter is not None:
+        if plan is None:
+            planning_args = args if args is not None else argparse.Namespace(
+                localization_source='auto', localization_engine=requested_engine)
+            executable = source / base.name if base is not None else None
+            plan = plan_localization(source, planning_args, executable)
+        route = plan['route']
+        if adapter.can_extract:
+            table = plan.get('table')
+            if table is None:
+                table = adapter.extract(source)
+            if route == 'hymt3' and table.rows():
+                # The one orchestration entry: config model/cache/server/workers
+                # are honoured here exactly as on the RPG Maker route.
+                result = run_hymt3_translation(source, table.rows(), args,
+                                               adapter_name=adapter.name, terms=plan.get('terms'))
+                table.fill_by_source(result['translations'], overwrite=True)
+                hymt3_report = result['report']
+        elif route == 'hymt3':
+            raise LocalizationEngineError(
+                '--localization-source hymt3 requires an engine with text extraction')
+        elif route == 'workbook':
+            catalog = LocalizationCatalog.from_exact_map(
+                plan['translations'], adapter.name,
+                source_name=Path(plan['workbook']['path']).name)
+    if (table is not None and route == 'workbook' and adapter.name == 'qlie'
+            and table.filled_count() == 0):
+        raise RuntimeError(
+            'QLIE localization matched no catalog text in the game scripts; '
+            'check that the translation workbook belongs to this game')
+    localized = (table.filled_count() > 0) if table is not None else bool(catalog and catalog.units)
     if selected is not None and selected != base:
         if localized:
             (destination / selected.name).unlink(missing_ok=True)
@@ -10255,18 +10829,18 @@ def stage_crysirror_game(source, destination, args=None):
     translations = 0
     if localized:
         executable = destination / base.name if base is not None else None
-        if catalog.adapter == 'qlie':
-            localization = localize_qlie_game(destination, catalog, executable)
+        localization = adapter.apply(destination, table if table is not None else catalog, executable)
+        dump_translation_table(table, args)
+        if adapter.name == 'qlie':
             translations = localization['matched_sources']
             record_remediation(
                 f'wrote {localization["changed_scripts"]} localized script files into '
                 f'{localization["pack"]} ({localization["pack_bytes"]} bytes)'
             )
         else:
-            localization = localize_game(catalog.adapter, destination, catalog, executable)
             translations = localization['matched']
             override_name = Path(localization['override_path']).name
-            if catalog.adapter == 'reallive':
+            if adapter.name == 'reallive':
                 installed = install_reallive_override(destination, localization['override_path'])
                 record_remediation(
                     f'prepared reallive override pack {override_name} '
@@ -10276,7 +10850,7 @@ def stage_crysirror_game(source, destination, args=None):
                 )
             else:
                 record_remediation(
-                    f'prepared {catalog.adapter} override pack {override_name} '
+                    f'prepared {adapter.name} override pack {override_name} '
                     f'({localization["matched"]} translated catalog sources); '
                     f'runtime mount pending (see acceptance/device-checklist.md)'
                 )
@@ -10316,7 +10890,7 @@ def stage_crysirror_game(source, destination, args=None):
     }
 
 
-def prepare_crysirror_project(args, toolchain, workdir, jni):
+def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     abi = getattr(args, 'crysirror_abi', 'arm64-v8a')
     template = Path(__file__).resolve().parent.parent / 'templates/crysirror-host'
     if not template.is_dir():
@@ -10336,7 +10910,7 @@ def prepare_crysirror_project(args, toolchain, workdir, jni):
     assets = app / 'src/main/assets'
     game_assets = assets / 'game'
     game_assets.mkdir(parents=True, exist_ok=True)
-    stage_crysirror_game(args.source, game_assets, args)
+    stage_crysirror_game(args.source, game_assets, args, plan=plan)
     licenses = assets / 'licenses'
     licenses.mkdir(parents=True, exist_ok=True)
     shutil.copy2(toolchain['source'] / 'LICENSE', licenses / 'CrySirror-MPL-2.0.txt')
@@ -10394,6 +10968,27 @@ def verify_crysirror_apk(args, apk, abi):
                 raise RuntimeError(f'CrySirror APK is missing license notice: {notice}')
 
 
+def crysirror_plan_executable(source):
+    """Original main executable used as QLIE key material during planning."""
+    _, base, _ = select_crysirror_executable(source)
+    return Path(source) / base.name if base is not None else None
+
+
+def crysirror_toolchain_fingerprint(toolchain):
+    """Digest of the patched CrySirror sources, so code changes force a rebuild."""
+    base = Path(toolchain['source'])
+    digest = hashlib.sha256()
+    digest.update(
+        pipeline_state.tree_fingerprint(base / 'crates', exclude={'target'}).encode('ascii'))
+    for name in ('Cargo.toml', 'Cargo.lock'):
+        path = base / name
+        if path.is_file():
+            stat = path.stat()
+            digest.update(f'{name}:{stat.st_size}:{stat.st_mtime_ns}'.encode('ascii'))
+    digest.update(str(toolchain.get('rust_toolchain')).encode('utf-8'))
+    return digest.hexdigest()
+
+
 def run_crysirror_pipeline(args):
     if not args.source.is_dir():
         raise RuntimeError(f'Source directory not found: {args.source}')
@@ -10403,30 +10998,72 @@ def run_crysirror_pipeline(args):
         'application_id': args.application_id, 'abi': abi,
     }, ensure_ascii=False, indent=2))
     studio_event('build', engine='crysirror')
-    workdir = args.out / '.crysirror-work'
-    shutil.rmtree(workdir, ignore_errors=True)
-    workdir.mkdir(parents=True, exist_ok=True)
     args.out.mkdir(parents=True, exist_ok=True)
+    workdir = args.out / '.crysirror-work'
     if args.dry_run:
+        shutil.rmtree(workdir, ignore_errors=True)
+        workdir.mkdir(parents=True, exist_ok=True)
         stage = workdir / 'game'
-        stage_crysirror_game(args.source, stage, args)
+        plan = plan_localization(args.source, args, crysirror_plan_executable(args.source))
+        stage_crysirror_game(
+            args.source, stage, args,
+            localize=not gate_dry_run_localization(args, plan),
+            plan=plan,
+        )
         print(f'Dry run complete. Staged CrySirror game: {stage}')
         return
+    options = pipeline_state.options_fingerprint(args, {'abi': abi})
+    state = pipeline_state.PipelineState.open(
+        args.out, args.source, options, fresh=getattr(args, 'fresh', False))
+    if workdir.exists() and not state.resumed:
+        shutil.rmtree(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    skip_native = getattr(args, 'crysirror_skip_native', False)
+    order = ('project', 'apk') if skip_native else ('native', 'project', 'apk')
+    project = workdir / 'crysirror-android'
+    project_artifacts = [
+        project / 'local.properties',
+        project / 'app/src/main/assets/game' / CRYSIRROR_BUILD_MARKER,
+    ]
+    # A recorded project lets the fingerprint check decide below; anything else
+    # runs the plan gate before toolchain work, as the dry run does.
+    plan = None
+    if not (state.resumed and all(path.exists() for path in project_artifacts)):
+        plan = plan_localization(args.source, args, crysirror_plan_executable(args.source))
     toolchain = ensure_crysirror_toolchain(args)
-    if getattr(args, 'crysirror_skip_native', False):
-        jni = workdir / 'jniLibs'
-        for library in ('libcrysirror_mobile.so', 'libc++_shared.so'):
-            if not (jni / abi / library).is_file():
-                raise RuntimeError(f'Prebuilt CrySirror native library missing: {jni / abi / library}')
+    stage_fingerprint = f'{options}:{crysirror_toolchain_fingerprint(toolchain)}'
+    jni = workdir / 'jniLibs'
+    native_artifacts = [
+        jni / abi / 'libcrysirror_mobile.so',
+        jni / abi / 'libc++_shared.so',
+    ]
+    if skip_native:
+        for library in native_artifacts:
+            if not library.is_file():
+                raise RuntimeError(f'Prebuilt CrySirror native library missing: {library}')
+    elif state.can_skip(order, 'native', stage_fingerprint, native_artifacts):
+        print('[checkpoint] native: reusing native libraries', flush=True)
     else:
         jni = build_crysirror_native(args, toolchain, workdir, abi)
-    project = prepare_crysirror_project(args, toolchain, workdir, jni)
-    apk = build_crysirror_apk(args, project, toolchain['gradle'])
+        state.complete(order, 'native', stage_fingerprint, native_artifacts)
+    if state.can_skip(order, 'project', stage_fingerprint, project_artifacts):
+        print('[checkpoint] project: reusing the staged project', flush=True)
+    else:
+        if plan is None:
+            plan = plan_localization(args.source, args, crysirror_plan_executable(args.source))
+        project = prepare_crysirror_project(args, toolchain, workdir, jni, plan)
+        state.complete(order, 'project', stage_fingerprint, project_artifacts)
+    apk = project / 'app/build/outputs/apk/debug/app-debug.apk'
+    if state.can_skip(order, 'apk', stage_fingerprint, [apk]):
+        print('[checkpoint] apk: reusing the built APK', flush=True)
+    else:
+        apk = build_crysirror_apk(args, project, toolchain['gradle'])
+        state.complete(order, 'apk', stage_fingerprint, [apk])
     verify_crysirror_apk(args, apk, abi)
     final = args.out / f'{args.name}-CrySirror.apk'
     temporary = final.with_name(final.name + '.tmp')
     temporary.unlink(missing_ok=True)
-    shutil.move(str(apk), temporary)
+    shutil.copy2(apk, temporary)
     os.replace(temporary, final)
     print(f'APK={final}')
     digest = sha256(final)
@@ -10439,6 +11076,7 @@ def run_crysirror_pipeline(args):
             print(f'  - {item}')
     if not args.keep_work:
         shutil.rmtree(workdir)
+        state.discard()
 
 
 def build(args, workdir, engine):
@@ -11116,34 +11754,58 @@ def find_gradle():
     raise RuntimeError('Gradle 8.14.5 not found. Install Gradle or pass --gradle.')
 
 
-def parse_args():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description='Package HTML5 / RPG Maker MV/MZ / Electron / supported VN / Godot games into a single Android APK.',
         epilog='One command: python3 pc2android.py /path/to/game'
     )
     parser.add_argument('--source', required=True, type=Path, help='Game folder or data_Win/www folder')
-    parser.add_argument('--name', required=True, help='Display name used for APK filename and Android label')
-    parser.add_argument('--application-id', required=True, help='Android package id, e.g. com.example.game')
+    parser.add_argument('--name', default=None, help='Display name used for APK filename and Android label (derived from the game when omitted)')
+    parser.add_argument('--application-id', default=None, help='Android package id, e.g. com.example.game (derived from the name when omitted)')
     parser.add_argument('--out', type=Path, default=Path('.'), help='Output directory (default: current directory)')
     parser.add_argument('--engine', choices=['auto', 'rmmz', 'rmmv', 'nwjs', 'electron', 'crysirror', 'godot'], default='auto')
     parser.add_argument('--dry-run', action='store_true', help='Only detect and stage files, do not build APK')
     parser.add_argument('--preflight', action='store_true', help='Validate packaged scenes and saves in headless Chromium')
     parser.add_argument('--browser', type=Path, help='Chrome or Chromium executable used by --preflight')
     parser.add_argument('--keep-work', action='store_true', help='Keep the generated Android project')
-    parser.add_argument('--cheat', action='store_true', help='Apply RPG Maker cheats: negate item prices and prepend 1 to nonzero enemy exp')
+    parser.add_argument('--fresh', action='store_true',
+                        help='Ignore stage checkpoints and rebuild everything')
+    parser.add_argument('--cheat', action='store_true', help='价格/经验作弊（RPG Maker 数据 + HTML5 GameData）')
     parser.add_argument('--sdk', type=Path, help='Android SDK root (default: ANDROID_HOME or ~/Library/Android/sdk)')
     parser.add_argument('--java-home', type=Path, help='JDK 17+ home (default: JAVA_HOME or /usr/libexec/java_home)')
     parser.add_argument('--gradle', type=Path, help='Gradle 8.14.5 executable (default: gradle on PATH)')
-    parser.add_argument('--localization-source', choices=['workbook', 'hymt3'], default='workbook', help='Localization source for supported engines (default: workbook)')
+    parser.add_argument(
+        '--localization-source', choices=['auto', 'none', 'workbook', 'hymt3'],
+        default=None,
+        help='Localization route: auto=use a shipped workbook and skip otherwise, none=never translate, '
+             'workbook=require a workbook, hymt3=translate with the local model (default: auto, '
+             'or the hymt3.localization_source value in ~/.pc2android/config.json)'
+    )
+    parser.add_argument(
+        '--target-language', choices=['zh-Hans'], default=None,
+        help='Target language of the local model translation (default: zh-Hans, '
+             'or the hymt3.target_language value in ~/.pc2android/config.json)'
+    )
+    parser.add_argument('--export-workbook', type=Path, help='Write an empty translation workbook template and exit')
+    parser.add_argument('--export-table', type=Path,
+                        help='Write the standard localization table (TSV, empty targets) and exit')
     parser.add_argument('--localization-engine', choices=['krkr', 'reallive', 'malie', 'siglus'], default=None, help='Localization adapter for non-QLIE games: writes a translation override artifact (runtime mounting is a separate step; see acceptance/device-checklist.md)')
-    parser.add_argument('--hymt3-model', type=Path, default=TOOLCHAIN_HOME / 'hymt3' / HYMT3_MODEL_NAME, help='Local Hy-MT3 GGUF model path')
+    parser.add_argument('--hymt3-model', type=Path, default=None, help='Local Hy-MT3 GGUF model path (default: ~/.pc2android/hymt3)')
     parser.add_argument('--hymt3-server', help='Existing OpenAI-compatible Hy-MT3 server URL')
-    parser.add_argument('--hymt3-workers', type=int, default=max(1, min(16, math.ceil((os.cpu_count() or 1) * 0.6))), help='Concurrent Hy-MT3 requests (default: 60%% CPU cores, rounded up)')
+    parser.add_argument('--hymt3-workers', type=int, default=None, help='Concurrent Hy-MT3 requests (default: measured automatically)')
     parser.add_argument('--hymt3-limit', type=int, help='Translate only the first N workbook rows for testing')
-    parser.add_argument('--hymt3-cache', type=Path, help='Resumable Hy-MT3 translation cache JSON')
-    args = parser.parse_args()
+    parser.add_argument('--hymt3-cache', type=Path, default=None, help='Resumable Hy-MT3 translation cache JSON')
+    args = parser.parse_args(argv)
     args.source = args.source.expanduser().resolve()
+    if args.name is None:
+        args.name, _ = derive_identity(args.source.parent if args.source.is_file() else args.source)
+        print(f'[identity] --name not given; derived {args.name!r}', file=sys.stderr, flush=True)
+    if args.application_id is None:
+        args.application_id = _application_id_from_name(args.name)
+        print(f'[identity] --application-id not given; derived {args.application_id}', file=sys.stderr, flush=True)
     args.out = args.out.expanduser().resolve()
+    args.export_workbook = Path(args.export_workbook).expanduser().resolve() if args.export_workbook else None
+    args.export_table = Path(args.export_table).expanduser().resolve() if args.export_table else None
     args.crysirror_source = Path(
         os.environ.get('CRYSIRROR_SOURCE') or (TOOLCHAIN_HOME / 'crysirror')
     ).expanduser()
@@ -11156,14 +11818,12 @@ def parse_args():
     args.sdk = Path(args.sdk).expanduser().resolve() if args.sdk else None
     args.java_home = Path(args.java_home).expanduser().resolve() if args.java_home else None
     args.gradle = Path(args.gradle).expanduser().resolve() if args.gradle else None
-    args.hymt3_model = Path(args.hymt3_model).expanduser().resolve()
+    args.hymt3_model = Path(args.hymt3_model).expanduser().resolve() if args.hymt3_model else None
     args.hymt3_cache = Path(args.hymt3_cache).expanduser().resolve() if args.hymt3_cache else None
-    if not 1 <= args.hymt3_workers <= 64:
+    if args.hymt3_workers is not None and not 1 <= args.hymt3_workers <= 64:
         parser.error('--hymt3-workers must be between 1 and 64')
     if args.hymt3_limit is not None and args.hymt3_limit <= 0:
         parser.error('--hymt3-limit must be positive')
-    if args.localization_engine and args.localization_source == 'hymt3':
-        parser.error('--localization-engine cannot be combined with --localization-source hymt3')
     args.crysirror_source = Path(args.crysirror_source).expanduser().resolve() if args.crysirror_source else None
     args.crysirror_gradle = Path(args.crysirror_gradle).expanduser().resolve() if args.crysirror_gradle else None
     if args.dry_run and args.preflight:
@@ -11172,7 +11832,19 @@ def parse_args():
         args.browser = find_browser(args.browser)
     if not args.application_id or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+', args.application_id):
         parser.error('--application-id must be a valid Java package name')
-    if not args.dry_run:
+    args._explicit_localization_source = args.localization_source
+    args._explicit_target_language = args.target_language
+    # Resolved once here for CLI feedback; every run re-resolves it against the
+    # environment in force at that moment, so a patched home is honoured. The
+    # resolved values are written back for direct readers; the raw flags stay
+    # under _explicit_* so that re-resolve still sees the sentinel.
+    args.hymt3_settings = hymt3_settings.resolve_settings(args, hymt3_settings.load_settings())
+    args.localization_source = args.hymt3_settings['localization_source']
+    args.target_language = args.hymt3_settings['target_language']
+    if args.localization_engine and args.localization_source == 'hymt3':
+        parser.error('--localization-engine cannot be combined with --localization-source hymt3')
+    # A template export reads the game and exits; it needs no toolchain.
+    if not args.dry_run and not args.export_workbook and not args.export_table:
         requested = detect_engine(args.source) if args.engine == 'auto' else args.engine
         native_backend = requested in ('crysirror', 'godot')
         toolchain = ensure_toolchain(
@@ -11241,6 +11913,22 @@ CHEAT_KEYWORDS = (
     '所持金', '価格', 'ゴールド', '経験値', 'アイテム'
 )
 TEXT_SUFFIXES = {'.js', '.json', '.html', '.txt', '.xml', '.csv', '.ini', '.cfg'}
+# The cheat patcher reads RPG Maker data files and HTML5 GameData; every other
+# engine silently has nothing to patch, so the flag is reported as inapplicable
+# instead of looking like it worked.
+CHEAT_APPLICABLE_ENGINES = ('rmmv', 'rmmz', 'nwjs', 'electron')
+
+
+def warn_cheat_inapplicable(engine, cheat):
+    """Warn once when ``--cheat`` cannot apply to ``engine``; never abort."""
+    if not cheat or engine in CHEAT_APPLICABLE_ENGINES:
+        return False
+    print(
+        f'WARNING: --cheat 对引擎 {engine} 不生效：'
+        '价格/经验作弊只作用于 RPG Maker 数据与 HTML5 GameData。',
+        flush=True,
+    )
+    return True
 
 
 def scan_keyword_files(assets, keywords, limit=8):
@@ -11342,6 +12030,49 @@ def apply_cheats(assets):
 def run_pipeline(args):
     engine = detect_engine(args.source) if args.engine == 'auto' else args.engine
     studio_event('inspect', engine=engine, source=str(args.source))
+    warn_cheat_inapplicable(engine, getattr(args, 'cheat', False))
+    if getattr(args, 'export_workbook', None):
+        # A template is the untranslated source text read from the game itself,
+        # never from the staged copy a translation may already have rewritten.
+        if engine not in WEBVIEW_RPGM_ENGINES:
+            raise LocalizationEngineError(
+                f'--export-workbook 仅适用于 RPG Maker MV/MZ，当前引擎为 {engine}。')
+        root = game_root(args.source).resolve()
+        target = Path(args.export_workbook).resolve()
+        if target == root or root in target.parents:
+            # A template inside the game tree would be picked up as a workbook
+            # by the next run and, being blank, silence the real translations.
+            raise LocalizationEngineError(
+                f'--export-workbook 目标位于游戏目录内（{root}），会被对照表发现器选中；请导出到游戏目录之外。')
+        assets = root / 'www' if (root / 'www' / 'data').is_dir() else root
+        try:
+            rows = workbook_template.rows_from_scripts(rpgm_localization.extract_texts(assets))
+        except FileNotFoundError as error:
+            raise LocalizationEngineError(f'--export-workbook: {error}') from None
+        destination = workbook_template.write_workbook_template(target, rows)
+        print(f'Exported translation workbook template: {destination} ({len(rows)} rows)')
+        studio_event('export-workbook', engine=engine, path=str(destination), rows=len(rows))
+        return
+    if getattr(args, 'export_table', None):
+        root = game_root(args.source).resolve()
+        target = Path(args.export_table).resolve()
+        if target == root or root in target.parents:
+            raise LocalizationEngineError(
+                f'--export-table 目标位于游戏目录内（{root}），会被标准表发现器选中；请导出到游戏目录之外。')
+        qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
+        adapter = localization_adapters.adapter_for(engine, qlie=qlie)
+        if adapter is None or not adapter.can_extract:
+            raise LocalizationEngineError(
+                f'--export-table 仅适用于支持文本抽取的引擎，当前引擎为 {engine}。')
+        executable = crysirror_plan_executable(args.source) if engine == 'crysirror' else None
+        try:
+            table = adapter.extract(root, executable)
+        except (FileNotFoundError, RuntimeError) as error:
+            raise LocalizationEngineError(f'--export-table: {error}') from None
+        destination = localization_table.write_table(target, table)
+        print(f'Exported standard table: {destination} ({len(table.entries)} rows)')
+        studio_event('export-table', engine=engine, path=str(destination), rows=len(table.entries))
+        return
     if engine == 'godot':
         if args.dry_run:
             from godot_backend import detect_godot_source
@@ -11360,29 +12091,58 @@ def run_pipeline(args):
     if engine in ('windows', 'unknown'):
         raise RuntimeError('This tool handles RPG Maker MV/MZ, NW.js, Electron, CrySirror-supported VN and Godot games. Use Winlator for unsupported Windows-native engines.')
     print(json.dumps({'source': str(args.source), 'engine': engine, 'name': args.name, 'application_id': args.application_id}, ensure_ascii=False, indent=2))
+    args.out.mkdir(parents=True, exist_ok=True)
     workdir = args.out / '.android-port-work'
-    if workdir.exists():
+    assets = workdir / 'app/src/main/assets'
+    order = ('prepare', 'translate', 'build')
+    state = None
+    options = None
+    if not args.dry_run:
+        options = pipeline_state.options_fingerprint(args)
+        state = pipeline_state.PipelineState.open(
+            args.out, args.source, options, fresh=getattr(args, 'fresh', False))
+    if workdir.exists() and (state is None or not state.resumed):
         shutil.rmtree(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
-    args.out.mkdir(parents=True, exist_ok=True)
-    if engine == 'electron':
-        stage_electron(args.source, workdir / 'app/src/main/assets')
+    prepare_artifacts = [assets, workdir / 'app/src/main/AndroidManifest.xml']
+    if state is not None and state.can_skip(order, 'prepare', options, prepare_artifacts):
+        print('[checkpoint] prepare: reusing the staged project', flush=True)
     else:
-        copy_common(game_root(args.source), workdir / 'app/src/main/assets')
-    if engine in ('rmmz', 'rmmv'):
-        split_large_plugin_images(workdir / 'app/src/main/assets')
-    write_project(workdir, args, engine)
-    assets = workdir / 'app/src/main/assets'
-    if engine in ('rmmz', 'rmmv') and uses_access_sync(assets):
-        write_asset_manifest(assets)
-    if args.cheat:
-        args.cheat_summary = apply_cheats(assets)
+        if engine == 'electron':
+            stage_electron(args.source, assets)
+        else:
+            copy_common(game_root(args.source), assets)
+        if engine in ('rmmz', 'rmmv'):
+            split_large_plugin_images(assets)
+        write_project(workdir, args, engine)
+        if engine in ('rmmz', 'rmmv') and uses_access_sync(assets):
+            write_asset_manifest(assets)
+        if args.cheat:
+            args.cheat_summary = apply_cheats(assets)
+        if state is not None:
+            state.complete(order, 'prepare', options, prepare_artifacts)
+    if state is not None and state.can_skip(order, 'translate', options, prepare_artifacts):
+        print('[checkpoint] translate: reusing the staged text', flush=True)
+    else:
+        plan = plan_localization(args.source, args)
+        if not gate_dry_run_localization(args, plan):
+            report = localize_webview_assets(assets, args, info={'engine': engine, 'plan': plan})
+            if report['translated_text'] and report['font'] is None:
+                font_fallback.ensure_glyph_coverage(assets, report['translated_text'])
+        if state is not None:
+            state.complete(order, 'translate', options, prepare_artifacts)
     if args.dry_run:
         print(f'Dry run complete. Staged project: {workdir}')
         studio_event('dry-run', engine=engine, staged=str(workdir))
         return
     studio_event('build', engine=engine)
-    apk = build(args, workdir, engine)
+    apk = workdir / 'app/build/outputs/apk/debug/app-debug.apk'
+    if state is not None and state.can_skip(order, 'build', options, [apk]):
+        print('[checkpoint] build: reusing the built APK', flush=True)
+    else:
+        apk = build(args, workdir, engine)
+        if state is not None:
+            state.complete(order, 'build', options, [apk])
     verify(args, apk)
     studio_event('verify', engine=engine, apk=str(apk))
     if args.preflight:
@@ -11398,11 +12158,15 @@ def run_pipeline(args):
             record_remediation(f'rebuilt after asset repair (pass {attempt + 1})')
             apk = build(args, workdir, engine)
             verify(args, apk)
+            if state is not None:
+                state.complete(order, 'build', options, [apk])
     final = args.out / f'{args.name}-WebView.apk'
     temporary = final.with_name(final.name + '.tmp')
     if temporary.exists():
         temporary.unlink()
-    shutil.move(str(apk), temporary)
+    # Copy, not move: the checkpointed build artifact must survive in the work
+    # directory when ``--keep-work`` keeps it for the next run.
+    shutil.copy2(apk, temporary)
     os.replace(temporary, final)
     print(f'APK={final}')
     digest = sha256(final)
@@ -11414,6 +12178,8 @@ def run_pipeline(args):
             print(f'  - {item}')
     if not args.keep_work:
         shutil.rmtree(workdir)
+        if state is not None:
+            state.discard()
 
 
 def derive_identity(project):
@@ -11446,10 +12212,14 @@ def derive_identity(project):
         if executables:
             name = executables[0].stem
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', '', name).strip() or 'Game'
+    return name, _application_id_from_name(name)
+
+
+def _application_id_from_name(name):
     slug = re.sub(r'[^a-z0-9]', '', name.lower())
     if not re.fullmatch(r'[a-z][a-z0-9]{2,}', slug):
         slug = 'g' + hashlib.sha1(name.encode('utf-8')).hexdigest()[:10]
-    return name, f'com.pc2android.{slug}'
+    return f'com.pc2android.{slug}'
 
 
 def download_file(url, destination):
@@ -11698,7 +12468,7 @@ def one_command(project, cheat=False):
 STUDIO_CONTRACT_VERSION = 1
 STUDIO_RUST_TOOLCHAIN = '1.95.0'
 STUDIO_RUST_TARGETS = ('aarch64-linux-android', 'x86_64-linux-android')
-STUDIO_PYTHON_REQUIREMENTS = ('Pillow>=10,<13', 'websocket-client>=1.8,<2')
+STUDIO_PYTHON_REQUIREMENTS = ('Pillow>=10,<13', 'websocket-client>=1.8,<2', 'fonttools>=4.50')
 STUDIO_RUSTUP_INIT_URL = 'https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init'
 STUDIO_RUSTUP_INIT_SHA256 = 'b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55'
 STUDIO_IGNORED_EXECUTABLES = frozenset({
@@ -11721,6 +12491,14 @@ def studio_layout(out):
         'work_dirs': [str(out / '.android-port-work'), str(out / '.crysirror-work')],
         'cache': str(out / '.android-port-cache'),
     }
+
+
+def studio_workbook_info(source):
+    """Workbook metadata for the inspect payload, discovered recursively."""
+    found = workbook_template.find_workbook(source)
+    if found is None:
+        return None
+    return {'path': str(found[0]), 'entries': len(found[1])}
 
 
 def studio_inspect(source):
@@ -11764,6 +12542,10 @@ def studio_inspect(source):
                     'KRKR/XP3 源目录缺少游戏可执行文件（.exe）。请使用完整的游戏目录；'
                     '卸载程序、设置程序不算游戏本体。'
                 )
+    root = game_root(path)
+    qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
+    workbook = studio_workbook_info(path)
+    info = {'engine': engine, 'qlie': qlie, 'workbook': workbook}
     return {
         'contract': STUDIO_CONTRACT_VERSION,
         'source': str(path),
@@ -11772,6 +12554,10 @@ def studio_inspect(source):
         'application_id': application_id,
         'requires_toolchain': engine not in ('crysirror', 'godot'),
         'problems': problems,
+        'options': studio_options.build_options(info),
+        'backend_version': studio_options.backend_version(Path(__file__).resolve().parent),
+        'workbook': workbook,
+        'qlie': qlie,
     }
 
 
@@ -11892,11 +12678,12 @@ def studio_ensure_env(wheel=None):
             '--disable-pip-version-check', '--no-input', str(wheel_path),
         ], stdout=subprocess.DEVNULL)
     check = (
-        'import json, PIL, websocket; from importlib.metadata import version;'
-        'p=version("Pillow"); w=version("websocket-client");'
+        'import json, PIL, websocket, fontTools; from importlib.metadata import version;'
+        'p=version("Pillow"); w=version("websocket-client"); f=version("fonttools");'
         'assert 10 <= int(p.split(".")[0]) < 13;'
         'assert int(w.split(".")[0]) == 1 and int(w.split(".")[1]) >= 8;'
-        'print(json.dumps({"pillow": p, "websocket": w}))'
+        'assert int(f.split(".")[0]) >= 4;'
+        'print(json.dumps({"pillow": p, "websocket": w, "fonttools": f}))'
     )
     probe = subprocess.run([str(python), '-c', check], capture_output=True, text=True)
     if probe.returncode != 0:

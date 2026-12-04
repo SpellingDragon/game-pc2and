@@ -1,0 +1,114 @@
+$ python3 -m unittest tests.test_hymt3_language_gating -v
+exit=1
+
+test_chinese_only_validators_gated_by_language (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_chinese_only_validators_gated_by_language) ... ok
+test_prompts_use_target_language (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_prompts_use_target_language) ... FAIL
+test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) ... 
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='klingon') ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='zh') ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='zh-Hant') ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='zh-hans') ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='ZH-HANS') ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='') ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language=None) ... FAIL
+  test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='chat') ... FAIL
+
+======================================================================
+FAIL: test_prompts_use_target_language (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_prompts_use_target_language)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 108, in test_prompts_use_target_language
+    self.assertIn('English', english)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'English' not found in '将以下日文游戏文本翻译成简体中文。保留所有方括号标签、占位符、换行和特殊符号，只输出译文，不要解释：\n\nこんにちは'
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='klingon')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='zh')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='zh-Hant')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='zh-hans')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='ZH-HANS')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language='')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='prompt', language=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 145, in test_unknown_target_language_rejected
+    with self.assertRaises(ValueError) as caught:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unknown_target_language_rejected (tests.test_hymt3_language_gating.TestHymt3LanguageGating.test_unknown_target_language_rejected) (layer='chat')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 161, in test_unknown_target_language_rejected
+    build()
+    ~~~~~^^
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_language_gating.py", line 154, in <lambda>
+    ('chat', lambda: module.hymt3_chat(SERVER, SOURCE, language='klingon')),
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/pc2android.py", line 9663, in hymt3_chat
+    with urllib.request.urlopen(request, timeout=180) as response:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/mock.py", line 1241, in _execute_mock_call
+    raise effect
+AssertionError: an unknown language must not reach the network
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.059s
+
+FAILED (failures=9)

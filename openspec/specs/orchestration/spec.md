@@ -4,27 +4,27 @@
 
 ### Requirement: 启动门
 
-W2/W3 引擎域启动门：00-core 的 `localization_core.py`/`localization_dispatch.py` 可 import 且 D6 接口常数已冻结；未满足则域代理只读设计不写码。
+W2 启动门 MUST 满足：W1 麻雀切片绿（症状直译锚 S1/S5 两行）且 design D6 接口常数已冻结；未满足则域代理 MUST 只读设计不写码。W3 启动门 MUST 满足：W2 三单全部回收并经 Ω 复验。
 
 #### Scenario: 启动门未开不得写码
 
-- Given 00-core 尚未产出可 import 的契约模块
-- When 引擎域代理开始实施
+- Given W1 症状直译锚仍红或 D6 未冻结
+- When W2 代理开始实施
 - Then 代理停在读设计/写测试骨架，不得写实现文件；启动门由 Ω 在派发单中显式声明
 
 ### Requirement: 波次解锁语义
 
-波次=汇报分组；解锁=依赖入 main。同波内文件簇零相交的叶全部并发派发（R28）。
+波次=汇报分组；解锁=依赖入 main。同波内文件簇零相交的叶 MUST 全部并发派发（R28）；`pc2android.py` 为共享面，MUST 只由 Ω（W1 的 `studio_inspect` 接线）与 W3 接线单单写，域代理 MUST NOT 改写。
 
 #### Scenario: 释放事件当场消费
 
-- Given 某叶完成并经 Ω 复验（R7）
-- When 其依赖叶所在文件簇已解锁
-- Then Ω 立即派发该叶所在就绪单，不等整波指令（R31）
+- Given W1 单完成并经 Ω 复验（R7）
+- When W2 三单文件簇已解锁
+- Then Ω 立即并发派发 W2 三单，不等整波指令（R31）
 
 ### Requirement: 收口门
 
-F3 收口必须含：症状直译锚红→绿双证据、回滚即红验证、独立验证报告末轮 frontier 空 + verdict 放行、原始档案哈希不变断言。
+F3 收口 MUST 含：症状直译锚红→绿双证据、回滚即红验证、独立验证报告末轮 frontier 空 + verdict 放行、真机验证清单在档（不实跑，用户裁定）。
 
 #### Scenario: 缺双证据不得归档
 
@@ -41,3 +41,35 @@ F3 收口必须含：症状直译锚红→绿双证据、回滚即红验证、�
 - Given 任一引擎域产出
 - When 覆盖包生成
 - Then 原始档案字节不变（哈希断言）∧ 产物仅为新增覆盖包/散文件 ∧ 无 `*-translations.json`
+
+### Requirement: 契约加法不变量
+
+Studio 契约版本号 MUST 保持 1；`--studio-inspect` MUST 只新增可选字段（`options`、`backend_version`、`workbook`、`qlie`），旧后端无该字段时 Launch.py MUST 回退硬编码选项，生成旗标与今日逐字相同。
+
+#### Scenario: 旧后端不被中断
+
+- Given 后端 inspect 响应不含 options 字段
+- When Launch.py 构建旗标
+- Then 走回退路径且不抛错；`check_contract` 对 contract=1 仍通过
+
+#### Scenario: 契约版本不升
+
+- Given 本变更全部实现
+- When 查看 Launch.py 的 CONTRACT 与 pc2android.py 的 STUDIO_CONTRACT_VERSION
+- Then 两者均为 1 且未被本变更修改
+
+### Requirement: 自愈不变量
+
+每个外部依赖步骤（模型下载、字体下载、对照表发现、并发评估）MUST 有回退链并写入修复记录；用户显式开启的能力若所有回退都失败，MUST fail-closed 并给可操作错误，MUST NOT 静默交付不完整产物。
+
+#### Scenario: 回退链留痕
+
+- Given 模型首源下载失败
+- When 次源成功
+- Then 产物校验通过且修复记录含首源失败原因与次源路径
+
+#### Scenario: 显式开启的能力全败不静默
+
+- Given 用户开启本地模型翻译且所有模型源失败
+- When 流水线继续
+- Then 以非零退出中止，错误消息含可操作提示（配置 model_url / 检查网络）

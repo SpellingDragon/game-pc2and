@@ -1,0 +1,22 @@
+id	kind	spec	state	leaf	test	command	red_log	mutation	require	forbid
+# state=red 表示「已证首日红」（历史事实），非当前颜色；终态以 F 阶段回填 green 为准。
+# F 阶段红日志来源：C1/C2/C5/C7/C13/C18＝实现前首日红（symptom-day1.log）；其余＝变异捕获（C*-mutation.log）。
+C1	MUST	studio-options-catalog	green	00-catalog#00.1	test_user_sees_only_applicable_options	python3 -m unittest tests.test_studio_options_symptom -v	acceptance/red/symptom-day1.log	acceptance/mutations/C1.diff	-	-
+C2	MUST	studio-options-catalog	green	00-catalog#00.1	test_legacy_backend_without_options_still_works	python3 -m unittest tests.test_studio_options_symptom -v	acceptance/red/symptom-day1.log	acceptance/mutations/C2.diff	-	-
+C3	MUST	studio-options-catalog	green	00-catalog#00.5	test_cheat_warns_on_inapplicable_engine	python3 -m unittest tests.test_cheat_scope -v	acceptance/red/C3-mutation.log	acceptance/mutations/C3.diff	-	-
+C4	MUST	studio-options-catalog	green	00-catalog#00.4	test_studio_renders_options_from_inspect	python3 -m unittest tests.test_studio_ui_contract -v	acceptance/red/C4-mutation.log	acceptance/mutations/C4.diff	-	-
+C5	MUST	translation-defaults	green	00-catalog#00.1	test_no_option_means_recommended_default	python3 -m unittest tests.test_studio_options_symptom -v	acceptance/red/symptom-day1.log	acceptance/mutations/C5.diff	-	-
+C6	MUST	translation-defaults	green	01-defaults#01.6	test_dry_run_never_translates_or_downloads	python3 -m unittest tests.test_localization_defaults -v	acceptance/red/C6-mutation.log	acceptance/mutations/C6.diff	-	-
+C7	MUST	translation-defaults	green	00-catalog#00.1	test_enabled_translation_runs_automatically	python3 -m unittest tests.test_studio_options_symptom -v	acceptance/red/symptom-day1.log	acceptance/mutations/C7.diff	-	-
+C8	MUST	translation-defaults	green	01-defaults#01.1	test_flag_overrides_config	python3 -m unittest tests.test_settings_precedence -v	acceptance/red/C8-mutation.log	acceptance/mutations/C8.diff	-	-
+C9	MUST	translation-defaults	green	01-defaults#01.2	test_model_chain_falls_back_to_next_source	python3 -m unittest tests.test_hymt3_model_sources -v	acceptance/red/C9-mutation.log	acceptance/mutations/C9.diff	-	-
+C10	MUST	translation-defaults	green	01-defaults#01.3	test_autotune_prefers_higher_throughput	python3 -m unittest tests.test_hymt3_autotune -v	acceptance/red/C10-mutation.log	acceptance/mutations/C10.diff	-	-
+C11	MUST	translation-defaults	green	01-defaults#01.5	test_prompts_use_target_language	python3 -m unittest tests.test_hymt3_language_gating -v	acceptance/red/C11-mutation.log	acceptance/mutations/C11.diff	-	-
+C12	MUST	translation-defaults	green	01-defaults#01.8	test_requirements_list_fonttools	python3 -m unittest tests.test_dependency_wiring tests.test_build_wheel -v	acceptance/red/C12-mutation.log	acceptance/mutations/C12.diff	-	-
+C13	MUST	rpgm-translation	green	00-catalog#00.1	test_rpgm_game_gets_translated_end_to_end	python3 -m unittest tests.test_studio_options_symptom -v	acceptance/red/symptom-day1.log	acceptance/mutations/C13.diff	-	-
+C14	MUST	rpgm-translation	green	02-rpgm-translation#02.3	test_rpgm_line_count_mismatch_falls_back_to_source	python3 -m unittest tests.test_rpgm_localization -v	acceptance/red/C14-mutation.log	acceptance/mutations/C14.diff	-	-
+C15	MUST	rpgm-translation	green	02-rpgm-translation#02.1	test_workbook_recursive_discovery_skips_hidden_and_work_dirs	python3 -m unittest tests.test_workbook_template -v	acceptance/red/C15-mutation.log	acceptance/mutations/C15.diff	-	-
+C16	MUST	rpgm-translation	green	02-rpgm-translation#02.1	test_content_cache_key_changes_with_rows	python3 -m unittest tests.test_workbook_template -v	acceptance/red/C16-mutation.log	acceptance/mutations/C16.diff	-	-
+C17	MUST	rpgm-translation	green	02-rpgm-translation#02.4	test_font_download_failure_falls_back_to_system_font	python3 -m unittest tests.test_font_fallback -v	acceptance/red/C17-mutation.log	acceptance/mutations/C17.diff	-	-
+C18	MUST	release-docs	green	00-catalog#00.1	test_readme_documents_windows_gui	python3 -m unittest tests.test_studio_options_symptom -v	acceptance/red/symptom-day1.log	acceptance/mutations/C18.diff	-	-
+C19	MUST	release-docs	green	03-docs#03.3	test_changelog_has_four_elements	python3 -m unittest tests.test_studio_options_symptom tests.test_release_docs -v && grep -q "1.8.0" skills/pc2android/CHANGELOG.md && grep -q "config.json" skills/pc2android/SKILL.md && grep -q "加法" desktop/README.md	acceptance/red/C19-mutation.log	acceptance/mutations/C19.diff	-	-

@@ -1,0 +1,212 @@
+# 翻译流程（当前实现）
+
+本页描述截至提交 `f91ac2f`（2026-12-04，变更 studio-options-and-auto-translation 归档）的游戏文本翻译流程。所有行为以 `skills/pc2android/scripts/` 代码为准；行号会漂移，以函数名为锚。
+
+## 术语
+
+| 术语 | 含义 |
+|---|---|
+| 对照表（workbook） | XLSX 两列映射（源文 → 译文）。文件名须含标记词（文本对照 / 对照 / translation / translate / 汉化 / 中文 / chs / cht）。根目录候选不查表头（历史兼容）；子目录候选首行须有源/译表头。译文空白 = 未翻译；全空表 = 模板，不参与候选。可选两列 `术语原文`/`术语译文`（或 term source / term target）作为显式术语注入本地模型翻译。 |
+| 标准表（TSV） | 表驱动的统一载体：`key	source	target	context	terms`。键 = 定位符+序号（`rpgm:<数据文件>#<序号>`、`qlie:<剧本>#<行号>`），同文多行各有独立译文。游戏树内已填表自动发现（空白模板不参与，按已译条数排序）；XLSX 按原文填 target，标准表按 key 覆盖填。 |
+| 暂存（staging） | 构建工作目录内的游戏副本，是翻译的唯一写入面；原游戏目录保持字节不变。 |
+| 路线（route） | `none` / `workbook` / `hymt3` 三选一，由 `plan_localization` 决定；dry-run 报告与实跑共用同一判定。 |
+| 修复记录（remediation） | 每个自愈动作或跳过都会写一行 `[remediation] ...`，随运行输出留存。 |
+| fail-closed | 有回退链的问题记修复并继续；用户显式开启的能力若全链失败，具名拒绝而非静默交付不完整产物。 |
+
+## 一、路线判定（零网络）
+
+```mermaid
+flowchart TD
+    SRC["游戏目录"] --> WB["find_workbook：递归发现对照表"]
+    WB --> FILL{"有非空译文条目？"}
+    FILL -->|"否"| NOWB["无可用对照表"]
+    FILL -->|"是"| YESWB["候选 = 非空条目最多者<br/>并列取目录更浅者<br/>全空模板不是候选"]
+    SRC --> REQ["请求路线<br/>旗标 > config.json > auto"]
+    REQ --> SW{"requested"}
+    SW -->|"none"| R0["route = none<br/>不翻译"]
+    SW -->|"workbook 且无表"| E1["具名拒绝<br/>workbook requires a translation workbook"]
+    SW -->|"auto 且无表"| R0
+    SW -->|"auto 且有表"| R1["route = workbook<br/>用现成译文打包"]
+    SW -->|"hymt3"| SUP{"适配器可抽取？"}
+    SUP -->|"否"| E2["具名拒绝<br/>hymt3 仅适用于 QLIE 与 RPG Maker MV/MZ"]
+    SUP -->|"是"| H1["route = hymt3<br/>rows ← 适配器从游戏原始数据抽取"]
+```
+
+引擎与路线矩阵：
+
+| 引擎 | none | workbook | hymt3 |
+|---|---|---|---|
+| rmmv / rmmz | ✓ | ✓ | ✓（无表也可，从游戏数据抽取） |
+| nwjs / electron（纯 HTML5） | ✓（不翻译） | — | — |
+| crysirror + QLIE | ✓ | ✓ | ✓（无表也可，从剧本抽取） |
+| 其他 crysirror 适配器 | ✓ | ✓（沿用既有覆盖包路线） | —（适配器暂无抽取能力） |
+
+对照表只是「预译数据源」：发现、排序与空白语义对所有引擎一致；引擎相关部分只有「原始数据 ↔ 标准行」。
+
+## 一·五、引擎适配器边界
+
+| 引擎 | `extract`（原始数据 → 标准表） | `apply`（标准表 → 暂存数据） | `post_apply` |
+|---|---|---|---|
+| rpgm（rmmv/rmmz） | `data/*.json` 文本单元，键 `rpgm:<文件>#<序号>` | 按 key 回写 JSON（source 校验、行数守卫） | 字体覆盖自愈 |
+| qlie（crysirror） | `data*.pack` 剧本行，键 `qlie:<剧本>#<行号>`；跳过 `^` 命令、`@@` 标签与非日文/CJK 行；`^select` 行取选项列表 | 按 key 回写覆盖包 `dataN.pack`（source 校验、选项数校验） | — |
+| krkr / malie / reallive / siglus | 暂无（hymt3 不可用） | 覆盖包 / 脚本回写（RealLive 含散文件安装），表按原文塌缩为 catalog | — |
+
+适配器接口（`skills/pc2android/scripts/localization_adapters.py`）：
+
+```python
+class EngineAdapter:
+    name: str
+    extract: Callable      # (game_root, executable=None) -> LocalizationTable
+    apply: Callable        # (staged_root, table, executable=None) -> report
+    post_apply: Callable   # 可选；字体等引擎专属收尾
+```
+
+`plan_localization`、`localize_webview_assets` 与 `stage_crysirror_game` 只消费标准表；hymt3 是否可用由适配器是否具备 `extract` 决定，不再散落引擎名判断。无抽取能力的引擎仍可按原文匹配使用 XLSX 覆盖包路线。
+
+## 二、WebView（RPG Maker MV/MZ）运行时
+
+```mermaid
+flowchart TD
+    ST["暂存资产<br/>工作目录/app/src/main/assets"] --> PLAN["plan_localization<br/>只读游戏目录"]
+    PLAN --> GATE{"dry-run？"}
+    GATE -->|"是"| DRY["打印路线 / 对照表 / 条数<br/>不下载、不翻译"]
+    GATE -->|"否"| ROUTE{"route"}
+    ROUTE -->|"none"| NOP["不写任何文本"]
+    ROUTE -->|"workbook"| BLANK["过滤空白译文<br/>空白 = 未翻译，不覆盖原文"]
+    BLANK --> CAT["LocalizationCatalog"]
+    ROUTE -->|"hymt3"| EXT["extract_texts（暂存资产 = 写目标）"]
+    EXT --> HYM["run_hymt3_translation<br/>（见模型自愈链）"]
+    HYM --> CAT2["LocalizationCatalog"]
+    CAT --> APPLY["apply_translations<br/>控制码保护 · JSON 结构与命令码不变"]
+    CAT2 --> APPLY
+    APPLY --> LINES{"译文行数 = 原文行数？"}
+    LINES -->|"否"| KEEP["保留原文<br/>写修复记录"]
+    LINES -->|"是"| WRITE["写回 data/*.json"]
+    WRITE --> FONT["ensure_glyph_coverage<br/>hymt3 路线在本地化内完成<br/>workbook 路线由流水线补跑"]
+    FONT --> COV{"游戏字体已覆盖？"}
+    COV -->|"是"| BUILD["打包 → APK"]
+    COV -->|"否"| FD["字体下载链（见自愈清单）"]
+    FD --> BUILD
+```
+
+## 三、QLIE / CrySirror 运行时
+
+```mermaid
+flowchart TD
+    Q["run_crysirror_pipeline"] --> DRY{"dry-run？"}
+    DRY -->|"是"| DP["plan_localization + dry-run 门<br/>stage（被门拦时 localize=false）"]
+    DRY -->|"否"| GATE["plan_localization<br/>先于 Android 工具链检查"]
+    GATE --> STAGE["stage_crysirror_game<br/>复制游戏到暂存目录"]
+    STAGE --> ROUTE{"plan.route"}
+    ROUTE -->|"none"| BUILD["原生构建 → APK"]
+    ROUTE -->|"workbook"| CAT["对照表 → LocalizationCatalog<br/>无表不会走到这里"]
+    ROUTE -->|"hymt3"| EXT["适配器抽取剧本行<br/>跳过 ^ 命令 / @@ 标签 / 非 CJK 行"]
+    EXT --> HYMT["run_hymt3_translation<br/>config 全键生效（与 RPGM 路线同源）"]
+    HYMT --> CAT2["LocalizationCatalog"]
+    CAT --> APPLY["适配器 apply<br/>写覆盖包 dataN.pack<br/>记录 matched / changed"]
+    CAT2 --> APPLY
+    APPLY --> BUILD
+```
+
+## 四、本地模型自愈链（hymt3 路线共用）
+
+```mermaid
+flowchart LR
+    ROWS["待译行 rows"] --> KEY["content_cache_key<br/>内容哈希（与文件名无关）"]
+    KEY --> CACHE{"缓存已覆盖全部 rows？"}
+    CACHE -->|"是"| OUT["直接返回译文"]
+    CACHE -->|"否"| CHAIN["ensure_model_chain"]
+    CHAIN --> LOCAL{"本地模型存在？"}
+    LOCAL -->|"是"| SERVER
+    LOCAL -->|"否"| MS["ModelScope"]
+    MS -->|"失败"| HF["HuggingFace"]
+    MS --> VER["逐源大小校验<br/>可用空间 ≥ 2 倍模型"]
+    HF --> VER
+    VER --> SERVER["llama-server :18080<br/>或 config 指定 server"]
+    SERVER --> AUTO["并发评估：w vs w/2<br/>按行/秒取优，平局取小<br/>probe 异常回基线"]
+    AUTO --> TR["逐条翻译<br/>方括号标签/占位符保护 · 术语校验"]
+    TR --> WJ["写翻译缓存 JSON"]
+    WJ --> OUT
+```
+
+## 五、导出对照表模板
+
+```mermaid
+flowchart TD
+    E["--export-workbook PATH"] --> SHORT["短路：不检查 Android 工具链"]
+    SHORT --> RPG{"RPG Maker MV/MZ？"}
+    RPG -->|"否"| ER["具名拒绝"]
+    RPG -->|"是"| INSIDE{"目标在游戏目录内？"}
+    INSIDE -->|"是"| ER2["具名拒绝<br/>空模板会被下次运行当成对照表"]
+    INSIDE -->|"否"| EXT["从游戏目录只读抽取<br/>（不是已翻译的暂存副本）"]
+    EXT --> W["写模板：原文填好、译文留空"]
+```
+
+## 六、自愈与容错清单
+
+| 环节 | 回退链 | 全败行为 | 代码锚 |
+|---|---|---|---|
+| 模型下载 | 本地缓存 → ModelScope → HuggingFace（逐源大小校验，空间 ≥ 2×） | 具名错误，提示配置 `model_url` / 检查网络 | `hymt3_settings.ensure_model_chain` |
+| 字体 | 游戏字体 cmap → jsdelivr(noto-cjk) → raw.githubusercontent → fontsource（下载后 cmap 复验） | 系统字体 + 修复记录 | `font_fallback.ensure_glyph_coverage` |
+| 对照表发现 | 递归发现；子目录查表头；全空模板不候选；并列取浅 | 无表 = 不翻译（auto）；显式 workbook 则具名拒绝 | `workbook_template.find_workbook`、`plan_localization` |
+| 翻译行抽取 | RPGM `data/*.json`；QLIE 剧本行（跳过 `^`/`@@`/反斜杠命令/非 CJK，`^select` 取选项列表） | dry-run 报 0 条并提示；实际无命中由适配器具名拒绝 | `localization_adapters`、`qlie_localization.extract_texts` |
+| 空白译文 | 视为未翻译，跳过并记修复 | 原文保持 | `localize_webview_assets` |
+| 行数不符 | 保留原文 + 修复记录 | 该条不翻译，其余继续 | `rpgm_localization.apply_table` |
+| 表回写 | 按 key 定位并校验 source；选项数/行数不符同样拒绝 | 该条保留原文并记修复，不静默写错行 | `apply_table`（rpgm / qlie） |
+| 并发数 | w vs w/2 试跑取优，平局取小 | probe 异常回基线 | `hymt3_settings.autotune_workers` |
+| 模型自评泄漏 | 行首 `注：`/`Note:` 等强标记（源文反查排除合法用法）或 ≥2 个弱信号 → 判失败 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
+| 术语自举 | 单标签失败回退原标签；整轮清洗失败降级为显式术语 | 继续翻译并写修复记录 | `glossary.build` |
+| 术语注入 | 主批按本批相关**专名**注入（≤40 条）；重试/修复带全量术语；结构化提示词为本地化角色+风格约束优化版 | 不相关术语不占提示 | `hymt3_structured_prompt` |
+| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管道（hybrid） | 切换任一维度即换缓存 | `run_hymt3_translation` |
+| 小语种 | `hymt3.pivot_language`：源 → 枢纽 → 目标两趟结构化翻译 | 批长不符整批重试；无效语言按名拒绝 | `prepare_hymt3_catalog` |
+| dry-run | 只报告路线与条数 | 不下载模型、不启动翻译 | `gate_dry_run_localization` |
+
+## 七、默认与配置（`~/.pc2android/config.json`）
+
+优先级：**旗标 > 配置文件 > 自动推荐**。
+
+| 配置键 | 类型 | 作用 | 缺省 |
+|---|---|---|---|
+| `hymt3.localization_source` | `auto` / `none` / `workbook` / `hymt3` | 翻译路线 | `auto` |
+| `hymt3.target_language` | 字符串 | 目标语言（CLI 目前仅开放 `zh-Hans`；`en` 为实验性，仅标记/占位符校验） | `zh-Hans` |
+| `hymt3.model` | 字符串 | 模型文件路径 | `~/.pc2android/hymt3/Hy-MT3-1.8B-Q4_K_M.gguf` |
+| `hymt3.model_url` | 字符串 | 自定义下载地址（优先于内置链） | 内置双源链 |
+| `hymt3.server` | 字符串 | 复用已有 llama-server 地址 | 自动启动本地 server |
+| `hymt3.cache` | 字符串 | 翻译缓存 JSON 路径 | 由条目内容哈希推导 |
+| `hymt3.workers` | 整数 | 翻译并发数 | 自动评估 |
+| `hymt3.limit` | 整数 | 只翻前 N 条（调试） | 全量 |
+| `hymt3.pivot_language` | 字符串 | 枢纽语言（小语种两趟翻译，实验性） | 空（直译） |
+| `toolchain.sdk` / `toolchain.java_home` / `toolchain.gradle` | 字符串 | Android 工具链路径 | 自动探测/安装 |
+
+配置缺省或损坏时按空设置处理并写修复记录；未知键、类型不符、枚举越界同样记修复后忽略。
+
+## 八、代码锚点
+
+| 函数 | 位置 | 职责 |
+|---|---|---|
+| `plan_localization` | `skills/pc2android/scripts/pc2android.py` | 路线判定（零网络），dry-run 与实跑同源 |
+| `gate_dry_run_localization` | 同上 | dry-run 只报告，不下载不翻译 |
+| `run_hymt3_translation` | 同上 | 每次调用重新解析 settings；模型链、并发评估、缓存 |
+| `prepare_hymt3_catalog` | 同上 | llama-server、术语表、逐条翻译、写缓存 |
+| `localize_webview_assets` | 同上 | WebView 暂存资产翻译（workbook / hymt3 共用，经 RPGM 适配器） |
+| `stage_crysirror_game` | 同上 | CrySirror 暂存与 pack 本地化（先过 plan 门，经适配器 apply） |
+| `adapter_for` | `skills/pc2android/scripts/localization_adapters.py` | 引擎适配器注册表：extract / apply / post_apply 与 hymt3 能力 |
+| `LocalizationTable` / `read_table` / `write_table` / `find_table` | `skills/pc2android/scripts/localization_table.py` | 标准表模型、TSV 交换与发现 |
+| `extract_units` / `apply_table` | `rpgm_localization.py`、`qlie_localization.py` | 键化抽取与按 key 回写（source 校验） |
+| `find_workbook` | `skills/pc2android/scripts/workbook_template.py` | 对照表递归发现与排序 |
+| `extract_texts` / `apply_translations` | `skills/pc2android/scripts/rpgm_localization.py` | MV/MZ 文本抽取与回写（控制码保护、行数守卫） |
+| `extract_texts` | `skills/pc2android/scripts/qlie_localization.py` | QLIE 剧本可译行抽取（命令/标签/CJK 过滤，`^select` 选项） |
+| `ensure_glyph_coverage` | `skills/pc2android/scripts/font_fallback.py` | 字形覆盖检测、字体下载与注入 |
+| `load_settings` / `resolve_settings` / `ensure_model_chain` / `autotune_workers` | `skills/pc2android/scripts/hymt3_settings.py` | 配置优先级与自愈链 |
+| `detect` | `skills/pc2android/scripts/think_leak.py` | 模型自评泄漏检测（分级打分 + 源文反查） |
+| `frequency_candidates` / `build` | `skills/pc2android/scripts/glossary.py` | 术语策略：规则 / 词频候选 / 一次模型清洗（见 [术语策略与评估](glossary-strategy.md)） |
+| `glossary_eval` | `skills/pc2android/scripts/glossary_eval.py` | 仓外金标的分层指标评估工具（候选召回/精度、清洗精度、译名准确率） |
+| `load_workbook_terms` | `skills/pc2android/scripts/pc2android.py` | 对照表可选术语列读取 |
+| `PipelineState` | `skills/pc2android/scripts/pipeline_state.py` | 构建阶段断点（见 [构建阶段断点](build-checkpoints.md)） |
+| `build_options` | `skills/pc2android/scripts/studio_options.py` | Studio 选项目录（后端驱动的唯一判定处） |
+
+## 九、构建阶段断点与产物
+
+翻译只解决文本；构建的昂贵阶段（Rust 原生库、Gradle、暂存）由阶段断点承接：同一游戏与选项再次运行会跳过已完成的阶段，失败后从第一处缺失继续，`--fresh` 强制重建。判定与状态结构见 [构建阶段断点](build-checkpoints.md)；翻译后的真机观感检查见 [翻译 LQA 清单](translation-lqa.md)。
+
+构建结束会把填好的标准表写到 `<输出目录>/<name>.table.tsv`（`[table] wrote …`），用于追踪与自动化反馈：若上游自动化把该表放回游戏树，下一次运行会按 key 覆盖回填；流程本身不包含人工步骤。术语自举策略与实测指标见 [术语策略与评估](glossary-strategy.md)。

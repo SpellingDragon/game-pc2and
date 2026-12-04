@@ -1,0 +1,31 @@
+$ python3 -m unittest tests.test_studio_options_symptom tests.test_release_docs -v && grep -q "1.8.0" skills/pc2android/CHANGELOG.md && grep -q "config.json" skills/pc2android/SKILL.md && grep -q "加法" desktop/README.md
+exit=1
+
+[remediation] hymt3 auto-tune: workers=8 (8.0 rows/s vs baseline 8)
+[remediation] generated 1 HYMT3 localized text entries from in-memory rows (0 unresolved)
+[remediation] hymt3 run: model=model.gguf workers=8 target_language=zh-Hans entries=1
+[remediation] hymt3 auto-tune: workers=8 (8.0 rows/s vs baseline 8)
+test_enabled_translation_runs_automatically (tests.test_studio_options_symptom.TestSymptom.test_enabled_translation_runs_automatically) ... ok
+test_legacy_backend_without_options_still_works (tests.test_studio_options_symptom.TestSymptom.test_legacy_backend_without_options_still_works) ... ok
+test_no_option_means_recommended_default (tests.test_studio_options_symptom.TestSymptom.test_no_option_means_recommended_default) ... ok
+test_readme_documents_windows_gui (tests.test_studio_options_symptom.TestSymptom.test_readme_documents_windows_gui) ... ok
+test_rpgm_game_gets_translated_end_to_end (tests.test_studio_options_symptom.TestSymptom.test_rpgm_game_gets_translated_end_to_end) ... ok
+test_user_sees_only_applicable_options (tests.test_studio_options_symptom.TestSymptom.test_user_sees_only_applicable_options) ... ok
+test_changelog_has_four_elements (tests.test_release_docs.TestReleaseDocs.test_changelog_has_four_elements) ... FAIL
+test_desktop_version_matches_readme (tests.test_release_docs.TestReleaseDocs.test_desktop_version_matches_readme) ... ok
+test_promo_source_missing_fails (tests.test_release_docs.TestReleaseDocs.test_promo_source_missing_fails) ... ok
+test_skill_documents_config_and_cli (tests.test_release_docs.TestReleaseDocs.test_skill_documents_config_and_cli) ... ok
+
+======================================================================
+FAIL: test_changelog_has_four_elements (tests.test_release_docs.TestReleaseDocs.test_changelog_has_four_elements)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_release_docs.py", line 54, in test_changelog_has_four_elements
+    self.assertIn(element, section, f'{CHANGELOG_SECTION} entry misses {element}')
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '自查方法' not found in '\n- 内容：转换选项改为后端按游戏动态下发（Studio 契约 1 的加法字段 `options`/`backend_version`/`workbook`/`qlie`，`contract` 保持 1）：翻译组按引擎能力出现、与有无对照表无关，作弊仅 WebView 引擎。`--localization-source` 改为 `auto|none|workbook|hymt3`、默认 `auto`（有对照表用现成译文，否则不翻译；显式 `workbook` 无表按名报错）；新增 `--target-language`（本版仅 `zh-Hans`）与 `--export-workbook PATH`（RPG Maker MV/MZ 对照表模板导出：源列取自游戏文本、译文列留空，拒绝其他引擎与游戏目录内目标，只读取不构建、不需要工具链）。`--name`/`--application-id` 省略时从游戏目录推导并打印 `[identity]` 行。对照表发现改为游戏树递归：跳过隐藏目录与 `skills/`、`openspec/`、`.git`、`.android-port-work`；文件名需含 `文本对照`/`对照`/`translation`/`translate`/`汉化`/`中文`/`chs`/`cht` 标记；子目录候选首行需源/目标表头；非空译文最多者优先、并列取目录较浅者；译文列全空的模板不作候选；空白译文单元格按原文保留。RPG Maker MV/MZ 无表时从游戏文本抽取原文走 hymt3 翻译，译文写回数据文件并注入思源黑体（Noto Sans SC）字库；QLIE 的 hymt3 仍需对照表。新增配置文件 `~/.pc2android/config.json`（`PC2ANDROID_HOME` 可改位置）：`hymt3` 节 `model/server/cache/workers/limit/model_url/target_language/localization_source`，`toolchain` 节 `sdk/java_home/gradle`，优先级旗标 > 配置文件 > 自动默认。hymt3 模型下载链 ModelScope → HuggingFace 逐源校验文件大小；`workers` 未显式指定时以真实样本测速自动调优。\n- 影响范围：RPG Maker MV/MZ 与 QLIE 的本地化路线、CLI 旗标面与 Studio inspect 载荷；新增 `~/.pc2android/config.json` 读取。契约版本不变；旧后端无 `options` 字段时 desktop 适配层回退内置选项清单，生成旗标与 1.7.0 逐字相同。默认路线由 `workbook` 改为 `auto`：有对照表的游戏行为不变，无对照表的游戏同为不翻译；显式 `--localization-source workbook` 无表由静默不翻译改为按名报错。原游戏目录零改写（翻译只写打包暂存副本）。桌面端版本升 1.0.0-rc.3。\n- 触发条件：每次打包按 `--localization-source` 与配置文件解析翻译路线；`auto` 在游戏树内发现合格对照表时走 workbook 路线；`hymt3` 在模型缺失时走下载链、在 `workers` 未显式指定时测速调优；RPG Maker 翻译后按译文检测并补齐字形；`--export-workbook` 仅在被显式传入时执行并直接退出。\n- 失败日志关键字：`--localization-source workbook requires a translation workbook in or under <源>`（显式 workbook 无表）；`HYMT3 localization requires an XLSX workbook in the game folder`（QLIE hymt3 无表）；`--export-workbook 仅适用于 RPG Maker MV/MZ，当前引擎为 <引擎>`；`--export-workbook 目标位于游戏目录内`；`无法获取 Hy-MT3 模型（期望 <N> 字节）。已试源：…`（全源失败）；`[remediation] ignored config.json <节>.<键>…`（未知键/类型不符被丢弃）；`[remediation] hymt3 model source failed, trying the next one`（下载链回退）；`[identity] --name not given; derived …`（身份推导，非错误）。\n- 核查方法（变异体）：`python3 -m unittest tests.test_studio_options_symptom tests.test_release_docs -v`（症状锚 S1–S6 与文档锚）；`python3 -m unittest discover -s tests`（含 `test_workbook_template`/`test_settings_precedence`/`test_hymt3_model_sources`/`test_hymt3_autotune`/`test_hymt3_language_gating`/`test_font_fallback`/`test_rpgm_localization`/`test_localization_defaults`/`test_studio_options_catalog`/`test_cli_identity_defaults`/`test_cheat_scope`）；`python3 -m unittest discover -s desktop/tests`（适配层契约与选项回退）；`grep -n "version:" skills/pc2android/SKILL.md`（metadata 1.8.0）。\n\n' : 1.8.0 entry misses 自查方法
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.098s
+
+FAILED (failures=1)

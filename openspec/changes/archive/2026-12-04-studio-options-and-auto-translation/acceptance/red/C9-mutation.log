@@ -1,0 +1,57 @@
+$ python3 -m unittest tests.test_hymt3_model_sources -v
+exit=1
+
+[remediation] hymt3 model source returned 1024 bytes, expected 1348432160: https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf
+[remediation] hymt3 model source failed, trying the next one: https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf: connection reset
+[remediation] hymt3 model source failed, trying the next one: https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf: HTTP 403
+[remediation] hymt3 model source returned 1348432159 bytes, expected 1348432160: https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf
+test_all_sources_wrong_size_fails_closed (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_all_sources_wrong_size_fails_closed) ... ok
+test_cached_file_bypasses_the_free_space_check (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_cached_file_bypasses_the_free_space_check) ... ok
+test_configured_single_source_is_honoured (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_configured_single_source_is_honoured) ... ok
+test_insufficient_free_space_is_rejected_before_downloading (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_insufficient_free_space_is_rejected_before_downloading) ... ok
+test_model_chain_all_sources_failing_fails_closed (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_model_chain_all_sources_failing_fails_closed) ... FAIL
+test_model_chain_falls_back_to_next_source (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_model_chain_falls_back_to_next_source) ... ERROR
+test_model_chain_reuses_cached_file (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_model_chain_reuses_cached_file) ... ok
+test_model_sources_prefer_modelscope (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_model_sources_prefer_modelscope) ... ok
+test_modelscope_direct_link_serves_gguf (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_modelscope_direct_link_serves_gguf) ... skipped 'set PC2A_NETWORK_TEST=1 to download from the real model source'
+test_wrong_size_is_rejected_for_injected_downloader (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_wrong_size_is_rejected_for_injected_downloader) ... ERROR
+
+======================================================================
+ERROR: test_model_chain_falls_back_to_next_source (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_model_chain_falls_back_to_next_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_model_sources.py", line 61, in test_model_chain_falls_back_to_next_source
+    result = hymt3_settings.ensure_model_chain(
+        self.destination, hymt3_settings.MODEL_SOURCES, downloader=downloader)
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/hymt3_settings.py", line 228, in ensure_model_chain
+    raise ModelDownloadError(
+        f'无法获取 Hy-MT3 模型（期望 {HYMT3_MODEL_SIZE} 字节）。已试源：{tried}。'
+        f'请检查网络，或在 {CONFIG_FILE_NAME} 配置 hymt3.model_url 后重试。')
+hymt3_settings.ModelDownloadError: 无法获取 Hy-MT3 模型（期望 1348432160 字节）。已试源：['https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf (HTTP 403)']。请检查网络，或在 config.json 配置 hymt3.model_url 后重试。
+
+======================================================================
+ERROR: test_wrong_size_is_rejected_for_injected_downloader (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_wrong_size_is_rejected_for_injected_downloader)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_model_sources.py", line 107, in test_wrong_size_is_rejected_for_injected_downloader
+    result = hymt3_settings.ensure_model_chain(
+        self.destination, hymt3_settings.MODEL_SOURCES, downloader=downloader)
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/hymt3_settings.py", line 228, in ensure_model_chain
+    raise ModelDownloadError(
+        f'无法获取 Hy-MT3 模型（期望 {HYMT3_MODEL_SIZE} 字节）。已试源：{tried}。'
+        f'请检查网络，或在 {CONFIG_FILE_NAME} 配置 hymt3.model_url 后重试。')
+hymt3_settings.ModelDownloadError: 无法获取 Hy-MT3 模型（期望 1348432160 字节）。已试源：['https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf (1348432159 字节，期望 1348432160 字节)']。请检查网络，或在 config.json 配置 hymt3.model_url 后重试。
+
+======================================================================
+FAIL: test_model_chain_all_sources_failing_fails_closed (tests.test_hymt3_model_sources.TestHymt3ModelSources.test_model_chain_all_sources_failing_fails_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_model_sources.py", line 81, in test_model_chain_all_sources_failing_fails_closed
+    self.assertIn(url, message)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+AssertionError: 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf' not found in "无法获取 Hy-MT3 模型（期望 1348432160 字节）。已试源：['https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-1.8B-GGUF/resolve/master/Hy-MT3-1.8B-Q4_K_M.gguf (connection reset)']。请检查网络，或在 config.json 配置 hymt3.model_url 后重试。"
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+FAILED (failures=1, errors=2, skipped=1)

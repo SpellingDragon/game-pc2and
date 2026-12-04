@@ -1,0 +1,46 @@
+$ python3 -m unittest tests.test_settings_precedence -v
+exit=1
+
+[remediation] ignored config.json hymt3.workers: expected an integer, got str
+[remediation] ignored config.json hymt3.model_url: expected a string, got int
+[remediation] ignored unreadable config.json at /var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-settings-crmfh4if/home/config.json: Expecting property name enclosed in double quotes: line 1 column 3 (char 2)
+[remediation] ignored config.json section hymt3: expected an object
+[remediation] ignored config.json section toolchain: expected an object
+test_config_localization_source_is_honoured (tests.test_settings_precedence.TestSettingsPrecedence.test_config_localization_source_is_honoured) ... FAIL
+test_config_rejects_wrong_type (tests.test_settings_precedence.TestSettingsPrecedence.test_config_rejects_wrong_type) ... ok
+test_corrupt_config_falls_back_to_auto (tests.test_settings_precedence.TestSettingsPrecedence.test_corrupt_config_falls_back_to_auto) ... ok
+test_flag_overrides_config (tests.test_settings_precedence.TestSettingsPrecedence.test_flag_overrides_config) ... FAIL
+test_home_is_resolved_at_call_time (tests.test_settings_precedence.TestSettingsPrecedence.test_home_is_resolved_at_call_time) ... ok
+test_missing_config_yields_empty_settings (tests.test_settings_precedence.TestSettingsPrecedence.test_missing_config_yields_empty_settings) ... ok
+test_non_object_config_sections_are_dropped (tests.test_settings_precedence.TestSettingsPrecedence.test_non_object_config_sections_are_dropped) ... ok
+test_repeated_resolution_is_stable (tests.test_settings_precedence.TestSettingsPrecedence.test_repeated_resolution_is_stable) ... ok
+
+======================================================================
+FAIL: test_config_localization_source_is_honoured (tests.test_settings_precedence.TestSettingsPrecedence.test_config_localization_source_is_honoured)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_settings_precedence.py", line 138, in test_config_localization_source_is_honoured
+    self.assertEqual(
+    ~~~~~~~~~~~~~~~~^
+        'none', hymt3_settings.resolve_settings(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            no_flags(localization_source='none'), settings)['localization_source'])
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'none' != 'hymt3'
+- none
++ hymt3
+
+
+======================================================================
+FAIL: test_flag_overrides_config (tests.test_settings_precedence.TestSettingsPrecedence.test_flag_overrides_config)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_settings_precedence.py", line 58, in test_flag_overrides_config
+    self.assertEqual(4, resolved['workers'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 4 != 8
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.018s
+
+FAILED (failures=2)

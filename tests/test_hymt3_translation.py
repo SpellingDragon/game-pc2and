@@ -150,7 +150,7 @@ class HyMt3TranslationTests(unittest.TestCase):
         styled = pc2android.hymt3_repair_prompt('日本語', '中文', '', style=True)
         self.assertIn('保留人物身份、人物关系、时代感与场景氛围', styled)
 
-    def test_request_includes_json_schema_and_no_think_mode(self):
+    def test_request_uses_response_format_and_no_think_mode(self):
         class Response:
             def __enter__(self):
                 return self
@@ -166,8 +166,23 @@ class HyMt3TranslationTests(unittest.TestCase):
             result = pc2android.hymt3_request('http://127.0.0.1:18080', 'prompt', 256, schema)
         self.assertEqual(result, '["中文"]')
         payload = json.loads(opened.call_args.args[0].data)
-        self.assertEqual(payload['json_schema'], schema)
+        self.assertEqual(payload['response_format'], {'type': 'json_schema', 'schema': schema})
+        self.assertNotIn('json_schema', payload)
         self.assertEqual(payload['chat_template_kwargs']['reasoning_effort'], 'no_think')
+
+    def test_marked_text_uses_delimiters_template(self):
+        plain = pc2android.hymt3_prompt_for_language('こんにちは', 'zh-Hans')
+        self.assertIn('注意只需要输出翻译后的结果', plain)
+        self.assertNotIn('保留等量的分隔符', plain)
+        marked = pc2android.hymt3_prompt_for_language('[c]こんにちは[/c]', 'zh-Hans')
+        self.assertIn('保留等量的分隔符，绝对不可遗漏、转义或翻译该符号', marked)
+        self.assertTrue(marked.endswith('[c]こんにちは[/c]'))
+        retry = pc2android.hymt3_retry_prompt('[c]こんにちは[/c]', '参考', False, 'zh-Hans')
+        self.assertIn('保留等量的分隔符', retry)
+        self.assertNotIn('【补充要求】', retry)
+        negative = pc2android.hymt3_retry_prompt('こんにちは', '参考', True, 'zh-Hans')
+        self.assertIn('【补充要求】', negative)
+        self.assertIn('参考下面的翻译', negative.split('【补充要求】')[0])
 
     def test_stage_uses_single_model_and_writes_report(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -191,13 +206,14 @@ class HyMt3TranslationTests(unittest.TestCase):
                     return '["中文", "相同"]'
                 return '中文'
 
-            with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
+            with mock.patch.object(pc2android.glossary_lib, 'build',
+                          return_value=([], {'strategy': 'hybrid'})), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
                 catalog, report = pc2android.prepare_hymt3_catalog(source, args)
             self.assertEqual(len(catalog.units), 2)
             self.assertEqual(catalog.exact_map(), {'日本語': '中文', '同じ': '相同'})
             self.assertEqual(report['engine'], 'hymt3')
-            self.assertEqual(report['pipeline'], 'hy-mt3-single-v1')
+            self.assertEqual(report['pipeline'], 'hy-mt3-single-v2')
             self.assertEqual(report['entries'], 2)
             self.assertEqual(report['localization']['schema_version'], 1)
             self.assertEqual(report['localization']['adapter'], 'qlie')
@@ -233,7 +249,8 @@ class HyMt3TranslationTests(unittest.TestCase):
                     return '["相同"]'
                 return '中文'
 
-            with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
+            with mock.patch.object(pc2android.glossary_lib, 'build',
+                          return_value=([], {'strategy': 'hybrid'})), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
                 catalog, _ = pc2android.prepare_hymt3_catalog(source, args)
             self.assertEqual(len(catalog.units), 2)
@@ -259,7 +276,7 @@ class HyMt3TranslationTests(unittest.TestCase):
                 hymt3_server=None,
             )
             with mock.patch.object(pc2android, 'start_hymt3_server') as start_server, \
-                    mock.patch.object(pc2android, 'bootstrap_hymt3_glossary') as bootstrap, \
+                    mock.patch.object(pc2android.glossary_lib, 'build') as bootstrap, \
                     mock.patch.object(pc2android, 'hymt3_request') as request:
                 catalog, _ = pc2android.prepare_hymt3_catalog(source, args)
             self.assertEqual(len(catalog.units), 1)
@@ -300,7 +317,8 @@ class HyMt3TranslationTests(unittest.TestCase):
                     return '中文'
                 return '中文'
 
-            with mock.patch.object(pc2android, 'bootstrap_hymt3_glossary', return_value=[]), \
+            with mock.patch.object(pc2android.glossary_lib, 'build',
+                          return_value=([], {'strategy': 'hybrid'})), \
                     mock.patch.object(pc2android, 'hymt3_request', side_effect=fake_request):
                 catalog, report = pc2android.prepare_hymt3_catalog(source, args)
             self.assertEqual(len(catalog.units), 1)

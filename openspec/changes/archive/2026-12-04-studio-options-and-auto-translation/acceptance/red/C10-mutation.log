@@ -1,0 +1,63 @@
+$ python3 -m unittest tests.test_hymt3_autotune -v
+exit=1
+
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: probe failed at workers=8 (llama-server not ready); using baseline 8
+[remediation] hymt3 auto-tune: probe failed at workers=8 (llama-server not ready); using baseline 8
+[remediation] hymt3 auto-tune: workers=8 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=8 (budget 60.0s exhausted)
+[remediation] hymt3 auto-tune: workers=1 (1.0 rows/s vs baseline 1)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (6.0 rows/s vs baseline 8)
+[remediation] hymt3 auto-tune: workers=4 (5.0 rows/s vs baseline 8)
+test_autotune_prefers_higher_throughput (tests.test_hymt3_autotune.TestHymt3Autotune.test_autotune_prefers_higher_throughput) ... FAIL
+test_autotune_probe_error_returns_baseline (tests.test_hymt3_autotune.TestHymt3Autotune.test_autotune_probe_error_returns_baseline) ... ok
+test_autotune_recovers_to_baseline_then_succeeds (tests.test_hymt3_autotune.TestHymt3Autotune.test_autotune_recovers_to_baseline_then_succeeds) ... FAIL
+test_baseline_workers_stays_within_bounds (tests.test_hymt3_autotune.TestHymt3Autotune.test_baseline_workers_stays_within_bounds) ... ok
+test_budget_exhaustion_keeps_the_best_result_so_far (tests.test_hymt3_autotune.TestHymt3Autotune.test_budget_exhaustion_keeps_the_best_result_so_far) ... ok
+test_half_baseline_never_drops_below_one (tests.test_hymt3_autotune.TestHymt3Autotune.test_half_baseline_never_drops_below_one) ... ok
+test_same_input_gives_the_same_output (tests.test_hymt3_autotune.TestHymt3Autotune.test_same_input_gives_the_same_output) ... FAIL
+test_tie_goes_to_the_smaller_worker_count (tests.test_hymt3_autotune.TestHymt3Autotune.test_tie_goes_to_the_smaller_worker_count) ... ok
+
+======================================================================
+FAIL: test_autotune_prefers_higher_throughput (tests.test_hymt3_autotune.TestHymt3Autotune.test_autotune_prefers_higher_throughput)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_autotune.py", line 48, in test_autotune_prefers_higher_throughput
+    self.assertEqual(8, workers)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: 8 != 4
+
+======================================================================
+FAIL: test_autotune_recovers_to_baseline_then_succeeds (tests.test_hymt3_autotune.TestHymt3Autotune.test_autotune_recovers_to_baseline_then_succeeds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_autotune.py", line 68, in test_autotune_recovers_to_baseline_then_succeeds
+    self.assertEqual(4, hymt3_settings.autotune_workers(healthy, 8, clock=FakeClock([0, 1, 2, 3])))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 4 != 8
+
+======================================================================
+FAIL: test_same_input_gives_the_same_output (tests.test_hymt3_autotune.TestHymt3Autotune.test_same_input_gives_the_same_output)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_autotune.py", line 102, in test_same_input_gives_the_same_output
+    self.assertEqual({8}, results)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+AssertionError: Items in the first set but not the second:
+8
+Items in the second set but not the first:
+4
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.002s
+
+FAILED (failures=3)

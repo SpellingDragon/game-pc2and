@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -10347,7 +10347,7 @@
+         print(f'将翻译 {count} 条（目标语言 {language}）{hint}', flush=True)
+     else:
+         print('不翻译：未识别到对照表', flush=True)
+-    return True
++    return False
+ 
+ 
+ def run_hymt3_translation(source, rows, args, *, translator=None, downloader=None, probe=None):

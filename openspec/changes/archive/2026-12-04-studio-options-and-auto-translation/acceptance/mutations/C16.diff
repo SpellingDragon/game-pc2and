@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/workbook_template.py
++++ b/skills/pc2android/scripts/workbook_template.py
+@@ -173,7 +173,7 @@
+     The key depends on the text only, so two tables with the same content but
+     different file names share one translation cache entry.
+     """
+-    joined = CACHE_KEY_SEPARATOR.join(rows)
++    joined = ''
+     return hashlib.sha256(joined.encode('utf-8')).hexdigest()
+ 
+ 

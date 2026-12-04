@@ -1,0 +1,85 @@
+test_enabled_translation_runs_automatically (tests.test_studio_options_symptom.TestSymptom.test_enabled_translation_runs_automatically) ... ERROR
+test_legacy_backend_without_options_still_works (tests.test_studio_options_symptom.TestSymptom.test_legacy_backend_without_options_still_works) ... ERROR
+test_no_option_means_recommended_default (tests.test_studio_options_symptom.TestSymptom.test_no_option_means_recommended_default) ... ERROR
+test_readme_documents_windows_gui (tests.test_studio_options_symptom.TestSymptom.test_readme_documents_windows_gui) ... FAIL
+test_rpgm_game_gets_translated_end_to_end (tests.test_studio_options_symptom.TestSymptom.test_rpgm_game_gets_translated_end_to_end) ... ERROR
+test_user_sees_only_applicable_options (tests.test_studio_options_symptom.TestSymptom.test_user_sees_only_applicable_options) ... ERROR
+
+======================================================================
+ERROR: test_enabled_translation_runs_automatically (tests.test_studio_options_symptom.TestSymptom.test_enabled_translation_runs_automatically)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 174, in test_enabled_translation_runs_automatically
+    hymt3_settings = load_module('hymt3_settings', SCRIPTS / 'hymt3_settings.py')
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 39, in load_module
+    spec.loader.exec_module(module)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 747, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 880, in get_code
+  File "<frozen importlib._bootstrap_external>", line 926, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/hymt3_settings.py'
+
+======================================================================
+ERROR: test_legacy_backend_without_options_still_works (tests.test_studio_options_symptom.TestSymptom.test_legacy_backend_without_options_still_works)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 249, in test_legacy_backend_without_options_still_works
+    self.assertEqual(['--dry-run'], launch.build_flags_from_options(
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'launch_adapter' has no attribute 'build_flags_from_options'
+
+======================================================================
+ERROR: test_no_option_means_recommended_default (tests.test_studio_options_symptom.TestSymptom.test_no_option_means_recommended_default)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 156, in test_no_option_means_recommended_default
+    hymt3_settings = load_module('hymt3_settings', SCRIPTS / 'hymt3_settings.py')
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 39, in load_module
+    spec.loader.exec_module(module)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 747, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 880, in get_code
+  File "<frozen importlib._bootstrap_external>", line 926, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/hymt3_settings.py'
+
+======================================================================
+ERROR: test_rpgm_game_gets_translated_end_to_end (tests.test_studio_options_symptom.TestSymptom.test_rpgm_game_gets_translated_end_to_end)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 201, in test_rpgm_game_gets_translated_end_to_end
+    rpgm_localization = load_module('rpgm_localization', SCRIPTS / 'rpgm_localization.py')
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 39, in load_module
+    spec.loader.exec_module(module)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 747, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 880, in get_code
+  File "<frozen importlib._bootstrap_external>", line 926, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/rpgm_localization.py'
+
+======================================================================
+ERROR: test_user_sees_only_applicable_options (tests.test_studio_options_symptom.TestSymptom.test_user_sees_only_applicable_options)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 134, in test_user_sees_only_applicable_options
+    studio_options = load_module('studio_options', SCRIPTS / 'studio_options.py')
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 39, in load_module
+    spec.loader.exec_module(module)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<frozen importlib._bootstrap_external>", line 747, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 880, in get_code
+  File "<frozen importlib._bootstrap_external>", line 926, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/studio_options.py'
+
+======================================================================
+FAIL: test_readme_documents_windows_gui (tests.test_studio_options_symptom.TestSymptom.test_readme_documents_windows_gui)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_studio_options_symptom.py", line 258, in test_readme_documents_windows_gui
+    self.assertIn('config.json', text, name)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'config.json' not found in '# game-pc2and：PC 游戏转安卓 APK 构建器\n\n一条命令，把 PC 视觉小说、RPG Maker MV/MZ 与 Godot 游戏打成已签名、已校验的安卓安装包。引擎识别、工具链安装、触屏适配与本地翻译全部内置，无需 Android Studio。Windows x64 另有图形界面 PC2Android Studio，拖入游戏文件夹即可转换。\n\n[![CI](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml/badge.svg)](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml)\n[![Release](https://img.shields.io/github/v/release/SpellingDragon/game-pc2and?label=release)](https://github.com/SpellingDragon/game-pc2and/releases/latest)\n[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)\n\n[English](README.md) · [下载最新版](https://github.com/SpellingDragon/game-pc2and/releases/latest) · [演示视频](https://github.com/SpellingDragon/game-pc2and/releases/latest/download/game-pc2and-demo.mp4) · [命令行文档](skills/pc2android/SKILL.md)\n\n![PC 游戏转安卓 APK 构建器：自动配置、触屏适配与构建校验](docs/images/hero.png)\n\n## 项目特点\n\n- **一条命令。** 自动识别工程，选择 WebView、CrySirror 或 Godot 恢复导出，直接生成可安装的 `<name>-*.apk`，并打印 `APK=` 与 `SHA256=`。\n- **Windows 图形界面。** PC2Android Studio 以 `Setup.exe` 安装，首次启动自动配置 WSL2 与 Ubuntu；拖拽导入游戏，实时查看进度与日志，转换记录可复用配置。\n- **零环境负担。** 缺失的 JDK、SDK、Gradle、Rust、NDK 自动装入 `~/.pc2android/`，后续构建复用。\n- **视觉小说覆盖广。** KiriKiri、Siglus、RealLive、QLIE 等二十余种引擎经 CrySirror 原生运行；RPG Maker MV/MZ、NW.js、Electron 走 WebView；Godot GDScript/GL 项目自动恢复并导出。\n- **触屏可玩。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。\n- **本地翻译。** QLIE 对照表生成带译文的覆盖数据包；HYMT3 通过本地 llama.cpp 服务完成翻译，无需云端密钥。\n- **失败即拒绝。** 签名、对齐、CRC、资源、存档往返和后端检查必须全部通过，否则返回非零退出码，不交付未检查产物。\n\n## 快速开始\n\n**Windows 10/11 x64 图形界面。** 在 [Windows desktop build](https://github.com/SpellingDragon/game-pc2and/actions/workflows/desktop-windows.yml) 工作流下载 `PC2Android-Studio-win-x64` 工件（或在仓库根目录运行 `python desktop/build.py` 自行构建），运行 `Setup.exe`，然后从桌面快捷方式打开 PC2Android Studio。首次启动自动配置 WSL2、Ubuntu 与依赖：需要联网，可能请求管理员授权或重启；BIOS 硬件虚拟化（VT-x/AMD SVM）必须已开启。构建在 WSL2 的 Linux 文件系统中执行，完成后把 APK 复制回 Windows 并校验 SHA-256。细节见 [desktop/README.md](desktop/README.md)。\n\n**命令行（macOS / Linux）。** 准备 Python 3、Git、curl；CrySirror 产物另需 rustup 与 Rust 1.95+。\n\n```bash\ngit clone https://github.com/SpellingDragon/game-pc2and.git\ncd game-pc2and\npython3 skills/pc2android/scripts/pc2android.py /path/to/game\n```\n\n可传游戏根目录、`www/`、`data_Win/`、Godot 可执行文件或 PCK，也可传包含它们的父目录。下载组件会缓存，`PC2ANDROID_HOME` 可改位置。\n\n## Windows 图形界面\n\n![PC2Android Studio：拖拽导入与引擎识别、环境中心一键配置、真实进度与日志、转换记录复用、SHA-256 校验交付](docs/images/studio-windows.png)\n\nPC2Android Studio 是原版 Python 转换核心的 Windows 桌面前端（WPF 界面 + 安装器），引擎逻辑与命令行完全相同，只通过公开的 Studio 契约调用后端。\n\n- **转换工作台。** 拖入或选择游戏目录，设置 APK 导出位置，勾选保留构建工程、仅检测（Dry-run）或 RPG Maker 作弊，点击“开始转换”。\n- **环境中心。** “一键配置 / 修复”自动准备 WSL2、Ubuntu、Python、Rust 与转换依赖；硬件虚拟化未开启时给出操作指引。\n- **任务与进度。** 按阶段显示真实下载进度与构建日志；任务可取消，超时只结束该任务的进程树。\n- **转换记录。** 在本机保留每次任务的状态、导出目录与日志，可一键复用导入配置。\n\n限制：仅支持 x64（不支持 ARM64 Windows）；构建依赖 WSL2，不是原生 Windows 后端；Studio 处于 1.0.0-rc 阶段，安装包未签名，SmartScreen 可能提示未知发布者。\n\n## 支持的来源\n\n| 输入 | 输出 |\n|---|---|\n| RPG Maker MV/MZ、NW.js、Electron | `<name>-WebView.apk` |\n| KiriKiri、Siglus、RealLive、QLIE 等视觉小说引擎 | `<name>-CrySirror.apk` |\n| Godot 4 GDScript + GL Compatibility | `<name>-Godot.apk` 与恢复报告 |\n| 其他 Win32 原生游戏 | 使用 Winlator 等兼容层；本工具不模拟任意二进制 |\n\n<details>\n<summary>CrySirror 引擎覆盖</summary>\n\nKiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus、CatSystem2、QLIE、Majiro、AliceSoft System 4、System-NNN、SugarPot、codeX RScript、N-System、N2System、Malie、WillPlus/AdvHD、CMVS/CVNS、ExHibit、minori、CM3D2/COM3D2、AmanatsuLocation。仅在自动识别遗漏受支持目录时使用 `--engine crysirror`。\n\n</details>\n\n## 本地化\n\n`--localization-source hymt3` 启用与引擎解耦的流水线：对照表文本单元、批量请求、确定性校验、选择性修复、断点缓存。打包器把 QLIE 剧本改写为新增的 `dataN.pack`，原始加密档案保持不变；引擎只看到普通游戏数据。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。\n\n## 通过校验代表什么\n\n三种后端都会产出已签名、已对齐、CRC 通过的 APK。WebView 额外检查场景、资源、JavaScript、字体、WebGL 与存档；CrySirror 校验原生库和资源，但仍需实机试玩；Godot 检查恢复、导出与许可证文件。当前使用 debug 签名，公开分发前请配置 release 签名。\n\n![已验证的安卓构建：输入画像、修复记录与零 JavaScript 异常](docs/images/preflight.png)\n\n## 高级用法\n\n`--engine`、`--preflight`、`--dry-run`、`--keep-work`、`--browser` 与 `--cheat` 的说明在 [命令行文档](skills/pc2android/SKILL.md)。同一目录也可作为 Agent Skill：\n\n```text\n/pc2android /path/to/game\n```\n\n连接设备录制现有 WebView 包：`bash docs/device-demo.sh /path/to/Game-WebView.apk`。\n\n## 许可证与范围\n\n命令行工具采用 MIT；CrySirror 为 MPL-2.0，gore、GDRE Tools 与 Godot 为 MIT。每个安装包附带声明。只转换你拥有或获授权使用的游戏；资源、APK 与存档不要提交到本仓库。\n' : README.zh-CN.md
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.040s
+
+FAILED (failures=1, errors=5)

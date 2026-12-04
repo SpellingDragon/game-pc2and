@@ -1,0 +1,11 @@
+--- a/skills/pc2android/CHANGELOG.md
++++ b/skills/pc2android/CHANGELOG.md
+@@ -6,7 +6,7 @@
+ - 影响范围：RPG Maker MV/MZ 与 QLIE 的本地化路线、CLI 旗标面与 Studio inspect 载荷；新增 `~/.pc2android/config.json` 读取。契约版本不变；旧后端无 `options` 字段时 desktop 适配层回退内置选项清单，生成旗标与 1.7.0 逐字相同。默认路线由 `workbook` 改为 `auto`：有对照表的游戏行为不变，无对照表的游戏同为不翻译；显式 `--localization-source workbook` 无表由静默不翻译改为按名报错。原游戏目录零改写（翻译只写打包暂存副本）。桌面端版本升 1.0.0-rc.3。
+ - 触发条件：每次打包按 `--localization-source` 与配置文件解析翻译路线；`auto` 在游戏树内发现合格对照表时走 workbook 路线；`hymt3` 在模型缺失时走下载链、在 `workers` 未显式指定时测速调优；RPG Maker 翻译后按译文检测并补齐字形；`--export-workbook` 仅在被显式传入时执行并直接退出。
+ - 失败日志关键字：`--localization-source workbook requires a translation workbook in or under <源>`（显式 workbook 无表）；`HYMT3 localization requires an XLSX workbook in the game folder`（QLIE hymt3 无表）；`--export-workbook 仅适用于 RPG Maker MV/MZ，当前引擎为 <引擎>`；`--export-workbook 目标位于游戏目录内`；`无法获取 Hy-MT3 模型（期望 <N> 字节）。已试源：…`（全源失败）；`[remediation] ignored config.json <节>.<键>…`（未知键/类型不符被丢弃）；`[remediation] hymt3 model source failed, trying the next one`（下载链回退）；`[identity] --name not given; derived …`（身份推导，非错误）。
+-- 自查方法：`python3 -m unittest tests.test_studio_options_symptom tests.test_release_docs -v`（症状锚 S1–S6 与文档锚）；`python3 -m unittest discover -s tests`（含 `test_workbook_template`/`test_settings_precedence`/`test_hymt3_model_sources`/`test_hymt3_autotune`/`test_hymt3_language_gating`/`test_font_fallback`/`test_rpgm_localization`/`test_localization_defaults`/`test_studio_options_catalog`/`test_cli_identity_defaults`/`test_cheat_scope`）；`python3 -m unittest discover -s desktop/tests`（适配层契约与选项回退）；`grep -n "version:" skills/pc2android/SKILL.md`（metadata 1.8.0）。
++- 核查方法（变异体）：`python3 -m unittest tests.test_studio_options_symptom tests.test_release_docs -v`（症状锚 S1–S6 与文档锚）；`python3 -m unittest discover -s tests`（含 `test_workbook_template`/`test_settings_precedence`/`test_hymt3_model_sources`/`test_hymt3_autotune`/`test_hymt3_language_gating`/`test_font_fallback`/`test_rpgm_localization`/`test_localization_defaults`/`test_studio_options_catalog`/`test_cli_identity_defaults`/`test_cheat_scope`）；`python3 -m unittest discover -s desktop/tests`（适配层契约与选项回退）；`grep -n "version:" skills/pc2android/SKILL.md`（metadata 1.8.0）。
+ 
+ ## 1.7.0 — QLIE 管线加固补丁回灌（未发布）
+ 

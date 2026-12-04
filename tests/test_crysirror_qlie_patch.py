@@ -67,6 +67,7 @@ class CrySirrorPreparationTests(unittest.TestCase):
             def fake_clone(command, env=None, cwd=None):
                 self.assertIn('clone', command)
                 self.assertIn('--depth', command)
+                self.assertIn(pc2android.CRYSIRROR_REPOSITORY, command)
                 self.make_source(home)
 
             with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', home), \
@@ -109,6 +110,41 @@ class CrySirrorPreparationTests(unittest.TestCase):
                     self.assertEqual(bar_text, bar.read_text(encoding='utf-8'))
                     self.assertEqual(render_modified, render.stat().st_mtime_ns)
                     self.assertEqual(bar_modified, bar.stat().st_mtime_ns)
+
+    def test_managed_copy_refreshes_from_fork(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / 'home'
+            managed = home / 'crysirror'
+            (managed / '.git').mkdir(parents=True)
+            calls = []
+
+            def fake_run(command, env=None, cwd=None):
+                calls.append([str(part) for part in command])
+
+            with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', home), \
+                    mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
+                    mock.patch.object(pc2android, 'run', side_effect=fake_run), \
+                    mock.patch.object(
+                        pc2android.subprocess, 'check_output',
+                        side_effect=['https://github.com/xmoezzz/CrySirror.git\n',
+                                     'fork-head\n']):
+                self.assertTrue(pc2android.refresh_crysirror_source(managed))
+            self.assertIn(['/usr/bin/git', '-C', str(managed.resolve()), 'remote', 'set-url',
+                           'origin', pc2android.CRYSIRROR_REPOSITORY], calls)
+            self.assertIn(['/usr/bin/git', '-C', str(managed.resolve()), 'fetch', '--depth', '1',
+                           'origin'], calls)
+            self.assertIn(['/usr/bin/git', '-C', str(managed.resolve()), 'reset', '--hard',
+                           'FETCH_HEAD'], calls)
+
+    def test_explicit_source_checkout_is_not_refreshed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / 'home'
+            external = Path(temporary) / 'external'
+            (external / '.git').mkdir(parents=True)
+            with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', home), \
+                    mock.patch.object(pc2android, 'run') as run:
+                self.assertFalse(pc2android.refresh_crysirror_source(external))
+            run.assert_not_called()
 
     def test_patch_rejects_source_drift(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as temporary:

@@ -1,0 +1,39 @@
+$ python3 -m unittest tests.test_cheat_scope -v
+exit=1
+
+test_cheat_help_states_the_real_scope (tests.test_cheat_scope.TestCheatScope.test_cheat_help_states_the_real_scope) ... ok
+test_cheat_unknown_engine_treated_as_inapplicable (tests.test_cheat_scope.TestCheatScope.test_cheat_unknown_engine_treated_as_inapplicable) ... FAIL
+test_cheat_warning_keeps_flags_unchanged (tests.test_cheat_scope.TestCheatScope.test_cheat_warning_keeps_flags_unchanged) ... FAIL
+test_cheat_warns_on_inapplicable_engine (tests.test_cheat_scope.TestCheatScope.test_cheat_warns_on_inapplicable_engine) ... FAIL
+
+======================================================================
+FAIL: test_cheat_unknown_engine_treated_as_inapplicable (tests.test_cheat_scope.TestCheatScope.test_cheat_unknown_engine_treated_as_inapplicable)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_cheat_scope.py", line 55, in test_cheat_unknown_engine_treated_as_inapplicable
+    self.assertTrue(warned, engine)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: False is not true : unknown
+
+======================================================================
+FAIL: test_cheat_warning_keeps_flags_unchanged (tests.test_cheat_scope.TestCheatScope.test_cheat_warning_keeps_flags_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_cheat_scope.py", line 70, in test_cheat_warning_keeps_flags_unchanged
+    self.assertTrue(warned)
+    ~~~~~~~~~~~~~~~^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_cheat_warns_on_inapplicable_engine (tests.test_cheat_scope.TestCheatScope.test_cheat_warns_on_inapplicable_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_cheat_scope.py", line 43, in test_cheat_warns_on_inapplicable_engine
+    self.assertTrue(warned, engine)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+AssertionError: False is not true : crysirror
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.058s
+
+FAILED (failures=3)

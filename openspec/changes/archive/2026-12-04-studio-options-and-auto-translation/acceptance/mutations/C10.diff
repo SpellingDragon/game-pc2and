@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/hymt3_settings.py
++++ b/skills/pc2android/scripts/hymt3_settings.py
+@@ -250,7 +250,7 @@
+             record_remediation(
+                 f'hymt3 auto-tune: probe failed at workers={workers} ({error}); using baseline {baseline}')
+             return baseline
+-        if best_rate is None or rate > best_rate or (rate == best_rate and workers < best):
++        if best_rate is None or (rate < best_rate) or (rate == best_rate and workers < best):
+             best, best_rate = workers, rate
+     record_remediation(f'hymt3 auto-tune: workers={best} ({best_rate} rows/s vs baseline {baseline})')
+     return best

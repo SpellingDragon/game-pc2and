@@ -1,0 +1,56 @@
+$ python3 -m unittest tests.test_localization_defaults -v
+exit=1
+
+test_autotune_runs_without_explicit_workers (tests.test_localization_defaults.TestLocalizationDefaults.test_autotune_runs_without_explicit_workers) ... ok
+test_blank_template_in_game_tree_does_not_outrank_a_real_table (tests.test_localization_defaults.TestLocalizationDefaults.test_blank_template_in_game_tree_does_not_outrank_a_real_table) ... ok
+test_config_localization_source_reaches_the_plan (tests.test_localization_defaults.TestLocalizationDefaults.test_config_localization_source_reaches_the_plan) ... ok
+test_config_server_is_used_by_hymt3_run (tests.test_localization_defaults.TestLocalizationDefaults.test_config_server_is_used_by_hymt3_run) ... ok
+test_config_target_language_is_honoured (tests.test_localization_defaults.TestLocalizationDefaults.test_config_target_language_is_honoured) ... ok
+test_config_unknown_target_language_rejected (tests.test_localization_defaults.TestLocalizationDefaults.test_config_unknown_target_language_rejected) ... ok
+test_crysirror_real_run_enforces_the_plan (tests.test_localization_defaults.TestLocalizationDefaults.test_crysirror_real_run_enforces_the_plan) ... ok
+test_default_target_language_is_zh_hans (tests.test_localization_defaults.TestLocalizationDefaults.test_default_target_language_is_zh_hans) ... ok
+test_dry_run_never_translates_or_downloads (tests.test_localization_defaults.TestLocalizationDefaults.test_dry_run_never_translates_or_downloads) ... FAIL
+test_dry_run_reports_would_translate_count (tests.test_localization_defaults.TestLocalizationDefaults.test_dry_run_reports_would_translate_count) ... FAIL
+test_export_workbook_needs_no_toolchain_and_no_staging (tests.test_localization_defaults.TestLocalizationDefaults.test_export_workbook_needs_no_toolchain_and_no_staging) ... ok
+test_export_workbook_reads_the_game_not_the_staged_copy (tests.test_localization_defaults.TestLocalizationDefaults.test_export_workbook_reads_the_game_not_the_staged_copy) ... ok
+test_export_workbook_refuses_the_game_tree (tests.test_localization_defaults.TestLocalizationDefaults.test_export_workbook_refuses_the_game_tree) ... ok
+test_export_workbook_rejects_non_rpgm_by_name (tests.test_localization_defaults.TestLocalizationDefaults.test_export_workbook_rejects_non_rpgm_by_name) ... ok
+test_hymt3_on_unsupported_engine_rejected (tests.test_localization_defaults.TestLocalizationDefaults.test_hymt3_on_unsupported_engine_rejected) ... ok
+test_invalid_target_language_rejected (tests.test_localization_defaults.TestLocalizationDefaults.test_invalid_target_language_rejected) ... ok
+test_qlie_hymt3_route_consumes_config_model_and_cache (tests.test_localization_defaults.TestLocalizationDefaults.test_qlie_hymt3_route_consumes_config_model_and_cache) ... ok
+test_qlie_workbook_in_subdirectory_is_used (tests.test_localization_defaults.TestLocalizationDefaults.test_qlie_workbook_in_subdirectory_is_used) ... ok
+test_translation_cache_is_keyed_by_rows (tests.test_localization_defaults.TestLocalizationDefaults.test_translation_cache_is_keyed_by_rows) ... ok
+test_translation_workbook_is_found_in_subdirectories (tests.test_localization_defaults.TestLocalizationDefaults.test_translation_workbook_is_found_in_subdirectories) ... ok
+
+======================================================================
+FAIL: test_dry_run_never_translates_or_downloads (tests.test_localization_defaults.TestLocalizationDefaults.test_dry_run_never_translates_or_downloads)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_localization_defaults.py", line 131, in test_dry_run_never_translates_or_downloads
+    module.run_pipeline(args)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/pc2android.py", line 11763, in run_pipeline
+    report = localize_webview_assets(assets, args, info={'engine': engine, 'plan': plan})
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/unittest/mock.py", line 1241, in _execute_mock_call
+    raise effect
+AssertionError: dry-run must not write the staged assets
+
+======================================================================
+FAIL: test_dry_run_reports_would_translate_count (tests.test_localization_defaults.TestLocalizationDefaults.test_dry_run_reports_would_translate_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_localization_defaults.py", line 216, in test_dry_run_reports_would_translate_count
+    self.assertTrue(gated)
+    ~~~~~~~~~~~~~~~^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.190s
+
+FAILED (failures=2)
