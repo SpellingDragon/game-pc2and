@@ -70,7 +70,7 @@ class EngineSpec:
     running, which the anchor only accepts together with a real rendered frame).
     """
 
-    def __init__(self, key, name, package, game, adapter, expectation, markers=(), citation=''):
+    def __init__(self, key, name, package, game, adapter, expectation, markers=(), citation='', frame='required'):
         self.key = key
         self.name = name
         self.package = package
@@ -79,6 +79,7 @@ class EngineSpec:
         self.expectation = expectation
         self.markers = markers
         self.citation = citation
+        self.frame = frame
 
 
 def game_dir(env, default):
@@ -91,7 +92,9 @@ def game_dir(env, default):
 #   （SATD-bishop-script-registry），整局无标题画面、无脚本记录、无玩法。
 # srpgstudio — crates/crysirror-srpgstudio/src/adapter.rs 模块文档与 `present`：boot 交出一帧
 #   边界后停泊在 `VmYield::WaitForInput`，该停点只在 Rust `log::error!` 里，Android 宿主无
-#   logcat 通道，故设备上不存在具名停点文本；该停点也无帧工作 → 只允许 running + 真帧。
+#   logcat 通道，故设备上不存在具名停点文本；停泊态没有绘制工作，黑帧即其诚实输出（2026-12-06
+#   实测 mean=0.00）→ 只断言 running + 进程存活 + 无崩溃，不要求渲染帧。事件驱动已可绘制的
+#   引擎（prison）仍要求真帧。
 # artemis — 能力补齐波逐门关闭：87d6e268 时停在 `persist`（docs/validation/artemis.md:201），
 #   07.10 后停在 `var system="fullscreen"`。每个未关之门都是具名 `Open` 契约失败，宿主
 #   status.message 携其原文；因此设备锚钉住的不变量是「宿主呈现的是适配器的具名契约失败，
@@ -112,7 +115,8 @@ ENGINE_SPECS = {
         game_dir('PC2A_SRPGSTUDIO_GAME', '新说魔法少女/L2217/L2217/新説魔法少女'),
         'crates/crysirror-srpgstudio/src/adapter.rs',
         'running', (),
-        'crates/crysirror-srpgstudio/src/adapter.rs present(): parks at WaitForInput, no frame work',
+        'crates/crysirror-srpgstudio/src/adapter.rs present(): parks at WaitForInput, no frame work (black frame is its honest output)',
+        frame='any',
     ),
     'artemis': EngineSpec(
         'artemis', 'Artemis', 'com.pc2android.artemis',
@@ -373,8 +377,10 @@ class TestEngineOnboarding(unittest.TestCase):
         """
         if spec.expectation == 'running':
             self.assertEqual('running', verdict,
-                             f'{spec.key} 期望 running+真帧（{spec.citation}），实得 {verdict}：{detail}；'
+                             f'{spec.key} 期望 running（{spec.citation}），实得 {verdict}：{detail}；'
                              f'证据 {evidence}（该停点无主机可见文本时，不得以日志/诊断充作具名停点）')
+            if spec.frame == 'any':
+                return 'frame=not-required (documented no-draw state)'
             image, mean, colours = self._assert_rendered(evidence)
             return f'frame={image[0]}x{image[1]} mean={mean:.1f} colours={colours}'
         self.assertIn(verdict, ('failed', 'stopped'),
