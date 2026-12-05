@@ -167,7 +167,9 @@
 
 | W5-I1 | 05.2 fork 集成终验 | W5 | 通过（集成 tip `87d6e268`） | `/tmp/wt-integration` `PATH=$HOME/.cargo/bin:$PATH cargo check --release --workspace` → `Finished … in 11.57s`、error 计数 0（含五域与 03.7/03.9/06.7/06.8/07.8/08.11/08.12/02.6）；基线 `555be625`（fork main，含 willplus tunnel/KAG/降级策略）＋上游 `9455013e` 同步与 220 冲突处置 | 03.10 合入后增量复检；07.10 尚在飞；05.6/05.7 文档批因用户并行 studio WIP（CHANGELOG 2.6.0/README 改动未提交）暂缓，避免与用户未提交面缠绕 |
 
-| W3-S9 | 06.9 SRPG 事件闭口 | W3 | 待派发（本轮三代理收敛后） | 工作树将基于 `fork-main-integration`@`87d6e268`，`/tmp/wt-srpg-069`；闭口条件逐字取 `crates/crysirror-srpgstudio/SATD.md` §event-container「Closure evidence」四步；冻结行见 06 tasks | 回收判据：容器形态有 RVA 证据或 ◉、命令对象逐问可答、真实记录执行一条命令且到帧边界、共享零改动、Ω 复验 |
+| W3-S9 | 06.9 SRPG 事件闭口 | W3 | 回收通过（Ω 复验 ⊢，两代理接力+主线程收口） | 工作树将基于 `fork-main-integration`@`87d6e268`，`/tmp/wt-srpg-069`；闭口条件逐字取 `crates/crysirror-srpgstudio/SATD.md` §event-container「Closure evidence」四步；冻结行见 06 tasks | 回收判据：容器形态有 RVA 证据或 ◉、命令对象逐问可答、真实记录执行一条命令且到帧边界、共享零改动、Ω 复验 |
+
+| W3-S9-V | 06.9 复验细节 | W3 | 通过 | commit `1170b572`：页类 501（load 0x48A760）/命令记录类 502（load 0x4856D0，类型 @+0xC，工厂 0x4857E0）、tagged 列表逐记录类型/标签、同质数据列表取列表类；`root.getEventCommandObject()` 以 JS 对象回答（未证访问器按名 throw）；Ω 实跑全 crate 65 例绿 + gated 真实记录 `event_command=MessageShow:record 0 at 0xb11c, text "やめて――ッ！！", …` 与 `frame_boundary=WaitUntil(64ms)`；共享零 diff；PR 线 `c9076daf` 65 例 + gated 绿 → 推送 #33 并更新正文（59/98 root 仍 Open） | 遗留：其余 59 个 root 成员按名 Open；saves 双向拒绝；SATD event-container 按四步判定更新（如实） |
 
 | W3-A14 | 07.11 Artemis var 门 | W3 | 回收通过（Ω 复验 ⊢，代理轮限后半成品接管） | 基 `d973cd7c`（含 07.10），工作树 `/tmp/wt-art-0711`（分支 `art-0711`）；停点 `system="fullscreen"`、处理器 `0x178380` | 回收判据：合成锚 + gated `boot_passed_var_gate=` 逐名 ok ∧ 未证键具名失败 ∧ 共享零改动 ∧ Ω 复验 |
 
