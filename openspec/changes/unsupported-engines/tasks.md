@@ -45,9 +45,9 @@ graph TD
 
 - [ ] 02.4–02.6 changes/02-bishop-adapter/ Bishop Lua VM 与 syscall 全量契约、能力映射到共享 API、crate README + launch 注册与探测 —— 验证：`cargo test -p crysirror-bishop --release` ∧ `cargo check --release -p crysirror-launch`
 - [x] 03.4–03.6 changes/03-aoi-adapter/ Aoi VM 与 syscall 全量契约、能力映射、README + launch 注册与探测 —— 验证：同上形态
-- [ ] 06.4–06.6 changes/06-srpgstudio-adapter/ JS 事件 VM、宿主 API 与 adapter 注册探测、README/validation —— 验证：`cargo test -p crysirror-srpgstudio --release` ∧ `cargo check --release -p crysirror-launch`
-- [ ] 07.4–07.7 changes/07-artemis-adapter/ luabind 绑定面、VM 与 adapter 注册探测、README/validation —— 验证：`cargo test -p crysirror-artemis --release` ∧ `cargo check --release -p crysirror-launch`
-- [ ] 08.6–08.10 changes/08-prison-adapter/ 渲染、音频、规则（08.8.1–08.8.3）、剧情与接线 —— 验证：`cargo test -p crysirror-prison --release` ∧ `cargo check --release -p crysirror-launch`
+- [x] 06.4–06.6 changes/06-srpgstudio-adapter/ JS 事件 VM、宿主 API 与 adapter 注册探测、README/validation —— 验证：`cargo test -p crysirror-srpgstudio --release` ∧ `cargo check --release -p crysirror-launch`
+- [x] 07.4–07.7 changes/07-artemis-adapter/ luabind 绑定面、VM 与 adapter 注册探测、README/validation —— 验证：`cargo test -p crysirror-artemis --release` ∧ `cargo check --release -p crysirror-launch`
+- [x] 08.6–08.10 changes/08-prison-adapter/ 渲染、音频、规则（08.8.1–08.8.3）、剧情与接线 —— 验证：`cargo test -p crysirror-prison --release` ∧ `cargo check --release -p crysirror-launch`
 
 ## W4 接线（Ω 单写；启动门：W3 各域全部回收）
 
