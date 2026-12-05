@@ -86,11 +86,11 @@
 
 ### Requirement: `root.*` 全量清单含未知分母
 
-`host_api::ROOT_MEMBERS` MUST 为 `MyScriptLib`/`IRootItem` 的每个声明成员维护一行（本游戏触达的 101 成员为下界）；typelib `FUNCDESC` 总数未静态闭合前，清单 MUST 显式写 `denominator: unknown`；`HOOKS` MUST 列出 27 个 `ScriptCall_*`。 锚：`srpg_host_inventory_has_unique_ids`、`srpg_inventory_has_no_partial_rows`、`srpg_evidence_classes_are_listed_per_member`（06.5）。
+`host_api::ROOT_MEMBERS` MUST 为 `MyScriptLib`/`IRootItem` 的每个声明成员维护一行（本游戏触达的 98 成员为下界（Ω 更正 2026-12-05：探针原计 101，其中 3 个匹配仅在注释文本，实际触达 98））；typelib `FUNCDESC` 总数未静态闭合前，清单 MUST 显式写 `denominator: unknown`；`HOOKS` MUST 列出 27 个 `ScriptCall_*`。 锚：`srpg_host_inventory_has_unique_ids`、`srpg_inventory_has_no_partial_rows`、`srpg_evidence_classes_are_listed_per_member`（06.5）。
 
 #### Scenario: 清单覆盖触达成员且无重复
 
-- Given 06.1 探针清点的 101 个 `root.*` 成员名
+- Given 06.1 探针清点的 98 个 `root.*` 成员名（Ω 更正：3 个注释匹配不计）
 - When 执行清单一致性测试
 - Then 每个成员名在 `ROOT_MEMBERS` 中有唯一归属（`Handled`/`Open`/`OriginalNoop`），无遗漏、无重复 锚：`srpg_host_inventory_has_unique_ids`。
 
@@ -98,7 +98,7 @@
 
 - Given typelib `FUNCDESC` 总数尚未静态闭合
 - When 阅读 `docs/native-api/srpgstudio.md` 的分母行
-- Then 写有 `分母未知` 与下界 101，MUST NOT 写成全集 锚：06.5 断言 `grep -qE '分母未知|分母完整' docs/native-api/srpgstudio.md`。
+- Then 写有 `分母未知` 与下界 98，MUST NOT 写成全集 锚：06.5 断言 `grep -qE '分母未知|分母完整' docs/native-api/srpgstudio.md`。
 
 ### Requirement: 宿主 API 语义的三类证据分列
 
@@ -186,4 +186,4 @@
 
 - Given `SRPG_CENSUS_GAME` 指向新说魔法少女游戏根
 - When 执行清点示例
-- Then 报告 274 条存储区记录、255 脚本单元、1,308 PNG、157 条 Ogg 音频流（文件内 1,424 个 `OggS` 页签名，非流数）、101 `root.*` 成员、27 钩子，且游戏目录文件清单前后一致 锚：αᶜ 命令核对 `sdts_store_records=274`、`sdts_js_units=255`、`rts_png=1308`、`rts_ogg=157`、`js_root_members=101`、`js_hooks=27`，并以标记文件证明运行后游戏目录零写入。
+- Then 报告 274 条存储区记录、255 脚本单元、1,308 PNG、157 条 Ogg 音频流（文件内 1,424 个 `OggS` 页签名，非流数）、98 `root.*` 成员（Ω 更正：探针原计 101，其中 3 个匹配仅在注释）、27 钩子，且游戏目录文件清单前后一致 锚：αᶜ 命令核对 `sdts_store_records=274`、`sdts_js_units=255`、`rts_png=1308`、`rts_ogg=157`、`js_root_members=101`、`js_hooks=27`，并以标记文件证明运行后游戏目录零写入。
