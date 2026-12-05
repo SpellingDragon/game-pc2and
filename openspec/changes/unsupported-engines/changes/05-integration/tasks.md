@@ -1,6 +1,6 @@
 # Tasks: 05-integration
 
-- [ ] 05.1 接线 `pc2android.py`：`crysirror_signature` 追加 Bishop/Aoi/SRPG Studio/Artemis/cabi 五引擎签名（判据取各域探针确认的事实） —— 验证：python3 -m unittest tests.test_engine_onboarding -k test_detect_recognises_supported_engines
+- [x] 05.1 接线 `pc2android.py`：`crysirror_signature` 追加 Bishop/Aoi/SRPG Studio/Artemis/cabi 五引擎签名（判据取各域探针确认的事实） —— 验证：python3 -m unittest tests.test_engine_onboarding -k test_detect_recognises_supported_engines
 - [ ] 05.2 fork `main` 集成：`merge --no-ff` 各份适配器分支，手工消解 `launch/{Cargo.toml,core.rs,detect.rs}` 与 `NATIVE_ADAPTERS.md` 相邻行冲突（保留全部注册行） —— 验证：cargo check --release --workspace
 - [ ] 05.3 发出各份独立 PR 上游 `xmoezzz/CrySirror`（base `upstream/main`；每份正文分 Implementation / Verification passed / Not run 三节；互不引用） —— 验证：gh pr list --repo xmoezzz/CrySirror --author SpellingDragon --state open --json title --jq length 输出 ≥ 5
 - [ ] 05.4 症状锚：黑教室 APK 真机到标题（`PC2A_DEVICE_TEST=1` 门控；产出 `runtime-evidence.tsv`） —— 验证：PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_bishop_apk_reaches_title
