@@ -159,6 +159,8 @@
 
 | W5-D1 | 05.4 Bishop 真机锚 | W5 | 阻塞 ◉（APK >4GB 打包取向裁决） | 真机管线走通至打包：`BUILD FAILED`（/tmp/p2a-bishop-device4/build.log:8531-8534）`Zip32 cannot place CD entry 'assets/game/data/Voice05.bsa' payload at 4392504237 (MAX=4294967295)`；体积实测：黑教室 5.5G（其余四作 巢作龙 660M、新说 644M、七人 2.8G、cabi 1.9G，均 <4G）；AGP zipflinger 无 zip64 开关（Gradle `Zip.zip64` 不作用于 APK 打包，检索无官方出口） | 取向选项：**A**（推荐）APK+OBB 式数据包：游戏资产装自索引 pak（u64 偏移），宿主首启从 OBB/外部目录导入，设备管线 `adb install`+`adb push`，保持「一次安装两件」的大作标准交付；**B** AAB install-time asset packs（bundletool 安装，设备管线改造）；**C** 用户目录只读挂载（APK 仅代码，最小打包改造，但不再是单文件交付）；**D** 裁剪/子集（拒绝：不诚实）。待裁后立叶（05.11） |
 
+| W5-D2 | 设备链 ENOSPC 与 /tmp 清毁事故 | W5 | 已恢复（非产品缺陷） | 磁盘满（设备构建×3+并发 cargo）触发 ENOSPC：artemis 构建明示 `No space left on device`（build.log:8571），prison 日志写不出；macOS 在压力下清毁部分 /tmp 工作树（`/tmp/wt-integration`、`/tmp/wt-art-0710`、`/tmp/crysirror-{aoi,dts,prison}`）——对象均在 git，`git worktree prune`+`add` 即复原（集成树回 `b704f839`，mobile 与四适配器核对在位）。现场复核：srpg 应用安装后可正常启动（pid 11468，Displayed +1.6s），此前「未成前台」系资源争抢下超时。处置：清我 /tmp 构建产物（回 82G）、重派两叶、重建集成树、device7 重跑 | 教训：设备构建与 cargo 大构建不得叠加多路；/tmp 仅为可丢弃层，分支对象须在事故后逐一核对重建 |
+
 | W5-I1 | 05.2 fork 集成终验 | W5 | 通过（集成 tip `87d6e268`） | `/tmp/wt-integration` `PATH=$HOME/.cargo/bin:$PATH cargo check --release --workspace` → `Finished … in 11.57s`、error 计数 0（含五域与 03.7/03.9/06.7/06.8/07.8/08.11/08.12/02.6）；基线 `555be625`（fork main，含 willplus tunnel/KAG/降级策略）＋上游 `9455013e` 同步与 220 冲突处置 | 03.10 合入后增量复检；07.10 尚在飞；05.6/05.7 文档批因用户并行 studio WIP（CHANGELOG 2.6.0/README 改动未提交）暂缓，避免与用户未提交面缠绕 |
 
 | W3-S9 | 06.9 SRPG 事件闭口 | W3 | 待派发（本轮三代理收敛后） | 工作树将基于 `fork-main-integration`@`87d6e268`，`/tmp/wt-srpg-069`；闭口条件逐字取 `crates/crysirror-srpgstudio/SATD.md` §event-container「Closure evidence」四步；冻结行见 06 tasks | 回收判据：容器形态有 RVA 证据或 ◉、命令对象逐问可答、真实记录执行一条命令且到帧边界、共享零改动、Ω 复验 |
