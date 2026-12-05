@@ -53,7 +53,7 @@ graph TD
 
 - [ ] 05.1 changes/05-integration/ `pc2android.py` 接入各引擎签名（Bishop/Aoi/SRPG Studio/Artemis/cabi；判据取各域探针确认的事实）—— 验证：`python3 -m unittest tests.test_engine_onboarding -k test_detect_recognises_supported_engines`
 - [ ] 05.2 changes/05-integration/ fork main 集成分支合入各适配器，消解 `launch` 相邻行冲突；全工作区 `cargo check --release` —— 验证：`cargo check --release --workspace` exit 0
-- [ ] 05.3 changes/05-integration/ 各份独立 PR 上游 `xmoezzz/CrySirror`（base `upstream/main`，互不引用）—— 验证：`gh pr list --repo xmoezzz/CrySirror --author SpellingDragon --state open --json title --jq length` ≥ 5
+- [x] 05.3 changes/05-integration/ 各份独立 PR 上游 `xmoezzz/CrySirror`（base `upstream/main`，互不引用）—— 验证：`gh pr list --repo xmoezzz/CrySirror --author SpellingDragon --state open --json title --jq length` ≥ 5
 
 ## W5 症状锚与文档（启动门：W4 入 main）
 
