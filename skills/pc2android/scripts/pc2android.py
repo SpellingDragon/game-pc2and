@@ -739,6 +739,13 @@ def crysirror_signature(root, families='crysirror'):
         ('WillPlus/AdvHD', (has_any('*.ws2') and has_any('*.arc'))
             or (has('AdvHD.exe') and has_any('*.arc'))),
         ('CMVS', has('cmvs.cfg') or has('cvns.cfg') or has('cmvs.exe') or has('cvns.exe')),
+        # S8 engine-onboarding probes (2026-12-05): layout criteria only; the
+        # probes confirmed these files without relying on an executable name.
+        ('Bishop/BSX', has('bsxx.ini') and has_any('data/*.bsa')),
+        ('Aoi/AGS', has('AGS.dll') and has_any('*.vfs')),
+        ('SRPG Studio', has('data.dts') and has('runtime.rts')),
+        ('Artemis', has('root.pfs')),
+        ('Prison', has('system/system.dat') and has_any('pic/*.tad')),
         ('ExHibit', has('ExHIBIT.ini')),
         ('minori', has('scr.paz')),
         ('CVNS', has('cvns.cfg') and (has_any('*.pss0') or has_any('*.cpz1'))),
