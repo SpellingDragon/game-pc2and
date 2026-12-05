@@ -149,7 +149,9 @@
 | W3-A10 | 07.9 Artemis persist 门 | W3 | 已派发 | 基于 `fork-main-integration`@`87d6e268`，工作树 `/tmp/wt-art-079`（分支 `art-079`）；冻结行见 07 tasks；停点证据 `docs/validation/artemis.md:201`（`pluto.persist` nil） | 回收判据：合成锚 + gated `boot_passed_persist=` 逐名 ok ∧ `crysirror-lua` 零 diff ∧ Ω 复验 |
 
 | W3-A10-F | 07.9 前提证伪 | W3 | 收口（Ω 裁：前提证伪，非实现） | 代理零改动如实回报（无提交）：四卷 13,003 名 0 含 `pluto`；7 处引用皆调用、0 定义、全语料 0 `require/dofile`；真实载体为 `启动程序.exe` 静态 C 模块（唯一串 VA `0x802094`，引用 VA `0x5bc3fc`，Reg 表 VA `0x89411c`：persist→`0x641110`、unpersist→`0x642ac0`；.rdata 含 `__persist`、`Metatable forbade persistence`）；共享 VM 纯 Rust，C 模块不可加载；共享库面假设（module/setfenv/…）亦不成立 | 载体定位与样本事实转 07.10；07.9 叶行以「前提证伪」勾收并注明承接叶 |
-| W3-A13 | 07.10 Pluto 序列化移植 | W3 | 已派发 | 工作树 `/tmp/wt-art-0710`（分支 `art-0710`，基 `87d6e268`）；真实 oracle `savedata/{saveg,system}.dat`（10,413/5,684 B）；工具 capstone 5.0.7 可用 | 回收判据：冻结链逐名 ok ∧ 样本往返只读双证 ∧ 未恢复类型具名 fail-visible ∧ 共享零改动（含 lua）∧ Ω 复验 |
+| W3-A13 | 07.10 Pluto 序列化移植 | W3 | 回收通过（Ω 复验 ⊢，代理轮限后半成品接管） | 工作树 `/tmp/wt-art-0710`（分支 `art-0710`，基 `87d6e268`）；真实 oracle `savedata/{saveg,system}.dat`（10,413/5,684 B）；工具 capstone 5.0.7 可用 | 回收判据：冻结链逐名 ok ∧ 样本往返只读双证 ∧ 未恢复类型具名 fail-visible ∧ 共享零改动（含 lua）∧ Ω 复验 |
+
+| W3-A13-V | 07.10 复验细节 | W3 | 通过 | commit `4a9ad160`：按 exe 线格式重实现（persist 0x641110/unpersist 0x642ac0；u32 标签 + kind 1–5 + 前序对象索引；引用/函数/线程/userdata 保持具名 Open `SATD-artemis-pluto`）；Ω 复跑：全 crate 50 例（wire 锚 + 桥锚 + gated），真实样本 `pluto_sample_bytes=64744`（saveg.dat 3 条：g.config/g.system/g.script；system.dat 0 条），wire 层逐字节往返 + Lua 桥语义归一对（VM 整浮键归一为已文档差异）；`boot_passed_persist=top:7:error:…var system="fullscreen" is Open…`；共享零 diff；PR 线 `ea3d160d` 50 例 + boot 门绿 → 推送 #34 | 下一门 07.11（已派发） |
 
 | W5-PR5 | 05.3 第五份 PR（Bishop）| W5 | 发出并通过冻结判据 | 上游基线单域分支 `bishop-pr`（六提交，`9455013e` 基线）→ 远端 `bishop-adapter` → **PR #36**；拣选时把棉内混入的他域注册行全部剥离（launch 三文件只留 Bishop 行，并修复解析吞掉的 for 闭括号后压回注册提交）；分支验证：`cargo test -p crysirror-bishop --release` = 40 passed / 0 failed（lib 6、adapter 5、archive 9、image 10、system 5、vm 5）＋ `cargo check -p crysirror-launch --release` Finished；`gh pr list … length` 实测 ≥5 | 正文三节如实（boot_stop=LoadExScript、635/638 Open、Vita 红系基线继承处已注明）；CI 将按新基线 `881f77ff` 继承 Vita 红 |
 
