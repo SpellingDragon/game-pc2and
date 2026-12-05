@@ -155,6 +155,8 @@
 
 | W5-PR-S | 四份 PR 面同步后发叶 | W5 | 完成（本地测试绿 + 已推） | 按上游基线单域线拣选并验证后推送：#32 aoi（03.7/03.9/03.10，整 crate 29 例绿）→ `bfca967a`；#33 srpg（06.7/06.8，仅 Cargo.lock 冲突取本线后重生成，63 例绿）→ `9674c81e`；#34 artemis（07.8，47 例绿）→ `fd48fa3b`；#35 prison（08.11/08.12×2，60 passed + 2 gated ignored）→ `db8a9724`；四份正文同步改写（补后发叶、实测计数、真机/停点事实；Not run 增「Vita 红系基线 `881f77ff` 继承（run 47526487550）」） | 07.10 落地后 artemis 面再补一次；06.9 待发；设备锚在飞 |
 
+| W5-D1 | 05.4 Bishop 真机锚 | W5 | 阻塞 ◉（APK >4GB 打包取向裁决） | 真机管线走通至打包：`BUILD FAILED`（/tmp/p2a-bishop-device4/build.log:8531-8534）`Zip32 cannot place CD entry 'assets/game/data/Voice05.bsa' payload at 4392504237 (MAX=4294967295)`；体积实测：黑教室 5.5G（其余四作 巢作龙 660M、新说 644M、七人 2.8G、cabi 1.9G，均 <4G）；AGP zipflinger 无 zip64 开关（Gradle `Zip.zip64` 不作用于 APK 打包，检索无官方出口） | 取向选项：**A**（推荐）APK+OBB 式数据包：游戏资产装自索引 pak（u64 偏移），宿主首启从 OBB/外部目录导入，设备管线 `adb install`+`adb push`，保持「一次安装两件」的大作标准交付；**B** AAB install-time asset packs（bundletool 安装，设备管线改造）；**C** 用户目录只读挂载（APK 仅代码，最小打包改造，但不再是单文件交付）；**D** 裁剪/子集（拒绝：不诚实）。待裁后立叶（05.11） |
+
 | W5-I1 | 05.2 fork 集成终验 | W5 | 通过（集成 tip `87d6e268`） | `/tmp/wt-integration` `PATH=$HOME/.cargo/bin:$PATH cargo check --release --workspace` → `Finished … in 11.57s`、error 计数 0（含五域与 03.7/03.9/06.7/06.8/07.8/08.11/08.12/02.6）；基线 `555be625`（fork main，含 willplus tunnel/KAG/降级策略）＋上游 `9455013e` 同步与 220 冲突处置 | 03.10 合入后增量复检；07.10 尚在飞；05.6/05.7 文档批因用户并行 studio WIP（CHANGELOG 2.6.0/README 改动未提交）暂缓，避免与用户未提交面缠绕 |
 
 | W3-S9 | 06.9 SRPG 事件闭口 | W3 | 待派发（本轮三代理收敛后） | 工作树将基于 `fork-main-integration`@`87d6e268`，`/tmp/wt-srpg-069`；闭口条件逐字取 `crates/crysirror-srpgstudio/SATD.md` §event-container「Closure evidence」四步；冻结行见 06 tasks | 回收判据：容器形态有 RVA 证据或 ◉、命令对象逐问可答、真实记录执行一条命令且到帧边界、共享零改动、Ω 复验 |
