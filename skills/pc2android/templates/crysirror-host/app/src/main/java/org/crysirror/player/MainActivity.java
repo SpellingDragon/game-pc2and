@@ -16,6 +16,7 @@ import android.view.WindowInsetsController;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import com.github.luben.zstd.ZstdInputStream;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -26,10 +27,19 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
+    static final String ASSET_PAK = "game.pak";
+    static final byte[] PAK_MAGIC = {'P', 'C', '2', 'A', 'P', 'A', 'K', '1'};
+    static final int PAK_VERSION = 1;
+    static final int PAK_NAME_LIMIT = 0xFFFF;
+    static final int PAK_MAX_ENTRIES = 1_000_000;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private TextView status;
@@ -162,9 +172,157 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             deleteTree(target);
         }
         if (!target.isDirectory() || target.list() == null || target.list().length == 0) {
-            copyAssetTree("game", target);
+            if (hasBundledPak()) unpackBundledPak(target, build);
+            else copyAssetTree("game", target);
         }
         return target.getAbsolutePath();
+    }
+
+    boolean hasBundledPak() {
+        try (InputStream ignored = getAssets().open(ASSET_PAK)) {
+            return true;
+        } catch (IOException missing) {
+            return false;
+        }
+    }
+
+    // Header: PC2APAK1, u32 version, u32 count, then {u16 name_len, name, u64 size},
+    // all little-endian; a single ZstdInputStream follows over concatenated bytes.
+    void unpackBundledPak(File target, String build) throws IOException {
+        File parent = target.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("Create " + parent);
+        }
+        File staging = new File(parent, target.getName() + ".tmp");
+        deleteTree(staging);
+        List<String> names = new ArrayList<>();
+        long headerBytes;
+        long[] sizes;
+        try (InputStream raw = getAssets().open(ASSET_PAK)) {
+            byte[] magic = new byte[PAK_MAGIC.length];
+            readFully(raw, magic);
+            if (!Arrays.equals(magic, PAK_MAGIC)) {
+                throw new IOException("Asset pak magic mismatch: " + ASSET_PAK);
+            }
+            headerBytes = PAK_MAGIC.length;
+            long version = readPakUnsigned(raw, 4);
+            headerBytes += 4;
+            if (version != PAK_VERSION) {
+                throw new IOException("Asset pak version unsupported: " + version);
+            }
+            long count = readPakUnsigned(raw, 4);
+            headerBytes += 4;
+            if (count <= 0 || count > PAK_MAX_ENTRIES) {
+                throw new IOException("Asset pak entry count out of range: " + count);
+            }
+            sizes = new long[(int) count];
+            String root = staging.getCanonicalPath();
+            for (int index = 0; index < count; index++) {
+                long nameLength = readPakUnsigned(raw, 2);
+                headerBytes += 2;
+                if (nameLength <= 0 || nameLength > PAK_NAME_LIMIT) {
+                    throw new IOException("Asset pak name length out of range: " + nameLength);
+                }
+                byte[] nameBytes = new byte[(int) nameLength];
+                readFully(raw, nameBytes);
+                headerBytes += nameLength;
+                String name = new String(nameBytes, StandardCharsets.UTF_8);
+                validatePakName(name, staging, root);
+                names.add(name);
+                long size = readPakUnsigned(raw, 8);
+                headerBytes += 8;
+                if (size < 0) {
+                    throw new IOException("Asset pak entry too large: " + name);
+                }
+                sizes[index] = size;
+            }
+        }
+        try (InputStream raw = getAssets().open(ASSET_PAK)) {
+            skipFully(raw, headerBytes);
+            try (ZstdInputStream stream = new ZstdInputStream(raw)) {
+                byte[] buffer = new byte[131072];
+                String root = staging.getCanonicalPath();
+                for (int index = 0; index < names.size(); index++) {
+                    File file = pakTarget(staging, root, names.get(index));
+                    File folder = file.getParentFile();
+                    if (folder != null && !folder.isDirectory() && !folder.mkdirs()) {
+                        throw new IOException("Create " + folder);
+                    }
+                    long remaining = sizes[index];
+                    try (OutputStream out = new FileOutputStream(file)) {
+                        while (remaining > 0) {
+                            int want = (int) Math.min(buffer.length, remaining);
+                            int read = stream.read(buffer, 0, want);
+                            if (read < 0) {
+                                throw new IOException("Asset pak is truncated at " + names.get(index));
+                            }
+                            out.write(buffer, 0, read);
+                            remaining -= read;
+                        }
+                    }
+                }
+            }
+        }
+        if (build != null) {
+            try (OutputStream out = new FileOutputStream(new File(staging, "pc2android-build.txt"))) {
+                out.write(build.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        deleteTree(target);
+        if (!staging.renameTo(target)) {
+            throw new IOException("Rename " + staging + " to " + target);
+        }
+    }
+
+    static void validatePakName(String name, File root, String rootPath) throws IOException {
+        if (name.indexOf('\0') >= 0 || name.indexOf('\\') >= 0 || name.startsWith("/")) {
+            throw new IOException("Asset pak name is not a relative POSIX path: " + name);
+        }
+        for (String part : name.split("/", -1)) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) {
+                throw new IOException("Asset pak name escapes the game root: " + name);
+            }
+        }
+        pakTarget(root, rootPath, name);
+    }
+
+    static File pakTarget(File root, String rootPath, String name) throws IOException {
+        File file = new File(root, name);
+        if (!file.getCanonicalPath().startsWith(rootPath + File.separator)) {
+            throw new IOException("Asset pak name escapes the game root: " + name);
+        }
+        return file;
+    }
+
+    static long readPakUnsigned(InputStream in, int bytes) throws IOException {
+        long value = 0;
+        for (int index = 0; index < bytes; index++) {
+            int next = in.read();
+            if (next < 0) throw new IOException("Truncated asset pak header");
+            value |= (long) next << (8 * index);
+        }
+        return value;
+    }
+
+    static void readFully(InputStream in, byte[] data) throws IOException {
+        int offset = 0;
+        while (offset < data.length) {
+            int read = in.read(data, offset, data.length - offset);
+            if (read < 0) throw new IOException("Truncated asset pak header");
+            offset += read;
+        }
+    }
+
+    static void skipFully(InputStream in, long bytes) throws IOException {
+        long remaining = bytes;
+        while (remaining > 0) {
+            long skipped = in.skip(remaining);
+            if (skipped <= 0) {
+                if (in.read() < 0) throw new IOException("Truncated asset pak header");
+                skipped = 1;
+            }
+            remaining -= skipped;
+        }
     }
 
     String readAssetText(String path) {
