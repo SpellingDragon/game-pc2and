@@ -1,0 +1,2 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+# 本域无跨会话派生结构：BSA 索引随共享 ArchiveMount 生命周期由共享 Resource 持有，脚本包容器随会话持有，均无独立的失效函数；⊘ 为账面自造结构。

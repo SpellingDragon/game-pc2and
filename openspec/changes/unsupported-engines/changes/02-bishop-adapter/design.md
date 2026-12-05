@@ -1,0 +1,137 @@
+# Design: 02-bishop-adapter
+
+符号见 SKILL §〇。证据标注：✅ 实测确认（本仓/样本只读实测或源码原文）｜⚠️ 提及未确认｜❓ 推断。本文只定静态决策；未知分母由 02.1 回填，回填只增行不改锚名（✗R29）。
+
+## ABI profile（02.1 建立，全程沿用）
+
+| Profile ID | 识别证据 | 溯源身份 | 状态 |
+|---|---|---|---|
+| `bishop-bsa-v3` | 头 `BSArc`，version i16 @8 = 3，索引 V2 形制（12 字节项） | 15 个样本归档 ✅ | 已识别 |
+| `bishop-bsa-v1` | version 1，索引项 0x28（名 0x20 定长） | GARbro `ArcBSA.cs` 原文 | 样本未触达；读取路径实现，状态标「未触达」 |
+| `bishop-bsx-3.3` | 头 `BSXScript 3.3\0` | `data/bsxx.dat` SHA-256 `2693ce5050e619f9…` ✅ | 容器结构未知，02.1 解码 |
+| 引擎二进制 | PE32 x86 | `kkmp.exe` `03abd735f4d2e844…`（疑加壳 ❓）；`data/Canvas.dll` `78617a55b79c426d…`；`kkmp.exe.org` `107bfb99454cdcdc…` 与前者何者为原生原件由 02.1 定 | 静态分析对象 |
+
+原生画布、Lua 方言、启动序、存档格式均为 profile 参数，由 02.1 以证据回填；⊘ 以图片主流尺寸（1024×768）或共享库默认值代替证据。
+
+## 技术要点
+
+### 模块划分（`crates/crysirror-bishop/src/`）
+
+| 模块 | 职责 | 落位的知识 |
+|---|---|---|
+| `archive.rs` | BSA 索引读取、`ArchiveFormat`/`Archive` 实现、`.link` 别名、`BSS-Composition` 层拆分、`register_formats` | 原生资源查找策略 |
+| `image.rs` | BSG/GSA 像素解码、`ImageDecoder` 实现、`register_decoders` | 原生像素格式 |
+| `script.rs` | `BSXScript 3.3` 容器解析 | 原生脚本容器 |
+| `vm.rs` | `Machine`：共享 Lua 之上的执行策略、等待、通道、编码 | 原生执行/等待策略 |
+| `system.rs` | 原生 Lua 绑定名录 `API` 与派发 `call_native` | 原生 syscall 契约 |
+| `layout.rs` | `.layout`/`*anim_sc.txt` → 共享图层/动画服务 | 原生布局数据 |
+| `save.rs` | 原生存档读写策略 | 原生存档策略 |
+| `bootstrap.rs` | 启动序、`probe_archive`、挂载顺序 | 原生启动策略 |
+| `adapter.rs` | `VmAdapter`/`VmFactory`、`register` | 引擎身份 |
+
+`audio` 不设解码模块：样本音频全为 Ogg Vorbis ✅，解码/混音/通道走共享 `crysirror_audio`；适配器只保留通道族策略（bgm/voice/se 按归档来源分族，❓ 具体通道数由 02.1 定）。
+
+### 函数签名（接口常数；实现须逐字一致）
+
+```rust
+// archive.rs
+pub struct BsaFormat;                                   // impl ArchiveFormat；id() = "bishop/bsa"
+pub struct IndexEntry { pub path: String, pub offset: u64, pub size: u64 }
+pub struct Index { pub version: u16, pub entries: Vec<IndexEntry> }
+pub struct BsaArchive { /* source, index, entries: Vec<ArchiveEntry> */ }
+impl BsaFormat {
+    pub fn read_index(source: &dyn AssetReader, names_limit: u32) -> Result<Index>;
+}
+impl BsaArchive {
+    pub fn entry(&self, path: &str) -> Option<&IndexEntry>;
+    pub fn read(&self, path: &str) -> Result<Vec<u8>>;   // 单条目整读，受 DecodeContext 字节上限约束
+}
+pub fn link_target(link_bytes: &[u8]) -> Result<String>;
+pub fn composition_parts(bytes: &[u8]) -> Result<Vec<std::ops::Range<usize>>>;
+pub fn register_formats(registry: &mut FormatRegistry) -> Result<()>;
+
+// image.rs
+pub fn decode_bsg(bytes: &[u8]) -> Result<ImageSurface>;
+pub fn decode_gsa(bytes: &[u8]) -> Result<ImageSurface>;
+pub struct BsgDecoder;
+pub struct GsaDecoder;                                   // 两者 impl ImageDecoder
+pub fn register_decoders(registry: &mut DecoderRegistry) -> Result<()>;
+
+// script.rs
+pub struct ScriptChunk { pub name: String, pub bytes: Vec<u8> }
+pub struct ScriptPack { pub profile: &'static str, pub chunks: Vec<ScriptChunk> }
+pub fn open_script_pack(bytes: &[u8]) -> Result<ScriptPack>;
+
+// vm.rs
+pub struct Config { pub archives: Vec<String>, pub canvas: [u32; 2] }   // serde deny_unknown_fields
+pub struct Machine { /* lua: crysirror_lua::Lua, state */ }
+impl Machine {
+    pub fn new(client: ClientId, config: Config) -> Result<Self>;
+    pub fn step(&mut self, host: &mut dyn HostServices, input: InputFrame, budget: u32) -> Result<VmYield>;
+}
+
+// system.rs
+pub enum Status { Handled, OriginalNoop, Open }
+pub struct ApiEntry { pub id: &'static str, pub purpose: &'static str, pub status: Status, pub gap: &'static str }
+pub const API: &[ApiEntry];
+pub fn call_native(machine: &mut Machine, host: &mut dyn HostServices, id: &str, args: &[crysirror_lua::Value]) -> Result<Vec<crysirror_lua::Value>>;
+
+// bootstrap.rs / adapter.rs
+pub struct Probe { pub entries: usize, pub has_boot_lua: bool }
+pub fn probe_archive(client: ClientId, source: Arc<dyn AssetReader>, cancel: &Cancellation) -> Result<Option<Probe>>;
+pub fn register(registry: &mut AdapterRegistry) -> Result<()>;   // engine id "bishop"
+```
+
+### 数据形态与不变量
+
+- **BSA 索引读取（有界三段读）** ✅：16 字节头 → 校验 `BSArc`、字节 4 = `c`、version ∈ 1..=3、count 合理（i16，≤ 32,767）、`index_offset < len`；再读 `count × 12` 索引项（V1 为 `count × 0x28`）；名区长度未存于头 ✅，取 `max(name_offset) + 1`，单归档名区上限 16 MiB（`names_limit`）；名在名区内以 NUL 结尾，缺失即失败。目录标记：名首字符 `>` 进目录、`<` 退目录，路径以 `/` 连接。`count` 含标记项。索引位于文件尾 ✅，禁止整文件读入。
+- **条目身份**：`ArchiveEntry.id` 按**路径**分配，⊘ 按位移分配——`define.bsa` 内多名共指同一位移 ✅。
+- **条目名编码**：CP932 ✅（`map/date/対応表.txt` 以 CP932 正确解码；UTF-8 字节在 CP932 下不会得到同一汉字）。
+- **`.link` 别名** ✅：条目内容为目标条目名的纯文本（如 `co010011`），`link_target` 去除行尾 CR/LF；空内容或含路径分隔符即失败。目标查找规则（同目录、扩展名沿用）❓ 由 02.1 以样本证实后固化。
+- **BSG 解码** ✅（GARbro `ImageBSG.cs` 原文 + 样本普查）：头 `BSS-Graphics\0`；色模 @+0x30（0 BGRA32、1 BGR32 以 3 字节/像素存储、2 Indexed8 + 256×4 字节 BGRX 调色板（第四字节为填充））；压缩 @+0x31（0 raw、1 RLE、2 LZ）；压缩按通道平面交织（像素步长 4，色模 2 为 1）；行序自底向上，输出翻转为左上原点后再返回 `ImageSurface`（共享 `ImageDecoder` 契约：原生 pivot 由前端处理）。样本触达 8/9 色模×压缩组合，唯 (1,0) 未现。
+- **`BSS-Composition`** ✅：层数字节 @0x11，层自 0x20 起，每层长 `0x40 + u32 @+0x36`；`composition_parts` 返回各层的字节区间，每层交给 `decode_bsg`。样本 3,198/5,320 为复合。
+- **GSA 解码** ✅（GARbro `ImageGSA.cs` 原文）：头 `8C 8E 50 4D`，type i32/w/h/x/y @0xC0，像素 @0xD8 起 LSB 位流，2×2 块预测；type 3 或 0x83 为 BGR24，否则 BGRA32（α平面先行）；`type & 0x80` 做 5-6-5/8-8 位扩展。分部文件（`g01`–`g12`、`gs1`–`gs9`）与底图的叠加是两曲面的 alpha 合成 → 走共享 `crysirror_image::composition`，⊘ 私写混合；样本未触达 `.gsa` ✅，以合成 fixture 验证。
+- **守卫**：所有解码器先做检查算术与范围校验（`data_offset + data_size ≤ len`、解压输出以 `unpacked_size` 为界、LZ 回引不得越过缓冲起点、RLE `remaining` 不得为负），截断或越界返回具名错误（含条目路径与字段名）；未知色模（>2）、未知压缩（>2）返回「unsupported BSG color mode N / compression N」，⊘ 返回空图。
+- **脚本容器**：仅 `bishop-bsx-3.3`；其他 `BSXScript x.y` 返回「unsupported BSXScript profile x.y」。`ScriptChunk.bytes` 为解出的脚本载荷；方言判定经 `crysirror_lua::loader::detect`：`Source` → `Lua::compile`（profile 方言）；`Lua51`/`LuaJit`/`Lua53` → `load_any`；其余即失败并指名块与格式。
+- **执行**：`Machine::step` 把 `budget` 映射为共享 Lua 的每调用指令预算（ADR 0050 有界执行）；协程（若脚本以之表达剧情流 ❓）经 `Lua::{create_thread, resume, yieldable, request_yield}`；脚本取资源经 `crysirror_lua::Host::require` 回到已挂载归档与脚本包。
+- **原生绑定**：`API` 为分母（02.1 回填）。`call_native` 对未列入或 `Open` 的 id 返回具名错误；完整契约实现后方可把条目改为 `Handled` 并接入派发；`OriginalNoop` 须有原生证据。已知绑定名 ✅（`boot.lua` 调用点）：`LoadExScript`、`OutputData`、`InputData`。未完成项登记于 `crates/crysirror-bishop/SATD.md`（ADR 0105；先例 `crysirror-formats-arc/SATD.md`）。
+- **注册语义** ✅：`DecoderRegistry::register` 拒绝重复扩展名（共享行为）；`register_decoders` 每个注册表只调用一次，二次调用的「duplicate image decoder」错误原样上抛，⊘ 吞错。
+
+### 映射到 CrySirror 共享能力（adopt：适配器只留原生策略）
+
+| 原生面 | 适配器实现 | 共享能力（既有公面，零改动） | 完成边界 |
+|---|---|---|---|
+| BSA 归档、`.link`、复合容器 | `archive.rs` | `crysirror_resource::{ArchiveFormat, Archive, FormatRegistry, ArchiveMount}`；条目经 `Archive::open` 暴露为 `AssetReader` | 索引读毕即 mount 就绪；条目按需读 |
+| BSG/GSA 像素 | `image.rs` | `crysirror_image::{ImageDecoder, ImageSurface, DecoderRegistry}` | 单资源解码成功或具名失败 |
+| GSA 分部叠加、图层合成 | `layout.rs` | `crysirror_image::composition` 及共享 Layer 服务 | 图层树发布到共享服务 |
+| `.layout`、`*anim_sc.txt` 动画 | `layout.rs` | 共享补间/动画（先例 `crysirror_willplus/src/layers.rs`） | 逐图层等待完成 |
+| 消息窗、名字、选项、履历 | `vm.rs` | 共享 GlyphRun/UI（`crysirror_text`） | 分页与等待策略留适配器 |
+| `.ogg` BGM/语音/音效 | `vm.rs` | `crysirror_audio` 解码/混音/通道 | 回执持有至 Ready |
+| `.mpg` 影片 | `vm.rs` | `crysirror_video` | EOF/取消即完成 |
+| 脚本执行 | `vm.rs` | `crysirror_lua::{Lua, Host, loader}` | 指令预算 ↔ `step` 预算 |
+| 原生存档（`save/common.dat`、`OutputData`/`InputData`） | `save.rs` | 作用域 Save 挂载 | 事务式提交；格式 ❓ 由 02.1 定 |
+| 存储与编码 | `bootstrap.rs` | 作用域 Storage；编码为 profile 常数 | 原游戏目录只读 |
+
+编码策略（profile 常数，✅ 字节级验证）：`bsxx.ini` UTF-16LE；`bsxx.cfg`、`map/date/*.txt` CP932；`boot.lua`、`*.layout` UTF-8；BSA 条目名 CP932；`*anim_sc.txt` ASCII。⊘ 全局单一编码假设。
+
+## 决策
+
+| 决策点 | 选择 | 理由 | 替代方案（未采用原因） |
+|---|---|---|---|
+| 解码器落位 | 在 `crysirror-bishop` 内实现共享 trait（`ArchiveFormat`/`ImageDecoder`），经既有 `register` 挂入共享注册表 | 一级 D2 冻结接口；共享公面零改动 ✅；资源可脱离 VM 独立使用（adopt 验收） | 迁入 `crysirror-formats-arc`（CrySirror 惯例，但越 T；该 crate 为 GPL-3.0 承自 arc_unpacker，GARbro MIT 移植无必要入内）——上游评审若要求迁移，属 Ω 裁决的 T 扩展，⊘ 域代理自行迁移 |
+| 索引读取 | 有界三段读，名区上限 16 MiB | 索引在文件尾 ✅，1.6 GB 文件不可整读；名区长度未存于头 ✅ | 整文件内存映射（NFS/SMB 与 Android 不可用；违 ADR 0102 注入 read-at）；读至 EOF 作名区（V2 索引不在尾部时过读） |
+| 条目身份 | 按路径分配 id | 样本多名共指同一位移 ✅ | 按位移分配（别名条目互相覆盖） |
+| 脚本方言 | 02.1 以证据定 profile 常数（❓ 假设 Lua 5.1） | `boot.lua` 用 `string.gmatch`（5.1+）；`COPYING_lua` 无版本字串 | 沿用共享库默认 `Dialect::Lua53`（数值格式、`__len` 语义静默偏差） |
+| 未知/未完成原生 API | 具名可见失败，清单标 `Open`，SATD 记录 | 语义 skill §2：完整契约前不得接入派发，禁标 `Partial`；ADR 0102 可见失败 | 返回 nil/空表（静默成功，⊘）；接入后标 `Partial`（skill 明禁） |
+| `kkmp.exe` 证据路径 | 静态分析为先；绑定表不可得时以脚本调用点推名录并在文档标「推断」 | 分析授权不含执行 ✅；`crysirror-willplus` 同病先例成立 ✅ | 动态脱壳/调试器（须显式授权，停 ◉ 请示）；放弃 VM 层（违 D6，⊘ 单方缩减） |
+| GSA 范围 | 实现 + 合成 fixture 验证，标「样本未触达」 | adopt 契约要求含样本缺席项；GARbro 有格式原文 | 删 GSA（缩小契约范围，违 D7） |
+| 测试 fixture | 测试内构造合成字节（小 BSA/BSG/GSA/BSX） | 不分发用户游戏数据；CI 可复跑 | 提交游戏切片（违分发禁令）；依赖本机游戏路径（CI 不可复现） |
+| 画布尺寸 | 02.1 从配置/脚本证实后入 profile | 图片主流尺寸 ≠ 画布证据 | 直接取 1024×768（推断当事实） |
+| 行为证据落位 | `docs/validation/bishop.md`（Ω 裁决入 T，2026-12-05）；README 只留契约与模式声明 | agents.md：dated behavior evidence in focused docs/validation notes | 全堆 crate README（日期化证据混入契约文档） |
+
+## 三锚（冻结）
+
+- Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
+- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- αᶜ（消费者锚）：`vm.rs`/`bootstrap.rs` 经 FormatRegistry/DecoderRegistry/crysirror_lua::Lua 消费 BsaArchive、decode_bsg、Machine；本域 PR 自含宿主注册（`crysirror-launch/src/core.rs` 调 `crysirror_bishop::adapter::register`）；共享 crate 零改动 —— 验证：cd /tmp/crysirror-bishop && grep -n "FormatRegistry\|DecoderRegistry\|crysirror_lua::" crates/crysirror-bishop/src/vm.rs crates/crysirror-bishop/src/bootstrap.rs && grep -n "crysirror_bishop::adapter::register" crates/crysirror-launch/src/core.rs && git -C /tmp/crysirror-bishop rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-bishop diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"

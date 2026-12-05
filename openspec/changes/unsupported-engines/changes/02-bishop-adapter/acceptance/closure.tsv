@@ -1,0 +1,6 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+02.2	crates/crysirror-bishop/src/archive.rs	BsaArchive	bishop_bsa_v3_index_reads_tail_entry	bishop_bsa_rejects_truncated_index	只读打开；头/索引/名区任一段校验失败即整体失败，不产出部分条目，磁盘零写入	失败时索引向量与名区缓冲随 open 的错误返回一并释放	同一 AssetReader 重复 open 得到逐项相同的条目表	bishop_bsa_reopen_is_consistent	
+02.3	crates/crysirror-bishop/src/image.rs	decode_bsg	bishop_bsg_decodes_all_color_and_compression_modes	bishop_unknown_bsg_mode_fails_visibly	纯内存解码，不写盘	输出缓冲以 unpacked_size 为界预留，越界或截断即返回错误并释放	同输入重复解码得到逐字节相同的 ImageSurface	bishop_bsg_decode_is_deterministic	
+02.4	crates/crysirror-bishop/src/vm.rs	Machine	bishop_boot_lua_runs_on_shared_lua_vm	bishop_unsupported_bsx_profile_fails	原游戏目录只读；存档只写客户端 Save 挂载	step 返回前释放本轮临时 Lua 栈；预算耗尽即让出，不留未完成任务	同一配置重建 Machine 到达相同启动状态	bishop_machine_reboot_reaches_same_boot_state	
+02.5	crates/crysirror-bishop/src/system.rs	call_native	bishop_native_call_dispatches_listed_api	bishop_unlisted_native_call_fails_with_name	无写盘	未实现绑定不注册句柄；调用失败即释放参数，VM 状态不变	重复调用同一已实现绑定得到相同结果	bishop_native_inventory_has_unique_ids	
+02.6	crates/crysirror-bishop/src/adapter.rs	register	bishop_factory_registers_bishop_engine	bishop_invalid_config_is_rejected	注册只改进程内注册表，不写盘	重复注册图片解码器被共享注册表拒绝，不留半注册	同一 ClientSpec 重复 create 得到两个独立 VM	bishop_factory_create_is_repeatable	

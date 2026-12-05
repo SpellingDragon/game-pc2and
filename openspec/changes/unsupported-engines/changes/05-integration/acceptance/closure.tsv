@@ -1,0 +1,8 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+05.1	skills/pc2android/scripts/pc2android.py	detect_engine	test_detect_recognises_supported_engines	test_unknown_tree_stays_unknown	检测只读，不写游戏目录	遍历目录后不驻留句柄	重复检测一致	test_detect_recognises_supported_engines	
+05.2	crates/crysirror-launch/src/core.rs	adapter_registry	test_fork_integration_registers_all_adapters	test_shared_crates_untouched	只改 fork main 集成分支	无	重跑 cargo check 一致	test_fork_integration_registers_all_adapters	
+05.4	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_bishop_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_bishop_apk_reaches_title	
+05.5	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_aoi_apk_reaches_title	test_device_test_gate_without_device_is_fatal	同上	同上	同上	test_aoi_apk_reaches_title	
+05.8	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_srpgstudio_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_srpgstudio_apk_reaches_title	
+05.9	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_artemis_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_artemis_apk_reaches_title	
+05.10	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_prison_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_prison_apk_reaches_title	

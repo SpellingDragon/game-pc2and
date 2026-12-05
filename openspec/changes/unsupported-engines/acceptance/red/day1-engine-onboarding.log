@@ -1,0 +1,105 @@
+ssFF.F..
+======================================================================
+FAIL: test_detect_recognises_two_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_two_engines) (engine='bishop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 45, in test_detect_recognises_two_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_detect_recognises_two_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_two_engines) (engine='aoi')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 45, in test_detect_recognises_two_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_game_root_descends_to_engine_root (tests.test_engine_onboarding.EngineOnboardingTests.test_game_root_descends_to_engine_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 54, in test_game_root_descends_to_engine_root
+    self.assertEqual((wrapped / '游戏').resolve(), pc2android.game_root(wrapped))
+AssertionError: Posix[31 chars]hts7g654qd9_91w1c6m2zym0000gn/T/p2a-engines-o2mvpke4/下载/解压/游戏') != Posix[31 chars]hts7g654qd9_91w1c6m2zym0000gn/T/p2a-engines-o2mvpke4/下载/解压')
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.289s
+
+FAILED (failures=3, skipped=2)
+
+===== S8 范围扩展后的红（2026-12-05，新增 dts/pfs/nekopack 三夹具） =====
+ssFFFFF.sFss..
+======================================================================
+FAIL: test_detect_recognises_supported_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_supported_engines) (engine='bishop')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 47, in test_detect_recognises_supported_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_detect_recognises_supported_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_supported_engines) (engine='aoi')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 47, in test_detect_recognises_supported_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_detect_recognises_supported_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_supported_engines) (engine='dts')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 47, in test_detect_recognises_supported_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_detect_recognises_supported_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_supported_engines) (engine='pfs')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 47, in test_detect_recognises_supported_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_detect_recognises_supported_engines (tests.test_engine_onboarding.EngineOnboardingTests.test_detect_recognises_supported_engines) (engine='nekopack')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 47, in test_detect_recognises_supported_engines
+    self.assertEqual('crysirror', pc2android.detect_engine(fixture))
+AssertionError: 'crysirror' != 'unknown'
+- crysirror
++ unknown
+
+
+======================================================================
+FAIL: test_game_root_descends_to_engine_root (tests.test_engine_onboarding.EngineOnboardingTests.test_game_root_descends_to_engine_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_onboarding.py", line 56, in test_game_root_descends_to_engine_root
+    self.assertEqual((wrapped / '游戏').resolve(), pc2android.game_root(wrapped))
+AssertionError: Posix[31 chars]hts7g654qd9_91w1c6m2zym0000gn/T/p2a-engines-3qc8vcz7/下载/解压/游戏') != Posix[31 chars]hts7g654qd9_91w1c6m2zym0000gn/T/p2a-engines-3qc8vcz7/下载/解压')
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.161s
+
+FAILED (failures=6, skipped=5)

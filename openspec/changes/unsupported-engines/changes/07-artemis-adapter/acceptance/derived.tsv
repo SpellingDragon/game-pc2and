@@ -1,0 +1,2 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+# 本域无跨会话派生结构：每卷 XOR pad 由卷索引 SHA-1 即时派生、随 Volume 生命周期持有，无独立失效函数；pf8 目录随 Pack 生命周期持有；⊘ 为账面自造结构。
