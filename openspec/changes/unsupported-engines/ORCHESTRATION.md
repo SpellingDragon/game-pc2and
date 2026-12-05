@@ -142,6 +142,8 @@
 
 | W3-A11-V | 03.9 设备终裁 | W5 | PASS（设备第三次复跑） | `test_aoi_apk_reaches_title` ok（475s）：真实帧接 2400x1080 mean=140.9 colours=310，boot+assert=28s；证据 `/tmp/p2a-aoi-device3/runtime-evidence.tsv`（source=a5559924…，artifact==installed=f3e3962e…，构建源 `/tmp/wt-integration`@`87d6e268`）→ 03.7+03.9 链全程真机成立 | 遗留：SE 路径（03.10 新叶）与 Indeo 5（ADR 0105）不在本航迹 |
 | W3-A12 | 03.10 Aoi SE 前缀 | W3 | 已派发 | 基于 `fork-main-integration`@`87d6e268`，工作树 `/tmp/wt-aoi-0310`（分支 `aoi-0310`）；冻结行见 03 tasks | 回收判据：冻结链逐名 ok ∧ 真实目录 se 清点三态如实 ∧ 共享零改动 ∧ Ω 复验 |
+
+| W5-CI1 | 五 PR 控制台红项归属 | W5 | 归因成立（上游基线破链） | 上游 main `881f77ff`（PR #30 `feat/cmvs-integrated`，2026-12-05T13:42Z）自身 PS Vita (VPK) 红：`undefined reference to cmvs_vita_yuv420_to_rgba_chunks`（crysirror_cmvs_native cgu.07，job 145694141255）；#32/#35 Vita 红为同一符号同一 cgu 的基线继承，非本 PR 引入；#33/#34 的 build-image 3–4s 红属外部构建镜像瞬态（#31 同 job 曾 14–21s 过） | 披露口径更新：五 PR「Not run」由「无本地 VitaSDK」改述为「上游 main #30 在 881f77ff 破 Vita 链（证据 run 47526487550）」；不修上游，不与上游争 |
 | W3-A10 | 07.9 Artemis persist 门 | W3 | 已派发 | 基于 `fork-main-integration`@`87d6e268`，工作树 `/tmp/wt-art-079`（分支 `art-079`）；冻结行见 07 tasks；停点证据 `docs/validation/artemis.md:201`（`pluto.persist` nil） | 回收判据：合成锚 + gated `boot_passed_persist=` 逐名 ok ∧ `crysirror-lua` 零 diff ∧ Ω 复验 |
 | W3-S4 | 06.8 root 成员补全 | W3 | 回收通过（Ω 代验代交） | 前代理轮限中止于最后一条文案（实已完成）；Ω 复验：冻结链 PASS（host_api 12 passed）、全 crate 54 例绿；代提交 `947803e2`→合入 `6dfedfbc`。成员面 `Status::Handled` 66 / `Open` 69；random 按 C rand() LCG 实证 `[0,32767]` 升级 | 下一闸：事件驱动（06.7）已补 |
 | W3-A9 | 07.8 Artemis 使用面 | W3 | 回收通过（Ω 复验 ⊢） | 冻结链 PASS：vm 12 passed + gated `boot_passed_first_wait=top:6:error:...`（越首等待，下一闸为 `system_dataloading` 的 Lua `persist` 成员缺失，如实打印）；Δ 提交 `21b237fa` → 合入 `369a570e`；重名 tag 优先级按构造器表证据裁定 | persist 成员为后续可玩深化项（待立叶） |

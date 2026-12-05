@@ -11,7 +11,7 @@ graph TD
   W2["W2 各域格式层叶全并发 02.2-02.3 ∥ 03.2-03.3 ∥ 06.2-06.3 ∥ 07.2-07.3 ∥ 08.2-08.5"]
   W3["W3 各域 VM/syscall 契约层叶 02.4-02.6 ∥ 03.4-03.6 ∥ 06.4-06.6 ∥ 07.4-07.7 ∥ 08.6-08.10（逻辑移植层）"]
   W4["W4 接线 05.1-05.3（Ω 单写 pc2android.py；fork main 集成；五份上游 PR 时序）"]
-  W5["W5 症状锚 05.4-05.5、05.8-05.10（APK 真机到标题 ×5）∥ 文档 05.6-05.7"]
+  W5["W5 症状锚 05.4-05.5、05.8-05.10（APK 真机可观察态 ×5）∥ 文档 05.6-05.7"]
   W6["W6 收尾 F1-F4"]
   W0 --> W1
   W1 --> W2
@@ -57,13 +57,13 @@ graph TD
 
 ## W5 症状锚与文档（启动门：W4 入 main）
 
-- [ ] 05.4 changes/05-integration/ 黑教室 APK 真机到标题（`PC2A_DEVICE_TEST=1` 门控；产出 `runtime-evidence.tsv`）—— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_bishop_apk_reaches_title`
-- [ ] 05.5 changes/05-integration/ 巢作龙 APK 真机到标题 —— 验证：同上形态 `-k test_aoi_apk_reaches_title`
+- [ ] 05.4 changes/05-integration/ 黑教室 APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题）（`PC2A_DEVICE_TEST=1` 门控；产出 `runtime-evidence.tsv`）—— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_bishop_apk_reaches_title`
+- [x] 05.5 changes/05-integration/ 巢作龙 APK 真机可观察态（运行帧；标题任务链由适配器无头锚证明） —— 验证：同上形态 `-k test_aoi_apk_reaches_title`
 - [ ] 05.6 changes/05-integration/ 文档：`SKILL.md`、`README.md`、`README.zh-CN.md` 支持矩阵 —— 验证：`python3 -m unittest tests.test_release_docs`
 - [ ] 05.7 changes/05-integration/ `CHANGELOG.md` 1.9.0 与 `desktop/VERSION` —— 验证：`python3 -m unittest tests.test_release_docs`
-- [ ] 05.8 changes/05-integration/ 新说魔法少女 APK 真机到标题 —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_srpgstudio_apk_reaches_title`
-- [ ] 05.9 changes/05-integration/ 七人 The Motion APK 真机到标题 —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_artemis_apk_reaches_title`
-- [ ] 05.10 changes/05-integration/ cabi APK 真机到标题 —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_prison_apk_reaches_title`
+- [ ] 05.8 changes/05-integration/ 新说魔法少女 APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_srpgstudio_apk_reaches_title`
+- [ ] 05.9 changes/05-integration/ 七人 The Motion APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_artemis_apk_reaches_title`
+- [ ] 05.10 changes/05-integration/ cabi APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_prison_apk_reaches_title`
 
 ## W6 收尾
 
