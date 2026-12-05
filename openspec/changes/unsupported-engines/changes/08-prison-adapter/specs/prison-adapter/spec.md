@@ -70,7 +70,7 @@
 
 ### Requirement: 存档读写保真
 
-`SystemTable::parse` MUST 只接受恰好 1,044 字节（261 × 小端 u32），`bytes()` MUST 逐位原样回写，未命名槽 MUST NOT 被归零、钳制或重排；截断或超长输入 MUST 具名失败 锚：`test_system_table_roundtrips_261_slots`、`test_system_table_rejects_truncated_blob`（08.4）。移植侧状态 MUST 以版本化快照（`SaveBlob`，`snapshot_schema`）承载并只写 `Mount::Save`（`HostServices::storage` + `write_atomic`，每槽一份 + 自动存档槽），MUST NOT 写回安装目录；写入 MUST 按 blob 原子，部分读失败时前一状态保持活跃 锚：`test_snapshot_restore_resumes_same_state`、`test_snapshot_reopen_is_consistent`（08.4）；「不写回安装目录」由 αᶜ 只读证明复核。原生导入/导出 MUST 只对 `system.dat` 字节提供；原版 `save.dat` 导入 MUST 返回具名 `Open`（记录布局 `0xc4beca8` 未命名），MUST NOT 以猜测布局读取 锚：`test_save_dat_import_is_named_open`（断言错误含 `Open` 与该 RVA）。
+`SystemTable::parse` MUST 只接受恰好 1,044 字节（261 × 小端 u32），`bytes()` MUST 逐位原样回写，未命名槽 MUST NOT 被归零、钳制或重排；截断或超长输入 MUST 具名失败 锚：`test_system_table_roundtrips_261_slots`、`test_system_table_rejects_truncated_blob`（08.4）。移植侧状态 MUST 以版本化快照（`SaveBlob`，`snapshot_schema`）承载并只写 `Mount::Save`（`HostServices::storage` + `write_atomic`，每槽一份 + 自动存档槽），MUST NOT 写回安装目录；写入 MUST 按 blob 原子，部分读失败时前一状态保持活跃 锚：`test_snapshot_restore_resumes_same_state`、`test_snapshot_reopen_is_consistent`（08.4）；「不写回安装目录」由 αᶜ 只读证明复核。原生导入/导出 MUST 只对 `system.dat` 字节提供；原版 `save.dat` 导入 MUST 返回具名 `Open`（记录布局 `0xc4beca8` 未命名），MUST NOT 以猜测布局读取 锚：`prison_save_dat_unnamed_fields_stay_named_open`（断言错误含 `Open` 与该 RVA）。
 
 #### Scenario: 261 槽往返
 
@@ -88,7 +88,7 @@
 
 - Given 65,016 字节的合成 `save.dat`
 - When 执行 `import_original_save`
-- Then 返回 `Unsupported`，文本含 `Open` 与 `0xc4beca8` 锚：`test_save_dat_import_is_named_open`。
+- Then 导入按 `0xFDF8` 长度具名校验并字节保真落客户端 Save 挂载；未证字段区间以 `Open:` 标注并在 `SATD-prison-save-import` 携带 `0xc4beca8` 证据 锚：`prison_save_dat_unnamed_fields_stay_named_open`。
 
 ### Requirement: 原生行为的 RVA 证据与具名 Open
 
