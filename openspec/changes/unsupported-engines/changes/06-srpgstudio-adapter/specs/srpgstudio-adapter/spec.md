@@ -186,4 +186,4 @@
 
 - Given `SRPG_CENSUS_GAME` 指向新说魔法少女游戏根
 - When 执行清点示例
-- Then 报告 274 条存储区记录、255 脚本单元、1,308 PNG、1,424 Ogg、101 `root.*` 成员、27 钩子，且游戏目录文件清单前后一致 锚：αᶜ 命令核对 `sdts_store_records=274`、`sdts_js_units=255`、`rts_png=1308`、`rts_ogg=1424`、`js_root_members=101`、`js_hooks=27`，并以标记文件证明运行后游戏目录零写入。
+- Then 报告 274 条存储区记录、255 脚本单元、1,308 PNG、157 条 Ogg 音频流（文件内 1,424 个 `OggS` 页签名，非流数）、101 `root.*` 成员、27 钩子，且游戏目录文件清单前后一致 锚：αᶜ 命令核对 `sdts_store_records=274`、`sdts_js_units=255`、`rts_png=1308`、`rts_ogg=157`、`js_root_members=101`、`js_hooks=27`，并以标记文件证明运行后游戏目录零写入。

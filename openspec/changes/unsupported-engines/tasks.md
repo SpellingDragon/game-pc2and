@@ -36,10 +36,10 @@ graph TD
 
 ## W2 格式层（启动门：W1 证实）
 
-- [ ] 06.2–06.3/07.2–07.3/08.2–08.5 changes/06-srpgstudio-adapter/、changes/07-artemis-adapter/、changes/08-prison-adapter/ 格式层叶——叶号、产出与验证命令以各域 tasks.md 为准（已定稿并过 ⚙sub） —— 验证：bash /Users/pengweiye/.qoder/skills/openspec-multilevel-planning/scripts/validate.sh sub openspec/changes/unsupported-engines/changes/<域目录> exit 0 ∧ 各叶验证命令 exit 0
+- [x] 06.2–06.3/07.2–07.3/08.2–08.5 changes/06-srpgstudio-adapter/、changes/07-artemis-adapter/、changes/08-prison-adapter/ 格式层叶——叶号、产出与验证命令以各域 tasks.md 为准（已定稿并过 ⚙sub） —— 验证：bash /Users/pengweiye/.qoder/skills/openspec-multilevel-planning/scripts/validate.sh sub openspec/changes/unsupported-engines/changes/<域目录> exit 0 ∧ 各叶验证命令 exit 0
 
-- [ ] 02.2–02.3 changes/02-bishop-adapter/ `crysirror-bishop`：`.bsa/.bsc/.pk` 归档读取、`.bsg/.gsa` 图片解码 —— 验证：`cargo test -p crysirror-bishop --release`
-- [ ] 03.2–03.3 changes/03-aoi-adapter/ `crysirror-aoi`：`aoi/box` 新增（`vfs/iph/agf/aog` 复用共享 crate） —— 验证：`cargo test -p crysirror-aoi --release`
+- [x] 02.2–02.3 changes/02-bishop-adapter/ `crysirror-bishop`：`.bsa` 归档读取（样本 15 × `.bsa`、零 `.bsc/.pk`；支持面以 `docs/native-api/bishop.md` 为准）、`.bsg/.gsa` 图片解码（`.gsa` 无零售见证，合成夹具） —— 验证：`cargo test -p crysirror-bishop --release`
+- [x] 03.2–03.3 changes/03-aoi-adapter/ `crysirror-aoi`：`aoi/box` 新增（`vfs/iph/agf/aog` 复用共享 crate） —— 验证：`cargo test -p crysirror-aoi --release`
 
 ## W3 VM/契约层（启动门：W2 对应域入 main）
 
