@@ -220,7 +220,13 @@ class Device:
 
     def ui_texts(self, hierarchy=None):
         dump = self.ui_hierarchy() if hierarchy is None else hierarchy
-        return [text.strip() for text in re.findall(r'text="([^"]*)"', dump) if text.strip()]
+        texts = []
+        for node in re.findall(r'<node [^>]*>', dump):
+            text = re.search(r'text="([^"]*)"', node)
+            package = re.search(r'package="([^"]*)"', node)
+            if text and text.group(1).strip() and package and package.group(1) == self.package:
+                texts.append(text.group(1).strip())
+        return texts
 
     def screenshot(self, path):
         result = subprocess.run(self.prefix + ['exec-out', 'screencap', '-p'], capture_output=True, timeout=120)
