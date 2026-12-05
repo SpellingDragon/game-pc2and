@@ -161,6 +161,8 @@
 
 | W5-D1-2 | 4GB 取向终裁（owner） | W5 | 裁定 E：内容资产优化 | 用户 2026-12-06：「bishop如果有过大的问题，可以优化内容资产大小」——放弃 OBB/AAB/目录模式，改在打包期优化内容资产使单 APK <4GB。实测：data 卷合计 5,380.8MB；跨卷字节级去重仅 25.1MB（0.5%，非杠杆）；采样压缩率 GraphicsEV 卷 deflate6 1.38–1.59×、zstd-19 1.82×、xz-6 1.93×，Voice/BGM（OggS）≈1.0×；宿主 `MainActivity.copyAssetTree("game")` 首启整树解包到 `filesDir/games/bundled`，故 APK 内 deflate 对资产读取透明（getAssets 流式）。全量精确 deflate 定量在飞 | 待定量后立 05.11：拟「按体积阈值的资产压缩打包 + APK 尺寸门」；若仍贴线，备选为语音重编码（有损，owner 已授权「优化内容资产大小」）——以定量决定，不先损画质 |
 
+| W5-D3 | 05.11 资产压缩包 | W5 | 已派发 | 工作树 `/tmp/wt-p2a-dev`（分支 dev-anchors，基 `9bfedd0`）；定量依据：全量 deflate 4,045MB（x1.32）＋代码开销实测 ~300MB（srpg APK 917MB − 资产 ~615MB）⇒ 必超 4096MiB；zstd-19 采样 1.82×（xz 1.93×）⇒ pak 后资产 ~3.0GB、总 APK ~3.3GB；宿主首启即整树解包（`copyAssetTree`）故 pak 解包点同址 | 回收判据：`tests.test_asset_pack` 全绿 ∧ 5.36GB 树可产 <4.29GB APK 且 05.4 设备航次到具名停点 ∧ 小游戏树路径零回归 ∧ Ω 复验 |
+
 | W5-D2 | 设备链 ENOSPC 与 /tmp 清毁事故 | W5 | 已恢复（非产品缺陷） | 磁盘满（设备构建×3+并发 cargo）触发 ENOSPC：artemis 构建明示 `No space left on device`（build.log:8571），prison 日志写不出；macOS 在压力下清毁部分 /tmp 工作树（`/tmp/wt-integration`、`/tmp/wt-art-0710`、`/tmp/crysirror-{aoi,dts,prison}`）——对象均在 git，`git worktree prune`+`add` 即复原（集成树回 `b704f839`，mobile 与四适配器核对在位）。现场复核：srpg 应用安装后可正常启动（pid 11468，Displayed +1.6s），此前「未成前台」系资源争抢下超时。处置：清我 /tmp 构建产物（回 82G）、重派两叶、重建集成树、device7 重跑 | 教训：设备构建与 cargo 大构建不得叠加多路；/tmp 仅为可丢弃层，分支对象须在事故后逐一核对重建 |
 
 | W5-I1 | 05.2 fork 集成终验 | W5 | 通过（集成 tip `87d6e268`） | `/tmp/wt-integration` `PATH=$HOME/.cargo/bin:$PATH cargo check --release --workspace` → `Finished … in 11.57s`、error 计数 0（含五域与 03.7/03.9/06.7/06.8/07.8/08.11/08.12/02.6）；基线 `555be625`（fork main，含 willplus tunnel/KAG/降级策略）＋上游 `9455013e` 同步与 220 冲突处置 | 03.10 合入后增量复检；07.10 尚在飞；05.6/05.7 文档批因用户并行 studio WIP（CHANGELOG 2.6.0/README 改动未提交）暂缓，避免与用户未提交面缠绕 |
