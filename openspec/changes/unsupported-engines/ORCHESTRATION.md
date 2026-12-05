@@ -153,6 +153,8 @@
 
 | W5-PR5 | 05.3 第五份 PR（Bishop）| W5 | 发出并通过冻结判据 | 上游基线单域分支 `bishop-pr`（六提交，`9455013e` 基线）→ 远端 `bishop-adapter` → **PR #36**；拣选时把棉内混入的他域注册行全部剥离（launch 三文件只留 Bishop 行，并修复解析吞掉的 for 闭括号后压回注册提交）；分支验证：`cargo test -p crysirror-bishop --release` = 40 passed / 0 failed（lib 6、adapter 5、archive 9、image 10、system 5、vm 5）＋ `cargo check -p crysirror-launch --release` Finished；`gh pr list … length` 实测 ≥5 | 正文三节如实（boot_stop=LoadExScript、635/638 Open、Vita 红系基线继承处已注明）；CI 将按新基线 `881f77ff` 继承 Vita 红 |
 
+| W5-PR-S | 四份 PR 面同步后发叶 | W5 | 完成（本地测试绿 + 已推） | 按上游基线单域线拣选并验证后推送：#32 aoi（03.7/03.9/03.10，整 crate 29 例绿）→ `bfca967a`；#33 srpg（06.7/06.8，仅 Cargo.lock 冲突取本线后重生成，63 例绿）→ `9674c81e`；#34 artemis（07.8，47 例绿）→ `fd48fa3b`；#35 prison（08.11/08.12×2，60 passed + 2 gated ignored）→ `db8a9724`；四份正文同步改写（补后发叶、实测计数、真机/停点事实；Not run 增「Vita 红系基线 `881f77ff` 继承（run 47526487550）」） | 07.10 落地后 artemis 面再补一次；06.9 待发；设备锚在飞 |
+
 | W5-I1 | 05.2 fork 集成终验 | W5 | 通过（集成 tip `87d6e268`） | `/tmp/wt-integration` `PATH=$HOME/.cargo/bin:$PATH cargo check --release --workspace` → `Finished … in 11.57s`、error 计数 0（含五域与 03.7/03.9/06.7/06.8/07.8/08.11/08.12/02.6）；基线 `555be625`（fork main，含 willplus tunnel/KAG/降级策略）＋上游 `9455013e` 同步与 220 冲突处置 | 03.10 合入后增量复检；07.10 尚在飞；05.6/05.7 文档批因用户并行 studio WIP（CHANGELOG 2.6.0/README 改动未提交）暂缓，避免与用户未提交面缠绕 |
 
 | W3-S9 | 06.9 SRPG 事件闭口 | W3 | 待派发（本轮三代理收敛后） | 工作树将基于 `fork-main-integration`@`87d6e268`，`/tmp/wt-srpg-069`；闭口条件逐字取 `crates/crysirror-srpgstudio/SATD.md` §event-container「Closure evidence」四步；冻结行见 06 tasks | 回收判据：容器形态有 RVA 证据或 ◉、命令对象逐问可答、真实记录执行一条命令且到帧边界、共享零改动、Ω 复验 |
