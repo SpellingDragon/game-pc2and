@@ -10,6 +10,7 @@ informed by the following open-source projects:
 | Ludens | Apache-2.0 | https://github.com/yoimerdr/ludens |
 | AndroidX WebKit | Apache-2.0 | https://github.com/androidx/androidx |
 | CrySirror | MPL-2.0 | https://github.com/xmoezzz/CrySirror |
+| VNTextPatch (VNTranslationTools) | MIT | https://github.com/arcusmaximus/VNTranslationTools |
 | gore | MIT | https://github.com/figurophobia/gore |
 | GDRE Tools | MIT | https://github.com/GDRETools/gdsdecomp |
 | Godot Engine | MIT | https://github.com/godotengine/godot |
@@ -23,6 +24,11 @@ from CrySirror's Android JNI binding and remains MPL-2.0. The APK includes
 local modifications for the CrySirror engine, plus
 `assets/licenses/CRYIRROR-DEPENDENCIES.txt` and the license texts available
 under `assets/licenses/dependencies/`.
+
+The WillPlus WS2 operand layouts and the SJIS tunnel encoding are ported from
+VNTextPatch (MIT); the ported Python and Rust sources keep the upstream notice.
+The generated `sjis_ext.bin` mapping and translated scripts are build outputs,
+not distributed source.
 
 Godot recovery uses gore and GDRE Tools at build time, then exports with the
 matching Godot editor and Android export templates. These tools are MIT-licensed.

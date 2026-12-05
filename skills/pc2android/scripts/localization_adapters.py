@@ -18,11 +18,13 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import font_fallback
+import krkr_localization
 import localization
 import localization_dispatch
 import localization_table
 import qlie_localization
 import rpgm_localization
+import willplus_localization
 
 RPGM_ENGINES = ('rmmv', 'rmmz')
 
@@ -78,6 +80,34 @@ def _qlie_apply(staged_root, table, executable=None):
     return qlie_localization.apply_table(Path(staged_root), table, executable)
 
 
+def _willplus_extract(game_root, executable=None):
+    del executable
+    units = willplus_localization.extract_units(game_root)
+    return localization_table.LocalizationTable(
+        engine='willplus',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+    )
+
+
+def _willplus_apply(staged_root, table, executable=None):
+    del executable
+    return willplus_localization.apply_table(Path(staged_root), table)
+
+
+def _krkr_extract(game_root, executable=None):
+    del executable
+    units = krkr_localization.extract_units(game_root)
+    return localization_table.LocalizationTable(
+        engine='krkr',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+    )
+
+
+def _krkr_apply(staged_root, table, executable=None):
+    del executable
+    return krkr_localization.apply_table(Path(staged_root), table)
+
+
 def _pack_apply(engine):
     def apply(staged_root, table, executable=None):
         catalog = localization.LocalizationCatalog.from_exact_map(
@@ -88,13 +118,15 @@ def _pack_apply(engine):
 
 _RPGM = EngineAdapter('rpgm', _rpgm_extract, _rpgm_apply, _rpgm_post_apply)
 _QLIE = EngineAdapter('qlie', _qlie_extract, _qlie_apply)
+_WILLPLUS = EngineAdapter('willplus', _willplus_extract, _willplus_apply)
+_KRKR = EngineAdapter('krkr', _krkr_extract, _krkr_apply)
 _PACK = {
     engine: EngineAdapter(engine, None, _pack_apply(engine))
     for engine in localization_dispatch.ENGINES
 }
 
 
-def adapter_for(engine, *, qlie=False, localization_engine=None):
+def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_engine=None):
     """Return the adapter for a detected engine, or ``None`` when it is not localizable."""
     if engine in RPGM_ENGINES:
         return _RPGM
@@ -103,6 +135,10 @@ def adapter_for(engine, *, qlie=False, localization_engine=None):
             return _QLIE
         if localization_engine in _PACK:
             return _PACK[localization_engine]
+        if willplus:
+            return _WILLPLUS
+        if krkr:
+            return _KRKR
     return None
 
 

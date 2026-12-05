@@ -9403,6 +9403,9 @@ def write_crysirror_source_notice(source, licenses):
         modifications.append('crates/crysirror-audio/src/pcm_output.rs — larger mobile output queue and 120 ms startup silence buffer')
     if embedded.is_file() and CRYSIRROR_AUDIO_CATCHUP_MARKER in embedded.read_text(encoding='utf-8'):
         modifications.append('crates/crysirror-desktop/src/app/embedded.rs — carry sub-millisecond frame time and preserve up to two seconds of real-time audio catch-up after stalls')
+    tunnel = Path(source) / 'crates/crysirror-willplus/src/tunnel.rs'
+    if tunnel.is_file():
+        modifications.append('crates/crysirror-willplus/src/{tunnel.rs, vm.rs, program.rs} — SJIS tunnel decoding with the sjis_ext.bin mapping for VNTextPatch-rewritten AdvHD scripts; layout and encoding follow VNTextPatch (MIT)')
     if changed:
         modifications.extend(line[2:].strip() for line in changed.splitlines() if line[2:].strip())
     if not modifications:
@@ -10531,14 +10534,15 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
 WEBVIEW_RPGM_ENGINES = ('rmmv', 'rmmz')
 
 
-def ensure_hymt3_engine_supported(engine, qlie=False):
+def ensure_hymt3_engine_supported(engine, qlie=False, willplus=False, krkr=False):
     """Return the adapter a local-model run may target, or raise by name."""
-    adapter = localization_adapters.adapter_for(engine, qlie=qlie)
+    adapter = localization_adapters.adapter_for(
+        engine, qlie=qlie, willplus=willplus, krkr=krkr)
     if adapter is not None and adapter.can_extract:
         return adapter.name
     raise LocalizationEngineError(
         f'--localization-source hymt3 不支持引擎 {engine}：'
-        '本地模型翻译仅适用于 QLIE（CrySirror）与 RPG Maker MV/MZ。'
+        '本地模型翻译仅适用于 QLIE / WillPlus / KiriKiri（CrySirror）与 RPG Maker MV/MZ。'
     )
 
 
@@ -10578,8 +10582,11 @@ def plan_localization(source, args, executable=None):
     engine = detect_engine(source) if requested_engine == 'auto' else requested_engine
     root = game_root(source)
     qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
+    willplus = willplus_layout(root)
+    krkr = krkr_layout(root)
     adapter = localization_adapters.adapter_for(
-        engine, qlie=qlie, localization_engine=getattr(args, 'localization_engine', None))
+        engine, qlie=qlie, willplus=willplus, krkr=krkr,
+        localization_engine=getattr(args, 'localization_engine', None))
     requested = getattr(args, 'localization_source', None) or studio_options.DEFAULT_LOCALIZATION
     found = workbook_template.find_workbook(source)
     workbook = {'path': str(found[0]), 'entries': len(found[1])} if found else None
@@ -10598,7 +10605,7 @@ def plan_localization(source, args, executable=None):
         terms.extend(pair for pair in found_table[1].all_terms() if pair[0] not in known)
     has_source = found is not None or found_table is not None
     if requested == 'hymt3':
-        ensure_hymt3_engine_supported(engine, qlie)
+        ensure_hymt3_engine_supported(engine, qlie, willplus, krkr)
         route = 'hymt3'
     elif requested == 'workbook' and not has_source:
         raise RuntimeError(
@@ -10739,7 +10746,9 @@ def localize_webview_assets(assets, args, info=None):
         'font': None,
         'translated_text': '',
     }
-    adapter = localization_adapters.adapter_for(engine)
+    adapter = localization_adapters.adapter_for(
+        engine, willplus=willplus_layout(game_root(source)),
+        krkr=krkr_layout(game_root(source)))
     if adapter is None or getattr(args, 'localization_source', None) == 'none':
         return report
     plan = (info or {}).get('plan') or plan_localization(source, args)
@@ -10829,6 +10838,8 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
         (destination / 'GameData').is_dir()
         and any((destination / 'GameData').glob('data*.pack'))
     )
+    is_willplus = willplus_layout(destination)
+    is_krkr = krkr_layout(destination)
     table = None
     catalog = None
     hymt3_report = None
@@ -10843,7 +10854,8 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
             'this game ships GameData/data*.pack and takes the QLIE pack route'
         )
     adapter = localization_adapters.adapter_for(
-        'crysirror', qlie=is_qlie, localization_engine=requested_engine)
+        'crysirror', qlie=is_qlie, willplus=is_willplus, krkr=is_krkr,
+        localization_engine=requested_engine)
     if requested_source != 'none' and adapter is not None:
         if plan is None:
             planning_args = args if args is not None else argparse.Namespace(
@@ -10912,6 +10924,19 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
             record_remediation(
                 f'wrote {localization["changed_scripts"]} localized script files into '
                 f'{localization["pack"]} ({localization["pack_bytes"]} bytes)'
+            )
+        elif adapter.name == 'willplus':
+            translations = localization['replaced']
+            record_remediation(
+                f'wrote {localization["scripts"]} localized WS2 scripts across '
+                f'{localization["arcs"]} Pulltop ARC files '
+                f'({localization["tunnel_characters"]} SJIS tunnel characters)'
+            )
+        elif adapter.name == 'krkr' and 'replaced' in localization:
+            translations = localization['replaced']
+            record_remediation(
+                f'wrote {localization["scripts"]} localized KAG scripts into '
+                f'{localization["archives"]} XP3 archive(s)'
             )
         else:
             translations = localization['matched']
@@ -12136,7 +12161,8 @@ def run_pipeline(args):
             raise LocalizationEngineError(
                 f'--export-table 目标位于游戏目录内（{root}），会被标准表发现器选中；请导出到游戏目录之外。')
         qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
-        adapter = localization_adapters.adapter_for(engine, qlie=qlie)
+        adapter = localization_adapters.adapter_for(
+            engine, qlie=qlie, willplus=willplus_layout(root), krkr=krkr_layout(root))
         if adapter is None or not adapter.can_extract:
             raise LocalizationEngineError(
                 f'--export-table 仅适用于支持文本抽取的引擎，当前引擎为 {engine}。')
@@ -12620,8 +12646,11 @@ def studio_inspect(source):
                 )
     root = game_root(path)
     qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
+    willplus = willplus_layout(root)
+    krkr = krkr_layout(root)
     workbook = studio_workbook_info(path)
-    info = {'engine': engine, 'qlie': qlie, 'workbook': workbook}
+    info = {'engine': engine, 'qlie': qlie, 'willplus': willplus, 'krkr': krkr,
+            'workbook': workbook}
     return {
         'contract': STUDIO_CONTRACT_VERSION,
         'source': str(path),
@@ -12634,6 +12663,8 @@ def studio_inspect(source):
         'backend_version': studio_options.backend_version(Path(__file__).resolve().parent),
         'workbook': workbook,
         'qlie': qlie,
+        'willplus': willplus,
+        'krkr': krkr,
     }
 
 

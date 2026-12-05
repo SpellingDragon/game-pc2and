@@ -28,7 +28,7 @@ flowchart TD
     SW -->|"auto 且无表"| R0
     SW -->|"auto 且有表"| R1["route = workbook<br/>用现成译文打包"]
     SW -->|"hymt3"| SUP{"适配器可抽取？"}
-    SUP -->|"否"| E2["具名拒绝<br/>hymt3 仅适用于 QLIE 与 RPG Maker MV/MZ"]
+    SUP -->|"否"| E2["具名拒绝<br/>hymt3 仅适用于 QLIE / WillPlus / KiriKiri 与 RPG Maker MV/MZ"]
     SUP -->|"是"| H1["route = hymt3<br/>rows ← 适配器从游戏原始数据抽取"]
 ```
 
@@ -39,6 +39,8 @@ flowchart TD
 | rmmv / rmmz | ✓ | ✓ | ✓（无表也可，从游戏数据抽取） |
 | nwjs / electron（纯 HTML5） | ✓（不翻译） | — | — |
 | crysirror + QLIE | ✓ | ✓ | ✓（无表也可，从剧本抽取） |
+| crysirror + WillPlus/AdvHD | ✓ | ✓ | ✓（无表也可，从 Pulltop ARC 的 WS2 抽取；需未汉化原版脚本） |
+| crysirror + KiriKiri | ✓ | ✓ | ✓（无表也可，从 XP3 的 KAG `.ks` 抽取；可回写 UTF-8） |
 | 其他 crysirror 适配器 | ✓ | ✓（沿用既有覆盖包路线） | —（适配器暂无抽取能力） |
 
 对照表只是「预译数据源」：发现、排序与空白语义对所有引擎一致；引擎相关部分只有「原始数据 ↔ 标准行」。
@@ -49,6 +51,8 @@ flowchart TD
 |---|---|---|---|
 | rpgm（rmmv/rmmz） | `data/*.json` 文本单元，键 `rpgm:<文件>#<序号>` | 按 key 回写 JSON（source 校验、行数守卫） | 字体覆盖自愈 |
 | qlie（crysirror） | `data*.pack` 剧本行，键 `qlie:<剧本>#<行号>`；跳过 `^` 命令、`@@` 标签与非日文/CJK 行；`^select` 行取选项列表 | 按 key 回写覆盖包 `dataN.pack`（source 校验、选项数校验） | — |
+| willplus（crysirror） | Pulltop ARC 内 WS2 V3 剧本，键 `willplus:<ARC>#<剧本>#<序号>`；取 0x14 消息、0x15 人名与 0x0F 选项，剥离尾随 `%` 控制码 | 按 key 重写 WS2（source 校验；SJIS 隧道编码；跳转地址按长度差重映射），重建 ARC 并写 `sjis_ext.bin` | —（字形用宿主系统 CJK 字体） |
+| krkr（crysirror） | XP3 内 KAG `.ks` 消息行与 `name`/`hint` 属性，键 `krkr:<剧本>#<行号>`；跳过 TJS 代码/注释，多段内联文本不抽取 | 按 key 重写 `.ks` 为 UTF-8（source 校验），XP3 原位重建，未修改条目逐字节保留 | —（字形用宿主系统 CJK 字体；`--localization-engine krkr` 保留覆盖包路线） |
 | krkr / malie / reallive / siglus | 暂无（hymt3 不可用） | 覆盖包 / 脚本回写（RealLive 含散文件安装），表按原文塌缩为 catalog | — |
 
 适配器接口（`skills/pc2android/scripts/localization_adapters.py`）：
@@ -149,10 +153,11 @@ flowchart TD
 | 模型下载 | 本地缓存 → ModelScope → HuggingFace（逐源大小校验，空间 ≥ 2×） | 具名错误，提示配置 `model_url` / 检查网络 | `hymt3_settings.ensure_model_chain` |
 | 字体 | 游戏字体 cmap → jsdelivr(noto-cjk) → raw.githubusercontent → fontsource（下载后 cmap 复验） | 系统字体 + 修复记录 | `font_fallback.ensure_glyph_coverage` |
 | 对照表发现 | 递归发现；子目录查表头；全空模板不候选；并列取浅 | 无表 = 不翻译（auto）；显式 workbook 则具名拒绝 | `workbook_template.find_workbook`、`plan_localization` |
-| 翻译行抽取 | RPGM `data/*.json`；QLIE 剧本行（跳过 `^`/`@@`/反斜杠命令/非 CJK，`^select` 取选项列表） | dry-run 报 0 条并提示；实际无命中由适配器具名拒绝 | `localization_adapters`、`qlie_localization.extract_texts` |
+| 翻译行抽取 | RPGM `data/*.json`；QLIE 剧本行（跳过 `^`/`@@`/反斜杠命令/非 CJK，`^select` 取选项列表）；WillPlus WS2 V3 消息/人名/选项；KiriKiri KAG 消息行与 name/hint 属性 | dry-run 报 0 条并提示；实际无命中由适配器具名拒绝 | `localization_adapters`、`krkr_localization.extract_units` |
 | 空白译文 | 视为未翻译，跳过并记修复 | 原文保持 | `localize_webview_assets` |
 | 行数不符 | 保留原文 + 修复记录 | 该条不翻译，其余继续 | `rpgm_localization.apply_table` |
-| 表回写 | 按 key 定位并校验 source；选项数/行数不符同样拒绝 | 该条保留原文并记修复，不静默写错行 | `apply_table`（rpgm / qlie） |
+| 表回写 | 按 key 定位并校验 source；选项数/行数不符同样拒绝；WillPlus 同时重映射跳转地址 | 该条保留原文并记修复，不静默写错行 | `apply_table`（rpgm / qlie / willplus） |
+| 隧道编码 | WillPlus 目标字 CP932 不可表示时按 VNTextPatch 规则分配隧道码并写 `sjis_ext.bin`；运行时按同一表解码 | 上限或代理字符具名拒绝 | `willplus_localization.SjisTunnel` |
 | 并发数 | w vs w/2 试跑取优，平局取小 | probe 异常回基线 | `hymt3_settings.autotune_workers` |
 | 模型自评泄漏 | 行首 `注：`/`Note:` 等强标记（源文反查排除合法用法）或 ≥2 个弱信号 → 判失败 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
 | 术语自举 | 单标签失败回退原标签；整轮清洗失败降级为显式术语 | 继续翻译并写修复记录 | `glossary.build` |

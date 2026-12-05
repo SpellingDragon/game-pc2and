@@ -169,11 +169,15 @@ class TestLocalizationDefaults(unittest.TestCase):
         nwjs.mkdir()
         (nwjs / 'package.json').write_text('{}', encoding='utf-8')
         (nwjs / 'index.html').write_text('<html></html>', encoding='utf-8')
+        from tests import fixtures_krkr
         kirikiri = self.tmp / 'kirikiri'
         kirikiri.mkdir()
-        (kirikiri / 'data.xp3').write_bytes(b'xp3')
+        fixtures_krkr.build(kirikiri)
+        self.assertEqual('crysirror', module.detect_engine(kirikiri))
+        self.assertEqual('hymt3', module.plan_localization(
+            kirikiri, self.parse(kirikiri, '--localization-source', 'hymt3'))['route'])
         godot = self.parse(nwjs, '--engine', 'godot', '--localization-source', 'hymt3')
-        for game, engine in ((nwjs, 'nwjs'), (kirikiri, 'crysirror')):
+        for game, engine in ((nwjs, 'nwjs'),):
             args = self.parse(game, '--localization-source', 'hymt3')
             self.assertEqual(engine, module.detect_engine(game))
             with self.subTest(game=engine):

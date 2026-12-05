@@ -15,8 +15,12 @@ Unknown index records, compressed segments and ciphered ``.ks`` streams are
 rejected with ``Xp3Error`` instead of being guessed at.
 """
 import hashlib
+import os
+import re
 import struct
+import tempfile
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
 
 from localization import LocalizationCatalog
@@ -465,3 +469,386 @@ def localize_krkr_game(game_root, catalog: LocalizationCatalog, executable=None)
     }
     validate_report(report)
     return report
+
+
+import os
+import re
+import struct
+import tempfile
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+
+TAG = re.compile(r'\[[^\]]*\]')
+ATTRIBUTE = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
+JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
+CODE_LINE = re.compile(
+    r'^\s*(?://|var\b|function\b|kag\.|if\b|for\b|while\b|return\b|switch\b|case\b|break\b|continue\b)')
+TRANSLATABLE_ATTRIBUTES = ('name', 'hint')
+MAX_KAG_BYTES = 64 << 20
+KAG_SUFFIX = '.ks'
+
+
+@dataclass
+class Segment:
+    flags: int
+    offset: int
+    size: int
+    stored: int
+
+
+@dataclass
+class Entry:
+    name: str
+    info_flags: int
+    original: int
+    packed: int
+    segments: list
+    adler: int
+    time: int = None
+
+
+class Xp3Archive:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.raw = self.path.read_bytes()
+        self.extra_prefix = b''
+        self.entries = []
+        self._parse()
+
+    def _parse(self):
+        raw = self.raw
+        if not raw.startswith(XP3_MAGIC):
+            raise RuntimeError(f'not an XP3 archive: {self.path}')
+        version = struct.unpack_from('<I', raw, 19)[0]
+        self.version = version
+        first = struct.unpack_from('<Q', raw, 11)[0]
+        table_at = first
+        if version == 1:
+            extra = raw[first:first + 17]
+            if len(extra) < 17:
+                raise RuntimeError(f'XP3 version header truncated: {self.path}')
+            self.extra_prefix = extra[:9]
+            table_at = struct.unpack_from('<Q', extra, 9)[0]
+        table = self._index_table(table_at)
+        at = 0
+        while at < len(table):
+            tag = table[at:at + 4]
+            size = struct.unpack_from('<Q', table, at + 4)[0]
+            body = table[at + 12:at + 12 + size]
+            at += 12 + size
+            if tag != b'File':
+                raise RuntimeError(f'unsupported XP3 index chunk {tag!r}: {self.path}')
+            self.entries.append(self._file_entry(body))
+
+    def _index_table(self, at):
+        chunks = []
+        visited = set()
+        while True:
+            if at in visited or len(visited) > 1024:
+                raise RuntimeError(f'XP3 index continuation cycle: {self.path}')
+            visited.add(at)
+            flag = self.raw[at]
+            method = flag & 0x7F
+            at += 1
+            if method > 1:
+                raise RuntimeError(f'unsupported XP3 index method {flag:#x}: {self.path}')
+            if method == 1:
+                packed, decoded = struct.unpack_from('<QQ', self.raw, at)
+                at += 16
+                body = zlib.decompress(self.raw[at:at + packed])
+                if len(body) != decoded:
+                    raise RuntimeError(f'XP3 index size mismatch: {self.path}')
+                at += packed
+            else:
+                packed = struct.unpack_from('<Q', self.raw, at)[0]
+                at += 8
+                body = self.raw[at:at + packed]
+                at += packed
+            chunks.append(body)
+            if not flag & 0x80:
+                break
+            at = struct.unpack_from('<Q', self.raw, at)[0]
+        return b''.join(chunks)
+
+    def _file_entry(self, body):
+        at = 0
+        info = None
+        segments = None
+        adler = None
+        timestamp = None
+        while at < len(body):
+            tag = body[at:at + 4]
+            size = struct.unpack_from('<Q', body, at + 4)[0]
+            chunk = body[at + 12:at + 12 + size]
+            at += 12 + size
+            if tag == b'info':
+                flags, original, packed, chars = struct.unpack_from('<IQQH', chunk, 0)
+                name = chunk[22:22 + chars * 2].decode('utf-16-le')
+                info = (flags, original, packed, name)
+            elif tag == b'segm':
+                if len(chunk) % 28:
+                    raise RuntimeError(f'XP3 segment table size: {self.path}')
+                segments = [Segment(*struct.unpack_from('<IQQQ', chunk, i))
+                            for i in range(0, len(chunk), 28)]
+            elif tag == b'adlr':
+                adler = struct.unpack_from('<I', chunk)[0]
+            elif tag == b'time':
+                timestamp = struct.unpack_from('<Q', chunk)[0]
+            else:
+                raise RuntimeError(f'unsupported XP3 file chunk {tag!r}: {self.path}')
+        if info is None or segments is None or adler is None:
+            raise RuntimeError(f'XP3 entry lacks info/segm/adlr: {self.path}')
+        return Entry(info[3], info[0], info[1], info[2], segments, adler, timestamp)
+
+    def read(self, entry):
+        parts = []
+        for segment in entry.segments:
+            chunk = self.raw[segment.offset:segment.offset + segment.stored]
+            if len(chunk) != segment.stored:
+                raise RuntimeError(f'XP3 segment out of bounds: {entry.name}')
+            if segment.flags & 7:
+                chunk = zlib.decompress(chunk)
+            if len(chunk) != segment.size:
+                raise RuntimeError(f'XP3 segment size mismatch: {entry.name}')
+            parts.append(chunk)
+        return b''.join(parts)
+
+
+def write_archive(path, archive, replacements):
+    """Rewrite ``path`` keeping every entry; ``replacements`` maps name to bytes."""
+    if archive.version != 1:
+        raise RuntimeError(
+            f'KiriKiri XP3 rewrite requires the version-2 header form: {path}')
+    raw = archive.raw
+    out = bytearray(XP3_MAGIC + struct.pack('<Q', 23) + struct.pack('<I', 1)
+                    + archive.extra_prefix + b'\x00' * 8)
+    rebuilt = []
+    for entry in archive.entries:
+        data = replacements.get(entry.name)
+        if data is not None:
+            encoded = zlib.compress(data, 9)
+            segments = [Segment(1, len(out), len(data), len(encoded))]
+            out += encoded
+            info = (entry.info_flags, len(data), len(data), entry.name)
+            adler = zlib.adler32(data) & 0xFFFFFFFF
+        else:
+            segments = []
+            for segment in entry.segments:
+                chunk = raw[segment.offset:segment.offset + segment.stored]
+                segments.append(Segment(segment.flags, len(out), segment.size, segment.stored))
+                out += chunk
+            info = (entry.info_flags, entry.original, entry.packed, entry.name)
+            adler = entry.adler
+        rebuilt.append((info, segments, adler, entry.time))
+    table = bytearray()
+    for info, segments, adler, timestamp in rebuilt:
+        body = bytearray()
+        name = info[3].encode('utf-16-le')
+        chunk = struct.pack('<IQQH', info[0], info[1], info[2], len(name) // 2) + name
+        body += b'info' + struct.pack('<Q', len(chunk)) + chunk
+        chunk = b''.join(struct.pack('<IQQQ', s.flags, s.offset, s.size, s.stored)
+                         for s in segments)
+        body += b'segm' + struct.pack('<Q', len(chunk)) + chunk
+        body += b'adlr' + struct.pack('<Q', 4) + struct.pack('<I', adler)
+        if timestamp is not None:
+            body += b'time' + struct.pack('<Q', 8) + struct.pack('<Q', timestamp)
+        table += b'File' + struct.pack('<Q', len(body)) + body
+    table_at = len(out)
+    out += b'\x00' + struct.pack('<Q', len(table)) + table
+    struct.pack_into('<Q', out, 32, table_at)
+    path = Path(path)
+    handle, temporary = tempfile.mkstemp(prefix=path.name + '.', dir=path.parent)
+    try:
+        with os.fdopen(handle, 'wb') as output:
+            output.write(out)
+        os.replace(temporary, path)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
+def _decode_kag_text(raw, what):
+    if raw.startswith(b'\xff\xfe'):
+        return raw[2:].decode('utf-16-le')
+    if raw.startswith(b'\xef\xbb\xbf'):
+        return raw[3:].decode('utf-8')
+    try:
+        return raw.decode('utf-8')
+    except UnicodeDecodeError:
+        pass
+    try:
+        return raw.decode('cp932')
+    except UnicodeDecodeError as error:
+        raise RuntimeError(f'KiriKiri script is neither UTF-8 nor Shift-JIS: {what}') from error
+
+
+def _key(script, line, attribute=None):
+    suffix = f'/{attribute}' if attribute else ''
+    return f'krkr:{script}#{line}{suffix}'
+
+
+def _line_runs(line):
+    runs = []
+    last = 0
+    for match in TAG.finditer(line):
+        if match.start() > last and line[last:match.start()].strip():
+            runs.append((last, match.start(), line[last:match.start()]))
+        last = match.end()
+    if last < len(line) and line[last:].strip():
+        runs.append((last, len(line), line[last:]))
+    return runs
+
+
+def _attribute_units(script, index, line):
+    units = []
+    for tag in TAG.finditer(line):
+        values = {}
+        for name, value in ATTRIBUTE.findall(tag.group(0)):
+            if name in TRANSLATABLE_ATTRIBUTES and JAPANESE.search(value):
+                if name in values:
+                    values[name] = None
+                else:
+                    values[name] = value
+        for name, value in values.items():
+            if value is not None:
+                units.append((_key(script, index, name), value, index, name))
+    return units
+
+
+def extract_script(script, text):
+    units = []
+    lines = text.splitlines(keepends=True)
+    in_script = False
+    for index, raw_line in enumerate(lines):
+        line = raw_line.rstrip('\r\n')
+        stripped = line.strip()
+        if not stripped or stripped.startswith(';'):
+            continue
+        lowered = stripped.lower()
+        if lowered.startswith('[iscript'):
+            in_script = True
+            continue
+        if lowered.startswith('[endscript'):
+            in_script = False
+            continue
+        if in_script or CODE_LINE.match(stripped) or '//' in line:
+            continue
+        units.extend(_attribute_units(script, index, line))
+        runs = _line_runs(line)
+        joined = ''.join(run[2] for run in runs)
+        if not JAPANESE.search(joined):
+            continue
+        if len(runs) == 1:
+            units.append((_key(script, index), runs[0][2], index, None))
+    return units
+
+
+def extract_units(root):
+    root = Path(root)
+    archives = sorted(path for path in root.iterdir()
+                      if path.is_file() and path.suffix.lower() == '.xp3')
+    if not archives:
+        raise RuntimeError(f'KiriKiri localization found no XP3 archive under {root}')
+    units = []
+    for path in archives:
+        archive = Xp3Archive(path)
+        for entry in archive.entries:
+            if not entry.name.lower().endswith(KAG_SUFFIX):
+                continue
+            raw = archive.read(entry)
+            if len(raw) > MAX_KAG_BYTES:
+                raise RuntimeError(f'KiriKiri script too large: {path.name}#{entry.name}')
+            text = _decode_kag_text(raw, f'{path.name}#{entry.name}')
+            units.extend((key, source) for key, source, _, _ in extract_script(entry.name, text))
+    if not units:
+        raise RuntimeError(f'KiriKiri localization found no KAG text under {root}')
+    return units
+
+
+def apply_script(script, text, targets):
+    lines = text.splitlines(keepends=True)
+    changed = 0
+    for index, raw_line in enumerate(lines):
+        content = raw_line.rstrip('\r\n')
+        ending = raw_line[len(content):]
+        line = content
+        edits = []
+        line_item = targets.get(_key(script, index))
+        if line_item is not None:
+            runs = _line_runs(line)
+            if len(runs) != 1 or runs[0][2] != line_item[0]:
+                raise RuntimeError(f'krkr table source drift: {_key(script, index)}')
+            target = _sanitize(line_item[1])
+            if target is not None:
+                edits.append((runs[0][0], runs[0][1], target))
+                changed += 1
+        for name in TRANSLATABLE_ATTRIBUTES:
+            item = targets.get(_key(script, index, name))
+            if item is None:
+                continue
+            located = False
+            for tag in TAG.finditer(line):
+                for match in ATTRIBUTE.finditer(tag.group(0)):
+                    if match.group(1) != name:
+                        continue
+                    if match.group(2) != item[0]:
+                        continue
+                    target = _sanitize(item[1])
+                    if target is not None:
+                        edits.append((tag.start() + match.start(2),
+                                      tag.start() + match.end(2), target))
+                        changed += 1
+                    located = True
+                    break
+                if located:
+                    break
+            if not located:
+                raise RuntimeError(
+                    f'krkr table source drift: {_key(script, index, name)}')
+        for start, end, value in sorted(edits, reverse=True):
+            line = line[:start] + value + line[end:]
+        lines[index] = line + ending
+    return ''.join(lines), changed
+
+
+def _sanitize(target):
+    target = target.replace('\r\n', '[r]').replace('\n', '[r]')
+    if any(character in target for character in '[]"'):
+        return None
+    return target
+
+
+def apply_table(root, table):
+    root = Path(root)
+    by_script = {}
+    for entry in table.entries:
+        if not entry.target.strip():
+            continue
+        script, _, _ = entry.key[len('krkr:'):].partition('#')
+        by_script.setdefault(script, {})[entry.key] = (entry.source, entry.target)
+    archives = sorted(path for path in root.iterdir()
+                      if path.is_file() and path.suffix.lower() == '.xp3')
+    scripts = 0
+    replaced = 0
+    for path in archives:
+        archive = Xp3Archive(path)
+        replacements = {}
+        for entry in archive.entries:
+            if not entry.name.lower().endswith(KAG_SUFFIX):
+                continue
+            script_targets = by_script.get(entry.name, {})
+            if not script_targets:
+                continue
+            raw = archive.read(entry)
+            text = _decode_kag_text(raw, f'{path.name}#{entry.name}')
+            updated, changed = apply_script(entry.name, text, script_targets)
+            if not changed:
+                continue
+            replacements[entry.name] = updated.encode('utf-8')
+            scripts += 1
+            replaced += changed
+        if replacements:
+            write_archive(path, archive, replacements)
+    return {'archives': len(archives), 'scripts': scripts, 'replaced': replaced}

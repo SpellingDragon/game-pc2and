@@ -29,7 +29,9 @@ def flag_for(option_id):
 
 def translation_capable(info):
     engine = info.get('engine')
-    return engine in RPGM_ENGINES or (engine == 'crysirror' and bool(info.get('qlie')))
+    return engine in RPGM_ENGINES or (
+        engine == 'crysirror'
+        and (bool(info.get('qlie')) or bool(info.get('willplus')) or bool(info.get('krkr'))))
 
 
 def build_options(info):
@@ -67,7 +69,7 @@ def build_options(info):
         localization = {
             'id': 'localization', 'flag': flag_for('localization'), 'type': 'choice', 'group': 'localize',
             'label': '翻译',
-            'help': '自动=有对照表用现成译文、无表不翻；本地模型翻译=用 Hy-MT3 翻译游戏文本（RPG Maker 与 QLIE 均从游戏数据抽取原文），首次启用自动下载模型。',
+            'help': '自动=有对照表用现成译文、无表不翻；本地模型翻译=用 Hy-MT3 翻译游戏文本（RPG Maker、QLIE、WillPlus 与 KiriKiri 均从游戏数据抽取原文），首次启用自动下载模型。',
             'default': DEFAULT_LOCALIZATION,
             'choices': choices,
         }

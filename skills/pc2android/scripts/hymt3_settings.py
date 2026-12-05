@@ -190,15 +190,20 @@ def _curl_download(url, destination):
 
 
 def ensure_model_chain(destination, sources, *, free_bytes=None, downloader=None):
-    """Return ``destination`` holding a model of exactly ``HYMT3_MODEL_SIZE`` bytes.
+    """Return ``destination`` holding a usable model.
 
-    A cached file of the right size wins; otherwise every source is tried in
-    order and each result is size-checked, including results produced by an
-    injected ``downloader(url, path)`` standing in for the curl layer.
+    An existing file with the bundled model's name must match its size; an
+    explicitly named custom model (e.g. the 30B GGUF selected with
+    ``--hymt3-model``) is trusted as-is. Downloading the bundled chain is only
+    attempted when the bundled model itself is missing or incomplete.
     """
     destination = Path(destination)
-    if destination.is_file() and destination.stat().st_size == HYMT3_MODEL_SIZE:
-        return destination
+    custom = destination.name != HYMT3_MODEL_NAME
+    if destination.is_file():
+        if custom or destination.stat().st_size == HYMT3_MODEL_SIZE:
+            return destination
+    elif custom:
+        raise ModelDownloadError(f'指定的模型文件不存在：{destination}')
     if free_bytes is not None and free_bytes < MINIMUM_FREE_BYTES:
         raise ModelDownloadError(
             f'磁盘空间不足：需要至少 {MINIMUM_FREE_BYTES} 字节（2 × 模型 {HYMT3_MODEL_SIZE} 字节），'
