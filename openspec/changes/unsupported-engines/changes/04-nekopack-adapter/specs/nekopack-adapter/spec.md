@@ -2,7 +2,7 @@
 
 ## ADDED Requirements
 
-### Requirement: 引擎识别落在可观测布局
+### Requirement: 引擎识别落在可观测布局 [C19]
 
 適配器 MUST 以可觀測佈局識別樣本，MUST NOT 以引擎名或可執行檔名為判據：至少一個 `.tad` 通過文字頭解析 ∧ `Shaders/*.hlsl` 存在 ∧ `system/system.dat` 存在 ∧ 無歸檔容器。判據的唯一真源為 `crysirror_nekopack::detect::matches`；pc2and `detect_engine` 與 CrySirror launch 偵測器（05 域）MUST 消費同一判據。
 
@@ -20,7 +20,7 @@
 - Then 二者皆回傳 false，不出部分匹配
 - 映射：`nekopack_detect_rejects_archive_layout`、`nekopack_detect_rejects_bare_png_tad`
 
-### Requirement: `.tad` 图片解码
+### Requirement: `.tad` 图片解码 [C20]
 
 `decode_tad` MUST 按 `<Num> q<size_1> … q<size_Num> q` + `Num` 個 PNG 串聯解析，MUST 以 `頭長 + Σsize == 檔長` 為不變量，MUST 只經 `crysirror_image::decode_standard` 解每段，MUST NOT 在任一校驗失敗時回傳部分結果；錯誤類別 MUST 對應引擎除錯字串（`BadHeader`、`NoEntries`、`MissingQAfterSize`、`PngSignatureMismatch`、`LengthMismatch`）。
 
@@ -59,7 +59,7 @@
 - Then 回 `Err`（原生 `idx OOR`），不 panic、不回末端幀
 - 映射：`nekopack_tad_frame_index_out_of_range`
 
-### Requirement: `system.dat` 数据表读取
+### Requirement: `system.dat` 数据表读取 [C21]
 
 `SystemTable::load` MUST 把 `system/system.dat` 解析為小端 u32 序列並原樣保留值，MUST NOT 依樣本值域 {0,1} 布爾化；長度非 4 的倍數 MUST 可見失敗；未標定語義的索引 MUST 記 unknown，MUST NOT 猜測命名。
 
@@ -77,7 +77,7 @@
 - Then 回 `Err`，不回傳部分表
 - 映射：`nekopack_system_table_rejects_truncated`
 
-### Requirement: 散装资源挂载与可写命名空间
+### Requirement: 散装资源挂载与可写命名空间 [C22]
 
 遊戲目錄 MUST 唯讀且不產生歸檔掛載；原生 `\` 路徑 MUST 正規化為 `/`；音頻 MUST 以 `sound/{bgm,se,voice}/<n>.wav` 定址；可寫命名空間 MUST 僅限 client Save 掛載下的 `system/save.dat`。
 
@@ -95,7 +95,7 @@
 - Then 寫入只落 client Save 掛載的 `system/save.dat`，遊戲目錄雜湊不變
 - 映射：`nekopack_save_writes_only_to_save_namespace`
 
-### Requirement: 脚本 VM 与操作全量清单
+### Requirement: 脚本 VM 与操作全量清单 [C23]
 
 `vm::Machine` MUST 實作 `VmAdapter` 所需的 `step` 語義；MUST 維護一份 inventory（原生操作/命令 ID、用途、來源、對應 CrySirror API、已連接行為、缺口），清單分母 MUST 取自 04.1 的靜態分析記錄；分母未知 MUST 顯式記 unknown，MUST NOT 以樣本觸達的子集充當全量；物件形態（exe 內嵌命令表 / 純原生控制流）MUST 由 04.1 裁決並記入 `docs/native-api/nekopack.md`。
 
@@ -120,7 +120,7 @@
 - Then 每個分母項在 inventory 中恰有一行；缺一行即測試失敗
 - 映射：`nekopack_inventory_covers_recorded_denominator`
 
-### Requirement: 未知操作可见失败
+### Requirement: 未知操作可见失败 [C24]
 
 遇未實現或未清單的操作，`step` MUST 回傳帶操作 ID 與 PC 的 `Error::Unsupported`，MUST NOT 靜默忽略、MUST NOT 以空處理器冒充原生 no-op；快照與恢復在原生存檔契約驗證完成前 MUST 回 `Unsupported`。
 
@@ -138,7 +138,7 @@
 - Then 回 `Err(Error::Unsupported)`，不回傳位元組
 - 映射：`nekopack_snapshot_unsupported_until_save_contract`
 
-### Requirement: 能力提取到共享 API
+### Requirement: 能力提取到共享 API [C25]
 
 PNG 解碼、貼圖合成、文字、音頻與存儲 MUST 經既有 CrySirror 共享 API（`crysirror_image::decode_standard`、共享 Image/Layer、GlyphRun、Audio、Storage），適配器內 MUST NOT 出現第二套通用解碼器或渲染器；本變更對 `crates/crysirror-{core,runtime,text,image}/` 的 diff MUST 為空。
 
@@ -163,7 +163,7 @@ PNG 解碼、貼圖合成、文字、音頻與存儲 MUST 經既有 CrySirror �
 - Then 回 `Err`，註冊表不留半註冊狀態
 - 映射：`nekopack_factory_rejects_invalid_config`
 
-### Requirement: crate README 记录 adopt 模式
+### Requirement: crate README 记录 adopt 模式 [C26]
 
 `crates/crysirror-nekopack/README.md` MUST 含 `Mode: adopt`、入口、native profile、mounts、可寫命名空間、UTF-16LE 編碼策略、剩餘限制與平台矩陣；矩陣每格 MUST 取四態之一（`not connected` / `source implemented` / `release compiled` / `behavior observed`），未觀測者 MUST 記 `not connected`，MUST NOT 以編譯通過冒充行為觀測。
 
@@ -174,7 +174,7 @@ PNG 解碼、貼圖合成、文字、音頻與存儲 MUST 經既有 CrySirror �
 - Then 二者皆命中
 - 映射：命令（04.6 驗證面）
 
-### Requirement: 行为验证与编译验证分开陈述
+### Requirement: 行为验证与编译验证分开陈述 [C27]
 
 `docs/native-api/nekopack.md` 與 README MUST 分節陳述編譯驗證（`cargo check/test --release -p crysirror-nekopack`，合成 fixture）與行為驗證（`crysirror play --headless`，用戶副本）；未執行的行為驗證 MUST 記為未觀測，MUST NOT 由測試綠推定遊戲可玩；用戶遊戲數據、漢化譯文與字體 MUST NOT 入庫。
 
@@ -185,7 +185,7 @@ PNG 解碼、貼圖合成、文字、音頻與存儲 MUST 經既有 CrySirror �
 - Then 編譯欄為通過、行為欄為 `not connected`，兩欄不互相代填
 - 映射：`nekopack_docs_separate_build_from_behavior`
 
-### Requirement: 探针先行与可行性裁决
+### Requirement: 探针先行与可行性裁决 [C28]
 
 04.1 MUST 以靜態證據回答引擎身份、`.tad` 契約、腳本載體、`system.dat` 語義、規模量化五項並給出可行性裁決；證偽或規模超出單次變更 MUST 停並回報 ◉，MUST NOT 由實施者自行縮減 adopt 契約範圍；W1/W2 實作 MUST NOT 在 04.1 回報「可行」前開始。
 

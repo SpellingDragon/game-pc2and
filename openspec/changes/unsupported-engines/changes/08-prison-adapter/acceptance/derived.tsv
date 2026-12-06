@@ -1,2 +1,2 @@
 structure	authority	invalidated_by	rebuilt_by	evidence_file
-textPool	game.exe SHA-256 9c5f86d6448d4767ce56bd10c10f85fc30f4ca23be909268f28445fb4bd5da67（profile prison-i386-2026-06）	verify_pool_identity	scan_pool	crates/crysirror-prison/src/text.rs
+textPool	game.exe SHA-256 9c5f86d6448d4767ce56bd10c10f85fc30f4ca23be909268f28445fb4bd5da67（profile prison-i386-2026-06）	verify_pool_identity	scan_pool	crates/crysirror-pasture/src/text.rs

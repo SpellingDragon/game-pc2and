@@ -1,8 +1,13 @@
 leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
 05.1	skills/pc2android/scripts/pc2android.py	detect_engine	test_detect_recognises_supported_engines	test_unknown_tree_stays_unknown	检测只读，不写游戏目录	遍历目录后不驻留句柄	重复检测一致	test_detect_recognises_supported_engines	
 05.2	crates/crysirror-launch/src/core.rs	adapter_registry	test_fork_integration_registers_all_adapters	test_shared_crates_untouched	只改 fork main 集成分支	无	重跑 cargo check 一致	test_fork_integration_registers_all_adapters	
+# 05.2 e2e/failure/recovery 三锚未落地（W4 fork 集成测试待实施）：如实留红，⊘ 以空转或改名测试冒充
 05.4	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_bishop_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_bishop_apk_reaches_title	
 05.5	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_aoi_apk_reaches_title	test_device_test_gate_without_device_is_fatal	同上	同上	同上	test_aoi_apk_reaches_title	
 05.8	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_srpgstudio_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_srpgstudio_apk_reaches_title	
 05.9	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_artemis_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_artemis_apk_reaches_title	
 05.10	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_prison_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只写 --out；游戏目录零改写	adb 子进程随用例结束	重装后截图一致	test_prison_apk_reaches_title	
+05.12	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_aoi_delivery_path（待 05.12 落地）	test_device_test_gate_without_device_is_fatal	构建产物绑 sha 后删除，证据目录只留 delivery-evidence.tsv/delivery-steps.tsv/截图；设备侧旧包跑完卸载	单模拟器串行，前一台 force-stop 并卸载后下一台	同台重跑先清设备侧旧包，证据按日期与 sha 追加	test_aoi_delivery_path（待 05.12 落地）	
+05.3	skills/pc2android/scripts/pc2android.py	detect_engine	test_detect_recognises_supported_engines	test_unknown_tree_stays_unknown	PR 只推远端分支与正文，不改游戏目录与构建产物	无常驻	重复 gh 计数与检测结果一致	test_detect_recognises_supported_engines	
+05.6	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_bishop_apk_reaches_title	test_device_test_gate_without_device_is_fatal	只改仓内文档（SKILL/README），不写游戏目录与构建产物	无常驻	重复渲染文档结果一致	test_bishop_apk_reaches_title	
+05.11	skills/pc2android/scripts/pc2android.py	stage_crysirror_game	test_bishop_apk_reaches_title	test_device_test_gate_without_device_is_fatal	构建期把 assets/game/** 树改写为 game.pak，APK 按 4.29GB 硬门校验	zstd 流式解包，单模拟器串行	同树重复打包字节一致	test_bishop_apk_reaches_title	

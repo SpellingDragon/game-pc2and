@@ -1,6 +1,6 @@
 id	kind	spec	state	leaf	test	command	red_log	mutation	require	forbid
 # 承诺登记表（2026-12-06 账务补齐波建立）。一行 = 域 spec 的一条 ### Requirement；05 域「端到端症状锚与真机证据」按其互斥可测面拆为五个具名用例 + 三态门 + runtime-evidence 三组。
-# spec 侧缺口（据实）：7 份域 spec 与一级 design.md 均无 [Cn] 标识；故 claims.py 的「spec 无 [Cn]」与「悬空id」两项保留红。本波写白名单不含 specs/，待 Ω 在 spec 条目加 [Cn]（或以 Requirement 标题为 canonical id）后闭合。
+# spec 侧标识：7 份域 spec 的 Requirement 标题后缀 [C1]–[C69]；05 的 10 行按上句拆分，具名用例与 Scenario 处就地标注；一级 design.md 与 specs/orchestration 无登记行，不加标识。05 第 4 条 Requirement「交付按互动路径验收」无登记行，保持未标（不虚构 id）。
 # kind 判定：MUST-NOT 仅给操作性核心为禁止的 Requirement（标题含「不入仓/不引入」等），其余 MUST。
 # 共担叶（leaf 列只记主叶）：C5←02.2/02.3/02.5；C14←03.4/03.5；C66←08.8.1/08.8.2/08.8.3/08.9/08.5/08.10；C67←08.6/08.7/08.9/08.5。
 # 04 域：引擎身份已判为 Prison（08 域承接），04 十行的叶全部未启动，按实 pending。

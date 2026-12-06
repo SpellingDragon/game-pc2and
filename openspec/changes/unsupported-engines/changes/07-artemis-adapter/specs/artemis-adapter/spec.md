@@ -2,7 +2,7 @@
 
 ## ADDED Requirements
 
-### Requirement: `pf8` 归档读取与 pad 自恢复
+### Requirement: `pf8` 归档读取与 pad 自恢复 [C51]
 
 `mount` MUST 挂载游戏根下 `root.pfs` 与全部 `root.pfs.NNN`（按编号升序，后卷覆盖前卷同名条目），条目体 MUST 按目录记录的存储偏移读取，MUST NOT 累积游走；目录校验失败 MUST 指出卷名与条目名，MUST NOT 返回部分条目。 锚：`test_pfs_later_volume_overrides_earlier_name`、`test_pfs_corrupt_directory_fails_with_entry_name`、`test_pfs_header_mismatch_fails_visibly`（07.2）。
 
@@ -26,7 +26,7 @@
 - When 执行 `mount`
 - Then 两者皆返回错误，错误信息含卷名与条目名（或头字段原因），MUST NOT 返回截断内容
 
-### Requirement: 脚本三形态加载
+### Requirement: 脚本三形态加载 [C52]
 
 `.ast`/`.lua`/`.ipt` MUST 作为 Lua 5.1 源码原样交共享 `crysirror-lua` 以 `Dialect::Lua51` 编译执行，适配器 MUST NOT 改写其字节或自行解析 Lua 语法；超出 5.1 方言的语法 MUST 被共享编译器拒绝，MUST NOT 静默换方言。 锚：`test_script_lua_sources_compile_on_shared_lua51`、`test_script_rejects_lua51_foreign_syntax`（07.3）。
 
@@ -50,7 +50,7 @@
 - When 执行 `parse`
 - Then 前者得到 3 项且消费至末字节，后者返回错误并指出尾部剩余
 
-### Requirement: Lua 复用，不引入第二套解释器
+### Requirement: Lua 复用，不引入第二套解释器 [C53]
 
 适配器 MUST NOT 引入第二套 Lua 解释器或私有的 Lua 语法解析：`crates/crysirror-artemis/Cargo.toml` MUST 依赖 `crysirror-lua`，MUST NOT 依赖 `mlua`/`rlua`/`hlua`/`piccolo`/`lua` 等解释器 crate；共享 crate（含 `crysirror-lua`）MUST 零改动。 锚：07.3/07.7 命令内建 `grep -q '^crysirror-lua' crates/crysirror-artemis/Cargo.toml && ! grep -nE '^(mlua|rlua|hlua|piccolo|lua|lua53|lua51|tealr)\s*=' crates/crysirror-artemis/Cargo.toml`；零改动断言 `git rev-parse --verify -q upstream/main && test -z "$(git diff --name-only upstream/main..HEAD -- … crates/crysirror-lua …)"`（07.2/07.4/07.5/07.6/07.7 命令内建，含 `upstream/main` 存在性前置校验）。
 
@@ -68,7 +68,7 @@
 - When 执行零改动断言（路径集含 `crates/crysirror-lua`）
 - Then 输出为空
 
-### Requirement: 绑定面清单（使用面 + 未知分母显式）
+### Requirement: 绑定面清单（使用面 + 未知分母显式） [C54]
 
 `docs/native-api/artemis.md` MUST 维护绑定面清单：`CLua` 方法与 tag 的**使用面**（真实语料实际调用的集合）逐条标注 `Handled` 或 `Open`，每条含来源证据；**全集** MUST 显式标注「未知分母」，MUST NOT 以静态下界（146 名 tag 目录、44 名方法表、112 名 `tags.*`）冒充全集。 锚：`test_vm_inventory_covers_used_surface_with_open_rows`（07.5）；`grep -q '未知分母' docs/native-api/artemis.md`（07.5 命令内建）。
 
@@ -86,7 +86,7 @@
 - When 阅读 `docs/native-api/artemis.md`
 - Then 分母节写明「未知分母」及其原因（luabind 运行期注册、`macroadd`/`macrodel`）
 
-### Requirement: 未知调用可见失败
+### Requirement: 未知调用可见失败 [C55]
 
 已知集（使用面 ∪ 44 名静态表）内未实现的 `CLua` 方法被调用时 MUST 可见失败并含方法名；未知 tag（不在原生目录 ∪ `tags` 定义 ∪ 宏表）MUST 可见失败并含来源文件与项序号；标为 Open 的契约 MUST NOT 进入正常分派。MUST NOT 静默跳过或记为 no-op。 锚：`test_bindings_unimplemented_known_clua_method_fails_visibly`、`test_bindings_unlisted_tag_fails_visibly`、`test_vm_unhandled_clua_call_fails_visibly`、`test_vm_unknown_tag_fails_with_source_location`、`test_vm_open_contract_fails_visibly`（07.4/07.5）。
 
@@ -102,7 +102,7 @@
 - When 执行 `Machine::step`
 - Then 返回错误，错误信息含来源文件名、label 与项序号，MUST NOT 被当作 no-op 跳过
 
-### Requirement: 原生契约到共享服务的映射与无头启动
+### Requirement: 原生契约到共享服务的映射与无头启动 [C56]
 
 图像、文本、图层与音频机制 MUST 只经 `HostServices` 共享 API 调用；适配器内 MUST NOT 存在第二套渲染器、混音器或解码器；视频帧、自定义着色器、网络与外部进程类 tag MUST 显式 unsupported，MUST NOT 打开网络或外部进程。 锚：`test_vm_handled_tags_dispatch_to_host_services`、`test_vm_open_contract_fails_visibly`（07.5）。
 
@@ -120,7 +120,7 @@
 - When 以记录型 `HostServices` 替身执行
 - Then 观察到对应的共享图层/音频请求各一次，替身之外无任何绘制或混音副作用
 
-### Requirement: 宿主注册与适配器
+### Requirement: 宿主注册与适配器 [C57]
 
 `register` MUST 向 `AdapterRegistry` 注册 engine id `artemis` 的工厂，`Config::validate` MUST 拒绝无效配置；宿主注册行 MUST 自含于本域 PR（launch 的 core 模块 `register` 调用与 `Config::validate` 分支、detect 模块声明与分支、`detect/artemis.rs` 探测、launch 与根 `Cargo.toml` 依赖行）。 锚：`test_register_adds_artemis_factory_to_registry`、`test_invalid_config_is_rejected`（07.6）；07.6 命令内建 `grep -n "crysirror_artemis::adapter::register" crates/crysirror-launch/src/core.rs`、`grep -q 'artemis' crates/crysirror-launch/src/detect.rs` 与 `cargo check --release -p crysirror-launch` 输出判据。
 
@@ -138,7 +138,7 @@
 - When 执行 `validate`
 - Then 返回错误并指出字段
 
-### Requirement: crate README 记录 adopt 模式与 ABI profile
+### Requirement: crate README 记录 adopt 模式与 ABI profile [C58]
 
 `crates/crysirror-artemis/README.md` MUST 记录：模式 `adopt`、入口点、ABI profile 标识、挂载、可写命名空间、编码策略、剩余限制与平台矩阵（每格区分 not connected / source implemented / release compiled / behavior observed）。 锚：`test_readme_records_adopt_mode_and_profile`（07.6）。
 
@@ -148,7 +148,7 @@
 - When 执行结构断言测试
 - Then README 含 `adopt`、profile 标识、挂载、可写命名空间、编码策略、限制与平台矩阵七项
 
-### Requirement: 证据三类分列
+### Requirement: 证据三类分列 [C59]
 
 `docs/native-api/artemis.md` 与 `docs/validation/artemis.md` MUST 把「源码已实现」「release 已编译」「行为已观察」三类证据分列陈述并带日期；未被样本游戏触达的清单条目 MUST 保持显式标注，MUST NOT 以编译通过代替行为验证。【此子句为不可测裁决·Ω 2026-12-05：诚实性条款，由 Ω 复验与独立审者核对】 锚：07.6 命令内建 `grep -q '^## 实现' docs/validation/artemis.md && grep -q '^## 编译' … && grep -q '^## 行为' …` 与日期断言；`test_validation_doc_separates_evidence_classes`。
 
@@ -158,7 +158,7 @@
 - When 阅读验证记录
 - Then 该条目标注为「源码已实现 / 未观察行为」，MUST NOT 标注为行为已观察
 
-### Requirement: 真实数据只读且不入仓
+### Requirement: 真实数据只读且不入仓 [C60]
 
 清点工具 MUST 只读访问真实游戏目录，MUST 在 `ARTEMIS_CENSUS_GAME` 未设时报错而非静默跳过；任何游戏数据、字体、存档 MUST NOT 入仓，测试 fixture MUST 为手工合成字节。 锚：07.2 命令内建 `! git ls-files crates/crysirror-artemis | grep -qiE '\.(pfs|ogg|ogv|png|ast|lua|ipt|iet|asb|ttf|mp4)$'`；αᶜ 只读证明两段式（路径清单前后 cmp + 无更新于标记，07.7）；`test_bindings_census_reports_used_surface` 的环境变量断言。
 
@@ -174,7 +174,7 @@
 - When 执行清点示例
 - Then 报告 4 卷、13,003 唯一名、292 覆盖、4/4 pad 签名成立、3 个 `.asb` 解析，且游戏目录文件清单与时间戳不变
 
-### Requirement: 参考出处与许可声明
+### Requirement: 参考出处与许可声明 [C61]
 
 移植自 GARbro `ArcFormats/Artemis/ArcPFS.cs`（commit `b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0`）与 VNTranslationTools `ArtemisAsbScript.cs`（commit `36fbe909d02f2e9bb187443e03e2df595f56bfec`）的读取规则 MUST 在对应源文件头部保留 MIT 声明与来源 commit，许可全文 MUST 留于源文件同目录的 `src/pfs.LICENSE`/`src/script.LICENSE`，`SOURCE_NOTES.md` MUST 记录两处出处、commit 与 pad = SHA-1(索引) 的实证。 锚：07.2 命令内建 `test -s crates/crysirror-artemis/src/pfs.LICENSE`；07.3 命令内建 `test -s crates/crysirror-artemis/src/script.LICENSE`；07.6 命令内建对 `SOURCE_NOTES.md` 两个 commit 的 `grep`。
 
