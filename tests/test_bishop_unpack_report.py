@@ -7,7 +7,7 @@ is a named gap: the leaf is not complete and the tests skip with a reason.
 
 Required report lines:
 
-    verdict: six_readable | six_unreadable | selfcheck_blocked
+    verdict: six_readable | six_unreadable | selfcheck_blocked | authorization_blocked
     oep_reached: yes | no
 
 `six_readable` may only be claimed after the payload OEP was reached and
@@ -25,7 +25,7 @@ DEFAULT_REPORT = (
     Path.home() / '.pc2android' / 'analysis' / 'bishop-unpack' / '02-8-report.md'
 )
 
-VERDICTS = {'six_readable', 'six_unreadable', 'selfcheck_blocked'}
+VERDICTS = {'six_readable', 'six_unreadable', 'selfcheck_blocked', 'authorization_blocked'}
 OEP_VALUES = {'yes', 'no'}
 
 VERDICT_RE = re.compile(r'^verdict:\s*(\S+)\s*$', re.MULTILINE)

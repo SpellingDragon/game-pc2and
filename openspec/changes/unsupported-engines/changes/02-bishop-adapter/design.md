@@ -185,7 +185,7 @@ pub fn register(registry: &mut AdapterRegistry) -> Result<()>;   // engine id "b
 ### 终局选项（◉ 待 Ω 裁决）
 
 1. 放弃该标题的交付面，保留归档/图像/布局等已实现能力与 02.2–02.6 证据。
-2. 外部补体：owner 提供含注册表的原始发行版/更新版或其合法提取物（仓外私密目录），先证明形态再立叶。
+2. 外部补体：owner 提供含注册表的原始发行版/更新版或其合法提取物（仓外私密目录），先证明形态再立叶。**02.8 补充实证（2026-12-07）**：六单元名藏在 PlayDRM 授权后才启动的引擎执行路径上（sec12 运行时解密），因此补体至少需要能通过 PlayDRM 验证的授权数据（序列号/reg.dat/注册表），仅有文件本体不够。
 3. 以原生模块重写六单元——非「恢复」，且须先完成操作码目录与 635 行原生契约，需新授权与规模评估（D6）。
 
 ### 复跑命令（脚本与输出在仓外私密目录 `~/.pc2android/analysis/bishop-recovery/`；全部只读）
@@ -216,6 +216,10 @@ python3 ~/.pc2android/analysis/bishop-recovery/payload_scan.py         # 113 文
 4. 结论落 `02-8-report.md`（必填 `verdict:` ∈ {six_readable, six_unreadable, selfcheck_blocked}、`oep_reached:` ∈ {yes, no}），同步本节与 pc2and `tests/test_bishop_unpack_report.py`。
 
 **约束**：仿真例外仅限 kkmp.exe（owner 授权）；⊘ 原生执行/调试附加；dump 与产物只留仓外私密目录，游戏目录零写入。
+
+结论（2026-12-07）：`authorization_blocked`——Enigma 自检链已过（无 Internal Protection Error）、载荷 OEP 0xD915B7 已执行（icount≈139.2M），但引擎被 PlayDRM 授权门阻断：本机无授权数据（HKCU\Software\PlayDRM 与 reg.dat 均空，实证「Not Authorized」→ 閉じる → Termination），sec12 主体不解密、六名不可读。六名恢复的唯一路径是 owner 提供 PlayDRM 授权数据（02.7 选项②）；否则只能原生重写（选项③）。02.8 为有效终局，叶已勾选。
+
+**结论（2026-12-07，第八轮）**：Enigma 自检链已通过（两处按序记录的内存副本改判 + 统一时钟 + ntdll 文件面），游戏推进到 PlayDRM 授权界面（注册表单显示「認証が正常に行われていません。 / Not Authorized.」，序列号预填，点击唯一按钮「閉じる」即 Application.Terminate）；本机副本无 PlayDRM 授权数据（注册表键与 reg.dat 均缺），引擎未启动（BSA OPEN=0），载荷 sec12 主体仍零、六名与 `LoadExScript` 不命中。判定 `verdict: selfcheck_blocked`（阻断点为 PlayDRM 授权，不再是 Enigma 自检）、`oep_reached: no`（载荷入口 0xD915B7 在 icount≈139.2M 由外壳交接执行，但授权后引擎运行未达成）。证据与复跑命令见仓外 `~/.pc2android/analysis/bishop-unpack/02-8-report.md`。
 
 ## 三锚（冻结）
 
