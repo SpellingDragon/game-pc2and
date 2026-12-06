@@ -239,12 +239,12 @@ class Device:
         # quote (a VM message with `"file"` does), so a naive text="..." regex
         # reads those messages as empty.
         for node in re.findall(r'<node [^>]*>', dump):
-            text = re.search(r"text=(?:"([^"]*)"|'([^']*)')", node)
-            package = re.search(r"package=(?:"([^"]*)"|'([^']*)')", node)
-            value = next((g for g in (text.groups() if text else ()) if g is not None), '')
-            owner = next((g for g in (package.groups() if package else ()) if g is not None), '')
-            if value.strip() and owner == self.package:
-                texts.append(value.strip())
+            text = re.search(r'text="([^"]*)"', node) or re.search(r"text='([^']*)'", node)
+            package = re.search(r'package="([^"]*)"', node) or re.search(r"package='([^']*)'", node)
+            value = text.group(1).strip() if text else ''
+            owner = package.group(1) if package else ''
+            if value and owner == self.package:
+                texts.append(value)
         return texts
 
     def screenshot(self, path):
