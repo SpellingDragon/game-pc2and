@@ -254,7 +254,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             object("game", game, "state_dir", saves, "nls", "auto",
                 "asset_apk", game, "asset_entry", "assets/game.zip",
                 "cache_dir", getCacheDir().getAbsolutePath()).toString(),
-            activeSurface.getSurface(), surfaceWidth, surfaceHeight
+            activeSurface.getSurface(), surfaceWidth, surfaceHeight, !isInMultiWindowMode()
         ));
         session = result.optLong("session", 0);
         generation = result.optLong("surface_generation", 0);
@@ -349,6 +349,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         return super.onKeyUp(key, event);
+    }
+
+    @Override public void onMultiWindowModeChanged(boolean isInMultiWindowMode, android.content.res.Configuration newConfig) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig);
+        command(object("op", "fullscreen", "fullscreen", !isInMultiWindowMode));
     }
 
     @Override protected void onPause() {
