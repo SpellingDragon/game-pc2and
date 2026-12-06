@@ -171,6 +171,8 @@
 | W5-P10V | 05.10 Prison 真机 PASS | W5 | 通过 | device13 航次 653s：verdict=running + 黑底白字 `DAY   0` HUD 帧（mean=0.07、lit_fraction≈0.00025，按「小面积真实绘制」判据接受）；字体链取系统 `NotoSansCJK-Regular.ttc`→"default"（dist 边界：不得分发非自有字体）；`runtime-evidence` 双 PASS（APK sha256 `054b995b…`） | 后续 HUD 内容扩展与字体随发行策略另议 |
 | W5-A9D | 05.9 Artemis 宿主-头侧差异（未消） | W5 | 未定位（不放宽） | device13：verdict=running（60s 静默）+ 暗帧（mean=1.33、colours=23）；而同源 APK 的头侧 gated `boot_passed_scetween=…item 50: save is unsupported…` 必然失败。两路径差异未定位（候选：宿主 tick 预算/等待点先后、宿主 session 对 queued tag 的处理路径）；无 logcat 通道，探针须宿主侧 `vm_wait` 状态位或 step 计数回传 | 不降为 running 通过；05.9 保持开，转宿主会话语义诊断（与 W5-H1 同族，下一诊断叶） |
 
+| W5-D5 | 05.4 Bishop 真机战役（中间账） | W5 | 进行中 | 已修三处非引擎缺陷：①zstd-jni 普通 JAR 的 `.so` 不被 AGP 打包 → `UnsatisfiedLinkError` 进程死（改用 `@aar` 构件，logcat 证 `libzstd-jni-1.5.6-8.so … ok`）；②设备 crash 缓冲区为全设备累积 → 旧崩溃误红（改 `-T <run-start>` 时间过滤，并启动前清空作双保险）；③同家族旧引擎会话占前台 → 启动前停兄弟包；bishop 观测预算 600→1800s（首启 5.96GB pak 解包）。宿主无引擎文本通道：设备侧诚实态为 Stopped，具名 LoadExScript 停点由头侧 vm 测试证明，不得虚报标题 | 决定性：APK 3,720MB（pak 3.64GB，1.64×）< 4.29GB 硬门；device16 已证 pak 解包在设备上真实发生；待 device20 verdict |
+
 | W5-R1 | 资源协调规则（owner 指示） | W5 | 生效 | 源码按叶隔离于 `/tmp/wt-*`；**Cargo 目标目录按域集中缓存于 `~/.cache/p2a/target-<domain>`**（跨叶复用，避开 /tmp 清毁；跨域互不锁）；Android 构建复用单一 `PC2A_BUILD_DIR`（现 `/tmp/p2a-engine-build7`，13G 缓存）；游戏数据只读挂载、不入仓不复制；证据目录只留 tsv/log/png，`crysirror-source.tar`/APK 即跑即删；磁盘闸：/tmp 空闲 <15G 先清已收口 target | 新派发一律附 `CARGO_TARGET_DIR` 与共享 build dir；每波收口由 Ω 复核空间 |
 | W3-A16 | 07.13 Artemis scetween 门 | W3 | 回收通过（Ω 复验 ⊢） | 基 `ad5bda60`，工作树 `/tmp/wt-art-0713`，`CARGO_TARGET_DIR=~/.cache/p2a/target-artemis` | 回收判据：合成锚 + gated `boot_passed_scetween=` 逐名 ok ∧ 未证分支具名失败 ∧ 共享零改动 ∧ Ω 复验 |
 
