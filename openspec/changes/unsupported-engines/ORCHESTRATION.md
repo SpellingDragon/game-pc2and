@@ -181,6 +181,9 @@
 | W5-I2 | 集成全工作区复检（tip `b3a8072d`） | W5 | 通过 | `CARGO_TARGET_DIR=~/.cache/p2a/target-integration cargo check --release --workspace` → `Finished … in 1m 49s`、error 计数 0（含 02–08 全部叶与 03.7/03.9/03.10/06.7/06.8/06.9/07.8/07.10–07.13/08.11/08.12/02.6/预算修复） | 构建缓存移入 `~/.cache/p2a` 后首次冷编译一次完成，后续叶复检秒级 |
 
 | W5-F0 | fork main 暂存合并（owner 指示 2026-12-06） | W5 | 完成 | `git push origin fork-main-integration:main`（`1e3e0699` → `b3a8072d`，快进，本地主检出未动、用户 WIP 保留）：fork main 现含 02–08 全叶、03.7/03.9/03.10、06.7–06.9、07.8/07.10–07.13、08.11/08.12、02.6 与预算澄清；上游同步基线 `9455013e` 及其 220 冲突处置在内 | 后续：上游 main 修复 Vita（`881f77ff` 破链）后再谈 fork→upstream 的合并；CI 矩阵见 W5-CI2 |
+
+| W5-PR-R | #35 撤回与引擎归属重查（owner 指示） | W5 | 已执行 + 证据已核 | 已 `gh pr close 35`（正文说明单作逻辑端口）。归属证据：exe PDB `C:\Users\86187\Desktop\Prison\Release\Prison.pdb`（自建工程，Prison 为**游戏名**）；DLsite 商品 RJ01608199/RJ01769748（パスチャーソフト，隔離施設管理SLG；另有官方 Android 版 RJ01769682）；社团 RG43109 约 41 作（多款 SLG）；同社 Sodom-R 帖提 `system.dat`、Cyborpunk Crisis 帖提 `.tad`（与 Prison 容器指纹一致，二手证据 ⚠️）。结论：多作共用私人框架成立 → 按 owner 条件重提 | 05.3 开放 PR 数现为 5（#31/32/33/34/36，仍 ≥5）；重提见 08.13 |
+| W3-P13 | 08.13 引擎级重提 | W3 | 已派发 | 工作树 `/tmp/wt-pasture`（基 `b3a8072d`），`CARGO_TARGET_DIR=~/.cache/p2a/target-pasture`；crate 改名 `crysirror-pasture`、结构指纹检测、标题档案选择子、未知 digest 具名拒绝 | 回收判据：冻结链逐名 ok ∧ 结构指纹/未知档案两锚 ∧ 既有锚改名后全绿 ∧ 共享零改动 ∧ Ω 复验后开新 PR |
 | W5-CI2 | 六 PR CI 核验（并行） | W5 | 已核 | PR31 8 绿 1 跳（非本轮引擎 PR）；PR32/33/35 各 7 绿 + 1 红（PS Vita，基线 `881f77ff` 同符号继承，证据 W5-CI1）；PR34/36 5 绿 3 待（07.13/budget 新推送触发的进行中运行） | 待 PR34/36 运行完成后复核；其余红项无新增类别 |
 
 | W5-R1 | 资源协调规则（owner 指示） | W5 | 生效 | 源码按叶隔离于 `/tmp/wt-*`；**Cargo 目标目录按域集中缓存于 `~/.cache/p2a/target-<domain>`**（跨叶复用，避开 /tmp 清毁；跨域互不锁）；Android 构建复用单一 `PC2A_BUILD_DIR`（现 `/tmp/p2a-engine-build7`，13G 缓存）；游戏数据只读挂载、不入仓不复制；证据目录只留 tsv/log/png，`crysirror-source.tar`/APK 即跑即删；磁盘闸：/tmp 空闲 <15G 先清已收口 target | 新派发一律附 `CARGO_TARGET_DIR` 与共享 build dir；每波收口由 Ω 复核空间 |
