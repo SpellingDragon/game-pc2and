@@ -184,6 +184,9 @@
 
 | W5-F0b | fork main 暂存刷新（pasture） | W5 | 完成 | 合并 pasture 08.13（`691147fe`）→ `cargo check --release --workspace` `Finished … 9m 30s`、error 0 → `git push origin fork-main-integration:main`；origin/main 现 `691147fe`（含引擎级改名与标题档案检测） | 开放 PR 现 6 份（#31/32/33/34/36/38）；#35 已撤；本地主检出仍未被触碰 |
 
+| W5-CI3 | 六 PR CI 终态复核 | W5 | 已核 | #34/#36 运行完成：各 7 绿 + 1 跳 + 1 红（仍为 Vita 基线继承，无新增类别）；新 PR #38（pasture）5 绿 3 待 | #31/32/33/35 之前已核同型；开放 PR 6 份（#31/32/33/34/36/38），#35 已撤 |
+| W5-D6 | device22 失败归因与重跑 | W5 | 归因完成 | 失败为 `couldn't find crates/crysirror-prison/src/lib.rs`：build7 的 `.crysirror-work` 在并发清理中被清空为半破坏态（仅剩 jniLibs），非产品缺陷；已删除残余并 device23 全量重新物化（代价：Android 全量编译约 40 分钟） | 清理与构建并发是本次事故形态；后续清理不得触碰在飞 build 目录 |
+
 | W5-PR-R | #35 撤回与引擎归属重查（owner 指示） | W5 | 已执行 + 证据已核 | 已 `gh pr close 35`（正文说明单作逻辑端口）。归属证据：exe PDB `C:\Users\86187\Desktop\Prison\Release\Prison.pdb`（自建工程，Prison 为**游戏名**）；DLsite 商品 RJ01608199/RJ01769748（パスチャーソフト，隔離施設管理SLG；另有官方 Android 版 RJ01769682）；社团 RG43109 约 41 作（多款 SLG）；同社 Sodom-R 帖提 `system.dat`、Cyborpunk Crisis 帖提 `.tad`（与 Prison 容器指纹一致，二手证据 ⚠️）。结论：多作共用私人框架成立 → 按 owner 条件重提 | 05.3 开放 PR 数现为 5（#31/32/33/34/36，仍 ≥5）；重提见 08.13 |
 | W3-P13 | 08.13 引擎级重提 | W3 | 回收通过（Ω 复验 ⊢） | 工作树 `/tmp/wt-pasture`（基 `b3a8072d`），`CARGO_TARGET_DIR=~/.cache/p2a/target-pasture`；crate 改名 `crysirror-pasture`、结构指纹检测、标题档案选择子、未知 digest 具名拒绝 | 回收判据：冻结链逐名 ok ∧ 结构指纹/未知档案两锚 ∧ 既有锚改名后全绿 ∧ 共享零改动 ∧ Ω 复验后开新 PR |
 
