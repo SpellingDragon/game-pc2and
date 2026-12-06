@@ -71,7 +71,7 @@ class EngineSpec:
     running, which the anchor only accepts together with a real rendered frame).
     """
 
-    def __init__(self, key, name, package, game, adapter, expectation, markers=(), citation='', frame='required'):
+    def __init__(self, key, name, package, game, adapter, expectation, markers=(), citation='', frame='required', observe=600):
         self.key = key
         self.name = name
         self.package = package
@@ -81,6 +81,7 @@ class EngineSpec:
         self.markers = markers
         self.citation = citation
         self.frame = frame
+        self.observe = observe
 
 
 def game_dir(env, default):
@@ -375,7 +376,7 @@ class TestEngineOnboarding(unittest.TestCase):
         activity = f'{spec.package}/org.crysirror.player.MainActivity'
         device.shell('am', 'start', '-W', '-n', activity, timeout=300)
         self._await_foreground(device, evidence)
-        verdict, detail = self._observe_state(device, evidence)
+        verdict, detail = self._observe_state(device, evidence, deadline_seconds=spec.observe)
         device.screenshot(evidence / 'title.png')
         time.sleep(3)
         device.screenshot(evidence / 'title-after.png')
