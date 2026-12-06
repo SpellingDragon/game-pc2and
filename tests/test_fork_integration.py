@@ -92,12 +92,19 @@ class TestForkIntegration(unittest.TestCase):
         detect = read(self, tree, 'crates/crysirror-launch/src/detect.rs')
         cargo = read(self, tree, 'Cargo.toml')
 
+        adapter_registry = re.search(
+            r'pub fn adapter_registry\(\) -> Result<AdapterRegistry> \{.*?\n\}',
+            core, re.DOTALL)
+        self.assertIsNotNone(
+            adapter_registry, 'adapter_registry() not declared in launch core.rs')
+        registry_body = adapter_registry.group(0)
+
         for engine, krate in ADAPTERS:
             with self.subTest(adapter=engine):
                 register = f'{krate}::adapter::register(&mut registry)?;'
                 self.assertTrue(
-                    register in core,
-                    f'{engine} registry line missing from launch core.rs: {register}')
+                    register in registry_body,
+                    f'{engine} registry line missing from adapter_registry(): {register}')
                 self.assertIsNotNone(
                     re.search(rf'(?m)^mod {engine};$', detect),
                     f'{engine} detector module not declared in detect.rs')
