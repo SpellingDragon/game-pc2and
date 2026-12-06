@@ -25,16 +25,6 @@ C15	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#能力提取到共享 
 C16	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#crate README 记录 adopt 模式与 ABI profile	pending	03-aoi-adapter#03.6	-	-	-	-	-	-
 C17	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#行为验证与编译验证分开陈述	pending	03-aoi-adapter#03.6	-	-	-	-	-	-
 C18	MUST-NOT	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#真实数据清点只读且不入仓	pending	03-aoi-adapter#03.1	-	-	-	-	-	-
-C19	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#引擎识别落在可观测布局	pending	04-nekopack-adapter#04.3	-	-	-	-	-	-
-C20	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#`.tad` 图片解码	pending	04-nekopack-adapter#04.2	-	-	-	-	-	-
-C21	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#`system.dat` 数据表读取	pending	04-nekopack-adapter#04.3	-	-	-	-	-	-
-C22	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#散装资源挂载与可写命名空间	pending	04-nekopack-adapter#04.3	-	-	-	-	-	-
-C23	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#脚本 VM 与操作全量清单	pending	04-nekopack-adapter#04.4	-	-	-	-	-	-
-C24	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#未知操作可见失败	pending	04-nekopack-adapter#04.4	-	-	-	-	-	-
-C25	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#能力提取到共享 API	pending	04-nekopack-adapter#04.5	-	-	-	-	-	-
-C26	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#crate README 记录 adopt 模式	pending	04-nekopack-adapter#04.6	-	-	-	-	-	-
-C27	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#行为验证与编译验证分开陈述	pending	04-nekopack-adapter#04.6	-	-	-	-	-	-
-C28	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#探针先行与可行性裁决	pending	04-nekopack-adapter#04.1	-	-	-	-	-	-
 C29	MUST	changes/05-integration/specs/engine-onboarding/spec.md#引擎识别	green	-	tests.test_engine_onboarding.TestEngineOnboarding.test_detect_recognises_supported_engines	python3 -m unittest -v tests.test_engine_onboarding.TestEngineOnboarding.test_detect_recognises_supported_engines	acceptance/red/day1-engine-onboarding.log	-	-	-
 C30	MUST	changes/05-integration/specs/engine-onboarding/spec.md#引擎识别（无特征目录仍为 unknown）	green	-	tests.test_engine_onboarding.TestEngineOnboarding.test_unknown_tree_stays_unknown	python3 -m unittest -v tests.test_engine_onboarding.TestEngineOnboarding.test_unknown_tree_stays_unknown	-	-	-	-
 C31	MUST	changes/05-integration/specs/engine-onboarding/spec.md#fork 集成	pending	05-integration#05.2	-	-	-	-	-	-
