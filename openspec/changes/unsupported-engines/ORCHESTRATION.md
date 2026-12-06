@@ -180,6 +180,9 @@
 
 | W5-I2 | 集成全工作区复检（tip `b3a8072d`） | W5 | 通过 | `CARGO_TARGET_DIR=~/.cache/p2a/target-integration cargo check --release --workspace` → `Finished … in 1m 49s`、error 计数 0（含 02–08 全部叶与 03.7/03.9/03.10/06.7/06.8/06.9/07.8/07.10–07.13/08.11/08.12/02.6/预算修复） | 构建缓存移入 `~/.cache/p2a` 后首次冷编译一次完成，后续叶复检秒级 |
 
+| W5-F0 | fork main 暂存合并（owner 指示 2026-12-06） | W5 | 完成 | `git push origin fork-main-integration:main`（`1e3e0699` → `b3a8072d`，快进，本地主检出未动、用户 WIP 保留）：fork main 现含 02–08 全叶、03.7/03.9/03.10、06.7–06.9、07.8/07.10–07.13、08.11/08.12、02.6 与预算澄清；上游同步基线 `9455013e` 及其 220 冲突处置在内 | 后续：上游 main 修复 Vita（`881f77ff` 破链）后再谈 fork→upstream 的合并；CI 矩阵见 W5-CI2 |
+| W5-CI2 | 六 PR CI 核验（并行） | W5 | 已核 | PR31 8 绿 1 跳（非本轮引擎 PR）；PR32/33/35 各 7 绿 + 1 红（PS Vita，基线 `881f77ff` 同符号继承，证据 W5-CI1）；PR34/36 5 绿 3 待（07.13/budget 新推送触发的进行中运行） | 待 PR34/36 运行完成后复核；其余红项无新增类别 |
+
 | W5-R1 | 资源协调规则（owner 指示） | W5 | 生效 | 源码按叶隔离于 `/tmp/wt-*`；**Cargo 目标目录按域集中缓存于 `~/.cache/p2a/target-<domain>`**（跨叶复用，避开 /tmp 清毁；跨域互不锁）；Android 构建复用单一 `PC2A_BUILD_DIR`（现 `/tmp/p2a-engine-build7`，13G 缓存）；游戏数据只读挂载、不入仓不复制；证据目录只留 tsv/log/png，`crysirror-source.tar`/APK 即跑即删；磁盘闸：/tmp 空闲 <15G 先清已收口 target | 新派发一律附 `CARGO_TARGET_DIR` 与共享 build dir；每波收口由 Ω 复核空间 |
 | W3-A16 | 07.13 Artemis scetween 门 | W3 | 回收通过（Ω 复验 ⊢） | 基 `ad5bda60`，工作树 `/tmp/wt-art-0713`，`CARGO_TARGET_DIR=~/.cache/p2a/target-artemis` | 回收判据：合成锚 + gated `boot_passed_scetween=` 逐名 ok ∧ 未证分支具名失败 ∧ 共享零改动 ∧ Ω 复验 |
 
