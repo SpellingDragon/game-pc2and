@@ -24,7 +24,7 @@ W2 启动门 MUST 满足：W1 麻雀切片绿（症状直译锚 S1/S5 两行）�
 
 ### Requirement: 收口门
 
-F3 收口 MUST 含：症状直译锚红→绿双证据、回滚即红验证、独立验证报告末轮 frontier 空 + verdict 放行、真机验证清单在档（不实跑，用户裁定）。
+F3 收口 MUST 含：症状直译锚红→绿双证据、回滚即红验证、独立验证报告末轮 frontier 空 + verdict 放行。
 
 #### Scenario: 缺双证据不得归档
 

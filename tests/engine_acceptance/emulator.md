@@ -128,6 +128,6 @@ python3 tests/engine_acceptance/runtime_evidence.py \
 - `missing file` 或 `artifact/installed sha256 mismatch` 均为具名 FAIL（exit 1，不写 manifest，
   并删除同路径的旧 manifest，避免上一轮证据残留）。
   出现即说明装机对象与构建产物不一致，先排查安装渠道再重跑。
-- manifest.tsv 与第 5 节截图同目录归档；真机由用户装机执行同一流程（钩子清单在档）。
+- manifest.tsv 与第 5 节截图同目录归档。
 - 本工具只做哈希绑定，不采集设备信息；`--selftest` 用临时文件验证匹配 PASS / 不匹配 FAIL /
   缺文件 FAIL / 失败时清除旧 manifest 四态。
