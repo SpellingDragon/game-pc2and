@@ -175,6 +175,9 @@
 
 | W5-B1 | 双语引擎 boot 预算根因（跨切面） | W5 | 根因找到，修复验证中 | **artemis 宿主-头侧差异与 bishop 长 running 的同一根因**：`VmAdapter::instruction_budget` 缺省 1024（crysirror-core/src/vm.rs:40），宿主每帧只步一次（runtime.rs:2917，clamp 上限 100_000）；bishop/artemis 的重型 boot（多文件 Lua + 标签流）在真机 60fps×1024 ≈ 6 万指令/秒，需数分钟才到达 LoadExScript/item 50，观测窗内即表现为「running + 黑面」；头侧 gated 用大预算故立即报错。修复：两适配器显式 `instruction_budget=100_000`（引擎侧、各自 PR）；测试：两 crate 全量 + device 复跑 | 不改共享 runtime/core；不适用于已通过锚（aoi/srpg/prison 预算需求低） |
 
+| W5-B1C | W5-B1 归因更正（零残留） | W5 | 预算非因果 | 反证：`examples/bishop_census` 以**单次 step、预算 1024** 即报 `boot_stop=Io(...LoadExScript...)`（examples/bishop_census.rs:147）⇒ 1024 足够，设备侧「未报错」不是预算不足。修复（两适配器显式 100000，`033aaef3`/`b3a8072d`，PR #36 `60d202c2`、#34 `c2918451`）保留为防御性上限澄清，不宣称因果。W5-A9D 的「宿主-头侧差异」继续未定位 | 原 W5-B1 叙述作废（本行为准），不改写历史行 |
+| W5-H2 | 宿主帧门诊断（bishop/artemis 共因候选） | W5 | 候选具名，待宿主探针 | 设备侧已排除：pak 解包与树完整（run-as 列表核验）、zstd 载入 ok、无新崩溃、预算非因（W5-B1C）。剩余候选：`crates/crysirror-desktop/src/app/embedded.rs:556` 的帧门 `!core.frame_pending(&audio) && !audio.device_opening()` 若持续为假则 **VM 从不步进**（phase 已在 :505 置 running）→ 正是「running+黑面+零文本」；为何 aoi/prison 可通过而同门对 bishop/artemis 为假，需宿主侧计数器（frame/step/audio 状态）经 logcat 或状态层外显。探针计划：宿主加临时 stderr 计数（platform-host 变更，属 CrySirror 平台 PR 面，不动五引擎 PR） | 完成前 05.4/05.9 保持开；不得改锚迁就 |
+
 | W5-R1 | 资源协调规则（owner 指示） | W5 | 生效 | 源码按叶隔离于 `/tmp/wt-*`；**Cargo 目标目录按域集中缓存于 `~/.cache/p2a/target-<domain>`**（跨叶复用，避开 /tmp 清毁；跨域互不锁）；Android 构建复用单一 `PC2A_BUILD_DIR`（现 `/tmp/p2a-engine-build7`，13G 缓存）；游戏数据只读挂载、不入仓不复制；证据目录只留 tsv/log/png，`crysirror-source.tar`/APK 即跑即删；磁盘闸：/tmp 空闲 <15G 先清已收口 target | 新派发一律附 `CARGO_TARGET_DIR` 与共享 build dir；每波收口由 Ω 复核空间 |
 | W3-A16 | 07.13 Artemis scetween 门 | W3 | 回收通过（Ω 复验 ⊢） | 基 `ad5bda60`，工作树 `/tmp/wt-art-0713`，`CARGO_TARGET_DIR=~/.cache/p2a/target-artemis` | 回收判据：合成锚 + gated `boot_passed_scetween=` 逐名 ok ∧ 未证分支具名失败 ∧ 共享零改动 ∧ Ω 复验 |
 
