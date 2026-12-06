@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree
 import unittest
 from pathlib import Path
 
@@ -109,6 +110,7 @@ ENGINE_SPECS = {
         'crates/crysirror-bishop/src/adapter.rs',
         'stop', ('LoadExScript',),
         'docs/validation/bishop.md §行为：boot.lua:30 LoadExScript `ScrollBar` has no readable body',
+        observe=1800,
     ),
     'srpgstudio': EngineSpec(
         'srpgstudio', 'SRPGStudio', 'com.pc2android.srpgstudio',
@@ -221,11 +223,28 @@ class Device:
     def ui_texts(self, hierarchy=None):
         dump = self.ui_hierarchy() if hierarchy is None else hierarchy
         texts = []
+        try:
+            root = ElementTree.fromstring(dump.encode('utf-8'))
+        except ElementTree.ParseError:
+            root = None
+        if root is not None:
+            for node in root.iter('node'):
+                if node.get('package') != self.package:
+                    continue
+                text = (node.get('text') or '').strip()
+                if text:
+                    texts.append(text)
+            return texts
+        # The dumper single-quotes an attribute whose value contains a double
+        # quote (a VM message with `"file"` does), so a naive text="..." regex
+        # reads those messages as empty.
         for node in re.findall(r'<node [^>]*>', dump):
-            text = re.search(r'text="([^"]*)"', node)
-            package = re.search(r'package="([^"]*)"', node)
-            if text and text.group(1).strip() and package and package.group(1) == self.package:
-                texts.append(text.group(1).strip())
+            text = re.search(r"text=(?:"([^"]*)"|'([^']*)')", node)
+            package = re.search(r"package=(?:"([^"]*)"|'([^']*)')", node)
+            value = next((g for g in (text.groups() if text else ()) if g is not None), '')
+            owner = next((g for g in (package.groups() if package else ()) if g is not None), '')
+            if value.strip() and owner == self.package:
+                texts.append(value.strip())
         return texts
 
     def screenshot(self, path):
