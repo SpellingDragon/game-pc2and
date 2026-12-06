@@ -173,6 +173,8 @@
 
 | W5-D5 | 05.4 Bishop 真机战役（中间账） | W5 | 进行中 | 已修三处非引擎缺陷：①zstd-jni 普通 JAR 的 `.so` 不被 AGP 打包 → `UnsatisfiedLinkError` 进程死（改用 `@aar` 构件，logcat 证 `libzstd-jni-1.5.6-8.so … ok`）；②设备 crash 缓冲区为全设备累积 → 旧崩溃误红（改 `-T <run-start>` 时间过滤，并启动前清空作双保险）；③同家族旧引擎会话占前台 → 启动前停兄弟包；bishop 观测预算 600→1800s（首启 5.96GB pak 解包）。宿主无引擎文本通道：设备侧诚实态为 Stopped，具名 LoadExScript 停点由头侧 vm 测试证明，不得虚报标题 | 决定性：APK 3,720MB（pak 3.64GB，1.64×）< 4.29GB 硬门；device16 已证 pak 解包在设备上真实发生；待 device20 verdict |
 
+| W5-B1 | 双语引擎 boot 预算根因（跨切面） | W5 | 根因找到，修复验证中 | **artemis 宿主-头侧差异与 bishop 长 running 的同一根因**：`VmAdapter::instruction_budget` 缺省 1024（crysirror-core/src/vm.rs:40），宿主每帧只步一次（runtime.rs:2917，clamp 上限 100_000）；bishop/artemis 的重型 boot（多文件 Lua + 标签流）在真机 60fps×1024 ≈ 6 万指令/秒，需数分钟才到达 LoadExScript/item 50，观测窗内即表现为「running + 黑面」；头侧 gated 用大预算故立即报错。修复：两适配器显式 `instruction_budget=100_000`（引擎侧、各自 PR）；测试：两 crate 全量 + device 复跑 | 不改共享 runtime/core；不适用于已通过锚（aoi/srpg/prison 预算需求低） |
+
 | W5-R1 | 资源协调规则（owner 指示） | W5 | 生效 | 源码按叶隔离于 `/tmp/wt-*`；**Cargo 目标目录按域集中缓存于 `~/.cache/p2a/target-<domain>`**（跨叶复用，避开 /tmp 清毁；跨域互不锁）；Android 构建复用单一 `PC2A_BUILD_DIR`（现 `/tmp/p2a-engine-build7`，13G 缓存）；游戏数据只读挂载、不入仓不复制；证据目录只留 tsv/log/png，`crysirror-source.tar`/APK 即跑即删；磁盘闸：/tmp 空闲 <15G 先清已收口 target | 新派发一律附 `CARGO_TARGET_DIR` 与共享 build dir；每波收口由 Ω 复核空间 |
 | W3-A16 | 07.13 Artemis scetween 门 | W3 | 回收通过（Ω 复验 ⊢） | 基 `ad5bda60`，工作树 `/tmp/wt-art-0713`，`CARGO_TARGET_DIR=~/.cache/p2a/target-artemis` | 回收判据：合成锚 + gated `boot_passed_scetween=` 逐名 ok ∧ 未证分支具名失败 ∧ 共享零改动 ∧ Ω 复验 |
 
