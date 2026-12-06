@@ -196,6 +196,27 @@ python3 ~/.pc2android/analysis/bishop-recovery/bsa_census.py           # 15 归�
 python3 ~/.pc2android/analysis/bishop-recovery/payload_scan.py         # 113 文件 5.96 GB 载荷 mmap 扫描（ASCII/UTF-16LE）
 ```
 
+## 02.8 脱壳攻坚（2026-12-06，owner 裁定不放弃）
+
+**目标**：把 02.7 的「静态不可读」推进到仿真可达深度——过 Enigma 自检 → 到载荷 OEP → dump 完整镜像 → 搜六单元名与系统脚本池。02.8 的结论是 02.7 复评的唯一前置。
+
+**判死线**：OEP 后（sec12 解密填充后）全镜像仍无六名 ⇒ 六体在引擎外，02.7 回落选项 ②（外部补体）/③（重写）。
+
+**仿真器现状**（仓外私密 `~/.pc2android/analysis/bishop-unpack/`，Rust + Unicorn 2，14 模块 ~2900 行，22+ 轮迭代）：
+
+- 已证实：Enigma 首段解密器为 LZSS（密钥 0xE82C69FB 实证），解压 dest=0x5FD000、decompressed_size=0x7AE000 = 载荷 SizeOfImage；载荷为第二 PE（MZP，Delphi，ImageBase 0x400000，入口 RVA 0x7945B7 → VA 0xB915B7）；sec12（载荷 RVA 0x1E1000–0x4F5000，3.1MB）解压后仍为零区，属密流设计内容（E14-3 已排除仿真偏离）⇒ 六单元名若在引擎内，必在 sec12 或其后的运行时解密区。
+- 当前停点：仿真 491.110M 指令被 Enigma `Internal Protection Error` 终止（ExitProcess @492.310M；`BSA OPEN=0`、`LUA PROBE=0`）。错误文本写入时的内存 dump 已留 `kkmp.at-textwrite.bin`。
+- 前期失控已排除：139.8M 处 `call [0xDAF02C]` → 0x9AF158 零区步行（导入描述符遍历后落入未解密的 sec12）；round21/22 已推进至 491M。
+
+**手段（按序）**：
+
+1. 自检点回溯：在 `kkmp.at-textwrite.bin` 定位 `Internal Protection Error` 文本的写入者，回溯调用链至判定分支；改判只作用于仿真内存副本。
+2. 环境面修正（优先于改判）：PEB/TEB 字段、rdtsc/时间源、页属性（全 RWX 为可疑形态）、IAT 陷阱值形状（0x7F00xxxx）与 Enigma 隐藏导入期望的一致性。
+3. 过自检后续跑至 OEP（VA 0xB915B7），验证 sec12 填充；dump 完整镜像搜索 `ScrollBar`/`CHInfoWindow`/`territory`/`training`/`day_result`/`check_achievement`/`LoadExScript`。
+4. 结论落 `02-8-report.md`（必填 `verdict:` ∈ {six_readable, six_unreadable, selfcheck_blocked}、`oep_reached:` ∈ {yes, no}），同步本节与 pc2and `tests/test_bishop_unpack_report.py`。
+
+**约束**：仿真例外仅限 kkmp.exe（owner 授权）；⊘ 原生执行/调试附加；dump 与产物只留仓外私密目录，游戏目录零写入。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
