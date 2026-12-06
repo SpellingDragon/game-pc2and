@@ -20,3 +20,11 @@ parked 零帧会话：attached 即 phase=running（embedded.rs:505），状态�
 
 ## 3 环境
 `MESA Failed to open rendernode` 为模拟器软渲染；prison 已实证出帧，对 srpgstudio 未取证（即上文未定位项）。
+
+## 4 bishop/artemis：harness 文本解析盲区（2026-12-06 更正）
+探针与像素双证：宿主工作正常——bishop 会话在 `begin_tick` 内即报
+`VM game: I/O: … LoadExScript unit 'ScrollBar' …`（diag 文件与截图），阶段变为 failed 并上屏。
+此前「running+黑面」的误判根因是 **uiautomator 对含双引号的属性值改用单引号**
+（`text='…"data/embed.bsa:boot.lua"…'`），而测试的 `text="…"` 正则读成空 → 60s 静默误计。
+修复：`Device.ui_texts` 改用 XML 解析器（回退双引号样式兼容），bishop 恢复
+`LoadExScript` marker 与 1800s 首启解包预算。W5-B1（预算）与帧门假设均已被证伪并更正。
