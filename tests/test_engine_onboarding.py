@@ -122,8 +122,8 @@ ENGINE_SPECS = {
         'artemis', 'Artemis', 'com.pc2android.artemis',
         game_dir('PC2A_ARTEMIS_GAME', '七人/解压/夜這いする七人の孕女 The Motion'),
         'crates/crysirror-artemis/src/adapter.rs',
-        'stop', ('is Open',),
-        'docs/validation/artemis.md：boot 停在具名 Open 契约（87d6e268 为 persist，07.10 后为 var/fullscreen）',
+        'stop', ('is Open', 'is unsupported'),
+        'docs/validation/artemis.md：boot 停在具名契约（07.13 后为 item 50 `save is unsupported`；更早为 persist/var/scetween 的 Open）',
     ),
     'prison': EngineSpec(
         'prison', 'Prison', 'com.pc2android.prison',
