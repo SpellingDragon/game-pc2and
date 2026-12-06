@@ -1,6 +1,6 @@
 # Verification round-9: unsupported-engines (r8 fixes confirmation)
 
-verifier: 独立只读验证者（Qoder agent；无本变更历史，仅以命令执行与文件读取复核）
+verifier: 独立验证子代理（非实施者）：Qoder agent 只读执行命令与文件读取复核，未参与本变更任何实现与勾选；无本变更历史，仅据命令输出与文件内容
 scope: 冻结包络 r9 的 a–h 八项不变量（r8 两条 blocker f/g 与五条观察的处置确认）
 inputs: envelope-r9.md（全文）；changes/05-integration、06/07/08 域的 spec/tasks/design/proposal、acceptance/{closure,derived}.tsv；一级 tasks.md 与 design.md（D2）；validate.sh 各模式输出；tests/test_engine_onboarding.py 运行结果
 not-given: round-1..round-8 报告正文（按包络排除；h 仅做结构标记核对）；CrySirror 仓内文件内容（仅作 CLOSURE_EXTRA_ROOTS 解析）；/tmp 叶实现工作树
@@ -42,11 +42,30 @@ python3 -m unittest tests.test_engine_onboarding                             →
 
 frontier: 空
 verdict: 放行（八项不变量全部成立）
+observations: 本轮五条（2026-12-05 时点，下详）＋2026-12-06 验收模拟复核六至十条：五域 crate 252 例（40/29/65/56/62）全 test result: ok；pc2and discover 410 tests OK（13 skipped）；集成 workspace cargo check（tip 691147fe）exit 0；设备证据 bishop/artemis 绑定、aoi/srpgstudio/prison 未绑定
+convergence: envelope-covered=yes;prior-root-causes=closed;frontier=empty;observations=disposed
 
 ## Observations
 
+（2026-12-06 补记：一至五条为 r9 原文，逐条增「处置」行；六至十条为后续复核，不改一至五条结论。）
+
 1. closure 的 8 条红与包络 g 项列举逐条对应（05.2 三锚 + 05.4/05.5/05.8–05.10 五条 e2e），未见额外红类；05.8–05.10 三行在 05 tasks/spec/closure 三处齐备且具名互同。
+   处置：属 W4/W5 实施待红，随实施关闭；g 项按包络判 PASS，无需动作。
 2. derived.tsv 唯一实体锚（runtimeEvidence）的 invalidated_by/rebuilt_by 两个符号均在域内声明处可查，无悬浮符号。
+   处置：无动作。
 3. unittest 六个 failure 全部落在 `test_detect_recognises_supported_engines`（五引擎子测试）与 `test_game_root_descends_to_engine_root`，skips=5 与首日红预期一致，未见用例改名或新增非预期失败。
+   处置：随 D1 实现转绿；2026-12-06 复核该文件 10 例全 OK（skipped=5），关闭。
 4. 07 spec.md:9/:75 的「MUST 由…」分别为 pad SHA-1 派生与清点器条款，与索引行再生禁令无涉；索引行再生与该工具修改的精确短语在 spec/proposal 均为 0 命中。
+   处置：无动作（a 项凭据保持）。
 5. h 项仅按包络做结构核对（frontier 两条与 observations 六条在场），round-8 正文内容未复核、未引用。
+   处置：无动作。
+6. 五域 crate 复核（2026-12-06 串行验收模拟）：bishop 40 / aoi 29 / srpgstudio 65 / artemis 56 / pasture 62 = 252 例，全部 `test result: ok`，无失败。
+   处置：登记为 F 阶段全量门禁基线。
+7. pc2and 全量：`python3 -m unittest discover -s tests` → 410 tests OK（13 skipped，设备门控未开）。
+   处置：登记为 F2 门禁基线。
+8. 集成：`cargo check --release --workspace`（tip `691147fe`）→ exit 0，`Finished … 12.23s`。
+   处置：登记为 F2 门禁基线。
+9. 真机证据：`validate.sh runtime-evidence` ×5 → bishop/artemis 绑定 PASS；aoi/srpgstudio/prison 未绑定（清理时重件被删），须 F 阶段重跑三台设备锚。r9 的 a–h 不依赖设备证据，结论不变。
+   处置：转 F 阶段（重跑重绑），不回溯本轮。
+10. 账务缺口（包络外）：主检出 `tests/test_engine_onboarding.py` 五个真机用例在 `PC2A_DEVICE_TEST` 门开时显式 `self.fail('真机锚尚未实现…')`，而 05.4/05.5/05.8–05.10 叶为 `[x]`；设备侧实证在 `dev-anchors` 工作树（ORCHESTRATION W5-D7），主检出未承接。
+   处置：已记入 `acceptance/claims.tsv` C32–C36（state=pending）与验收模拟报告，转 F 阶段裁决；本轮不据此改判。

@@ -1,0 +1,78 @@
+id	kind	spec	state	leaf	test	command	red_log	mutation	require	forbid
+# 承诺登记表（2026-12-06 账务补齐波建立）。一行 = 域 spec 的一条 ### Requirement；05 域「端到端症状锚与真机证据」按其互斥可测面拆为五个具名用例 + 三态门 + runtime-evidence 三组。
+# spec 侧缺口（据实）：7 份域 spec 与一级 design.md 均无 [Cn] 标识；故 claims.py 的「spec 无 [Cn]」与「悬空id」两项保留红。本波写白名单不含 specs/，待 Ω 在 spec 条目加 [Cn]（或以 Requirement 标题为 canonical id）后闭合。
+# kind 判定：MUST-NOT 仅给操作性核心为禁止的 Requirement（标题含「不入仓/不引入」等），其余 MUST。
+# 共担叶（leaf 列只记主叶）：C5←02.2/02.3/02.5；C14←03.4/03.5；C66←08.8.1/08.8.2/08.8.3/08.9/08.5/08.10；C67←08.6/08.7/08.9/08.5。
+# 04 域：引擎身份已判为 Prison（08 域承接），04 十行的叶全部未启动，按实 pending。
+# C32–C36：叶 05.4/05.5/05.8–05.10 在 tasks.md 为 [x]，但主检出 tests/test_engine_onboarding.py 五例在门开时显式 fail('真机锚尚未实现')；设备证据在 dev-anchors 工作树（ORCHESTRATION W5-D7），主检出未承接，按实 pending。
+# C30/C37/C38 自首日即绿，无红日志（red_log 记 "-"）；F 阶段须以变异击杀或首日红补齐，否则不得转 f。
+# 一级 specs/orchestration 的 6 条流程 MUST 未入表：无叶可挂，ORCHESTRATION.md:11(c) 已裁为流程性不可测。
+C1	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#BSA 归档读取	pending	02-bishop-adapter#02.2	-	-	-	-	-	-
+C2	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#BSG 与 GSA 图片解码	pending	02-bishop-adapter#02.3	-	-	-	-	-	-
+C3	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#脚本容器与共享 Lua VM	pending	02-bishop-adapter#02.4	-	-	-	-	-	-
+C4	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#原生 syscall 全量清单	pending	02-bishop-adapter#02.5	-	-	-	-	-	-
+C5	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#未知操作可见失败	pending	02-bishop-adapter#02.5	-	-	-	-	-	-
+C6	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#能力提取到共享 API	pending	02-bishop-adapter#02.2	-	-	-	-	-	-
+C7	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#crate README 记录模式与 profile	pending	02-bishop-adapter#02.6	-	-	-	-	-	-
+C8	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#行为验证与编译验证分开陈述	pending	02-bishop-adapter#02.6	-	-	-	-	-	-
+C9	MUST	changes/02-bishop-adapter/specs/bishop-adapter/spec.md#探针证伪即停	pending	02-bishop-adapter#02.1	-	-	-	-	-	-
+C10	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#VFS 归档读取	pending	03-aoi-adapter#03.2	-	-	-	-	-	-
+C11	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#BOX8 脚本归档与 XOR 变换	pending	03-aoi-adapter#03.2	-	-	-	-	-	-
+C12	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#图片解码（IPH 与 AGF）	pending	03-aoi-adapter#03.3	-	-	-	-	-	-
+C13	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#音频解码（AOG）	pending	03-aoi-adapter#03.3	-	-	-	-	-	-
+C14	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#脚本 VM 与 syscall 全量清单（adopt 契约）	pending	03-aoi-adapter#03.4	-	-	-	-	-	-
+C15	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#能力提取到共享 API	pending	03-aoi-adapter#03.2	-	-	-	-	-	-
+C16	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#crate README 记录 adopt 模式与 ABI profile	pending	03-aoi-adapter#03.6	-	-	-	-	-	-
+C17	MUST	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#行为验证与编译验证分开陈述	pending	03-aoi-adapter#03.6	-	-	-	-	-	-
+C18	MUST-NOT	changes/03-aoi-adapter/specs/aoi-adapter/spec.md#真实数据清点只读且不入仓	pending	03-aoi-adapter#03.1	-	-	-	-	-	-
+C19	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#引擎识别落在可观测布局	pending	04-nekopack-adapter#04.3	-	-	-	-	-	-
+C20	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#`.tad` 图片解码	pending	04-nekopack-adapter#04.2	-	-	-	-	-	-
+C21	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#`system.dat` 数据表读取	pending	04-nekopack-adapter#04.3	-	-	-	-	-	-
+C22	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#散装资源挂载与可写命名空间	pending	04-nekopack-adapter#04.3	-	-	-	-	-	-
+C23	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#脚本 VM 与操作全量清单	pending	04-nekopack-adapter#04.4	-	-	-	-	-	-
+C24	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#未知操作可见失败	pending	04-nekopack-adapter#04.4	-	-	-	-	-	-
+C25	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#能力提取到共享 API	pending	04-nekopack-adapter#04.5	-	-	-	-	-	-
+C26	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#crate README 记录 adopt 模式	pending	04-nekopack-adapter#04.6	-	-	-	-	-	-
+C27	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#行为验证与编译验证分开陈述	pending	04-nekopack-adapter#04.6	-	-	-	-	-	-
+C28	MUST	changes/04-nekopack-adapter/specs/nekopack-adapter/spec.md#探针先行与可行性裁决	pending	04-nekopack-adapter#04.1	-	-	-	-	-	-
+C29	MUST	changes/05-integration/specs/engine-onboarding/spec.md#引擎识别	green	-	tests.test_engine_onboarding.TestEngineOnboarding.test_detect_recognises_supported_engines	python3 -m unittest -v tests.test_engine_onboarding.TestEngineOnboarding.test_detect_recognises_supported_engines	acceptance/red/day1-engine-onboarding.log	-	-	-
+C30	MUST	changes/05-integration/specs/engine-onboarding/spec.md#引擎识别（无特征目录仍为 unknown）	green	-	tests.test_engine_onboarding.TestEngineOnboarding.test_unknown_tree_stays_unknown	python3 -m unittest -v tests.test_engine_onboarding.TestEngineOnboarding.test_unknown_tree_stays_unknown	-	-	-	-
+C31	MUST	changes/05-integration/specs/engine-onboarding/spec.md#fork 集成	pending	05-integration#05.2	-	-	-	-	-	-
+C32	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（bishop）	pending	05-integration#05.4	test_bishop_apk_reaches_title	-	-	-	-	-
+C33	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（aoi）	pending	05-integration#05.5	test_aoi_apk_reaches_title	-	-	-	-	-
+C34	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（srpgstudio）	pending	05-integration#05.8	test_srpgstudio_apk_reaches_title	-	-	-	-	-
+C35	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（artemis）	pending	05-integration#05.9	test_artemis_apk_reaches_title	-	-	-	-	-
+C36	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（prison）	pending	05-integration#05.10	test_prison_apk_reaches_title	-	-	-	-	-
+C37	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（三态门：有门缺设备 Fatal）	green	-	tests.test_engine_onboarding.TestEngineOnboarding.test_device_test_gate_without_device_is_fatal	python3 -m unittest -v tests.test_engine_onboarding.TestEngineOnboarding.test_device_test_gate_without_device_is_fatal	-	-	-	-
+C38	MUST	changes/05-integration/specs/engine-onboarding/spec.md#端到端症状锚与真机证据（runtime-evidence 哈希绑定）	green	-	tests.test_engine_onboarding.TestEngineOnboarding.test_runtime_evidence_hash_mismatch_rejected	python3 -m unittest -v tests.test_engine_onboarding.TestEngineOnboarding.test_runtime_evidence_hash_mismatch_rejected	-	-	-	-
+C39	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#`SDTS` 记录库读取（明文区）	pending	06-srpgstudio-adapter#06.2	-	-	-	-	-	-
+C40	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#`SDTS` 分记录加密的三态处置	pending	06-srpgstudio-adapter#06.2	-	-	-	-	-	-
+C41	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#`SRTS` 媒体池与 `SDAT`	pending	06-srpgstudio-adapter#06.3	-	-	-	-	-	-
+C42	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#JS 宿主复用共享 Boa 运行时	pending	06-srpgstudio-adapter#06.4	-	-	-	-	-	-
+C43	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#`root.*` 全量清单含未知分母	pending	06-srpgstudio-adapter#06.5	-	-	-	-	-	-
+C44	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#宿主 API 语义的三类证据分列	pending	06-srpgstudio-adapter#06.5	-	-	-	-	-	-
+C45	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#未知调用可见失败	pending	06-srpgstudio-adapter#06.5	-	-	-	-	-	-
+C46	MUST-NOT	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#静态分析边界与证伪停点	pending	06-srpgstudio-adapter#06.2	-	-	-	-	-	-
+C47	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#能力提取到共享 API	pending	06-srpgstudio-adapter#06.2	-	-	-	-	-	-
+C48	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#crate README 记录 adopt 模式与 ABI profile	pending	06-srpgstudio-adapter#06.6	-	-	-	-	-	-
+C49	MUST	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#行为验证、编译验证与实现证据分列	pending	06-srpgstudio-adapter#06.6	-	-	-	-	-	-
+C50	MUST-NOT	changes/06-srpgstudio-adapter/specs/srpgstudio-adapter/spec.md#真实数据只读且不入仓	pending	06-srpgstudio-adapter#06.2	-	-	-	-	-	-
+C51	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#`pf8` 归档读取与 pad 自恢复	pending	07-artemis-adapter#07.2	-	-	-	-	-	-
+C52	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#脚本三形态加载	pending	07-artemis-adapter#07.3	-	-	-	-	-	-
+C53	MUST-NOT	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#Lua 复用，不引入第二套解释器	pending	07-artemis-adapter#07.5	-	-	-	-	-	-
+C54	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#绑定面清单（使用面 + 未知分母显式）	pending	07-artemis-adapter#07.4	-	-	-	-	-	-
+C55	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#未知调用可见失败	pending	07-artemis-adapter#07.5	-	-	-	-	-	-
+C56	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#原生契约到共享服务的映射与无头启动	pending	07-artemis-adapter#07.5	-	-	-	-	-	-
+C57	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#宿主注册与适配器	pending	07-artemis-adapter#07.6	-	-	-	-	-	-
+C58	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#crate README 记录 adopt 模式与 ABI profile	pending	07-artemis-adapter#07.6	-	-	-	-	-	-
+C59	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#证据三类分列	pending	07-artemis-adapter#07.6	-	-	-	-	-	-
+C60	MUST-NOT	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#真实数据只读且不入仓	pending	07-artemis-adapter#07.4	-	-	-	-	-	-
+C61	MUST	changes/07-artemis-adapter/specs/artemis-adapter/spec.md#参考出处与许可声明	pending	07-artemis-adapter#07.2	-	-	-	-	-	-
+C62	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#引擎识别	pending	08-prison-adapter#08.10	-	-	-	-	-	-
+C63	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#`.tad` 解码	pending	08-prison-adapter#08.2	-	-	-	-	-	-
+C64	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#文本表（运行期重建、不入仓）	pending	08-prison-adapter#08.3	-	-	-	-	-	-
+C65	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#存档读写保真	pending	08-prison-adapter#08.4	-	-	-	-	-	-
+C66	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#原生行为的 RVA 证据与具名 Open	pending	08-prison-adapter#08.8.1	-	-	-	-	-	-
+C67	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#共享能力映射	pending	08-prison-adapter#08.6	-	-	-	-	-	-
+C68	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#README 记录形态	pending	08-prison-adapter#08.10	-	-	-	-	-	-
+C69	MUST	changes/08-prison-adapter/specs/prison-adapter/spec.md#证据三类分列	pending	08-prison-adapter#08.10	-	-	-	-	-	-

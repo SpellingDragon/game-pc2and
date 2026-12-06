@@ -13,3 +13,12 @@
 - exclusions: 06/07/08 的其余内容（r8 已 PASS 的 a–e、h 项不重审）；/tmp 叶实现工作树；CrySirror 仓内文件（05.2 的 entry_file 只借 CLOSURE_EXTRA_ROOTS 解析，不作内容审查）；r1–r8 报告正文（本轮不得读取，a–h 自证）。
 - probe-budget: 每条不变量 ≤3 个探针，总工具调用 ≤40。
 - stop: 任一不成立即 blocker 入 frontier；全部成立则 frontier 空、verdict 放行。
+- 凭据时点: 下列 a–h 为 r9 冻结包络的实测记录（2026-12-05 文件状态；命令原文见 round-9.md「commands」块与各不变量段）。2026-12-06 的 anchors 格式迁移使 sub 复跑转红、unittest 转绿，属后续变更，不回溯本包络判定——见 acceptance-sim-2026-12-06.md 与 round-9.md observations 六至十条。
+- a: 07 spec.md:127 条款为「索引行 MUST 与 artemis.md 同步在场（手工同步——Ω 裁决 2026-12-05 晚…本域 ⊘ 改该工具）」；`grep -c '再生产出\|停在 ◉\|T 边界缺口'` 于 07 spec 与 proposal 均为 0；精确短语「MUST 由 `tools/native_api_inventory.py`」无命中（2026-12-06 复跑同上）。
+- b: 05 tasks.md:3 的 05.1 为「Bishop/Aoi/SRPG Studio/Artemis/cabi 五引擎签名」；:5 的 05.3 验证为「≥ 5」；:10–:12 的 05.8/05.9/05.10 验证命令分别含 test_srpgstudio/test_artemis/test_prison_apk_reaches_title（2026-12-06 复跑在场）。
+- c: 05 spec.md:39 含五个具名 `test_{bishop,aoi,srpgstudio,artemis,prison}_apk_reaches_title`；closure.tsv 第 6–8 行 = 05.8–05.10（e2e_anchor 与 recovery_anchor 同名）；derived.tsv 仅 1 行实体锚，invalidated_by/rebuilt_by 均为域内已声明符号，无 `test_*` 通配，无 `.md` entry_file 行。
+- d: 一级 tasks.md mermaid：W2 含 `06.2-06.3`、`07.2-07.3`、`08.2-08.5`；W3 含 `06.4-06.6`、`07.4-07.7`、`08.6-08.10`；W4 含「五份」；W5 含 `05.8-05.10` 与「×5」；全文无 `06.x` 占位；W3 清单段 02/03/06/07/08 五行在场（2026-12-06 复跑）。
+- e: 07 tasks.md 07.6 验证命令含 `grep -q '\[artemis\](artemis.md)' docs/native-api/README.md`；08 tasks.md 08.10 含 `grep -q '\[prison\](prison.md)' docs/native-api/README.md`（2026-12-06 复跑逐字在场）。
+- f: 一级 design.md:26（07 行）NATIVE_ADAPTERS 为「Artemis 段」；:27（08 行）回引 `changes/04-nekopack-adapter/`；06 design.md:6 头字段范围 `0x00..0x11F` 与 06 proposal.md:13 一致（2026-12-06 复跑）。
+- g: r9 时点（2026-12-05）实测：`validate.sh sub` 05/06/07/08 各 exit 0；`review` 一级 exit 0；`closure` 05 exit 1 的 8 条 FAIL 全属实施待红（05.2 三锚 + 05.4/05.5/05.8–05.10 的 e2e 未引用 entry_symbol stage_crysirror_game）；`python3 -m unittest tests.test_engine_onboarding` 首日红形态 Ran 10 / failures=6 / skipped=5。
+- h: acceptance/verification/round-8.md 未被改写（10652 B，Dec 5 18:54）：frontier 两条 blocker 在 :64–:65，observations 六条在 :68–:73。

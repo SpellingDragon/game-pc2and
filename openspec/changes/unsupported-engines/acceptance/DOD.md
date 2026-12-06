@@ -5,7 +5,8 @@
 ## D1 直译锚红转绿（✗R33）
 - 判定：`tests/test_engine_onboarding.py::test_detect_recognises_supported_engines` 由红转绿；首日红日志 `acceptance/red/day1-engine-onboarding.log` 在档；回滚本变更的 `pc2android.py` 签名改动后该测试必红（双证据）。
 
-## D2 真机症状锚（S4 裁决：APK 真机启动到标题）
+## D2 真机冒烟锚（内部验证件，不等于交付）
+> Ω/owner 裁定（2026-12-06）：本项仅证明构建/安装/启动与可观察态，属**冒烟级内部验证件**；交付判定以 D11 为准。
 - 判定：`PC2A_DEVICE_TEST=1` 下 `test_bishop_apk_reaches_title` 与 `test_aoi_apk_reaches_title` 各绿一次；`runtime-evidence.tsv` 经 `validate.sh runtime-evidence` exit 0，artifact == installed ∧ artifact mtime ≥ 全部 source。
 
 ## D3 adopt 契约清单如实（✗R29：追认不得缩小）
@@ -29,6 +30,11 @@
 ## D9 「支持」的语义边界（必答一问的落点）
 - 判定：CHANGELOG 1.9.0 与 README 支持矩阵对本变更的各引擎**明示**：“可构建 APK 并启动到标题画面；脚本系统按 adopt 契约实现，`Open` 条目见 `docs/native-api/`；⊄ 可玩性保证”。⊘ 让“支持”被读成“可玩”。
 - 触发后续变更的条件：任一引擎的 `Open` 清单非空且用户需要继续游玩 → 另立变更补齐契约，不以本变更的名义扩 scope。
+
+## D11 交付验收（互动路径，完成定义；owner 2026-12-06 裁定）
+- 判定：按 `skills/pc2android/README.md`「验收与证据/交付门槛」执行——每台引擎的构建须通过**互动路径验收**方可视为「接入完成」：标题 → 进入场景/首句 → 存/读 → 快存/快读 → 回溯/自动/跳过/设置/回标题/选项/翻页/转场/缺失资源降级（按该游戏实际菜单覆盖）逐项截图与操作，证据绑定构建 sha 与日期；未过项显式记录。
+- 状态口径：D11 未过的构建只是内部验证件（⊘ 进入交付目录/对外发布）；本变更的「接入完成」逐引擎以 D11 绿为准。
+- 判定命令：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_delivery_path -k test_<engine>_delivery_path`（叶 05.12 冻结）。
 
 ## D10 负结果条款
 - 判定：探针若证伪（Bishop `bsxx.dat` 不可静态解码 / Aoi 操作码分母不可静态恢复），证伪证据与已尝试手段入 `docs/native-api/<engine>.md` 的 Evidence 节并在台账留结论行；run 不删。

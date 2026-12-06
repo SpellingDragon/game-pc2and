@@ -1,6 +1,6 @@
 # Verification round-8: unsupported-engines (06/07/08 first semantic review)
 
-verifier: Qoder 独立审者（只读；未读 r1–r7 报告，未采信任何转述结论）
+verifier: Qoder 独立审者（非实施者：只读核对，未参与本变更任何实现与勾选；未读 r1–r7 报告，未采信任何转述结论）
 scope: changes/06-srpgstudio-adapter/、changes/07-artemis-adapter/、changes/08-prison-adapter/ 六件套（proposal/design/tasks/spec/acceptance/{closure,derived}.tsv 全部）；一级 design.md D1/D2/D3 三域行；一级 tasks.md W2/W3/W5 相关行与 05.8–05.10；05-integration/tasks.md 05.8–05.10（连带其 spec/design/closure）
 inputs: acceptance/verification/envelope-r8.md；上述文件；validate.sh `sub`/`closure`；tests/test_engine_onboarding.py；skills/pc2android/scripts/pc2android.py（仅签名/探测面）
 not-given: r1–r7 报告正文（按包络排除，未读）；/tmp 各叶实现工作树（进行中，不作证据）；CrySirror 仓内文档与代码（包络排除）
@@ -63,6 +63,8 @@ grep 05-integration/design.md:7 → SRPG/Artemis/Prison 三判据与夹具特征
 frontier:
 - blocker（f）：07 spec.md:127 / proposal.md:7 的「索引行须由生成器再生、子项停 ◉」与 D2/07 design/07 tasks 的 Ω 手工同步裁决冲突，须改 spec 与 proposal 段落后复审。
 - blocker（g）：05-integration 域缺 05.8–05.10 三行，三个 `test_*_apk_reaches_title` 名未逐字落入域 tasks/spec（closure 亦缺行）；05.1 仍 Bishop/Aoi 两引擎签名，须补齐后复审。
+
+verdict: 不放行——a–e、h 六项 PASS，f/g 两项 FAIL 各产出一条 blocker，按包络 stop 条入 frontier（本轮为 06/07/08 首次语义审查，缺陷即修后另开 r9 复审）
 
 ## Observations
 1. 一级 tasks.md W2 段（tasks.md:39）仍为占位行「叶号、产出与验证命令……定稿（Ω 追加）」，而三域叶已定稿并通过 ⚙sub；W3 段（tasks.md:44–47）只有 02/03 行，无 06/07/08 行，与 mermaid W3 节点（tasks.md:12）及 D3 波次表不一致。W5 mermaid 节点（tasks.md:14）仍写「05.4–05.5 ×2」，与 W5 清单含 05.8–05.10（tasks.md:61–63）不符。

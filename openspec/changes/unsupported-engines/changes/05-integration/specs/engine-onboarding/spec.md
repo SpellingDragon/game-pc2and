@@ -49,3 +49,11 @@ fork `main` MUST 合入各份适配器分支并保留全部各份注册行；全
 - Given `runtime-evidence.tsv` 中 artifact 与 installed 的 SHA-256 不同
 - When 执行 `validate.sh runtime-evidence`
 - Then exit 非 0，证据作废需重建重装
+
+### Requirement: 交付按互动路径验收（owner 2026-12-06）
+引擎「接入完成」MUST 以该游戏通过交付流程的互动路径验收为准（见 `skills/pc2android/README.md`）：标题 → 进入 → 存/读 → 快存/快读 → 回溯/自动/跳过/设置/回标题等按实际菜单逐项操作并截图；证据 MUST 绑定构建 sha 与日期；未过项 MUST 显式记录。未通过互动路径验收的构建 SHALL 仅作内部验证件，⊘ 进入交付目录或对外发布。
+
+#### Scenario: 冒烟绿不构成交付
+- Given 某引擎仅通过构建/安装/启动冒烟锚
+- When 判定「接入完成」
+- Then 结果为未完成，须继续互动路径验收与修复
