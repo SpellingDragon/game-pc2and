@@ -182,6 +182,8 @@
 
 | W5-F0 | fork main 暂存合并（owner 指示 2026-12-06） | W5 | 完成 | `git push origin fork-main-integration:main`（`1e3e0699` → `b3a8072d`，快进，本地主检出未动、用户 WIP 保留）：fork main 现含 02–08 全叶、03.7/03.9/03.10、06.7–06.9、07.8/07.10–07.13、08.11/08.12、02.6 与预算澄清；上游同步基线 `9455013e` 及其 220 冲突处置在内 | 后续：上游 main 修复 Vita（`881f77ff` 破链）后再谈 fork→upstream 的合并；CI 矩阵见 W5-CI2 |
 
+| W5-F0b | fork main 暂存刷新（pasture） | W5 | 完成 | 合并 pasture 08.13（`691147fe`）→ `cargo check --release --workspace` `Finished … 9m 30s`、error 0 → `git push origin fork-main-integration:main`；origin/main 现 `691147fe`（含引擎级改名与标题档案检测） | 开放 PR 现 6 份（#31/32/33/34/36/38）；#35 已撤；本地主检出仍未被触碰 |
+
 | W5-PR-R | #35 撤回与引擎归属重查（owner 指示） | W5 | 已执行 + 证据已核 | 已 `gh pr close 35`（正文说明单作逻辑端口）。归属证据：exe PDB `C:\Users\86187\Desktop\Prison\Release\Prison.pdb`（自建工程，Prison 为**游戏名**）；DLsite 商品 RJ01608199/RJ01769748（パスチャーソフト，隔離施設管理SLG；另有官方 Android 版 RJ01769682）；社团 RG43109 约 41 作（多款 SLG）；同社 Sodom-R 帖提 `system.dat`、Cyborpunk Crisis 帖提 `.tad`（与 Prison 容器指纹一致，二手证据 ⚠️）。结论：多作共用私人框架成立 → 按 owner 条件重提 | 05.3 开放 PR 数现为 5（#31/32/33/34/36，仍 ≥5）；重提见 08.13 |
 | W3-P13 | 08.13 引擎级重提 | W3 | 回收通过（Ω 复验 ⊢） | 工作树 `/tmp/wt-pasture`（基 `b3a8072d`），`CARGO_TARGET_DIR=~/.cache/p2a/target-pasture`；crate 改名 `crysirror-pasture`、结构指纹检测、标题档案选择子、未知 digest 具名拒绝 | 回收判据：冻结链逐名 ok ∧ 结构指纹/未知档案两锚 ∧ 既有锚改名后全绿 ∧ 共享零改动 ∧ Ω 复验后开新 PR |
 
