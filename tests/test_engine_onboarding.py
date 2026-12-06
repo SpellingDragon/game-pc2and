@@ -343,6 +343,14 @@ class TestEngineOnboarding(unittest.TestCase):
         # Wipe the prior run's extracted game so the boot proves this APK's assets, not a leftover.
         device.shell('pm', 'clear', spec.package, check=False)
         device.shell('am', 'force-stop', spec.package, check=False)
+        # A sibling engine's session from an earlier run can hold the foreground
+        # and swallow this launch; stop the family (this project's own test
+        # builds) except the package under test.
+        siblings = device.shell('pm', 'list', 'packages', 'com.pc2android.', check=False).stdout
+        for line in siblings.splitlines():
+            name = line.strip().removeprefix('package:')
+            if name and name != spec.package:
+                device.shell('am', 'force-stop', name, check=False)
         device.screenshot(evidence / 'screen-before.png')
         started = time.time()
         activity = f'{spec.package}/org.crysirror.player.MainActivity'
