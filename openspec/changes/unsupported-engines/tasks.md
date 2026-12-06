@@ -61,9 +61,9 @@ graph TD
 - [x] 05.5 changes/05-integration/ 巢作龙 APK 真机可观察态（运行帧；标题任务链由适配器无头锚证明） —— 验证：同上形态 `-k test_aoi_apk_reaches_title`
 - [ ] 05.6 changes/05-integration/ 文档：`SKILL.md`、`README.md`、`README.zh-CN.md` 支持矩阵 —— 验证：`python3 -m unittest tests.test_release_docs`
 - [ ] 05.7 changes/05-integration/ `CHANGELOG.md` 1.9.0 与 `desktop/VERSION` —— 验证：`python3 -m unittest tests.test_release_docs`
-- [ ] 05.8 changes/05-integration/ 新说魔法少女 APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_srpgstudio_apk_reaches_title`
+- [x] 05.8 changes/05-integration/ 新说魔法少女 APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_srpgstudio_apk_reaches_title`
 - [ ] 05.9 changes/05-integration/ 七人 The Motion APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_artemis_apk_reaches_title`
-- [ ] 05.10 changes/05-integration/ cabi APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_prison_apk_reaches_title`
+- [x] 05.10 changes/05-integration/ cabi APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_prison_apk_reaches_title`
 
 - [ ] 05.11 产出超大游戏（资产树 >3GiB，如黑教室 5.36GB）的单 APK 打包：构建期把 `assets/game/**` 树改写成单文件 `assets/game.pak`（头 `PC2APAK1`：u32 version、u32 count、逐条 `{u16 name_len, name, u64 size}`，其后为按索引顺序拼接的 **zstd** 单一流；python `zstandard` 模块优先，缺失时自愈回退系统 `zstd` CLI，两者皆缺则 fail-closed 具名报错）；`game.pak` 加入 noCompress（避免二次 deflate）；APK 产出后硬门：字节数 ≤ 4,290,000,000，超限具名失败并给出「资产仍过大」的可操作文案；Android 模板 `MainActivity` 首启检测 `assets/game.pak` → 用 `com.github.luben:zstd-jni`（固定版本）流式解包到 `filesDir/games/bundled.tmp` 后原子改名为 `bundled`，并写与资产树同格式的 `pc2android-build.txt` 标记；小体量游戏保持现有树拷贝路径不变（阈值 3GiB，可用 `PC2A_ASSET_PACK_THRESHOLD` 覆盖）；测试 `tests/test_asset_pack.py`：合成树 pack→参考解码（python zstandard）逐名/长度/字节相等、头不变量（magic/version/count/名称合法性）、阈值触发与自愈回退的具名错误、`game.pak` 在 noCompress 名单、APK 尺寸门文案 —— 验证：cd /tmp/wt-p2a-dev && python3 -m unittest tests.test_asset_pack -v 2>&1 | tee /tmp/p2a-asset-pack.log | tail -3; grep -qE "Ran [0-9]+ tests" /tmp/p2a-asset-pack.log && grep -qE "^OK$" /tmp/p2a-asset-pack.log
 

@@ -165,6 +165,10 @@
 
 | W5-D4 | 05.8–05.10 真机呈现层证据 | W5 | 部分通过（artemis 复跑中；srpg/prison 具名红） | 设备环境两次修复：/data 16G 不足以承载 3GB 级安装（扩到 31G 后安装全通）、系统沉浸提示「Viewing full screen」被误读为宿主失败（已把状态文本作用域限定为本包节点，`a8762e3`）。**srpg（05.8）**：verdict=timeout——600s 内本包无文本且无 SurfaceView，logcat 见 `VRI[MainActivity] visibilityChanged true→false`（05:11:33 与 05:12:45 两度），进程存活；呈现层无画面、无停点文本，属宿主/表面生命周期问题（非适配器）。**prison（05.10）**：verdict=running、黑帧 mean=0.07——适配器每 tick 提交 DAY HUD 帧，但设备上无可见字形（疑字体：原作用系统 MS Gothic/位图字体，Android 无原件；未证）。**artemis（05.9）**：判据修复后复跑中。| 不放宽断言；srpg/prison 转宿主呈现层专项（字体回退/表面生命周期），先记录不并入引擎 PR；05.11/Bishop 仍是当前主线 |
 
+| W5-A8V | 05.8 SRPG 真机 PASS | W5 | 通过 | device13 航次 281s：verdict=running（60s 静默）、按适配器文档「parked 无绘制」不要求渲染帧；`validate.sh runtime-evidence` 双 PASS（source/artifact/installed 一致）；APK sha256 `453f6b3b…` | 会话是否曾 present 帧仍未定位（Rust 无 logcat 通道） |
+| W5-P10V | 05.10 Prison 真机 PASS | W5 | 通过 | device13 航次 653s：verdict=running + 黑底白字 `DAY   0` HUD 帧（mean=0.07、lit_fraction≈0.00025，按「小面积真实绘制」判据接受）；字体链取系统 `NotoSansCJK-Regular.ttc`→"default"（dist 边界：不得分发非自有字体）；`runtime-evidence` 双 PASS（APK sha256 `054b995b…`） | 后续 HUD 内容扩展与字体随发行策略另议 |
+| W5-A9D | 05.9 Artemis 宿主-头侧差异（未消） | W5 | 未定位（不放宽） | device13：verdict=running（60s 静默）+ 暗帧（mean=1.33、colours=23）；而同源 APK 的头侧 gated `boot_passed_scetween=…item 50: save is unsupported…` 必然失败。两路径差异未定位（候选：宿主 tick 预算/等待点先后、宿主 session 对 queued tag 的处理路径）；无 logcat 通道，探针须宿主侧 `vm_wait` 状态位或 step 计数回传 | 不降为 running 通过；05.9 保持开，转宿主会话语义诊断（与 W5-H1 同族，下一诊断叶） |
+
 | W5-R1 | 资源协调规则（owner 指示） | W5 | 生效 | 源码按叶隔离于 `/tmp/wt-*`；**Cargo 目标目录按域集中缓存于 `~/.cache/p2a/target-<domain>`**（跨叶复用，避开 /tmp 清毁；跨域互不锁）；Android 构建复用单一 `PC2A_BUILD_DIR`（现 `/tmp/p2a-engine-build7`，13G 缓存）；游戏数据只读挂载、不入仓不复制；证据目录只留 tsv/log/png，`crysirror-source.tar`/APK 即跑即删；磁盘闸：/tmp 空闲 <15G 先清已收口 target | 新派发一律附 `CARGO_TARGET_DIR` 与共享 build dir；每波收口由 Ω 复核空间 |
 | W3-A16 | 07.13 Artemis scetween 门 | W3 | 回收通过（Ω 复验 ⊢） | 基 `ad5bda60`，工作树 `/tmp/wt-art-0713`，`CARGO_TARGET_DIR=~/.cache/p2a/target-artemis` | 回收判据：合成锚 + gated `boot_passed_scetween=` 逐名 ok ∧ 未证分支具名失败 ∧ 共享零改动 ∧ Ω 复验 |
 
