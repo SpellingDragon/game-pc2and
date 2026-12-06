@@ -86,21 +86,48 @@ class CrySirrorVariantTests(unittest.TestCase):
             self.assertTrue(any('selected modified executable' in item for item in pc2android.REMEDIATION))
             self.assertTrue(any('first-launch save defaults' in item for item in pc2android.REMEDIATION))
 
-    def test_host_template_reextracts_changed_builds_and_seeds_empty_saves(self):
+    def test_host_template_streams_apk_assets_and_migrates_saves(self):
         host = ROOT / 'skills/pc2android/templates/crysirror-host/app/src/main/java/org/crysirror/player/MainActivity.java'
         text = host.read_text(encoding='utf-8')
-        self.assertIn('!build.equals(installed)', text)
-        self.assertIn('deleteTree(target)', text)
-        self.assertIn('seedBundledSaves(new File(path))', text)
-        self.assertIn('saves.list().length > 0', text)
+        # Game bytes stay in the installing APK; no extracted second tree.
+        self.assertIn('getPackageCodePath()', text)
+        self.assertIn('asset_apk', text)
+        self.assertIn('assets/game.zip', text)
+        self.assertIn('deleteTree(legacy)', text)
+        self.assertNotIn('copyAssetTree("game"', text)
+        # Save seeds are small separate assets; saves are user-visible.
+        self.assertIn('seedBundledSaves()', text)
+        self.assertIn('save-seed/', text)
+        self.assertIn('externalRoot()', text)
+        self.assertIn('saves/bundled', text)
         self.assertIn('new String[]{"SaveData", "save", "saves"}', text)
-        self.assertIn('copyTree(bundled, saves)', text)
+        self.assertIn('copyAssetTree(path, saves)', text)
         self.assertIn('MotionEvent.ACTION_SCROLL', text)
         self.assertIn('MotionEvent.AXIS_VSCROLL', text)
         self.assertIn('1L << 47', text)
         self.assertIn('1L << 48', text)
         self.assertIn('KeyEvent.KEYCODE_PAGE_UP', text)
         self.assertIn('KeyEvent.KEYCODE_PAGE_DOWN', text)
+
+    def test_game_asset_zip_is_stored_and_deterministic(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as temporary:
+            staged = Path(temporary) / 'staged'
+            (staged / 'GameData').mkdir(parents=True)
+            (staged / 'GameData' / 'data1.pack').write_bytes(b'pack')
+            (staged / 'Game.exe').write_bytes(b'exe')
+            first = Path(temporary) / 'first.zip'
+            second = Path(temporary) / 'second.zip'
+            pc2android.write_game_asset_zip(staged, first)
+            pc2android.write_game_asset_zip(staged, second)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            with zipfile.ZipFile(first) as archive:
+                self.assertEqual(
+                    sorted(archive.namelist()),
+                    ['Game.exe', 'GameData/data1.pack'])
+                for info in archive.infolist():
+                    self.assertEqual(info.compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(archive.read('GameData/data1.pack'), b'pack')
 
 
 if __name__ == '__main__':

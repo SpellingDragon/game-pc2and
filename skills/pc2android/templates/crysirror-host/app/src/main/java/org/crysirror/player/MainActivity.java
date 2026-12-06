@@ -18,7 +18,6 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import org.json.JSONException;
 import org.json.JSONObject;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -121,7 +120,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         io.execute(() -> {
             try {
                 String path = prepareBundledGame();
-                seedBundledSaves(new File(path));
+                seedBundledSaves();
                 main.post(() -> {
                     game = path;
                     gameReady = true;
@@ -155,41 +154,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     String prepareBundledGame() throws IOException {
-        File target = new File(getFilesDir(), "games/bundled");
-        String build = readAssetText("game/pc2android-build.txt");
-        String installed = readText(new File(target, "pc2android-build.txt"));
-        if (build != null && !build.equals(installed)) {
-            deleteTree(target);
-        }
-        if (!target.isDirectory() || target.list() == null || target.list().length == 0) {
-            copyAssetTree("game", target);
-        }
-        return target.getAbsolutePath();
+        // The native host reads assets/game.zip from the installing APK in
+        // place. Drop the pre-streaming extracted copy so an upgraded install
+        // does not keep a second game-sized tree.
+        File legacy = new File(getFilesDir(), "games/bundled");
+        if (legacy.exists()) deleteTree(legacy);
+        return getPackageCodePath();
     }
 
-    String readAssetText(String path) {
-        try (InputStream in = getAssets().open(path)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-            return out.toString("UTF-8").trim();
-        } catch (IOException missing) {
-            return null;
-        }
-    }
-
-    String readText(File file) {
-        if (!file.isFile()) return null;
-        try (InputStream in = new FileInputStream(file)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-            return out.toString("UTF-8").trim();
-        } catch (IOException unreadable) {
-            return null;
-        }
+    File externalRoot() {
+        File external = getExternalFilesDir(null);
+        return external != null ? external : getFilesDir();
     }
 
     void deleteTree(File file) throws IOException {
@@ -220,13 +195,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    void seedBundledSaves(File game) throws IOException {
-        File saves = new File(getFilesDir(), "saves/" + game.getName());
-        if (saves.isDirectory() && saves.list() != null && saves.list().length > 0) return;
+    boolean hasEntries(File directory) {
+        return directory.isDirectory() && directory.list() != null && directory.list().length > 0;
+    }
+
+    void seedBundledSaves() throws IOException {
+        File saves = new File(externalRoot(), "saves/bundled");
+        // Older installs kept saves in internal storage; move them to the
+        // user-visible app directory the first time the external path is used.
+        File legacy = new File(getFilesDir(), "saves/bundled");
+        if (!legacy.equals(saves) && !hasEntries(saves) && hasEntries(legacy)) {
+            copyTree(legacy, saves);
+        }
+        if (hasEntries(saves)) return;
         for (String name : new String[]{"SaveData", "save", "saves"}) {
-            File bundled = new File(game, name);
-            if (bundled.isDirectory() && bundled.list() != null && bundled.list().length > 0) {
-                copyTree(bundled, saves);
+            String path = "save-seed/" + name;
+            String[] children;
+            try {
+                children = getAssets().list(path);
+            } catch (IOException unreadable) {
+                children = null;
+            }
+            if (children != null && children.length > 0) {
+                copyAssetTree(path, saves);
                 return;
             }
         }
@@ -252,9 +243,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void startIfReady() {
         if (session != 0 || !gameReady || !surfaceReady || surfaceWidth <= 0 || surfaceHeight <= 0 || activeSurface == null || game == null) return;
-        String saves = new File(getFilesDir(), "saves/" + new File(game).getName()).getAbsolutePath();
+        File savesDir = new File(externalRoot(), "saves/bundled");
+        if (!savesDir.isDirectory() && !savesDir.mkdirs()) {
+            status.setText("Cannot create save directory: " + savesDir);
+            status.setVisibility(View.VISIBLE);
+            return;
+        }
+        String saves = savesDir.getAbsolutePath();
         JSONObject result = parse(Native.start(
-            object("game", game, "state_dir", saves, "nls", "auto").toString(),
+            object("game", game, "state_dir", saves, "nls", "auto",
+                "asset_apk", game, "asset_entry", "assets/game.zip",
+                "cache_dir", getCacheDir().getAbsolutePath()).toString(),
             activeSurface.getSurface(), surfaceWidth, surfaceHeight
         ));
         session = result.optLong("session", 0);

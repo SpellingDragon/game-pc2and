@@ -10998,6 +10998,28 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
     }
 
 
+def write_game_asset_zip(staged, destination):
+    """Pack the staged game as a stored zip the APK host reads in place.
+
+    Stored members keep random access to the game's own large packs; the
+    Gradle host marks the outer `zip` entry no-compress for the same reason.
+    Timestamps are fixed so identical trees produce identical archives.
+    """
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + '.tmp')
+    with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
+        staged = Path(staged)
+        for path in sorted(p for p in staged.rglob('*') if p.is_file()):
+            relative = path.relative_to(staged).as_posix()
+            info = zipfile.ZipInfo(relative, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o644 << 16
+            with path.open('rb') as source, archive.open(info, 'w') as target:
+                shutil.copyfileobj(source, target, 1024 * 1024)
+    os.replace(temporary, destination)
+    return destination
+
+
 def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     abi = getattr(args, 'crysirror_abi', 'arm64-v8a')
     template = Path(__file__).resolve().parent.parent / 'templates/crysirror-host'
@@ -11016,9 +11038,21 @@ def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     strings.write_text(strings.read_text(encoding='utf-8').replace('__APP_NAME__', escape(args.name)), encoding='utf-8')
 
     assets = app / 'src/main/assets'
-    game_assets = assets / 'game'
-    game_assets.mkdir(parents=True, exist_ok=True)
-    stage_crysirror_game(args.source, game_assets, args, plan=plan)
+    # The host reads the game straight from the installing APK. A stored inner
+    # zip is the asset root; save defaults stay separate small assets so the
+    # Java host can seed them without extracting the game.
+    staged = workdir / 'game-stage'
+    shutil.rmtree(staged, ignore_errors=True)
+    stage_crysirror_game(args.source, staged, args, plan=plan)
+    write_game_asset_zip(staged, assets / 'game.zip')
+    save_seed = assets / 'save-seed'
+    for name in ('SaveData', 'save', 'saves'):
+        source_saves = staged / name
+        if source_saves.is_dir() and any(source_saves.iterdir()):
+            shutil.copytree(source_saves, save_seed / name)
+            break
+    shutil.rmtree(staged, ignore_errors=True)
+    (assets / CRYSIRROR_BUILD_MARKER).write_text('asset=game.zip\n', encoding='utf-8')
     licenses = assets / 'licenses'
     licenses.mkdir(parents=True, exist_ok=True)
     shutil.copy2(toolchain['source'] / 'LICENSE', licenses / 'CrySirror-MPL-2.0.txt')
@@ -11069,8 +11103,13 @@ def verify_crysirror_apk(args, apk, abi):
         for library in ('libcrysirror_mobile.so', 'libc++_shared.so'):
             if f'lib/{abi}/{library}' not in names:
                 raise RuntimeError(f'CrySirror APK is missing lib/{abi}/{library}')
-        if not any(name.startswith('assets/game/') for name in names):
+        if 'assets/game.zip' not in names:
             raise RuntimeError('CrySirror APK is missing bundled game data')
+        game = archive.getinfo('assets/game.zip')
+        if game.compress_type != zipfile.ZIP_STORED:
+            raise RuntimeError('CrySirror APK game archive must be stored (noCompress "zip")')
+        if game.file_size == 0:
+            raise RuntimeError('CrySirror APK game archive is empty')
         for notice in ('CRYIRROR-SOURCE.txt', 'CRYIRROR-DEPENDENCIES.txt', 'CrySirror-MPL-2.0.txt'):
             if f'assets/licenses/{notice}' not in names:
                 raise RuntimeError(f'CrySirror APK is missing license notice: {notice}')
@@ -11131,7 +11170,7 @@ def run_crysirror_pipeline(args):
     project = workdir / 'crysirror-android'
     project_artifacts = [
         project / 'local.properties',
-        project / 'app/src/main/assets/game' / CRYSIRROR_BUILD_MARKER,
+        project / 'app/src/main/assets/game.zip',
     ]
     # A recorded project lets the fingerprint check decide below; anything else
     # runs the plan gate before toolchain work, as the dry run does.

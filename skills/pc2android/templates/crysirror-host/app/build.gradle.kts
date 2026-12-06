@@ -12,4 +12,7 @@ android {
     }
     buildTypes { debug { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    // The game zip is read in place from the APK; storing it keeps every
+    // member offset addressable without extracting a copy.
+    androidResources { noCompress += "zip" }
 }

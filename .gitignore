@@ -4,6 +4,7 @@ __pycache__/
 .tools/
 .android-port-work/
 .android-port-cache/
+.crysirror-work/
 *-WebView.apk
 *.apk
 *-preflight/
