@@ -129,6 +129,73 @@ pub fn register(registry: &mut AdapterRegistry) -> Result<()>;   // engine id "b
 | 画布尺寸 | 02.1 从配置/脚本证实后入 profile | 图片主流尺寸 ≠ 画布证据 | 直接取 1024×768（推断当事实） |
 | 行为证据落位 | `docs/validation/bishop.md`（Ω 裁决入 T，2026-12-05）；README 只留契约与模式声明 | agents.md：dated behavior evidence in focused docs/validation notes | 全堆 crate README（日期化证据混入契约文档） |
 
+## 交付阻断 02.7：`LoadExScript` 单元注册表（2026-12-06 静态搜索）
+
+**结论：不可恢复，不立叶，终局 ◉。** 六个单元（`ScrollBar`、`CHInfoWindow`、`territory`、`training`、`day_result`、`check_achievement`）的名字与体都不在任何可读发行数据中；唯一候选载体是加壳引擎镜像内的加密系统脚本/字符串池，仿真停于 Enigma 自检（491.110M 指令；`BSA OPEN=0`、`LUA PROBE=0`），静态不可读。交付面维持 0/15（观察原文：`/tmp/p2a-delivery-bishop/menu.md`、`status-failure.txt`、`delivery-steps.tsv`）。
+
+### 调用形态（`data/embed.bsa`，1,274 B）
+
+- V3 归档，`count=1`，索引 @0x4E5；唯一条目 `boot.lua`，payload @0x10、长 0x4D5（1,237 B）。
+- 第 30–35 行为六个**裸字符串字面量**：`LoadExScript( "ScrollBar" );` … `LoadExScript( "check_achievement" );`；无拼接、无表查、无解码片段，运行时生成被调用形态排除 ✅。第 42–54 行的 `OutputData`/`InputData` 是存档包装。
+
+### 覆盖与排除（只读；复跑命令见本节末）
+
+| 载体 | 规模 | 结果 |
+|---|---|---|
+| `data/bsxx.dat` | 4,573,162 B | 六名 × {ASCII/UTF-8、CP932、UTF-16LE、UTF-16BE}、大小写不敏感：0 命中 ✅ |
+| 15 个 `.bsa` 条目名 | 20,609 条（含目录标记 964） | 0 命中；非标记条目扩展名仅 `ogg` 13,714、`bsg` 5,320、`link` 572、`txt` 35、`layout` 1、`lua` 1、无扩展 2 ✅ |
+| 15 个 `.bsa` 载荷 | 5,616,507,097 B 全量 | 0 命中（ASCII/UTF-16LE；`ExScript`/`LoadExScript`/`OutputData`/`InputData` 亦 0；唯 `embed.bsa` 自身 `boot.lua` 命中 22 处）✅ |
+| `kkmp.exe`、`kkmp.exe.org` | 各 9,737,216 B（加壳） | 0 命中 ✅ |
+| 解包镜像 `kkmp.unpacked.bin` | 12,447,744 B（VA 0x400000–0xFDF000） | 精确 ASCII 14 处全为 Delphi/VCL 标识（`clScrollBar`、`FlatSB_*ScrollBar`、`TControlScrollBar`、`TScrollBarInc/Style`、`Horz/VertScrollBar`、`Show/EnableScrollBar`）；小写 UTF-16LE 1 处为 Windows 主题类名表（0x282374：`button…scrollbar…window`）；`LoadExScript`/`OutputData`/`InputData`/`boot.lua`/`bsxx.dat`/`.bsa`/`BSXScript` 各 0 ✅ |
+| 其余文件（`Startup.exe`、`boot.exe`、`Canvas.dll`、`jpeg/ogg/vorbis/Mai@KF/EnvMonitor.dll`、`bsxx.cfg`/`bsxx.ini`/`setup.*`、`save/*`、`manual/*`、`movie/*`；与上列 BSA 合计 113 文件 5,959,694,542 B） | 非 BSA 部分 343,187,445 B | 唯 `Startup.exe` 4 处 VCL 类名（`CScrollBar`、`EnableScrollBar`、`ShowScrollBar`、`?AVCScrollBar@@`）✅ |
+
+附加排除：单字节 XOR（1–255，ASCII+UTF-16LE，对镜像/`kkmp.exe`/`bsxx.dat` 三件）零命中；zlib 载体探针（7 个二进制，2,123 个候选头，3 处成功解压）零命中；常见名字散列（CRC32/Adler32/FNV-1a/FNV-1/DJB2）在镜像中零命中（散列缺席为弱证据，仅作旁证）。
+
+### `bsxx.dat` 结构清点（全部记录）
+
+| 区段 | 偏移 | 规模 | 内容 |
+|---|---|---|---|
+| 头 | 0x00–0x400 | 1,024 B | `BSXScript 3.3\0`；15 项目录（A 0x30–0x80、B 0x80–0xA8）；0xA8–0x400 为 8 字节记录（`<u16 value> 03 01 <u16 id> 00 00`，语义未定 ⚠️） |
+| 代码 | 0x400–0x169369 | 1,478,505 B | 指令流 |
+| 标签索引 | 0x169470 | 16,080 B = 2,010 × 8 | `(代码偏移, 名偏移)`；名偏移按 UTF-16 码元，首项 0/0 且逐项与标签名表对齐 ✅ |
+| 标签名 | 0x16D340 | 63,796 B | 2,010 个 NUL 结尾 UTF-16LE：`init_variable`, `init_position`, `boot`, `boot_end`, `title`, `opening`, `L00_001`… |
+| 对象偏移 | 0x17CC80 | 72,836 B = 18,209 × 4 | 偏移表，项数与对象名表相同（语义按对齐推断 ⚠️） |
+| 对象名 | 0x18E910 | 481,900 B | 18,209 个 UTF-16LE 名（`black`, `warning`, `title`, `op`, `mask_move`, …） |
+| 变量表 | 0x204380–0x205780 | 5,080 B | `@museum_state`；`#day`、`#time`、`#result`、`#select_value` 等 |
+| 文本偏移 | 0x205AC0 | 148,344 B = 37,086 × 4 | 偏移表，项数与文本串数相同（语义按对齐推断 ⚠️） |
+| 文本 | 0x229E40–EOF | 2,304,426 B | 37,086 个 UTF-16LE 串；末串完整收尾于 `那虚无的呢喃，随着风儿吹过消散而去……\0`（文件未截断 ✅） |
+
+`bsxx.dat` 无一处六单元名，`LoadExScript`/`OutputData`/`InputData` 亦 0——该容器是**一个编译脚本程序**（标签/对象/变量/文本四张名表），不是单元注册表。
+
+`op 0x60` 即时调用的归属（02.1c 方法）：`arr=[0x7D98A8]` 为 33,987 项程序表；`op=0x60 ∧ slot0.type=0x90` 的即时目标 = `addend + [0x7D98B0](0x5FD000)`。580 个去重目标全部落在 VA 0x5FF724–0x70C560（镜像节 6 代码区）✅——它们是**原生代码入口**，不是脚本体；六单元若在其中，也只能由镜像名表绑定，而该名表不可读（见下）。
+
+### 为何不可恢复
+
+- 引擎自有字符串整体缺席于镜像：`boot.lua`（连引导文件名）、`LoadExScript`、`OutputData`、`InputData`、`bsxx.dat`、`.bsa`、`BSXScript` 在 12.4 MB 镜像中各 0；唯一 `BSXX` 字串是清单描述 `BSXX game engine`（0x1FC8E2）。这与 02.1b 停点一致：仿真 491.110M 指令被 Enigma「Internal Protection Error」终止（ExitProcess @492.310M），`BSA OPEN=0`、`LUA PROBE=0`——解密引擎字符串/注册表的路径从未执行。
+- 单字节 XOR 与 zlib 载体探针零命中 ⇒ 不是简单编码可救；要读注册表须先解开 Enigma 的字符串/VM 保护，超出本设计门的只读静态搜索。
+- 即便假定六体在镜像系统脚本的 33,987 条记录中，名表缺失 ⇒ 无法建立 name→体 绑定；按猜测绑定违「不臆测」。
+
+### 交付面的后续阻断（同属 0/15 的成因）
+
+- `vm.rs` 启动序为 `embed.bsa → boot.lua → bsxx.dat`：`LoadExScript` 失败即止；即便六单元可载，`Record::execute` 仍对每条 BSXScript 记录具名拒绝，操作码目录为空（ADR 0105；`docs/native-api/bishop.md` §Script opcodes）。
+- `system::API` 638 行中 635 `Open`（SATD 十组），原生绑定面未实现。
+
+⇒ 02.7 的「补注册表」即使成立也不足以到标题；交付面恢复需要跨叶新方案。
+
+### 终局选项（◉ 待 Ω 裁决）
+
+1. 放弃该标题的交付面，保留归档/图像/布局等已实现能力与 02.2–02.6 证据。
+2. 外部补体：owner 提供含注册表的原始发行版/更新版或其合法提取物（仓外私密目录），先证明形态再立叶。
+3. 以原生模块重写六单元——非「恢复」，且须先完成操作码目录与 635 行原生契约，需新授权与规模评估（D6）。
+
+### 复跑命令（脚本与输出在仓外私密目录 `~/.pc2android/analysis/bishop-recovery/`；全部只读）
+
+```
+python3 ~/.pc2android/analysis/bishop-recovery/six_units_probe.py     # boot.lua 形态 + bsxx.dat 结构 + 镜像/BSA 名普查
+python3 ~/.pc2android/analysis/bishop-recovery/bsa_census.py           # 15 归档逐文件条目与扩展名普查
+python3 ~/.pc2android/analysis/bishop-recovery/payload_scan.py         # 113 文件 5.96 GB 载荷 mmap 扫描（ASCII/UTF-16LE）
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
