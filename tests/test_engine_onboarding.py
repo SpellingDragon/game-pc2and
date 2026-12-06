@@ -362,7 +362,7 @@ class TestEngineOnboarding(unittest.TestCase):
         device.screenshot(evidence / 'title-after.png')
         pid = device.pid()
         self.assertTrue(pid, '会话结束后进程已退出，无法保留 logcat')
-        self._capture_logcat(device, pid, evidence)
+        self._capture_logcat(device, pid, evidence, started)
         # Bind the evidence before the symptom assert: a red run still has to prove which
         # build and which installed bytes it judged.
         installed = self._pull_installed(device, evidence)
@@ -478,10 +478,13 @@ class TestEngineOnboarding(unittest.TestCase):
             time.sleep(3)
         return 'timeout', f'等待运行态超时；最后一次状态文本：{seen[-1] if seen else "未观察到状态文本"}'
 
-    def _capture_logcat(self, device, pid, evidence):
+    def _capture_logcat(self, device, pid, evidence, started=0.0):
         excerpt = device.run('logcat', '-d', f'--pid={pid}', check=False, timeout=180).stdout
         (evidence / 'logcat.txt').write_text(excerpt[-200000:], encoding='utf-8')
-        crash = device.run('logcat', '-d', '-b', 'crash', check=False, timeout=120).stdout
+        # The crash buffer is device-wide and cumulative; only entries from this
+        # run can verdict the app.
+        crash = device.run('logcat', '-d', '-b', 'crash', '-T', f'{started:.0f}.000',
+                           check=False, timeout=120).stdout
         (evidence / 'logcat-crash.txt').write_text(crash[-100000:], encoding='utf-8')
         self.assertNotIn('FATAL EXCEPTION', excerpt, '本进程 logcat 出现 FATAL EXCEPTION')
         self.assertNotIn(f'Process: {device.package}', crash, '崩溃缓冲区有本应用记录')
@@ -552,7 +555,7 @@ class TestEngineOnboarding(unittest.TestCase):
         device.screenshot(evidence / 'title-after.png')
         pid = device.pid()
         self.assertTrue(pid, '会话结束后进程已退出，无法保留 logcat')
-        self._capture_logcat(device, pid, evidence)
+        self._capture_logcat(device, pid, evidence, started)
         # Bind the evidence before the symptom assert: a red run still has to prove which
         # build and which installed bytes it judged.
         installed = self._pull_installed(device, evidence)
