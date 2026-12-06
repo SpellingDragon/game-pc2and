@@ -17,7 +17,7 @@ One command turns PC visual novels, RPG Maker MV/MZ and Godot titles into a sign
 - **Zero setup debt.** Missing JDK, SDK, Gradle, Rust and NDK components land in `~/.pc2android/` and are reused across builds.
 - **Broad visual-novel coverage.** KiriKiri, Siglus, RealLive, QLIE and twenty-plus more engines run natively through CrySirror; RPG Maker MV/MZ, NW.js and Electron use the WebView backend; Godot GDScript/GL titles are recovered and exported.
 - **Playable on touch.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous play, and forwards wheel/PageUp/PageDown to native QLIE screens.
-- **Local translation.** Covers QLIE and RPG Maker MV/MZ: both extract source text from the game when no table ships; QLIE translations become a generated data pack with translated scripts, while RPG Maker writes them back and injects Source Han Sans glyphs; HYMT3 translates through a local llama.cpp server without cloud keys.
+- **Local translation.** The v2.6.0 release covers RPG Maker MV/MZ and QLIE; the current development line also adds WillPlus/AdvHD and KiriKiri table-driven translation extractors. All extract source text from the game when no table ships; QLIE translations become a generated data pack with translated scripts, while RPG Maker writes them back and injects Source Han Sans glyphs; HYMT3 translates through a local llama.cpp server without cloud keys.
 - **Fails closed.** Signing, alignment, CRC, assets, save round-trip and backend checks must pass, or the command exits nonzero instead of shipping an unchecked build.
 
 ## Quick start
@@ -65,7 +65,9 @@ KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSys
 
 ## Localization
 
-`--localization-source` defaults to automatic: a shipped translation workbook is used when found, otherwise nothing is translated; details live in the `~/.pc2android/config.json` config file (`PC2ANDROID_HOME` relocates it), and command-line flags override it. Local-model translation (`hymt3`) runs the engine-neutral pipeline: engine adapters turn raw game data into standard text rows, the translation core is engine-independent, and results are written back into the staged copy only. Both QLIE and RPG Maker MV/MZ extract source text from the game when no table exists: the QLIE packager rewrites scenario lines into a generated `dataN.pack` and keeps the original encrypted archives untouched, so the engine sees only ordinary game data; RPG Maker writes translations back into the data files with Source Han Sans injected. Translation is table-driven through a standard TSV table (key, source, target): rows sharing one source can carry different per-key translations, `--export-table` writes a blank table template, and a shipped standard table overrides XLSX entries by key. An explicit `--localization-source workbook` with no table fails by name. Model, worker, server and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
+`--localization-source` defaults to automatic: a shipped translation workbook is used when found, otherwise nothing is translated; details live in the `~/.pc2android/config.json` config file (`PC2ANDROID_HOME` relocates it), and command-line flags override it. Local-model translation (`hymt3`) runs the engine-neutral pipeline: engine adapters turn raw game data into standard text rows, the translation core is engine-independent, and results are written back into the staged copy only. Both QLIE and RPG Maker MV/MZ extract source text from the game when no table exists: the QLIE packager rewrites scenario lines into a generated `dataN.pack` and keeps the original encrypted archives untouched, so the engine sees only ordinary game data; RPG Maker writes translations back into the data files with Source Han Sans injected. Translation is table-driven through a standard TSV table (key, source, target, context, terms): rows sharing one source can carry different per-key translations, `--export-table` writes a blank table template, and a shipped standard table overrides XLSX entries by key. An explicit `--localization-source workbook` with no table fails by name. Model, worker, server and checkpoint flags live in the [CLI reference](skills/pc2android/SKILL.md).
+
+**How automatic translation works.** The translation core is engine-neutral; only extraction and write-back are engine-specific. The current adapter registry includes RPG Maker MV/MZ, QLIE, WillPlus/AdvHD and KiriKiri, with workbook-only fallback for other CrySirror engines. A run selects a route, extracts a standard table, translates through a local model with hybrid terminology and optional proper-noun hints, validates and writes back by key, then lets the build checkpoints finish the APK. See [docs/auto-translation.md](docs/auto-translation.md) for the mechanism, engine matrix and evidence status; implementation details are in [docs/translation-pipeline.md](docs/translation-pipeline.md).
 
 ## What a successful run guarantees
 
@@ -82,6 +84,13 @@ Every backend produces a signed, aligned, CRC-checked APK. WebView adds scene, a
 ```
 
 Record an existing WebView package on a connected device with `bash docs/device-demo.sh /path/to/Game-WebView.apk`.
+
+## Related projects
+
+- [CrySirror](https://github.com/SpellingDragon/CrySirror) ([upstream](https://github.com/xmoezzz/CrySirror)) — native visual-novel runtime used by the CrySirror backend; this project stages, patches and builds on the fork. MPL-2.0.
+- [TiMiHOKGameTranslator](https://github.com/Tencent/TiMiHOKGameTranslator) — reference for table-driven translation, terminology, pivot translation, stage checkpoints and LQA. It is not vendored and is not a runtime dependency. Apache-2.0.
+- [Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3) — local translation model used by the `hymt3` route; weights are downloaded separately, never bundled with game data.
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) — provides the local `llama-server` inference endpoint.
 
 ## License and scope
 

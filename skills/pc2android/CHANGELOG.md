@@ -1,14 +1,16 @@
 # Changelog
 
-## 1.8.0 — Studio 动态选项、表驱动翻译与术语策略定版
+> 版本号与仓库发布 tag 一致（当前 v2.6.0）；SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
+
+## 2.6.0 — Studio 动态选项、表驱动翻译与术语策略定版
 
 - 内容：本版合并此前全部未发布迭代。① Studio 选项由 `--studio-inspect` 加法字段（`options`/`backend_version`/`workbook`/`qlie`，契约仍为 1）驱动，Launch.py 映射旗标并保留旧后端逐字回退，Studio.ps1 动态渲染控件与配置文件入口。② 翻译改为**表驱动**：引擎适配器把资产抽取为标准表（TSV：`key/source/target/context/terms`，键=定位符+序号），XLSX 对照表按原文填、标准表按 key 覆盖；回写按 key 定位并校验 source（漂移/行数/选项数不符即拒绝）；QLIE 无对照表可直接抽取剧本翻译，`^select` 选项列表按 key 回写；`--export-table` 导出空模板，构建结束把已译标准表写到 `<输出目录>/<name>.table.tsv`。③ 翻译默认行为：`--localization-source auto|none|workbook|hymt3` 默认 `auto`，目标语言默认 `zh-Hans`，配置 `~/.pc2android/config.json` 优先级为旗标>配置>自动，新增 `--target-language`、`--export-workbook`、`--name/--application-id` 自动推导。④ 本地模型：模型链 ModelScope→HuggingFace、逐源大小校验、并发自动评估、内容+身份缓存（模型/语言/枢纽/术语管道）、枢纽翻译（实验性）、思考泄漏检测、术语自举统一 hybrid（规则层+文档频次候选+一次批处理清洗；清洗失败自动回退；提示词只注入专名；优化版结构化提示词进默认）。⑤ 工程保障：阶段断点 `--fresh`、字体自愈、QLIE 反斜杠命令行过滤、LQA 检查清单与构建断点文档、离线术语评估工具（金标与游戏文本不入仓）。
-- 影响范围：`skills/pc2android/scripts`（pc2android.py、localization_table.py、localization_adapters.py、glossary.py、think_leak.py、pipeline_state.py、rpgm_localization.py、qlie_localization.py、hymt3_settings.py、studio_options.py）、桌面端 Launch/Studio/build、文档与版本；Studio 契约不变；默认模型 1.8B（7B 可通过 `hymt3.model` 切换）；流程无人工步骤。
+- 影响范围：`skills/pc2android/scripts`（pc2android.py、localization_table.py、localization_adapters.py、glossary.py、think_leak.py、pipeline_state.py、rpgm_localization.py、qlie_localization.py、hymt3_settings.py、studio_options.py）、桌面端 Launch/Studio/build、文档与版本；版本号唯一来源为 CHANGELOG 与发布 tag，SKILL 不再单独编号；Studio 契约不变；默认模型 1.8B（7B 可通过 `hymt3.model` 切换）；流程无人工步骤。
 - 触发条件：任意打包按引擎抽取标准表；游戏树存在 XLSX 或已填 TSV 时走 workbook 路线；`hymt3` 在缓存未命中时下载/复用模型、自举术语并翻译；真实构建按游戏树/选项指纹断点续跑；`--export-table`/`--export-workbook` 显式导出；`--fresh` 强制重建。
 - 失败日志关键字：`--localization-source workbook requires a translation workbook or standard table`；`--export-table 目标位于游戏目录内`；`--export-table 仅适用于支持文本抽取的引擎`；`rpgm table source drift` / `qlie table source drift`；`qlie select options mismatch`；`QLIE localization matched no catalog text in the game scripts`；`hymt3 glossary bootstrap failed (...); continuing without model-built terms`；`[checkpoint] ...`；`[table] wrote ...`；`无法获取 Hy-MT-3 模型（期望 ... 字节）`；`HYMT3 batch length mismatch`。
-- 自查方法：`python3 -m unittest discover -s tests`；`python3 -m unittest discover -s desktop/tests`；重点模块 `tests.test_localization_table tests.test_localization_adapters tests.test_glossary_strategy tests.test_hymt3_translation tests.test_crysirror_qlie_translation tests.test_rpgm_localization tests.test_pipeline_state tests.test_think_leak`；`grep -n "version:" skills/pc2android/SKILL.md`（metadata 1.8.0）；评估方法与聚合指标见 `docs/glossary-strategy.md`（游戏文本与金标不随仓库分发）。
+- 自查方法：`python3 -m unittest discover -s tests`；`python3 -m unittest discover -s desktop/tests`；重点模块 `tests.test_localization_table tests.test_localization_adapters tests.test_glossary_strategy tests.test_hymt3_translation tests.test_crysirror_qlie_translation tests.test_rpgm_localization tests.test_pipeline_state tests.test_think_leak`；`grep -n "^## 2.6.0" skills/pc2android/CHANGELOG.md`（当前发布版本）；评估方法与聚合指标见 `docs/glossary-strategy.md`（游戏文本与金标不随仓库分发）。
 
-## 1.7.0 — QLIE 管线加固补丁回灌（未发布）
+## 1.7.0 — QLIE 管线加固补丁回灌（历史编号，随 v2.5.0 发布）
 
 - 内容：`skills/pc2android/scripts/pc2android.py` 新增四个 QLIE 加固补丁函数并接入 `ensure_crysirror_source`（在 8 个旧 QLIE 补丁与 snapshot/audio 基线补丁之后按固定顺序调用）：
   - `patch_crysirror_qlie_presentation`（marker `CRYSIRROR_QLIE_PRESENTATION_MARKER`）：`bar_fill_geometry`/`publish_bar_part` bar 自有绘制与子对象遍历跳过；`ObjectPose` 统一 `?p`/`?p4` 位姿（不再回读 `Layer()`）；pointer_pick/UI rect 命中矩形同源（画布空间）；`reserve_hit_coverage`/`release_hit_coverage` 全局命中覆盖预算；fail-closed 碰撞发布 `collision_publication`（取代 `patch_crysirror_qlie_collision_placeholder` 注入的全幅 AABB fail-open 语义）。
@@ -22,7 +24,7 @@
 - 失败日志关键字：`patch_crysirror_qlie_<名字> patch body drifted: <文件> anchors {<锚>: <出现次数>, …}`（marker 在位但补丁体被改或锚重复）；`… half-applied: patched […] but unpatched […]`（半套树）；`… CrySirror source patch does not match <文件>: anchor '<锚首行>'`（未打但上游锚缺失，已回滚）；`… source file missing: <文件>`（目标文件缺失）。
 - 自查方法：`python3 -m unittest tests.test_pc2android_qlie_patch_backport -v`（TestApply：fixture 树四函数全应用且四 marker 在位；TestIdempotent：二次应用零 diff、整文件 `drifted source` 触发 `patch_crysirror_qlie_presentation.*render\.rs`；TestDrift：marker+补丁体漂移与插入行缺失各自具名失败且文件字节不变；TestHalfApplied：半套树 `half-applied` 硬失败且零写入、缺锚报文件+锚、阶段二失败回滚到跑前字节；TestAnchors：锚表在干净 fixture 全缺席、打完各出现一次；TestEnsure：硬化树跳过旧三补丁、干净树照打、五阶段按冻结顺序、仅首文件 marker 不算硬化；TestEquivalence：`CRYSIRROR_CLONE` 下干净上游全链与验收树白名单文件逐字节一致且幂等）；`python3 -m unittest tests.test_crysirror_qlie_patch -v`（含 `ensure` 传播补丁失败、legacy 补丁对 OLD_RENDER 的既有行为）；`python3 -m unittest tests.engine_acceptance.test_check_pr_scope -v`（PR 白名单）；`grep -n "patch_crysirror_qlie_presentation" skills/pc2android/scripts/pc2android.py`（αᶜ 消费者锚：ensure 产线按序调用）；引擎侧 `cargo test -p crysirror-qlie`（hardening_presentation_tests / hardening_save_restore_tests / hardening_pacing_tests / hardening_determinism_rng_tests）。
 
-## 1.6.0
+## 1.6.0（历史编号）
 
 - 内容：CrySirror 原生 VN 后端既有 8 个 QLIE 旧补丁（config/position_semantics/button_dispatch/input_thread/system_cleanup/sound_fallback/collision_placeholder/external_values）、snapshot 嵌套深度与 Android 音频缓冲基线补丁。
 - 影响范围：QLIE 适配器渲染/输入/存档面与 scene layer 常量、audio/desktop 音频面。

@@ -1,5 +1,7 @@
 # 翻译流程（当前实现）
 
+> 机制总览、引擎矩阵、质量结论与关联项目见 [自动翻译机制与关联项目](auto-translation.md)。
+
 本页描述截至提交 `f91ac2f`（2026-12-04，变更 studio-options-and-auto-translation 归档）的游戏文本翻译流程。所有行为以 `skills/pc2android/scripts/` 代码为准；行号会漂移，以函数名为锚。
 
 ## 术语

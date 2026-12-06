@@ -88,6 +88,7 @@ def build_options(info):
 
 
 def backend_version(scripts_dir):
-    text = (Path(scripts_dir).resolve().parent / 'SKILL.md').read_text(encoding='utf-8')
-    match = re.search(r'^\s*version:\s*"?([0-9][^"\s]*)"?', text, re.M)
+    # 版本随发布 tag 维护在 CHANGELOG，SKILL 不单独编号。
+    text = (Path(scripts_dir).resolve().parent / 'CHANGELOG.md').read_text(encoding='utf-8')
+    match = re.search(r'^##\s+(\d+\.\d+\.\d+)', text, re.M)
     return match.group(1) if match else 'unknown'

@@ -12,13 +12,13 @@
 
 ### Requirement: 记录与版本一致 [C19]
 
-CHANGELOG MUST 含 1.8.0 条目的内容/影响范围/触发条件/失败日志关键字/自查方法；SKILL.md metadata version MUST 为 1.8.0；desktop/VERSION MUST 为 1.0.0-rc.3；宣传图 HTML 源 MUST 在库。
+CHANGELOG MUST 含当前发布版本条目的内容/影响范围/触发条件/失败日志关键字/自查方法；SKILL.md MUST NOT 维护独立版本号；`backend_version` MUST 取自 CHANGELOG 当前发布版本并与仓库发布 tag 一致；desktop/VERSION MUST 与 desktop/README 引用一致且独立于发布 tag；宣传图 HTML 源 MUST 在库。
 
-#### Scenario: 版本三处一致
+#### Scenario: 版本来源唯一
 
-- Given CHANGELOG、SKILL.md、desktop/VERSION
+- Given CHANGELOG、SKILL.md 与 `--studio-inspect` 输出
 - When 读取
-- Then 分别为 1.8.0 / 1.8.0 / 1.0.0-rc.3
+- Then CHANGELOG 当前条目版本与 `backend_version` 相等，SKILL.md 无 version 字段
 
 #### Scenario: 宣传图源缺席即红
 

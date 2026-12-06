@@ -17,7 +17,7 @@
 - **零环境负担。** 缺失的 JDK、SDK、Gradle、Rust、NDK 自动装入 `~/.pc2android/`，后续构建复用。
 - **视觉小说覆盖广。** KiriKiri、Siglus、RealLive、QLIE 等二十余种引擎经 CrySirror 原生运行；RPG Maker MV/MZ、NW.js、Electron 走 WebView；Godot GDScript/GL 项目自动恢复并导出。
 - **触屏可玩。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
-- **本地翻译。** 覆盖 QLIE 与 RPG Maker MV/MZ：无对照表时均从游戏数据抽取原文翻译；QLIE 译文写入覆盖数据包，RPG Maker 写回数据文件并注入思源黑体保证字形；HYMT3 通过本地 llama.cpp 服务完成翻译，无需云端密钥。
+- **本地翻译。** `v2.6.0` 覆盖 QLIE 与 RPG Maker MV/MZ；当前开发线另含 WillPlus/AdvHD 与 KiriKiri 表驱动翻译抽取。无对照表时均从游戏数据抽取原文翻译；QLIE 译文写入覆盖数据包，RPG Maker 写回数据文件并注入思源黑体保证字形；HYMT3 通过本地 llama.cpp 服务完成翻译，无需云端密钥。
 - **失败即拒绝。** 签名、对齐、CRC、资源、存档往返和后端检查必须全部通过，否则返回非零退出码，不交付未检查产物。
 
 ## 快速开始
@@ -65,7 +65,9 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 
 ## 本地化
 
-`--localization-source` 不指定即自动：识别到对照表就用现成译文，否则不翻译；细节走配置文件 `~/.pc2android/config.json`（`PC2ANDROID_HOME` 可改位置），命令行旗标优先于配置文件。本地模型翻译（`hymt3`）启用与引擎解耦的流水线：文本单元、批量请求、确定性校验、选择性修复、断点缓存。QLIE 与 RPG Maker MV/MZ 无对照表时都从游戏数据抽取原文（QLIE 读取剧本可译行，跳过命令与标签）；QLIE 打包器把剧本改写为新增的 `dataN.pack`，原始加密档案保持不变，引擎只看到普通游戏数据；RPG Maker 译文写回数据文件并注入思源黑体。翻译按统一标准表（TSV，Key/原文/译文）进行：同一原文的多行可用 key 分别定制译文，`--export-table` 导出标准表模板；XLSX 对照表与标准表可同时存在，后者按 key 覆盖。显式 `--localization-source workbook` 而找不到对照表或标准表会按名报错。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。
+`--localization-source` 不指定即自动：识别到对照表就用现成译文，否则不翻译；细节走配置文件 `~/.pc2android/config.json`（`PC2ANDROID_HOME` 可改位置），命令行旗标优先于配置文件。本地模型翻译（`hymt3`）启用与引擎解耦的流水线：文本单元、批量请求、确定性校验、选择性修复、断点缓存。QLIE 与 RPG Maker MV/MZ 无对照表时都从游戏数据抽取原文（QLIE 读取剧本可译行，跳过命令与标签）；QLIE 打包器把剧本改写为新增的 `dataN.pack`，原始加密档案保持不变，引擎只看到普通游戏数据；RPG Maker 译文写回数据文件并注入思源黑体。翻译按统一标准表（TSV，Key/原文/译文/上下文/术语）进行：同一原文的多行可用 key 分别定制译文，`--export-table` 导出标准表模板；XLSX 对照表与标准表可同时存在，后者按 key 覆盖。显式 `--localization-source workbook` 而找不到对照表或标准表会按名报错。模型、并发、服务与缓存参数见 [命令行文档](skills/pc2android/SKILL.md)。
+
+**自动翻译机制。** 翻译核心与引擎解耦，只有抽取和回写是引擎相关。当前适配器注册表包含 RPG Maker MV/MZ、QLIE、WillPlus/AdvHD 与 KiriKiri；其他 CrySirror 引擎仍走对照表覆盖包。一次运行会选路线、抽取标准表、通过本地模型翻译（hybrid 术语 + 可选专名提示）、校验并按 key 回写，再由构建断点完成 APK。机制、引擎矩阵与证据状态见 [docs/auto-translation.md](docs/auto-translation.md)，实现细节见 [docs/translation-pipeline.md](docs/translation-pipeline.md)。
 
 ## 通过校验代表什么
 
@@ -82,6 +84,13 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 ```
 
 连接设备录制现有 WebView 包：`bash docs/device-demo.sh /path/to/Game-WebView.apk`。
+
+## 关联项目
+
+- [CrySirror](https://github.com/SpellingDragon/CrySirror)（[上游](https://github.com/xmoezzz/CrySirror)）—— CrySirror 后端使用的原生视觉小说运行时；本项目在其 fork 上暂存、打补丁和构建。MPL-2.0。
+- [TiMiHOKGameTranslator](https://github.com/Tencent/TiMiHOKGameTranslator) —— 表驱动翻译、术语列、枢纽翻译、阶段断点与 LQA 的参考实现；本项目不包含其代码，也不是运行时依赖。Apache-2.0。
+- [Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3) —— `hymt3` 路线使用的本地翻译模型；权重单独下载，不随仓库或游戏数据分发。
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) —— 提供本地 `llama-server` 推理服务。
 
 ## 许可证与范围
 

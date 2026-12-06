@@ -2,9 +2,10 @@
 
 Documentation is a release artifact here: the CHANGELOG entry must carry its four
 elements, the promo PNG must stay reproducible from its checked-in HTML source
-(a missing source turns this suite red), and the desktop/SKILL version references
-must agree with each other. Everything is read from the working tree — no network,
-no build.
+(a missing source turns this suite red), the CHANGELOG is the single backend
+version source, SKILL carries no independent version, and the desktop version
+stays consistent with its README. Everything is read from the working tree — no
+network, no build.
 """
 import re
 import struct
@@ -25,7 +26,7 @@ DESKTOP_README = ROOT / 'desktop' / 'README.md'
 PROMO_HTML = ROOT / 'docs' / 'images' / 'src' / 'studio-windows.html'
 PROMO_PNG = ROOT / 'docs' / 'images' / 'studio-windows.png'
 
-CHANGELOG_SECTION = '1.8.0'
+CHANGELOG_SECTION = '2.6.0'
 CHANGELOG_ELEMENTS = ('内容', '影响范围', '触发条件', '自查方法')
 PROMO_MIN_BYTES = 10000
 PROMO_SIZE = (1600, 1220)
@@ -76,11 +77,11 @@ class TestReleaseDocs(unittest.TestCase):
         for needle in ('config.json', '--export-workbook', '--target-language',
                        'auto|none|workbook|hymt3'):
             self.assertIn(needle, text)
-        skill_version = re.search(r'^\s*version:\s*"?([0-9][^"\s]*)"?', text, re.M)
-        self.assertIsNotNone(skill_version, 'SKILL.md metadata has no version')
+        self.assertNotRegex(text, r'^\s*version:', 'SKILL.md must not carry an independent version')
         changelog_version = re.search(r'^## (\d+\.\d+\.\d+)', CHANGELOG.read_text(encoding='utf-8'), re.M)
         self.assertIsNotNone(changelog_version, 'CHANGELOG has no version entry')
-        self.assertEqual(changelog_version.group(1), skill_version.group(1))
+        import studio_options
+        self.assertEqual(changelog_version.group(1), studio_options.backend_version(SCRIPTS))
 
 
 if __name__ == '__main__':

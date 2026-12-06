@@ -1,0 +1,141 @@
+# 自动翻译机制与关联项目
+
+本页是 game-pc2and 自动翻译的总览：为什么这样分层、一次运行发生什么、哪些引擎已覆盖、质量结论到什么程度，以及与本项目相关的上游/参考项目。实现细节以代码为准，并分散在[翻译流程](translation-pipeline.md)、[术语策略与评估](glossary-strategy.md)、[构建断点](build-checkpoints.md)和[翻译 LQA](translation-lqa.md)中。
+
+> 发布范围：`v2.6.0`（旧编号 1.8.0）的自动翻译覆盖 RPG Maker MV/MZ 与 QLIE；WillPlus/AdvHD 与 KiriKiri 的表驱动适配是在该发布点之后加入的。以实际使用的提交或发布页为准。
+
+## 设计原则
+
+1. **翻译核心引擎无关。** 标准表只描述“键化的文本单元”；引擎差异被压到适配器的 `extract`、`apply`、`post_apply` 三个面。
+2. **表驱动，不按引擎复制翻译逻辑。** XLSX 对照表按原文填、TSV 标准表按 key 覆盖；每次全量重建，不保留历史表。
+3. **零人工冷启动。** 无对照表也能抽取、翻译、回写；模型、服务、并发、字体、缓存都有自动链，失败可见而不是静默交付。
+4. **效果与工程分账。** 7B、提示词、术语属于效果优化；模型链、缓存、断点、测试属于工程实践；工程质量不冒充译文质量。
+5. **数据不外带。** 游戏文本、金标、盲评数据留在仓外；仓库只保留方法、代码与聚合指标。
+
+## 一次运行
+
+```mermaid
+flowchart TB
+  A["检测引擎 / 定位游戏根"] --> B["plan_localization<br/>零网络；dry-run 与实跑同源"]
+  B --> C{"route"}
+
+  C -->|none| D["不翻译"]
+  C -->|workbook| E["发现 XLSX / TSV<br/>填充标准表"]
+  C -->|hymt3| F["adapter.extract<br/>原始数据 → 标准表"]
+
+  F --> G{"缓存覆盖全部行?"}
+  G -->|是| H["读取已译行"]
+  G -->|否| I["模型链 + llama-server<br/>并发自动评估"]
+
+  I --> J["hybrid 术语 + 专名 hint<br/>结构化批量翻译 + 校验"]
+  J --> K["写缓存"]
+
+  H --> L["adapter.apply<br/>按 key 回写 + source 漂移守卫"]
+  E --> L
+  K --> L
+
+  L --> M["post_apply：字体等收尾"]
+  M --> N["阶段断点 → 构建 → verify"]
+  D --> N
+  N --> O["APK + table.tsv"]
+
+  classDef plan fill:#e6f4ff,stroke:#1677ff,color:#333;
+  classDef runtime fill:#f6ffed,stroke:#52c41a,color:#333;
+  classDef guard fill:#fffbe6,stroke:#faad14,color:#333;
+  classDef output fill:#f9f0ff,stroke:#722ed1,color:#333;
+
+  class A,B plan;
+  class E,F,H,I,J,K runtime;
+  class C,G,L guard;
+  class D,M,N,O output;
+```
+
+关键点：
+
+- `plan_localization` 是路线判定的唯一来源；dry-run 只报告路线和条数，不下载、不翻译。
+- 翻译只写打包工作目录中的暂存副本，原游戏目录保持字节不变。
+- 回写先校验 source；行数、QLIE `^select` 选项数、WillPlus 跳转地址等不一致时保留原文并记录 `[remediation]`。
+- 构建结束把已译标准表写到 `<输出目录>/<name>.table.tsv`；放回游戏树后，下一次运行可按 key 覆盖复用。
+
+## 标准表
+
+TSV 列为 `key / source / target / context / terms`：
+
+- `key` = 定位符 + 序号，例如 `rpgm:<数据文件>#<序号>`、`qlie:<剧本>#<行号>`；同一原文多次出现可以各有独立译文。
+- `source` 是抽取时的原文，回写时用来发现游戏更新导致的漂移。
+- `target` 是译文；空白视为未翻译，不会覆盖原文。
+- `context` 保留给上下文/显示位置等辅助信息。
+- `terms` 是逐行显式术语，也可由对照表的术语列提供。
+
+XLSX 对照表与标准表同时存在时，XLSX 按原文填，TSV 按 key 覆盖；显式 `--localization-source workbook` 但找不到任何表会按名报错，而不是静默不翻译。`--export-table` 导出原文已填、译文留空的标准表模板。
+
+## 引擎适配器
+
+| 引擎 | 抽取 | 回写 | 备注 |
+|---|---|---|---|
+| RPG Maker MV/MZ | `data/*.json` 对话、选项、数据库字段 | 按 key 写回 JSON；控制码保护、行数守卫 | 选项逐项抽取；字体自愈 |
+| QLIE | `data*.pack` 剧本行；跳过 `^` 命令、`@@` 标签、反斜杠命令行、非 CJK 行 | 按 key 写覆盖包；source 漂移、选项数守卫 | 无对照表可直接抽取；`^select` 选项数校验属于 QLIE 适配器，不是标准表公共字段 |
+| WillPlus/AdvHD | WS2 V3 的 `0x14` 消息、`0x15` 人名、`0x0F` 选项 | 按 key 重写 WS2；SJIS 隧道编码、跳转地址重映射、重建 ARC | 目标字不可表示时写 `sjis_ext.bin` |
+| KiriKiri | XP3 内 KAG `.ks` 消息行、`name/hint` 属性；跳过 TJS 代码/注释 | 按 key 重写 UTF-8；XP3 原位重建 | 未修改条目逐字节保留 |
+| 其他 CrySirror 引擎 | 无 hymt3 抽取 | 覆盖包 / 脚本回写 | 仍可用 XLSX 或标准表按原文匹配 |
+
+适配器注册表在 `skills/pc2android/scripts/localization_adapters.py`；是否有本地模型翻译能力，取决于适配器是否提供 `extract`，不再散落引擎名判断。
+
+## 零启动与术语
+
+- 路线默认 `auto`：有可用对照表用现成译文，无表不翻；显式 `hymt3` 才下载/启动本地模型。
+- 配置优先级：旗标 > `~/.pc2android/config.json` > 自动。
+- 模型链：本地缓存 → ModelScope → HuggingFace；逐源大小校验，磁盘空间不小于模型的两倍。
+- `llama-server` 自动启动；并发用 `w` 与 `w/2` 试跑取优，异常回基线。
+- 缓存身份包含行内容、显式术语、模型、目标语言、枢纽语言与术语管道；切换任一维度即换缓存。
+- 术语自举统一 hybrid：规则层（标签、`さん` 人名、亲族、固定词）+ 文档频次候选 + 一次批处理清洗；失败回退显式术语，不中止翻译。
+- 主批只注入本批相关专名（上限 40 条）；重试/修复带全量术语；后置 `enforce` 只在输出仍含源词时替换。
+- 默认 1.8B；7B 作为质量模式通过 `hymt3.model` 切换；枢纽翻译为实验性选项。
+
+## 质量结论怎么用
+
+详细评估方法与数字见[术语策略与评估](glossary-strategy.md)。这里只给使用口径：
+
+| 结论 | 证据状态 | 用法 |
+|---|---|---|
+| 7B 显著优于 1.8B | 认证（盲评显著） | 7B 作为质量模式，不强制默认 |
+| 参考译文不是质量上限 | 认证（参考纳入盲评） | 参考只当 silver，不当真值 |
+| 优化版提示词 | 方向性（7/7 评委偏向，区间跨 0） | 已进默认，但不宣称统计显著 |
+| hint 提升术语落地率 | 部分有效（术语出现率提升，整体质量未认证） | 只注入专名，不宣称整体质量提升 |
+| 机械预替换 | 否决（整体质量无稳定收益） | 不作为默认流程 |
+| hybrid 术语 | 召回认证；精度未认证 | 继续用于提示与 `enforce`，精度是迭代点 |
+
+整体质量盲评的评委一致性很低，Elo 不作为发布判据；发布判断使用配对均值、按条目 bootstrap 区间和客观指标。
+
+## 失败与断点
+
+- 模型链全败、显式 workbook 无表、抽取无命中、source 漂移等都会具名报错或记录修复，不交付“看起来成功”的不完整产物。
+- 阶段断点记录游戏树指纹、选项指纹、阶段产物；前序阶段重跑会截断后序；状态原子写；APK 用复制而不是移动；`--fresh` 强制重建。
+- 字体按 cmap 检测并按下载链自愈，全败时用系统 CJK 字体并记录修复。
+- 人工 LQA 只是可选抽查；自动流程没有人工门禁。
+
+## 关联项目
+
+| 项目 | 关系 | 边界 |
+|---|---|---|
+| [CrySirror](https://github.com/SpellingDragon/CrySirror)（[上游](https://github.com/xmoezzz/CrySirror)） | 原生视觉小说运行时；本项目的 CrySirror 后端在其上暂存、打补丁、构建 | MPL-2.0；本项目构建使用 SpellingDragon fork；不是翻译库 |
+| [TiMiHOKGameTranslator](https://github.com/Tencent/TiMiHOKGameTranslator) | 游戏本地化管线参考：表驱动、术语列、枢纽翻译、阶段断点与 LQA 思路 | Apache-2.0；本仓库不包含其代码，也不是运行时依赖 |
+| [Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3) | 本地翻译模型；默认 1.8B，7B 作质量模式 | 模型权重不随仓库分发；首次使用按配置下载，无云端密钥 |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | 本地推理运行时，提供 `llama-server` | 仅本地 HTTP 服务；不承载业务数据 |
+
+这些项目是“关联/参考”，不是本仓库的 vendored 代码；各项目的许可证与使用条款以各自仓库为准。
+
+## 范围与数据
+
+- 只转换你拥有或获授权使用的游戏；游戏资源、APK、存档、字体与凭据不要提交到本仓库。
+- 评估用游戏文本、金标与盲评数据留在仓外（如 `~/.pc2android/eval/`、`/tmp/p2a-blind/`）；仓库只保留方法、脚本与聚合指标。
+- 当前盲评样本来自单款 QLIE 游戏、10–60 字单行文本；结论不能直接外推到所有游戏类型、选项或长叙述。
+- 评委为同源子代理，同源偏差已接受；参考译文为 silver，来源无法完全确认。
+
+## 延伸阅读
+
+- [翻译流程（实现细节）](translation-pipeline.md)
+- [术语策略与评估](glossary-strategy.md)
+- [构建阶段断点](build-checkpoints.md)
+- [翻译 LQA 清单](translation-lqa.md)
+- [CLI / Agent Skill 文档](../skills/pc2android/SKILL.md)
