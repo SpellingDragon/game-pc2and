@@ -17,5 +17,5 @@ android {
 }
 dependencies {
     // Maven Central com/github/luben/zstd-jni/1.5.6-8/zstd-jni-1.5.6-8.pom, HTTP 200 on 2026-12-06.
-    implementation("com.github.luben:zstd-jni:1.5.6-8")
+    implementation("com.github.luben:zstd-jni:1.5.6-8@aar")
 }
