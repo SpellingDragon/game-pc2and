@@ -27,6 +27,84 @@
 | 真实数据验证形态 | `examples/srpg_census.rs` 环境变量门控（未设即报错），证据记 `docs/validation/srpgstudio.md` | 游戏数据不可入仓；沿 `ws2_census.rs`/`aoi_census.rs` 先例 | 入仓 fixture——违反不分发游戏数据 |
 | 静态分析脚本位置 | 仓外 `~/.pc2android/analysis/srpgstudio-crypto/`（只读样本、只读 `game.exe`），结论与 RVA 回填 `docs/native-api/srpgstudio.md` | 沿 Bishop 02.1b 先例；分析工具与样本 ⊘ 入仓 | 入仓分析脚本与样本衍生物——分发风险 |
 
+## 06.10 标题/菜单呈现与 present 帧提交（设计门 2026-12-06）
+
+交付验收首红是标题帧纯黑：`/tmp/p2a-delivery-srpgstudio/title.png`（2400x1080，mean=0.0，colours=1，lit=0.00000），APK sha256 `3390e75b…`（`delivery-evidence.tsv`）。本节冻结 06.10 的场景路径、所需宿主面、帧提交策略与未知项；实现与证据另派，三锚随叶行冻结。
+
+### 现状缺口（/tmp/wt-integration）
+
+| 缺口 | 证据（文件:行） |
+| --- | --- |
+| `present` 不绘制 | `src/adapter.rs:539` 只做 16 ms 边界与 `event_frame`；crate 内无一次 `host.submit`（唯一 `submit` 是测试桩 `:1031`），`Command::PutVisual` 从未发出，宿主场景为空即黑帧 |
+| 会话没有标题场景 | `Session.scenes` 只在事件帧压入 `0x0A`（`adapter.rs:581-593`），`Session::new` 为空（`:261`）；`changeScene` 行仍 `Open`，`getCurrentScene` 的 0 是空栈缺省而非标题记录 |
+| 帧源是事件页而非标题 | `present` 驱动 `locate_page_list` 扫到的首个事件页（`src/event.rs:943`；零售为 `0xb10c` 的 `MessageShow` 页）；`finish_event`（`adapter.rs:613`）置 `event_idle` 后 `present` 永久 `WaitForInput`（`:540-542`） |
+| 钩子无生产调用 | `Js::call_hook`（`src/script_js.rs:457`）、`HostScope::call_hook`（`:516`）、`host_api::call_hook`（`src/host_api.rs:1612`）只有定义；`docs/native-api/srpgstudio.md:259` 自述 "the port calls none of them" |
+| 对象结果过不了宿主边界 | `value_of`（`adapter.rs:990`）对 `Variant::Handle` 具名失败（`:996-1000`）；`queryUI`/`queryTextUI`/`getSceneController`/`getGraphicsManager` 都返回对象，故全停在 `Open` |
+
+### 原生派发点（game.exe 1.316，VA = 映像基址 0x400000）
+
+| 环节 | RVA 证据 |
+| --- | --- |
+| 启动进入标题 | `0x402640` 读启动模式 `[esi+0x57150]`；为 0 时 `push 0; call 0x403660`（`0x402660..0x402661`） |
+| `changeScene` | `0x403660`：场景栈复位 —— `[edi+0x56FB4]=0`、记录 `[edi+0x56FB8].type = sceneType`、计数 `[edi+0x57120]=1`（`0x403758..0x403773`）；若在装载态 `call 0x46F240`（`ScriptCall_Load`，`0x403788`），随后 `call 0x46EF50`（`0x403809`）= `ScriptCall_Enter` 派发 |
+| `root.changeScene` | handler `0x427680` → `call 0x403660`（`0x42770D`） |
+| 逐帧 move | 帧方法 `0x44EAB0` → `call 0x402770`（`0x44EBEE`）；`0x402770` 按 `[ebx+0x57120]` 计数、以 0x24 步长读 `[ebx+esi+0x56FB8]` 的 sceneType 与 `[ebx+esi+0x56FC4]+0xC` 的 commandType，`call 0x46F060`（`0x4027EE`）= `ScriptCall_Move` 派发 |
+| 逐帧 draw | 帧方法 `0x44EC40` → `call 0x404C60`（`0x44EC7C`）；`0x404C60` 先 `Draw(sceneType, 0, -1)`（`0x404CD7`），再逐条 `Draw(sceneType, 1, -1)`（`0x404E24`）与事件层 `Draw(0x0A, layer, commandType)`（`0x404E4A`）→ 派发 `0x46F140` = `ScriptCall_Draw` |
+| 字符串锚 | `ScriptCall_Enter/Move/Draw` 于 .rdata `0x4DCC44/0x4DCC68/0x4DCC88`；`ScriptCall_Load` `0x4DCD40`（派发 `0x46F240`）；`ScriptCall_Setup` `0x4DCCD4`（`0x44B472..0x44B486`）；`ScriptCall_Initialize` `0x4DCCA8`（`0x45EE58..0x45EE61`） |
+
+### 脚本标题路径（data.dts 库内）
+
+- Enter：`executive\executive-scriptcall.js:51` → `SceneManager.enterSceneManagerCycle`（`executive\executive-scenemanager.js:13`）→ `_createSceneObject(0)`（`:191`；`SceneType.TITLE = 0`，`:194` 取 `TitleScene`）→ `TitleScene.setSceneData`（`scene\scene-title.js:17`）：`SceneManager.setEffectAllRange` 取 `root.getScreenEffect()`；`_setBackgroundData` 取 `root.getSceneController().getSceneBackgroundImage(SceneType.TITLE)`（`:107`）。
+- Move：`executive-scriptcall.js:74` → `moveSceneManagerCycle`（`scenemanager.js:29`）→ `TitleScene.moveSceneCycle`（`scene-title.js:33`）：FLOW→BLACKIN→SELECT；`root.querySoundHandle('titlemusic')`（`:146`）；SELECT 读 `_scrollbar.moveInput()`（`:165`）→ `InputControl.isSelectAction`（`singleton\singleton-inputcontrol.js:43`）→ `root.isInputAction/isMouseAction`。
+- Draw：`executive-scriptcall.js:108` 层 1 → `drawSceneManagerCycle`（`scenemanager.js:52`）→ `TitleScene.drawSceneCycle`（`scene-title.js:59`）→ `_drawBackground`（`ScrollBackground`：`pic.getName/getWidth/getHeight` 与 `_picCache.drawStretchParts`，`utility\utility-scroll.js:209/225/270`）、`_drawLogo`（`root.queryUI('gamelogo_frame')` 后 `pic.draw`，`scene-title.js:213`）、`_drawScrollbar`（`root.queryTextUI('openingcommand_title')`，`:292`；`TextRenderer.drawFixedTitleText` → `TitleRenderer.drawTitle`：`createCacheGraphics`/`setRenderCache`/`drawParts`，`singleton\singleton-rendercontrol.js:666/672/754`；文字经 `:30` `drawRangeText` → `root.getGraphicsManager().drawTextRange`）。
+- 菜单条目：`CommandMixer.mixCommand` 取 `root.getBaseData().getCommandLayoutList(CommandLayoutType.TITLE)`（`utility\utility-commandlayout.js:18/21`），文字为 layout 的 `getName()`。
+
+### 所需 host_api 面（状态见 `src/host_api.rs`）
+
+| 成员 | handler | 标题用途 |
+| --- | --- | --- |
+| `getSceneController` | `0x426540`，vt 0x0154 | 背景图 `getSceneBackgroundImage(0)`；`newGame` |
+| `getScreenEffect` | `0x426580`，vt 0x015C | `setAlpha/setRange`（转场黑幕） |
+| `queryUI` | `0x4272D0`（经 `0x427140` 查项目 UI 表） | `gamelogo_frame` 等图片对象 |
+| `queryTextUI` | `0x427320`（经 `0x427140`） | 菜单文字色/字体/标题图 |
+| `getGraphicsManager` | `0x4265C0`，vt 0x0128 | `drawText/drawTextRange/drawCharText/fill/fillRange/createCacheGraphics/setRenderCache/resetRenderCache` |
+| `drawAsyncEventData` | `0x426810` | `ScriptCall_Draw` 层 1 的第二步 |
+| `getLoadSaveManager` | `0x4267C0`，vt 0x0124 | `getSaveFileCount`（Continue 可选） |
+| `getBaseData` | `0x426740`，vt 0x010C | 命令 layout 列表 |
+| `querySoundHandle` | `0x427240` | `titlemusic` |
+| `getMediaManager` | `0x4265E0`，vt 0x012C | 音量/音乐 |
+| `isInputAction`/`isInputState`/`isMouseAction`/`isMouseState` | `0x425CE0/0x425CB0/0x425600/0x4255D0` | 菜单选择 |
+| `changeScene` | `0x427680` | 标题→游戏 |
+| `endGame` | `0x426F90` | EndGame 命令 |
+
+已 `Handled` 的 `getGameAreaWidth/Height`、`getMouseX/Y` 直接复用；`getMetaSession/getExternalData/getConfigInfo` 属主菜单之后，非首帧阻断。
+
+### present 帧提交策略（冻结）
+
+1. 启动一次：`ScriptCall_Setup`（派发点 `0x44B486`）→ 等价 `changeScene(0)`：场景栈置 `[{type:0, command:None}]` 后调 `ScriptCall_Enter(0,-1)`；钩子失败具名上报，不吞。
+2. 每帧（16 ms 边界）：按原生顺序 `ScriptCall_Move(sceneType, commandType)` → `ScriptCall_Draw(sceneType, 0, -1)`（无条件，`MapLayer` 自行在无地图时不绘制）→ `ScriptCall_Draw(sceneType, 1, commandType)`，事件层在其后（次序同 `0x404CD7/0x404E24/0x404E4A`）。
+3. 绘制对象图：`GraphicsManager`/`TextUI`/`Picture`/缓存图由 Boa 对象图承接（`Variant::Handle` + 句柄表，句柄只在本帧有效），绘制调用写入 per-frame `DrawList`，不逐调用 `submit`。
+4. 提交：帧末按 (kind, name, index) 派生稳定 `ObjectId`，`PutVisual` 差量 + 未被重绘对象的 `RemoveVisual`，一次 `host.submit`；空帧不提交（保留上一帧）。文字 → `Visual::Text`（bounds = 目标 range，font/layout_profile 来自 TextUI），图片/缓存 → `Visual::Sprite`（runtime.rts 资源名，`drawStretchParts` 的目标矩形）。
+5. 让帧：标题处于 FLOW/BLACKIN/滚动/菜单动画时 `WaitUntil(now+16)`；仅当场景静态且等输入时 `WaitForInput`；`event_idle` 只表示事件命令结束，不再是 `present` 的停泊条件。
+6. `fill/fillRange`/屏幕特效纯色无 `Visual` 变体：按具名未实现登记（ADR 0105），⊘ 以空文本或透明图伪造。
+
+### 未知项（证据边界）
+
+- 数据段 loader 序列（`0x45CE5A` 起）未解：`[0x503270]` 项目记录（首 16 B 为键副本，UI 度量在 `+0x6B0` 起）、UI/文本 UI 表（`0x427140` 查询）与命令 layout 列表都在其中 —— 沿用 `SATD-srpgstudio-event-loader-sequence`。
+- `queryUI` 键 → `runtime.rts` 记录名的映射未证（引擎经项目表解析，非文件名直连）；`rts_png=1308` 只是分母。
+- `getSceneBackgroundImage(sceneType)` 的原生解析（项目表 vs 运行时图名）未读。
+- `drawParts` 的图集切分与缓存图（`createCacheGraphics`）的像素语义未读。
+- 游戏区仍取 Config 占位 640×480（`SATD-srpgstudio-game-area`）；项目真实区未解前帧可出而布局非原生。
+- 输入码位：`InputType`（BTN1..BTN8）与 `MouseType` 到 `InputFrame.buttons_*` 的映射未证。
+- 启动模式 `[0x57150]` 仅读到「==0 进标题」的比较点，0 的业务语义（新启动）未证。
+
+### 三锚（06.10，随叶行冻结）
+
+- α⁺ `srpg_title_real_copy_commits_title_frame`（gated 真实目录：boot→Enter(0)→Move/Draw→提交非空，打印 `title_scene=0`、`title_draws=<n>`）；合成侧 `srpg_title_scene_draws_after_enter_and_move`。
+- α⁻ `srpg_title_unanswered_member_fails_with_name`（标题路径命中 `Open` 成员时具名失败，不出黑帧）。
+- 恢复 `srpg_title_reboot_reaches_same_frame`（同一库重开提交相同视觉集）。
+- αᶜ `crates/crysirror-srpgstudio/src/adapter.rs#present`（帧驱动入口；生产调用方为 `step`）。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。

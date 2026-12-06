@@ -19,6 +19,58 @@
 - **story（文本表 + 展示流程）**：池寻址（3,642 段 / 3,422 段经指针槽，S）、`wsprintfW` 文本绘制（S，归 render 的文本路径）、固定宽折行与窗口布局（M）、选项菜单（`选项`/`确定`/`取消`：`0x2b990`/`0x2f7a0`/`0x17780`，M）、逐场景对话排序（文本密集体 `0x42c9f`/`0x10000a`/`0x1baa0`/`0xf1bd`/`0x421d5`，L）。移植：`src/story.rs` 以 RVA 派生的稳定 id 引用段（⊘ 内嵌文本），展示骨架 = 取段 → 格式化 → 共享 `layout` → 固定宽折行 → 等待输入（`VmYield::WaitForInput`）；选项菜单为命中矩形列表；逐场景排序留 Open。文本表本身见决策 2。
 - **adapter**：`impl VmAdapter for PrisonVm`（`engine_id()` = `"prison"`、`snapshot_schema`、`step`、`snapshot`/`restore`、`restore_resources`、`system.dat` 导入导出）+ `impl VmFactory for Factory`（`create(client, &ClientSpec)`）+ `pub fn register(registry: &mut AdapterRegistry) -> Result<()>` + `pub struct Config`（profile、exe 摘要、画布）`::validate`，与 `crysirror-cmvs/src/adapter.rs` 同构。launch 侧 `src/detect/prison.rs::detect(dir, &names, &name)`：`system/system.dat` ∧ `pic/*.tad` ∧ `Shaders/*.hlsl` ∧ 无归档容器 → 读 `game.exe` 算 SHA-256，等于 profile 摘要 → `Plan{engine:"Prison", project(..., "prison", json!({profile, executable, canvas}))}`；布局全中而摘要不符 → `bail!("unsupported Prison build <digest>")`（可见，沿 cmvs 时间戳不符先例）；布局不全 → `Ok(None)`。
 
+## 08.14 标题/主菜单与存读入口（设计冻结 2026-12-06）
+
+交付阻断 08.14 的设计证据。RVA 皆为 profile `prison-i386-2026-06`（crate 已改名 `crysirror-pasture`，本节用新名；上方旧行未及改名者以本节为准）。取证形态：只读 `game.exe` 字节 + `objdump -d`，⊘ 执行；VMA = RVA + `0x400000`。
+
+### 1. 标题状态机（⊢ 实测）
+
+- **引导**：`0x40ed0` 状态 0 读 `system\system.dat`（`fread(…,0x414,…)` @ `0x40f1b`）与 `system\save.dat`（`fread(…,0xFDF8,…)` @ `0x40f56`）；状态 1/2 为 logo 淡入淡出（alpha `0xc4bec8c` 步进 ±3/±5，计数 `0xc4bec94`，`0x410d7`/`0x4129c`）；状态 3 结束于 **`0x41341: movl $0x1, 0xc4bc2ec`**——`0xc4bc2ec` 即屏幕模式（0 引导 / 1 标题 / 2 游戏），并在 `0x4134b` 用 `0x407190` 清标题菜单对象 `0xc4cf5a0`。
+- **每帧**：`0x25b20` 分派——模式 0 → `0x40ed0`（`0x25df2`）；模式 1 → 标题绘制 `0x44290`（`0x25e85`）；模式 2 → 游戏绘制 `0x42db80`（`0x25e91`）。输入侧在同一函数：`GetForegroundWindow` 焦点位 `0x4a3ff0`，指针浮点 `0x4a3fe8`（x）/`0x4a3fec`（y）写于 `0x25b82`/`0x25b92`，本帧按下 `0x4a3ff1`。
+- **场景控制器** `0x408100`（对象 `0xc4bc2e0`，字段 +0 淡入 alpha、+4 状态、+0xc 子屏、+0x10 目标、+0x14 目的地、+0x18 提示）：状态 1 / 子屏 1 → 标题菜单更新 `0x43f00`（`0x408142`）；目标 0 → 回标题（子屏置 1 @ `0x4081f3`，同时清零标题菜单对象）；目标 1 按目的地分派——`0` → `0x408226`（启动，`0x40828e` 以 `0xc4becb0`（record0+8）判空档）、`2` → 画册（`0x4082d6`，置菜单态 3、画册块 `0xc4ceec8`）、`3` → 新档（`0x408369`：`0x408381` 置模式 2、`0x4083e7` `GetTickCount` 播种、**`0x4084c6` 日=1**、`0x4084e4` 周=1）；落定 2 @ `0x40856a` 读入所选存档记录（`imul $0xC18` + `rep movsl`，`0x4085bc`，源 `0xc4beca8` → 目标 `0xc4bc318`）。
+
+### 2. 绘制命令（⊢ 实测）
+
+- **资源预载** `0x45160`：`pic\title.tad`（字面量 RVA `0x76348`）装入对象 `0x4a4000`（`0x45161`/`0x45166`，加载器 `0x4064c0`）；随后 15 件菜单容器（`0x76364`–`0x76594`，含 `pic\menu\{sys,end,gal}.tad` RVA `0x76498`/`0x764e0`/`0x76504`）。`pic/title.tad` 实测 8 段（头 `8 q371401 …`，段尺寸 371401/30512/4990/14671/12653/12091/12371/8398）：段 0–2 为背景/标题美术，**段 3–7 = 五项菜单条**。
+- **标题帧** `0x44290`：段 0–2 各一次整屏绘制（`0x44321`/`0x443ac`/`0x445d5`），五项菜单条居中于 y = `238 + 85i`（选中项 `254 + 85i`，常量 `0x76d48`=238、`0x76d68`=254、`0x76c00`=85、`0x76b54`=30），选中判定 `cmp 0xc4cf5a0, i+1` @ `0x4451d`（索引为 1 基）；logo 对象 `0x4baa20`；版本字面量 `V1.01`（RVA `0x7631c`）在 `0x446fc` 经文本助手 `0x46770` 以颜色字面量 `BLACK`（RVA `0x4c914`）绘制。
+- **移植映射**：段 → `render::NativeDraw::Frame{site: 0x76348, segment, dest, tint}` → `Scene::draw`/`finish`，无新共享能力；`V1.01` 走的是字面量+颜色名绘制族，与 `render::TEXT_SITES` 的四条 `wsprintfW` 站点不同族，`text_site()` 会具名拒绝——本叶先按「不绘版本字样」实现并在 README 记为已知差异，或在 `TEXT_SITES` 增一站点（二选一，实施时按最小改动取前者）。
+
+### 3. 输入命中（⊢ 实测）
+
+- **标题五项**：循环 `0x43f30`–`0x4440dc`（`0x43f00` 内）。矩形：x ∈ [`0x76fe8`=902, `0x7707c`=1152]，y ∈ [`238+85i−30`, `238+85i+30`]（i=0..4 → 208–268 / 293–353 / 378–438 / 463–523 / 548–608）。命中即 `0xc4cf5a0 = i+1`（悬停高亮）；点击后按项分派：i0 → 控制器（状态 2 / 目标 1 / 目的地 0）并置菜单态 1（`0x443fcf`）——**启动**，i1 → 菜单态 2 = DATA 存档列表（`0x444004`），i2 → 控制器目的地 2 = 画册（`0x444078`），i3 → 菜单态 4 = 设定（`0x444095`），i4 → `exit(0)`（`0x4440fe`，IAT `0x44c180`）。
+- **键盘**：上下沿 `0x4a3e37`/`0x4a3e35`，重复计数 `+0x40`（≤3 后步进），索引 `+0x3c`/`+0x34` 以 40 取模（`0x444190`–`0x4441ba`）。
+- **DATA 列表**：输入 `0x423890`（自 `0x4441cc`）；返回按钮矩形 x ∈ [80, 200]、y ∈ [620, 670]（`0x76bf0`/`0x76cec`/`0x76f0c`/`0x76f50`，`0x4441d8`），点击后把菜单态与索引清零回标题。
+- 画布 `RECT {0,0,1280,720}` @ `0x776f0`（crate 侧 `input::CANVAS` 已同值）。
+
+### 4. 存读入口（⊢ 实测）
+
+- **`save.dat` 槽位**：21 槽 × `0xC18` = 65,016 B，基址 `0xc4beca8`；记录 +8 = 日（0 = 空槽 → `-NO DATA-` RVA `0x50924` @ `0x25545`）。列表绘制 `0x24270`（函数体自 `0x42300c`）：槽标签 `DATA  %d` RVA `0x508fc` @ `0x424ba2`、自动槽 `DATA  %d  -AUTOSAVE-` RVA `0x508d0` @ `0x424b9a`，每槽 `DAY   %d` RVA `0x50910` @ `0x424e81`（`wsprintfW` @ `0x424e8b`）。写盘 `fwrite(…,0xFDF8,…)` @ `0x430ae0`/`0x4310ab`；启动读 @ `0x40f56`；读档拷贝 @ `0x4085bc`。
+- **`system.dat`**：1,044 B（261×u32），读 @ `0x40f1b`，25 处写（08.8.1 已覆盖）。
+- **移植**：`save::OriginalSaveDat`（`slot`/`slot_day`，+8 日偏移已在 `SLOT_DAY_OFFSET`）、`rules::{slot_label,day_label}`、`save::write_slot` 已有；缺的是**槽列表模型**（哪槽有档、自动槽、空槽文案）与「点击 → 写槽 / 读槽」路由。
+
+### 5. 与现有 crate 的缺口（file:line 实测于 `/tmp/wt-pasture`）
+
+| 能力 | 已有 | 缺 |
+|---|---|---|
+| 标题绘制 | `render.rs:232` `NativeDraw::Frame`、`render.rs:284` `PicTable::scan`、`render.rs:402` `Scene::draw` | 标题屏幕模型（8 段、五项条、选中高亮） |
+| 输入命中 | `story.rs:231` `Menu::hit`、`input.rs` 指针/按下 | 五项矩形表与项→目的地路由、键盘上下/确认 |
+| 屏幕机 | `vm.rs:155` `Machine::step`、`adapter.rs:312` `step_inner`、`adapter.rs:369` `draw_hud` | 模式（引导/标题/游戏）与逐帧分派；`begin_day`（`adapter.rs:348`）无任何调用方 |
+| 新档 | `rules.rs:534` `slot_label`、`rules.rs:683` `advance_day` | 日=1/周=1 的 campaign 起点（原生 `0x4084c6`/`0x4084e4`） |
+| 存读 | `save.rs:234` `OriginalSaveDat`、`save.rs:272` `slot_day`、`save.rs:339` `write_slot`、`SLOT_DAY_OFFSET`（`save.rs:63`） | 21 槽列表（空槽判定、自动槽、`-NO DATA-`）与点击写/读 |
+| 退出项 | `VmYield::Halted`（core） | 项 4 → `Halted`（⊘ 新增宿主 API） |
+
+### 6. 未知项（不臆测，标条件）
+
+- **五项菜单的字面名称不在文本池**：菜单条是 `title.tad` 段 3–7 的贴图，池内无对应文案；项语义仅由点击效果推定（0 启动 / 1 存档列表 / 2 画册 / 3 设定 / 4 退出，⊢ 各分支 RVA 如上）。移植按贴图原样绘制，不补写文案。
+- **目的地 0 的二义**（`0x40828e` 依 record0 日>0 分两路，`0x487c38`/`0x488a78` 两个 .data 指针未展开）：启动项在「空档 → 新档」与「有档 → 继续」之间二选一的精确条件未全证；实施叶须以「空档即新档、有档即续档」显式声明并测试，或继续取证后再定。
+- **目的地 1**（`0x409cf8`）未展开，非本叶范围。
+- **既有文档站点勘误**：上方旧行与 `docs/native-api/pasture.md` §4.3 把 `DAY   %d` 站点记作 `0x24e33`、`DATA  %d` 记作 `0x24270`；实测 `0x24e33` 是 `movl 0xc4bdeb4` 指令中段，`wsprintfW` 站点为 `0x24e81`/`0x24e8b`，`0x24270` 是 DATA 屏绘制入口。该勘误牵动 08.6/08.8.1 行文，本叶不改，登记待裁。
+
+### 三锚（08.14，冻结）
+
+- α⁺：`pasture_title_menu_hit_maps_five_items`；α⁻：`pasture_title_menu_unknown_item_fails_by_name`；αᶜ：`crates/crysirror-pasture/src/adapter.rs#step_inner`（经 `CLOSURE_EXTRA_ROOTS=/tmp/wt-integration`）。
+- 另四点：`pasture_title_frame_draws_native_segments`、`pasture_title_start_reaches_begin_day`、`pasture_save_slot_list_roundtrips`（正锚族），`pasture_title_click_outside_menu_is_ignored`（负锚族）；皆随叶行命令逐名核对。
+
 ## 决策
 
 | 决策点 | 选择 | 理由 | 替代方案（未采用原因） |
