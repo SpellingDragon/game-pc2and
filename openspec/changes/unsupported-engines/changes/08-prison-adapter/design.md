@@ -275,6 +275,127 @@ objdump -d --start-address=0x423aed --stop-address=0x423b01 "$EXE"     # 读档�
 cd /tmp/wt-integration && cargo test -p crysirror-pasture --release --test game 2>&1 | tee /tmp/p2a-pri-game17.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-game17.log && grep -qE '^test pasture_data_screen_save_slot_roundtrips \.\.\. ok' /tmp/p2a-pri-game17.log && grep -qE '^test pasture_game_menu_opens_save_screen \.\.\. ok' /tmp/p2a-pri-game17.log && cargo test -p crysirror-pasture --release --test title 2>&1 | tee /tmp/p2a-pri-title17.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-title17.log && grep -qE '^test pasture_save_slot_list_roundtrips \.\.\. ok' /tmp/p2a-pri-title17.log && git -C /tmp/wt-integration diff --quiet fork-main-integration...HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc
 ```
 
+## 08.18 dialogue-sequencing 页面调度与场景命令流（2026-12-07）
+
+交付阻断 08.18（W5-PAS8 诊断轮：load 确认后适配器具名停点 `dialogue-sequencing` @ RVA 0x42c9f）的设计证据。取证形态：只读 `game.exe` 字节 + `objdump -d`（LLVM，PE32 i386，926,720 B）与 `.data` 记录直读，⊘ 执行。代码地址用 RVA；`.data`/`.rdata` 表与记录用 VA（= RVA + 0x400000），逐处标注。本轮不改 08.15/08.16/08.17 旧行，勘误在本节登记。
+
+### 1. 原生语义（⊢ 实测）
+
+**页面边界**（游戏体 0x2F7A0 内，RVA 0x38ED6–0x38F7C）：
+
+- 行读取：索引 `eax=[obj+0x3C]`、页基 `edx=[obj+0x0C]`、`ebx=3*索引`（×8 = 24 B）（RVA 0x38ED6–0x38EDC）；行文本 `[页基+索引*0x18+0x14]` → `[obj+0x14]`（RVA 0x38EDF–0x38EE3）。
+- 打字机：已揭示 `<` 行长则 +1（RVA 0x38F07）；Ctrl 键起字节 `0x4A3D8A/0x4A3D8B` 把已揭示补到行长（RVA 0x38F0B–0x38F3F；两字节由 WndProc `WM_KEYUP` 分支 RVA 0x44B4D/0x44B69 置 1）。
+- 确认：键起字节、左按字节 `0x4A3FF1`、键闩 `0x4A3DF5` 任一非零（RVA 0x38F47–0x38F69）。
+- 页界判定：`cmp dword [页基+索引*0x18+0x18], 0x16`（RVA 0x38F6F）成立 → `ecx=obj; call 0x315A0`（RVA 0x38F7C）；否则索引 +1、已揭示清零（RVA 0x38FF7–0x39020）。
+- 同一「边界 → 调度器」形另有四处：RVA 0x1EA11/0x1EA1A（脚本体 0x1E930）、0x1ED1A/0x1ED22（脚本体 0x1ECxx）；定时调用 RVA 0x1EB2E（淡变计数 `+0xF0` 到 25，无页界）；场景体调用 RVA 0x3CBFD（页基 0x48EFB8/0x4918C8/0x491268/0x493DA0/0x496758/0x499398，动画终了）。五处共同结构：`ecx = 脚本对象 VA 0xC4CF388`，无其他实参。
+
+**页面调度器 0x315A0（RVA）**：
+
+- 入口：`mov ecx→ebx`；`0xC4BDF58 = 0`（脚本态清空闲）；键 `edx = [obj+0x0C]`（当前页基）。
+- 分派：RVA 0x315C6–0x35D09 共 203 条 `cmpl $<页基 VA>, %edx`（函数下界 RVA 0x315A0，下一函数 prologue RVA 0x36BD0）；其后 RVA 0x35F1A 起是按 `[obj+0x0C]` 的逐页后处理链（0x48BE98 等），未命中即返回。
+- 键 0x488A78（引子）：`push 7` 播 se 7（RVA 0x315CE）；`0xC4BDF6C = 1`、`0x7190(0xC4BDFE4)` 清效果对象、`0xC4BDFFC = 1`、坐标 `0xC4BDFE4/E8 = 440.0/510.0`、`0xC4BDFF4 = 1.0`（RVA 0x315F5–0x31629）。
+- 键 0x488AD8：`push 0x488EC8; ecx = 0xC4CF388; call 0x431120`（RVA 0x31BBD–0x31BCF），随后 `0xC4BDF5C = 0`、`0xC4BDF88 = 0`。
+- 键 0x488EC8：`0xC4BDF6C = 0x10`、坐标 `0xC4BE034/030 = 299.0/1207.0`、`0xC4BE048 = 1`、`0xC4BE050 = 0xFF`、`0xC4BE03C = 1.0`（RVA 0x31BED–0x31C37）。
+- 其它已见写点：装载 `0x431120`（0x488D18 @ 0x31636、0x4894F8 @ 0x319F3、0x488EC8 @ 0x31BCF、0x48AAA0 @ 0x31D81、0x4899C0 @ 0x31E06、0x48A9F8 @ 0x31E52 …）；屏态 `0xC4BDF5C`、过渡字 `0xC4BDF6C`（0..0x12）、屏控坐标 `0xC4BE030/34/48/50/3C`、角色位 `0xC4BCF38/0xC4BCF8C/0xC4BCFC4` 等。逐键语义未全解 ❓。
+- 装载器 0x431120：`0xC4BDF58 = 1`；对象 `+0x00/+0x04/+0x08/+0x10..+0x3C` 清零、`+0x0C = 表 VA`、`+0x40` 子对象清、`+0x50 = 1.0`、`+0x90/+0x98/+0x9C/+0xA0/+0xB0..+0xC0` 清零、`+0x94 = 1`（RVA 0x31128–0x311A5）。装载后行索引/已揭示均为 0。
+
+**场景命令流记录形态**（24 B 步长；索引 scale `3*8` 见 RVA 0x38D9C/0x38DA2）：
+
+| 偏移 | 字段 | 证据 |
+|---|---|---|
+| +0x00 | kind | 0 文本行、1 名记录、2 命令、0x0C/0x0D 命令、6–9 选项、0x16 页界（见下） |
+| +0x04 | arg | kind 2/0x0D 的整数/指针参（kind 2 消费 RVA 0x1EB4B–0x1EB5C；kind 0x0D 消费 RVA 0x3761B–0x37686） |
+| +0x0C | voice | `<=0` 静默，−101 哨兵（08.15）；播放 `sound\voice\%d.wav` |
+| +0x10 | name/aux | kind 1 的名 VA；消费入 `obj+0x10`（RVA 0x1E953–0x1E95B） |
+| +0x14 | text/label | kind 0 的池段 VA（id = VA−0x400000）；kind 6–9 的首标签指针 |
+| 选项标签 | +0x14/+0x2C/+0x44/+0x5C/+0x74 | kind 6/7/8/9 = 2/3/4/5 项（RVA 0x387DE–0x390C8；循环界 2 @ RVA 0x387B6） |
+
+- kind 1 = **名记录**（不是抽象场景命令）：名指针实测 `0x452424`="我"、`0x44D7AC`="千寻"、`0x44D888`="村上"（VA，均为 `.rdata` NUL 结尾 UTF-16 运行）；`我` 为单字，**低于 `text.rs` 池扫描的 ≥2 字门槛**，不会出现在 3,642 段表里——端口必须按指针直读该运行（同一 `is_text_unit` 谓词），⊘ 假定池 id。`0x45241C`="？？？" 是信赖度体静态字面（RVA 0x42C75），不是记录名指针。
+- kind 0x00 文本行：文本绘制体 RVA 0x1ED90 读 `0xC4CF39C`（行）与 `0xC4CF398`（名），两遍盒（行白 `(122,544,1080,40)`/影 `(120,542)`；名白 `(232,672,1000,40)`/影 `(230,670)`），28 px、白/黑（盒与色 RVAs 0x77DB0/0x77DA0/0x77D90/0x77D80/0x77E10/0x77E40）。
+- kind 2：+0x04 → `obj+0x30`、索引 +1（RVA 0x1EB4B–0x1EB5C）；实测值 1/5/6/7/0xB/−1/−11；语义 ❓。
+- kind 0x0C：索引 +1、`obj+8 = 1`（RVA 0x1E961–0x1E96F）；+0x04 在该路径被忽略；语义 ❓。
+- kind 0x0D：+0x04 → `obj+0xA8` 并 `call 0x3FAC0`（RVA 0x3761B–0x37686）；疑为 CG/画面命令 ❓。
+- kind 0x16：页界。
+- 其余 kind（3–5、0x0A/0x0B/0x0E/0x0F）在 `.data` 出现（普查），无已恢复处理体 → 具名失败。
+- `.data` 近似普查（RVA 0x87C38 起 24 B 步长至文件载入末 0xBBA00）：kind 0 6,320；1 1,147；2 406；6 78；7 42；8 6；9 12；0x0C 39；0x0D 3；0x16 281（≈页界记录数；跨页基对齐差异未消除 ❓）。
+
+**首场景链（⊢）**：
+
+- 页 0x488A78：记录 `0x088A78` kind 1 名"我"、`0x088A90` kind 0 段 0x56E48、`0x088AA8` kind 0 段 0x56E80、`0x088AC0` kind 0x16。页界键 = 页基 0x488A78 → 上列引子分支。
+- 页 0x488AD8：`0x088AD8` kind 1 名"我"、`0x088AF0` kind 0 段 0x5874C、`0x088B08` kind 0x16；页界键 = 0x488AD8 → 装载 0x488EC8。
+- 页 0x488EC8：`0x088EC8` kind 1 名"我"、四行段 0x58784/0x587C4/0x58800/0x58834、`0x088F40` kind 0x16；页界键 = 0x488EC8 → 过渡字 0x10。
+- 链内页基不恒为 kind 1：`0x088E38` 是 kind 0（文本指针 `0xC4F7150` 在 BSS 运行期缓冲，池外，须具名失败）；`0x088F58` 是 kind 2。页基由装载器 `[obj+0x0C]` 决定，不由「页界后记录的 kind」决定。
+- `0x488AD8` 的装载点静态仅见 RVA 0x1B92F/0x1BA5C 两处（函数 0x1B290 的六项命中面，门 `0xC4BC338==1 ∧ 0xC4BDF6C==0xF`）；从引子分支（过渡字 1）到该门的会话回路未全证 ❓，08.18b 不以「页界后记录自动成页」补洞。
+
+**勘误（登记待裁，不改旧行）**：
+
+- 现有停点文案「页面边界把场景记录 0x00088ad8 交给页调度器」是端口自述，不是原生形：原生边界只以 `ecx=obj` 调 0x315A0，键是**当前页基** `[obj+0x0C]`（引子边界为 0x488A78）；0x488AD8 是页界后的下一记录候选，不是实参。
+- 行为清单 `dialogue-sequencing` 的 RVA 0x42C9F 是探针文本密度锚：落在信赖度/患者卡绘制体（prologue RVA 0x41D7C；`pic\menu\map.tad` 对象 VA 0x4AAE40；患者记录 `0xC4BC620` 起 160 B 步长；2×3 循环 RVA 0x42C86/0x42C93）内部，既不是函数入口也无 0x315A0 调用。实施叶须把该行 RVA 改为 0x315A0（调度器）或 0x38F6F（边界），并同步 `docs/native-api/pasture.md` §4 与 `test_behaviour_inventory_covers_all_profile_rows`。
+- `ScriptPage::rebuild` 现强制「页界后记录 kind 1」；首链反例 0x488E38（kind 0）与 0x488F58（kind 2）证明该不变量只对引子页成立，08.18a 放宽为「下一基候选」。
+
+### 2. adopt 方案（08.18a/08.18b，冻结）
+
+- **记录解码（08.18a）**：`story.rs` 的 `PageStep` 扩为 `Speaker { name_va }` / `TextLine { segment, voice }` / `Command { kind, arg }` / `Choice { kind, labels }` / `PageBoundary`；`ScriptPage::rebuild` 从任意基记录起、24 B 步进、页界必需（上限沿用 64；整链上限须证据）、文本/标签指针必须落在 `.rdata`/`.trstr` 且逐 unit 过 `is_text_unit`；名指针按同一谓词直读（⊘ 建第二表、⊘ 入仓、⊘ 依赖单字池段）。产物只有 kind/voice/arg/segment/name_va，⊘ 内嵌文本。
+- **调度接线（08.18b）**：`story.rs` 新 `PageScheduler`——纯数据行表 `{page_rva, effect, next_page: Option<u32>, script_state}`；`dispatch` 键 = `[obj+0x0C]`；首批行 = 0x488A78（se 7 + overlay/过渡 1）、0x488AD8（next 0x488EC8）、0x488EC8（过渡 0x10）；未列键 → 具名 `Open` 携 page_rva 与页界记录 RVA。`Story::advance_line` 在页界调 `dispatch`：`NextPage(rva)` → 以同一 `game.exe` 字节 `ScriptPage::rebuild` 重开并呈现首行；`SceneEnd` → 清 `Story::script`（页结束，回地图/命令条）；`EffectOnly` → 记录状态并结束页。⊘ 把页界后记录直接当页。
+- **绘制**：`render.rs::NativeDraw::DialogueLine` 增 `speaker: Option<&'a str>`，名盒/影盒按 §1，复用 `prepare_text`/`wrap_fixed_width`/`Visual::Text`；行盒不变。适配器 `draw_hud` 在行之外绘名。⊘ 私有渲染、⊘ 私有着色器、⊘ 上传原生合成画面。
+- **输入**：`input.rs` 已有 `buttons::MOUSE_LEFT`/`buttons::CTRL`；`Story` 只接收「左键边沿」与「Ctrl 释放沿」（`prev CTRL && !now CTRL`，对齐 0x4A3D8A/8B 的键起语义）。整行呈现（打字机不移植，README 已知差异）。
+- **门控与交付桥**：原生门 `0xC4BDF78==1 ∧ 0xC4BDF58==0`；门 1 由新游戏/续档置（RVA 0x83BB/0x85B2），脚本态由调度器清 0。页结束后按原生门绘条；页活跃期保留 08.16 交付桥（save 步在此期间点命令条），桥删除与交付步法重排同批（交付脚本为 Ω 面，不在本域 T）——README 具名该差异。
+- **规模与拆分**：08.18a S/M（记录解码）；08.18b M（三键 + 接线 + 名绘制）；余 200 键是 L 余量，按页链增量，不并入本门。
+
+### 3. 失败可见策略
+
+- 未知 kind（3–5、0x0A/0x0B/0x0E/0x0F 等）→ `bail!("scene record {rva} kind {kind:#x} ...")`；⊘ 跳过。
+- 文本/名指针出 `.rdata`/`.trstr`、含非 text unit、或指向 BSS 运行期缓冲（如 0x488E38 的 `0xC4F7150`）→ 具名失败携记录 RVA；⊘ 空串/跳过。
+- 截断流（64 条内无页界）→ 具名失败（整链另设上限须证据）。
+- 页界后的记录是可调度页基但行表未实现 → 具名 `Open` `dialogue-sequencing`，携 page_rva、页界记录 RVA 与下一记录 RVA；⊘ 把下一记录当调度参数（纠正现有文案）。
+- 选项 kind 与标签数不符（6→2/7→3/8→4/9→5）或标签指针无效 → 具名失败。
+- 页面结束且无下一页（如引子 0x488A78）是合法状态：回地图/命令条，不报错；只有交付步要求观察原生不存在的页推进时才具名 skip。
+- ⊘ 为「让 load 步过」而静默改写 `[obj+0x0C]` 或跳过页界。
+
+### 4. 与交付 15 项的关系
+
+- **load**：解锁。页界不再抛 `dialogue-sequencing`；引子页界走调度器（0x488A78 → se/overlay/脚本态 0）回到游戏屏。
+- **first_line**：增强。行长 + 名（232,672）两段都绘；名文本来自指针直读。
+- **page**：结构性解锁。页界 → 调度器 → 0x488AD8→0x488EC8 装载可观察；0x488AD8 的触发回路未证 ❓，若交付步要求该页需后续页链叶。
+- **choice**：08.18a 解码选项记录（6–9 = 2–5 项）；引子链不含 6–9，路径可达性取决于后续页 dispatch → 部分解锁。
+- **skip**：Ctrl 释放沿映射整行呈现（原生 0x4A3D8A/8B），解锁。
+- **backlog / auto**：未找到原生入口（无历史缓冲/自动模式字段证据）→ 保持具名 skip（❓ 不臆造）。
+- **transition**：调度器写 `0xC4BDF6C` 0..0x12 与 `0xC4BE030/34` 双坐标；过渡渲染未恢复 → 只记录状态，步项仍 deferred。
+- **config**：设定屏（RVA 0x2EC50）属别门 Open，不解锁。
+- **quicksave/quickload**：原生无键（08.16），按 DATA 存/读映射或具名 skip；本门不改。
+- **return_title**：load 通过后可观察；本门不新增回标题输入。
+- **save**：页活跃期仍依赖交付桥（§2 门控）；桥删除随交付步法重排。
+
+### 5. 证据复跑命令
+
+```
+EXE="$HOME/Downloads/cabi-被隔离的人们-解压/M/07/game.exe"
+objdump -d "$EXE" | grep -c 'calll\s*0x4315a0'                       # 5：调度器调用点
+objdump -d --start-address=0x438f5f --stop-address=0x438f85 "$EXE"   # 页界 cmp 0x16 / call 0x315a0
+objdump -d --start-address=0x4315a0 --stop-address=0x4316e0 "$EXE"   # 入口 + 键 0x488a78
+objdump -d --start-address=0x431bbd --stop-address=0x431c40 "$EXE"   # 键 0x488ad8 → 0x488ec8
+objdump -d --start-address=0x431120 --stop-address=0x4311a8 "$EXE"   # 装载器
+objdump -d --start-address=0x41e930 --stop-address=0x41e980 "$EXE"   # kind 1/0x0c 消费
+objdump -d --start-address=0x41eb40 --stop-address=0x41eb70 "$EXE"   # kind 2 消费
+objdump -d --start-address=0x442c40 --stop-address=0x442ca0 "$EXE"   # 0x42c9f 所在体（信赖度屏）
+python3 - "$EXE" <<'PY'
+import struct, sys
+b = open(sys.argv[1], 'rb').read()
+e = struct.unpack_from('<I', b, 0x3c)[0]
+n = struct.unpack_from('<H', b, e + 6)[0]
+o = e + 24 + struct.unpack_from('<H', b, e + 20)[0]
+base = None
+for i in range(n):
+    vs, va, rs, rp = struct.unpack_from('<IIII', b, o + i * 40 + 8)
+    if va <= 0x88a78 < va + max(vs, rs):
+        base = rp + 0x88a78 - va
+def u32(r): return struct.unpack_from('<I', b, base + r - 0x88a78)[0]
+for r in range(0x88a78, 0x88b38, 0x18):
+    print(hex(r), [hex(u32(r + d)) for d in (0, 4, 0xc, 0x10, 0x14)])
+PY
+cd /tmp/wt-integration && cargo test -p crysirror-pasture --release --test story 2>&1 | tee /tmp/p2a-pri-story18.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-story18.log && grep -qE '^test pasture_story_page_scene_record_fails_by_name \.\.\. ok' /tmp/p2a-pri-story18.log
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05）：过滤运行一律逐名核对 `^test NAME \.\.\. ok` 且含 `test result: ok. N passed`（N≥1，不含 ` 0 passed`）；空转绿不算；流程性 MUST 为显式不可测裁决。
