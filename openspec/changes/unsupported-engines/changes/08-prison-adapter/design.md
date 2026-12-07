@@ -396,6 +396,76 @@ PY
 cd /tmp/wt-integration && cargo test -p crysirror-pasture --release --test story 2>&1 | tee /tmp/p2a-pri-story18.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-story18.log && grep -qE '^test pasture_story_page_scene_record_fails_by_name \.\.\. ok' /tmp/p2a-pri-story18.log
 ```
 
+## 08.19 Pasture 交付项矩阵（2026-12-07）
+
+交付阻断 08.19（交付 15 项口径的余项：`quicksave`/`quickload`、`backlog`、`auto`、`skip`、`config`、`return_title`、`choice`、`page`、`transition`）的设计证据与结论。取证形态：只读 `game.exe` 字节 + `objdump -d`（LLVM，PE32 i386，926,720 B），⊘ 执行；结论由 `tests/game.rs` 的合成 fixture 钉住。代码地址为 objdump 地址（VA = RVA + 0x400000），本节 RVA 与 `crate::settings` 常量逐一对应；同表落 `docs/native-api/pasture.md` §12。
+
+### 1. 九项矩阵（⊢ 实测）
+
+| 项 | 结论 | 实现位置或 absence 证据 | 关键 RVA |
+|---|---|---|---|
+| quicksave / quickload | **absent**（原生无快捷键；交付步映射 DATA 屏存/读或按不适用具名 skip） | WndProc `0x4448a0` 只处理 Shift/Ctrl/Alt（VK `0x10`/`0x11`/`0x12`、物理 `0xA0`–`0xA5`）与 `WM_MOUSEWHEEL`（`0x20A`）；逐帧轮询 `0x425b20` 只读 VK `1`/`2`/`4`；全文无 F5/F9/ESC 分支或轮询站点（`input::POLL_SITES` 15 站点清单）；移植不加键，`quicksave`/`quickload` 走命令条槽 4（`0x42a2b8`）的 DATA 存/读 | `0x444a1a`–`0x444bb1`、`0x444c89`、`0x425bc1`/`0x425bf9`/`0x425c2a`、`0x42a2b8` |
+| backlog | **absent**（无历史缓冲/回看） | 剧本对象 `0xC4CF388` 只携当前指针：名 `+0x10`、行 `+0x14`（写在 `0x43cb5f`）、选项标签 `+0x18`/`+0x1C`/`+0x20`/`+0x24`/`+0x28`；行指针字 `0xc4cf39c` 恰 8 处引用（1 写 7 读），无环形缓冲或追加；剧本体 `0x436bd0`–`0x439130` 不读滚轮字节、右键或其他键字节（滚轮读者只在 boot/DATA/ward/标题体） | `0xc4cf39c`、`0x43cb5f`、`0x436bd0`–`0x439130`、`0x4a3ff2`/`0x4a3ff7`/`0x4a3ff8` |
+| auto | **absent**（无自动/计时推进） | 行推进仅确认掩码 `0x438f47`–`0x438f69`：Ctrl 键起字节 `0x4a3d8a`/`0x4a3d8b`、左按 `0x4a3ff1`、键闩 `0x4a3df5`；无模式字、计时器或逐拍计数，WndProc 无对应按键（同上两项） | `0x438f47`–`0x438f69`、`0x4a3d8a`/`0x4a3d8b`、`0x4a3ff1`、`0x4a3df5` |
+| skip | **present, implemented**（08.18b 已接） | Ctrl 键起把已揭示字数补到行长（`0x438f0b`–`0x438f3f`），同字节亦为确认（`0x438f47`）；端口整行呈现，Ctrl 释放沿即确认（`adapter::Stage::poll_input`、`buttons::CTRL`） | `0x438f0b`–`0x438f3f`、`0x438f47` |
+| config | **present, implemented**（本叶） | `src/settings.rs::{Settings, SettingsMode, SettingsUpdate, SettingsOutcome}`（`from_table`/`write_words`/`gain_milli`/`update`/`draw`/`track_value`）+ `adapter.rs` 接线（`Screens::settings`、`open_settings`/`close_settings`、`route_title_settings`、`apply_settings_update`/`apply_settings_gains`）；入口 = 命令条槽 5（第六臂 `cmp [esi+0x30],6` @ `0x42a340`，`0x42a3aa` 存屏态 `0x15`，清 `0x4c` 字节块 `0x42a38d`–`0x42a3d0`）与标题项 3（菜单态 4 @ `0x444095`）；五字 = `system.dat` 槽 1 两态（`0xc4ceaa4`）与槽 2–4 音量（`0xc4ceaa8`，0..=100、重置 `0x50`=80）；增益 = 六通道对象 `0xc4bbe00[0..6]` 的 `+0x30` 上 `value/100`（`0x2efff`/`0x2f02e`）；值文本站点 `0x30635`（`render.rs` 的 `DATA_TEXT_SITES` 增 `settings-volume-value`）。持久化差异：原生整写 `system\system.dat` 1,044 B，端口留活 `SystemTable`（快照携带）、⊘ 写资产挂载 | `0x42ec50`/`0x42f7a0`、`0x42a340`/`0x42a3aa`、`0x444095`、`0xc4ceaa4`/`0xc4ceaa8`、`0x2f3c2`、`0x2efff`/`0x2f02e`、`0x2ed6f`–`0x2ed91`、`0x30635` |
+| return_title | **present, implemented**（本叶） | `SettingsOutcome::ReturnTitle` → `Story::new` + `Screens::enter_title`（同清 DATA/设定屏）。原生：游戏内底右钮（仅模式 2 `cmpl $2, 0xc4bc2ec` @ `0x2f2ee`；arm 确认字 `0xc4bdf4c` @ `0x2f61c`）→ 左钮确认（`0x2f4e1`–`0x2f4f9`：控制器状态 2 `0xc4bc2e4`、目的地 0 `0xc4bc2f0`）→ 控制器过淡变切换（`0x40818f`–`0x408206`：屏模式 1、清剧本态与标题对象）；另有剧本化结局路径（游戏屏态 `0x12`，淡变 `0x42b6dc`–`0x42b74c`）在未恢复场景流内。原生黑场淡变 = deferred transition render（README 已知差异） | `0x2f2ee`、`0x2f61c`、`0x2f4e1`–`0x2f4f9`、`0x40818f`–`0x408206`、`0x42b6dc`–`0x42b74c` |
+| choice | **present, partially implemented**（08.18a 解码；逐页动作表 Open） | kind 6–9 = 2–5 标签记录（`story.rs::PageStep::Choice`，08.18a）；命中环 `0x4387de`（kind 7）/`0x438c31`（kind 9）：`x ∈ [287.5, 992.5]`、行 `y = 160 + 90i ± 35`、1 基悬停写 `obj+0x8c`、逐项经硬编码逐页动作（`0x4897b0`、`0x48ade8`、`0x48b2b0`、`0x488100`、`0x48fe70`、`0x48ff90`、`0x492348`、`0x494bc8`、`0x493f50`、`0x496380`、`0x49d010`、`0x49f788` —— 装载另一页或控制器目的地）；逐页动作表未恢复且引子链无 6–9 记录 → choice 步保持 `dialogue-sequencing` 具名 `Open`（携记录 RVA） | `0x4387de`/`0x438c31`、`0x76d94`/`0x477010`、`0x76c9c`/`0x76c14`/`0x76b64`、上述动作表 VA |
+| page | **present, implemented**（08.18b） | 页界测试 `0x438f6f`（`cmp …,0x16`）以当前页基调页调度器 `0x4315a0`；装载页从同一字节重开（`story.rs::PageScheduler`/`ScriptPage::rebuild`）。无回页输入：剧本体不读滚轮/右键（backlog 行）；其余约 200 页基键保持 `dialogue-sequencing` 具名 `Open` | `0x438f6f`、`0x4315a0` |
+| transition | **present, partially implemented**（状态记录；过渡渲染 deferred） | 页行写 `0xC4BDF6C`（实测 1…0x12；引子 1 与 0x10）与覆盖四边形 `0xC4BE030/0x34/0x3C/0x48/0x50`；ward 屏按过渡 3 与 0x0f/0x10 门控输入；过渡绘制体（`0x425e80` 区域）读状态字 `0xC4BC300`。端口记录调度器效果字（08.18b）；过渡渲染器与淡变族具名 deferred。过渡无触发输入——只门控/吞点击 | `0xC4BDF6C`、`0xC4BE030`/`0xC4BE034`/`0xC4BE03C`/`0xC4BE048`/`0xC4BE050`、`0x415284`/`0x419211`/`0x4168fd`、`0x425e80`、`0xC4BC300` |
+
+### 2. adopt 方案（共享能力边界）
+
+- 设定屏是 crate 私有 UI 屏（命中矩形 + 五字编辑 + 文本队列），不进共享场景/文本/音频 API：文本经既有 `NativeDraw::DataText` 站点（`0x30635`）与共享 layout；音频经既有 `audio::trigger`/`audio::set_gain`（`Group::ALL` 三通道组的 milli 增益）；输入经既有 `InputMap`/`DataPointer`；⊘ 私有混音器/解码器/WGSL/合成上传，⊘ 新增共享 API。
+- 数据流（单一真相）：`Settings::from_table(machine.hooks().game.system())` 读五字 → `update` 返回 `SettingsUpdate{changed, outcome, left_hit, se_site, voice_site}` → 适配器 `write_words` 回活 `SystemTable`（快照携带；⊘ 写资产挂载）→ `apply_settings_gains` 以 `gain_milli`（`min(100)×10`，原生 `value/100`）下发 → se/voice 触发注册站点 → outcome：`Close`（游戏侧回地图并清命令条悬停；标题侧清标题对象）或 `ReturnTitle`（目的地 0 → `Screens::enter_title`）。
+- 入口/退出：命令条槽 5（第六臂）与标题项 3 打开；关闭盒/右键/标题模式确认 → Close；游戏模式底右钮 arm + 左钮确认 → ReturnTitle。游戏设定输入先于 DATA 屏/命令条/对话推进；标题设定输入先于标题菜单。
+- 几何（逐边字面量）：收音机中心 `x = 647 + 247i`、半宽 88、带 `y ∈ [184, 222]`；滑杆行 `y = 270 + 65i`、半高 20，`−`/`+` 在 `x = 375/945`、半宽 20；轨 `x ∈ [409, 911]`（点击映射 `(x − 409) / 502 × 100` 截断并钳制）；底钮 `x = 752 + 200b`、半宽 96、带 `y ∈ [521, 591]`；关闭盒 `[1029, 1067] × [102, 140]`；值文本盒 `(836, row − 20, 200, 40)`、24 px。se/voice 站点：`0x2ed22`（收音机/音量）、`0x2ef10`（滑杆钮）、`0x2ef56`（行样例）、`0x2ef9e`（voice 样例）、`0x2f175`/`0x2f1d7`（轨）、`0x2f39e`（底钮）、`0x2f4cc`（确认）、`0x2f5f1`/`0x2f656`（关闭/取消）。
+- 已知差异（README 具名）：容器贴图（`pic\menu\{sys,item,map}.tad`）不绘，仅三值文本；原生整写 `system.dat` 不镜像；原生黑场淡变 = deferred transition render；关闭钮取实测常量 140。
+- 勘误（登记待裁，不改旧行）：08.16「槽 5 无 dispatch（`0x42a286`）」——`0x42a286` 是槽 4 自己的臂，第六臂在六槽循环之后 `0x42a340`–`0x42a3d0`；README 记设计旧行的 `115`/`573`/`132` 与自引常量不符，端口取实测 `135`（`0x476c74`）/`563`（`0x476ecc`）/`140`（`0x476c80`）（573→563 已在 08.17 改）。
+
+### 3. 失败可见策略
+
+- 五字读取按槽索引（`SystemTable::word`）失败即错（收音机字带 `settings radio word` 上下文），⊘ 缺槽补零。
+- 卷字越界（>100）读时不钳制——原生只在变更时钳（`0x2efb9`）；字原样透传，增益转 `min(100)×10`（共享模型上限 1000）。`pasture_settings_miss_changes_nothing` 钉住近失不改字、未命名槽逐位透传。
+- 命令索引超出六槽循环（循环从不产出）→ `CommandItem::from_index`/`dispatch` 具名 bail（`0x42a337`/`0x42c441`/`0x42a340`），`pasture_game_menu_unknown_item_fails_by_name` 钉住；槽 0–3 的未恢复屏保持具名 `Open`。
+- 标题项 3 由 bail 改为开设定屏；项 2（画册）保持具名 `Open`。
+- ⊘ 自造 F5/F9/ESC 设定键（08.16 §1 键面零证据）；⊘ 写资产挂载（`system\system.dat` 只读）；⊘ 静默吞未知输入。
+
+### 4. 证据复跑命令
+
+```
+EXE="$HOME/Downloads/cabi-被隔离的人们-解压/M/07/game.exe"
+objdump -d --start-address=0x4448a0 --stop-address=0x444d40 "$EXE" | grep -oE 'pushl?\s+\$0x(1|2|4|a[0-5])' | sort | uniq -c   # 仅鼠标三键与修饰键
+objdump -d --start-address=0x425b20 --stop-address=0x425c60 "$EXE" | grep -oE 'pushl?\s+\$0x(1|2|4)'                                # 三鼠标键
+objdump -d --start-address=0x436bd0 --stop-address=0x439130 "$EXE" | grep -cE '4a3ff[278]'                  # 0：剧本体不读滚轮/右键
+objdump -d --start-address=0x436bd0 --stop-address=0x439130 "$EXE" | grep -cE '4a3d8[ab]|4a3ff1|4a3df5'     # 仅确认掩码
+objdump -d --start-address=0x42a330 --stop-address=0x42a3d0 "$EXE"   # 槽 5 → 屏态 0x15 @ 0x42a3aa
+objdump -d --start-address=0x408180 --stop-address=0x408210 "$EXE"   # 目的地 0 → 模式 1（标题）
+objdump -d --start-address=0x42ec50 --stop-address=0x42f7a0 "$EXE"   # 设定体
+objdump -d --start-address=0x4387b0 --stop-address=0x438f80 "$EXE"   # 选项命中环 + 逐页动作
+python3 - "$EXE" <<'PY'
+import struct, sys
+b = open(sys.argv[1], 'rb').read()
+e = struct.unpack_from('<I', b, 0x3c)[0]
+n = struct.unpack_from('<H', b, e + 6)[0]
+o = e + 24 + struct.unpack_from('<H', b, e + 20)[0]
+lo, hi = 0x4c000, 0x4c000 + 0x2d266
+for rva in (0x76d94, 0x76c9c, 0x76c14, 0x76b64, 0x76bc4, 0x76d7c, 0x76b30, 0x76e30, 0x76ff0):
+    off = 0x4a800 + (rva - lo)
+    print(hex(rva), struct.unpack_from('<f', b, off)[0])
+PY
+cd /tmp/wt-integration && export PATH="$HOME/.cargo/bin:$PATH" && cargo test -p crysirror-pasture --release --test game 2>&1 | tee /tmp/p2a-pri-game19.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-game19.log && grep -qE '^test pasture_settings_volume_sliders_follow_native_geometry \.\.\. ok' /tmp/p2a-pri-game19.log && grep -qE '^test pasture_settings_confirm_returns_title \.\.\. ok' /tmp/p2a-pri-game19.log && grep -qE '^test pasture_settings_miss_changes_nothing \.\.\. ok' /tmp/p2a-pri-game19.log && grep -qE '^test pasture_game_menu_unknown_item_fails_by_name \.\.\. ok' /tmp/p2a-pri-game19.log
+PRISON_GAME_DIR="$HOME/Downloads/cabi-被隔离的人们-解压/M/07" cargo test -p crysirror-pasture --release --test story 2>&1 | tee /tmp/p2a-pri-story19.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-story19.log && grep -qE '^test pasture_story_intro_page_real_file_parses \.\.\. ok' /tmp/p2a-pri-story19.log && grep -qE '^test pasture_scene_stream_decodes_first_chain \.\.\. ok' /tmp/p2a-pri-story19.log
+PRISON_GAME_DIR="$HOME/Downloads/cabi-被隔离的人们-解压/M/07" cargo test -p crysirror-pasture --release --test save 2>&1 | tee /tmp/p2a-pri-save19.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-save19.log && grep -qE '^test test_system_table_real_file_parses_261_slots \.\.\. ok' /tmp/p2a-pri-save19.log
+```
+
+`tests/story.rs` 的 `pasture_story_intro_page_real_file_parses`/`pasture_scene_stream_decodes_first_chain` 与 `tests/save.rs` 的 `test_system_table_real_file_parses_261_slots` 为 `PRISON_GAME_DIR` 门控（未设即具名 skip，非绿判据）；`tests/game.rs` 三新例为合成 fixture，无环境门。
+
+### 三锚（08.19，冻结）
+
+- α⁺：`pasture_settings_volume_sliders_follow_native_geometry`；α⁻：`pasture_game_menu_unknown_item_fails_by_name`；αᶜ：`crates/crysirror-pasture/src/settings.rs#Settings`（经 `CLOSURE_EXTRA_ROOTS=/tmp/wt-integration`）。
+- 另两点：`pasture_settings_confirm_returns_title`（正锚族：底右钮 arm → 左钮确认 → ReturnTitle，含模式门的标题侧不可达）、`pasture_settings_miss_changes_nothing`（负锚族：近失不改字）；皆随叶行命令逐名核对。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05）：过滤运行一律逐名核对 `^test NAME \.\.\. ok` 且含 `test result: ok. N passed`（N≥1，不含 ` 0 passed`）；空转绿不算；流程性 MUST 为显式不可测裁决。
