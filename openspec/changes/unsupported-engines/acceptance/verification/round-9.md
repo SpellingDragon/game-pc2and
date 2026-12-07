@@ -4,7 +4,7 @@ verifier: 独立验证子代理（非实施者）：Qoder agent 只读执行命�
 scope: 冻结包络 r9 的 a–h 八项不变量（r8 两条 blocker f/g 与五条观察的处置确认）
 inputs: envelope-r9.md（全文）；changes/05-integration、06/07/08 域的 spec/tasks/design/proposal、acceptance/{closure,derived}.tsv；一级 tasks.md 与 design.md（D2）；validate.sh 各模式输出；tests/test_engine_onboarding.py 运行结果
 not-given: round-1..round-8 报告正文（按包络排除；h 仅做结构标记核对）；CrySirror 仓内文件内容（仅作 CLOSURE_EXTRA_ROOTS 解析）；/tmp 叶实现工作树
-envelope: openspec/changes/unsupported-engines/acceptance/verification/envelope-r9.md
+envelope: openspec/changes/unsupported-engines/acceptance/verification/envelope-r9.md sha256=f99985e4e99af4bdc4828560a435060b5153c2bf4dfe1ce3bc3e747a24ae0b7d
 
 commands:
 ```
