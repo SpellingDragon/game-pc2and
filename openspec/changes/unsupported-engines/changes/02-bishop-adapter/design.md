@@ -186,7 +186,7 @@ pub fn register(registry: &mut AdapterRegistry) -> Result<()>;   // engine id "b
 
 1. 放弃该标题的交付面，保留归档/图像/布局等已实现能力与 02.2–02.6 证据。
 2. 外部补体：owner 提供含注册表的原始发行版/更新版或其合法提取物（仓外私密目录），先证明形态再立叶。**02.8 补充实证（2026-12-07）**：六单元名藏在 PlayDRM 授权后才启动的引擎执行路径上（sec12 运行时解密），因此补体至少需要能通过 PlayDRM 验证的授权数据（序列号/reg.dat/注册表），仅有文件本体不够。
-3. 以原生模块重写六单元——非「恢复」，且须先完成操作码目录与 635 行原生契约，需新授权与规模评估（D6）。
+3. 以原生模块重写六单元——非「恢复」，且须先完成操作码目录与 635 行原生契约，需新授权与规模评估（D6）。【owner 裁定 2026-12-07 选此路线，落章 §02.10】
 
 ### 复跑命令（脚本与输出在仓外私密目录 `~/.pc2android/analysis/bishop-recovery/`；全部只读）
 
@@ -221,9 +221,271 @@ python3 ~/.pc2android/analysis/bishop-recovery/payload_scan.py         # 113 文
 
 **结论（2026-12-07，第八轮）**：Enigma 自检链已通过（两处按序记录的内存副本改判 + 统一时钟 + ntdll 文件面），游戏推进到 PlayDRM 授权界面（注册表单显示「認証が正常に行われていません。 / Not Authorized.」，序列号预填，点击唯一按钮「閉じる」即 Application.Terminate）；本机副本无 PlayDRM 授权数据（注册表键与 reg.dat 均缺），引擎未启动（BSA OPEN=0），载荷 sec12 主体仍零、六名与 `LoadExScript` 不命中。判定 `verdict: selfcheck_blocked`（阻断点为 PlayDRM 授权，不再是 Enigma 自检）、`oep_reached: no`（载荷入口 0xD915B7 在 icount≈139.2M 由外壳交接执行，但授权后引擎运行未达成）。证据与复跑命令见仓外 `~/.pc2android/analysis/bishop-unpack/02-8-report.md`。
 
+**结论（2026-12-07，第十六轮）**：破解版（`kkmp.exe` 相对 `.org` 仅 8 字节：外壳 loader 导入表 `user32.dll!MessageBoxA`→`Mai@KF.dll!M0`）的机制仿真为否定：静态确证 M0 行为（吞 MessageBoxA→扫 OEP 跳板→转入，无 PlayDRM 数据访问），但保真装载器 IAT 绑定（槽值 = image_base+RVA）并补齐 `shfolder.dll` 环境后，自然路径与 PlayDRM 表单路径对重定向槽 0xDAF040 均零读取，M0 从未执行；终端（258,487,981 ExitProcess 与表单流 364,908,434）、API 计数、dump 证据均与 `.org` 完全相同，sec12 主体零、六名除 VCL `ScrollBar`×14 外全 0。机理：本游戏的保护错误盒/VCL 框均经载荷重建导入表按名解析（`0xD923EC`），不经外壳 loader 槽，破解重定向无法绕过 PlayDRM 授权门。⇒ 无授权重写路线（02.7 选项③）或 owner 授权数据（选项②）仍是六名恢复的唯一路径；破解版不构成仿真依据。verdict 维持 `authorization_blocked` / `oep_reached: yes`。
+
+## 02.10 无授权重写方案（owner 裁定 2026-12-07）
+
+**裁定与依据**：02.8 第十六轮终局 `verdict: authorization_blocked / oep_reached: yes`（`~/.pc2android/analysis/bishop-unpack/02-8-report.md` §13.4 与文末「破解机制仿真实验（2026-12-07，终局：失败）」）：破解版 8 字节补丁的重定向槽 `0xDAF040` 在自然路径与 PlayDRM 表单路径、两样本 × 两时钟组合下均为 0 读取，`Mai@KF!M0` 从未执行；本机无 PlayDRM 授权数据（HKCU 键与 `reg.dat` 均缺）。owner 指示「如果没有就按照无授权推进」⇒ 落 02.7 终局选项③：以原生模块重写六单元。**重写不是恢复**：六名（`ScrollBar`、`CHInfoWindow`、`territory`、`training`、`day_result`、`check_achievement`）的原体不在任何可读发行数据中（§02.7 覆盖与排除表；`~/.pc2android/analysis/bishop-recovery/six-units-probe.log`、`payload-hits.json` 只读复核），任何「还原」声明都不成立。验收目标 = 视觉可用级最小交付（§02.10.3），⊘ 逐字节还原。
+
+**adopt 边界（沿用）**：重写模块只承载六单元自身的状态机、原生策略与事件；图像、文字、合成、图层、音频、输入、存档一律走共享能力（§技术要点「映射到 CrySirror 共享能力」表）；⊘ 把完整私有渲染器/UI 框架/第二解释器搬进 VM。无法用共享能力兑现的需求 → 依 ADR 0105 登记并停 ◉，⊘ 域内私写。
+
+**不可编造（硬规则）**：任何 opcode 语义未证即标「未解码」并保持现行为的具名拒绝（`Record::execute`）；⊘ 按通用 VM 家族常识补编号语义、⊘ 以「看起来像」的解释进入实现。已证与仅形态的分界以 §02.10.1 的证据列为准。
+
+### 02.10.1 阶段①：BSXScript opcode 语义目录
+
+**证据基础**：① `vm.rs` 文档注释与 `DISPATCH`（9 区间；记录 0x48 字节形态，`Record::decode`；NATIVE_CALL=0x231 的 `target=[rec+4]+base`、`args=rec+8`；0x60 即时形态 `target=slot0.addend+base`，3,382 记录/580 去重目标）；② 仓外静态转储 `~/.pc2android/analysis/bishop-unpack/opcodes-02-10/`：`disasm_opcodes.py` 只读 `kkmp.final.bin` 解三张跳表（0x753B90 58 项、0x753C96 21 项、0x753D08 10 项）并逐 handler 反汇编到 `handlers/`，复跑 `cd ~/.pc2android/analysis/bishop-unpack/opcodes-02-10 && python3 disasm_opcodes.py`；③ 本设计门同批冻结的逐项表 §02.10.5（102 个可达值、86 个唯一 handler、样本计数）与 `02-8-notes.md` round125（VMCALL target=0x61F764）、round128–130（0x2C/0x2D/0x50/0x4D/0x56/0x5C/0x5D 的运行时记录与虚拟 EFLAGS 环）。三处均只读，产物只在仓外私密目录，⊘ 抄入游戏数据/文本/二进制。
+
+**定级口径**（本节与 02.10a 共用）：
+
+- **已证语义**：区间内全部可达操作码的效果模型已由静态函数体或运行时记录证实并落 §02.10.5 逐项表，可按证据实现；未定项仅限表内 ❓ 标注的局部形态（实现前须解或红标 SATD）。
+- **仅形态**：dispatcher 入口/handler 地址已定位、函数体已转储，但区间内至少一个操作码的整体效果未证。
+- **未解码**：handler 地址未定位（仅 census 提及亦按此判）。
+
+| # | 区间 | 定级 | 逐项依据（§02.10.5） | 未决 ❓（实现前须解或红标 SATD） |
+|---|---|---|---|---|
+| 1 | 0x00–0x39 | 已证语义 | 表 @0x753B90（58 项）全部 handler 已读并落表：DEC/INC/NOP/SHLD/SHRD/BSWAP/IDIV/DIV/IMUL/MUL/NEG/NOT/字符串族 0x0D–0x1B/STC-CLC-STD-CLD/CDQ/CMC/移位族/LOOP/Jcc 0x2C–0x39；标志掩码 ADD/SUB/CMP 0x9F、INC/DEC 0x9E、AND/OR/XOR 0x811A（round130 记录） | 0x00 占位（原地重分派，样本 2 未观察执行）；0x06 width=16 返 0；0x07/0x08 32 位符号细节 |
+| 2 | 0x3A | 已证语义 | 0x756424 JBE（CF\|ZF）；比较链 `je 0x756424`（0x753B75–0x753B7E） | — |
+| 3 | 0x3B–0x4F | 已证语义 | 表 @0x753C96（21 项）：JA、SETcc×16、ADC/ADD/SBB/SUB/CMP（CMP 掩码 0x9F/0x8） | — |
+| 4 | 0x50 | 已证语义 | 0x757028 CMP（round130 记录 0xCF33E7 的 ZF 结果被 0x2CBE 消费） | — |
+| 5 | 0x51–0x5A | 已证语义 | 表 @0x753D08（10 项）：LEA/MOV/MOVZX/MOVSX/XCHG/XOR/AND/TEST/OR/PUSH；round130 记录 0xCA7967（XOR） | 0x52 args=0x4900 的 VM 数据段基址（FS 段选择子静态未定）；0x55 双槽互写按 XCHG 命名待行为验收 |
+| 6 | 0x5C–0x5F | 已证语义 | 0x757736/0x757751/0x75776C/0x757820：PUSHF/POPF/PUSHSTATE/POPSTATE（round130 的 pushfd/popfd 记录） | — |
+| 7 | 0x60–0x61 | 已证语义 | 0x7578D4 CALLHOST（3,382 样本；slot0.kind=0x90 才加基址，slot1 一律加基址压栈；round125 VMCALL target=0x61F764）；0x757979 RET/YIELD（974 样本） | 0x61 宿主续体契约（返回值落在 VM thunk/脚本区） |
+| 8 | 0x65–0x66 | 已证语义 | 0x756193/0x7561B6：JECXZ-16/32（CX/ECX=0 即跳） | — |
+| 9 | 0x231–0x233 | 已证语义（0x233 无 handler） | 0x753B4D NATIVECALL（target+delta、args=&rec.args、返回值即下一条 esi）；0x757935 PUSHARG+JMP（575 样本）；比较链 `sub eax,0x1CC; je` 只覆盖 0x232 | 0x233 移出 `DISPATCH`（E21-6 census 修正，样本 0 条） |
+
+**区间外增量**：0x5B 在比较链有 handler 0x7576A1（POP，2,042 样本；`cmp eax,0x5B` → `je 0x7576A1`，0x753CEA–0x753CF5），不在 vm.rs 冻结的 9 区间内；0x62–0x64、0x67–0x230、0x233 与 0x234 以上在比较链中无入口（`ja 0x753B36` 回环）。02.10a 须把 0x5B 归入目录，并把 0x233 按「无 handler」复核 vm.rs census 的「0x231–0x233 reach an engine handler」行。
+
+**阶段出口**：目录已冻结（§02.10.5，102 个可达值）；未决 ❓ 项（段基址、0x61 宿主契约、0x00/0x06/0x07/0x08 局部形态、0x55 命名）进入 02.10a 的补证清单；补证只许只读静态证据（反汇编/转储/既有仿真日志；02.8 已终局，不再新增原厂仿真），补证前实现只按表内已证形态落地，未解项保持具名拒绝（⊘ 按常识补全）。
+
+**定级更新（2026-12-07 设计门终）**：以 §02.10.5 的逐值冻结表为准；本表为 9 区间汇总，冲突时按 §02.10.5（0x61/0x232 语义已证，0x5B 有 handler、0x233 无 handler）。
+
+### 02.10.2 阶段②：六单元原生 API 子集
+
+**枚举判据**（⊘ 按类全量、⊘ 按常识）：① `boot.lua` 调用面（`LoadExScript`×6、`OutputData`/`InputData` 各 2 处包装；`~/.pc2android/analysis/bishop-recovery/six-units-probe.log`）；② `bsxx.dat` 记录级 census（`op 0x60` 即时目标 580 个、变量目标记录 53 条；`system::API` 638 行 = 580+53+5）；③ 最小路径 = 标签 `boot`→`boot_end`→`title`→首个场景标签（标签表 2,010 项，§02.7 清点），只有该路径**实际到达**的目标进入「实现子集」，其余保持 `Open`。
+
+| # | 子集项 | 枚举来源 | 状态 | 落位 |
+|---|---|---|---|---|
+| 1 | `LoadExScript` 宿主绑定（参数名入链，无体即具名拒绝） | boot.lua 30–35 行；vm.rs Bridge | 已实现 | vm.rs |
+| 2 | `LoadExScript` 单元注册表（六名→入口表，名字逐字含大小写） | 判据① | 待实现 | SATD-bishop-script-registry |
+| 3 | BSXScript 记录解码（0x48 字节形态/槽宽校验） | vm.rs `Record::decode` | 已实现 | vm.rs |
+| 4 | 记录执行（9 区间语义） | 判据②③ | 待实现 | 02.10a（目录）/02.10c（实现） |
+| 5 | native 派发 seam（0x60/0x231 → `call_native`，machine/host 实参） | 635 行 `Open` 的派发缺口 | 待实现 | SATD-bishop-dispatch-seam |
+| 6 | Delphi 字符串基元（`rtl-string-op` 子集；3 项 `Handled` 之外的到达项） | SATD-bishop-002（222 项） | 3 项已实现（201ABC/207444/229A58），到达子集待实现 | system.rs |
+| 7 | 托管堆/引用计数/容器清空 | SATD-bishop-004（5 项） | 待实现 | system.rs |
+| 8 | VMT 槽派发（六单元对象方法） | SATD-bishop-005（11 项） | 待实现 | system.rs |
+| 9 | Random LCG（0x5FFBF0，`expr:random` 求值器） | SATD-bishop-006（native:1ffbf0） | 待实现 | system.rs |
+| 10 | 变量/对象字段（`#day`/`#result`/`#select_value`/`#select_type`/`@museum_state` 与对象槽） | bsxx.dat 变量表（§02.7） | 待实现 | vm.rs |
+| 11 | 文本/UI（消息窗、名字、选项、信息窗、滚动条） | 映射表「消息窗、名字、选项、履历」行 | 共享已实现；适配器绑定待实现 | crysirror_text |
+| 12 | 输入消费（点击/滚轮/键盘 → 脚本等待） | vm.rs 现 `let _ = input` | 共享 `InputFrame` 已实现；消费待实现 | vm.rs |
+| 13 | 图像/合成/图层（背景、面板、按钮） | 映射表「BSG/GSA」「GSA 分部叠加」行 | 已实现（`decode_bsg`/`decode_gsa`、`composition_parts`、`layout`） | image.rs/layout.rs |
+| 14 | 音频（BGM/SE/语音） | 映射表「.ogg」行 | 共享已实现；适配器绑定待实现 | crysirror_audio |
+| 15 | 存档 `OutputData`/`InputData` | boot.lua 42–54 行 | 待实现（最小验收外） | SATD-bishop-save |
+
+**子集形态**：02.10b 把上表按「到达即入表」细化到逐 id（`system::API` 行状态翻转或新登记 SATD），未到达项保持 `Open`——⊘ 以样本可达子集冒充全量（D3）。`OutputData`/`InputData` 不进入最小验收（标题+首句不触达存档），只登记调用面与缺口。
+
+### 02.10.3 阶段③：六单元最小重写与视觉可用验收
+
+**六单元最小重写**（职责按 boot 调用序与名字语义暂定 ❓，实际接口面由 02.10b 的记录级到达集修订；每单元只承诺最小路径到达的入口，其余入口具名 `Open`）：
+
+| 单元 | 职责（最小重写） | 输入 | 输出 | 与共享能力的边界 | 失败可见策略 |
+|---|---|---|---|---|---|
+| `ScrollBar` | 消息/对话窗的滚动条：范围、位置与拖动/滚轮到分页 | 滚动范围/位置、`InputFrame` | 滚动偏移事件（供消息窗翻页） | 共享 text 布局 + 共享输入；⊘ 私有滚动渲染 | 未知参数或未实现方法 → 具名错误，消息窗停当前页不推进 |
+| `CHInfoWindow` | 章节信息窗：静态文本窗的显示/隐藏（含定时） | 文本（UTF-16LE 源）、显示时长 | 共享图层/文字显隐 | 共享 text/layer | 文本解码失败或未知参数 → 具名错误，窗口不出（⊘ 静默空窗） |
+| `territory` | 领地面板（地图/据点） | 地图变量、选择事件 | 面板图层 + 选择写变量 | 共享 image/layer/input | 最小路径不触达时入口具名 `Open`，进入即报错，⊘ 空白面板 |
+| `training` | 训练菜单 | 训练项表、选择结果 | 面板 + 变量写入 | 共享 text/input | 同上 |
+| `day_result` | 日结画面 | `#day`/`#result` 等变量 | 结算面板（共享 text/layer） | 共享 text/layer | 同上 |
+| `check_achievement` | 实绩/成就检查（无 UI） | 变量表快照 | 布尔/事件 | 变量存储（适配器内） | 未证实无副作用前 ⊘ `OriginalNoop`；未知条件 → 具名 `Open` |
+
+**统一注册与失败面**：六名经 `LoadExScript` 进同一注册表（名字逐字：`ScrollBar` 大写 B）；装载幂等（boot 只调用一次的事实，二次装载按 02.10c 定为幂等或具名拒绝，二选一须有测试锚）；未实现入口 / 未知参数 / 未知单元名一律具名失败并登记 SATD（⊘ 返回 nil/空表/空面板）。
+
+**视觉可用级最小交付定义（冻结）**：以下三项全过 = 视觉可用级最小交付（3/15）：
+
+1. **title**：启动到达可观察标题帧（沿用 05.12 `title` 观测：非黑帧、有可观察绘制；截图 + `delivery-evidence.tsv` 绑构建 sha 与日期）。
+2. **enter**：标题菜单可交互（点击/按键后状态变化，沿 05.12 的帧差阈值与操作日志）。
+3. **first_line**：进入场景/首句（首句文本可见或场景帧变化，证据同 05.12）。
+
+与 15 项交付验收的关系：15 项 = `title` 帧 + 14 能力步（`tests/test_delivery_path.py` 的 `menu_steps`：enter/first_line/save/load/quicksave/quickload/backlog/auto/skip/config/return_title/choice/page/transition）。本路线只承诺第 1–3 项；其余 12 项在 `menu.md`/`delivery-steps.tsv` 逐项具名记录（未触达 / 具名 `Open` / 实现后按实测菜单补坐标），D11 保持红、05.12 不勾、构建仅为内部验证件（D2 口径）。⊘ 以「按实际菜单不适用」掩饰未绘制菜单——`absent=` 只在标题菜单实际出现且缺项时使用（测试文件注释原文）。
+
+### 02.10.4 风险与并存路线
+
+- **选项①（放弃交付）并存**：本方案不删改 02.2–02.6 既有实现与证据，随时可回退；02.10a 前 `vm.rs` 现行为（记录具名拒绝）保持不变。
+- **选项②（外部补体）并存且优先**：owner 若提供可通过 PlayDRM 的授权数据（序列号/`reg.dat`/注册表）或含注册表的原始发行/更新版，02.8 仿真可复跑至引擎启动；六名若可读，则以原体装载替代重写。重写与补体共用同一 `LoadExScript` seam：补体到手即以原体优先，重写模块可弃。触发判据 = 02-8-report §4 的自然读证据（RegOpenKeyExA / `reg.dat`）由真实数据满足。
+- **风险**：a) opcode 证据不足导致语义误写 → 以「未解码即具名拒绝 + 逐项补证」封口，⊘ 猜；b) 六单元原接口不可知 → 子集以实际到达为准，未到达不实现；c) 重写改变存档兼容（`OutputData`）→ 最小验收不含存档，`export_original_save`/`import_original_save` 保持具名 `Unsupported`；d) 视觉验收主观 → 沿用 05.12 既有阈值与截图证据链，⊘ 自造阈值；e) 六单元重写侵入渲染 → adopt 边界表逐条对照（共享 text/layer/image/audio/input），评审按「映射到共享能力」表核。
+
+### 02.10.5 操作码语义冻结（2026-12-07，102 个可达值）
+
+**范围与方法**：owner 2026-12-07 裁决后的「无授权重写路线」第①步（02.8 终局：破解机制实验失败）。纯静态：只反汇编转储镜像，不执行、不附加；产物只落仓外 `~/.pc2android/analysis/bishop-unpack/opcodes-02-10/`。镜像 `kkmp.final.bin`（12,447,744 B，VA 0x400000–0xFDF000）。解释器段 0x752A80–0x757A34 与三张分派表在 `kkmp.final.bin`、`kkmp.unpacked.bin`、`kkmp.round100.unpacked.bin`、`kkmp.final.round22.bin` 四份转储中逐字节相同（段 SHA-256 前缀 `c1a163974539831b`），跨轮可复核。✅
+
+#### 分派链（指令级 ✅）
+
+主循环 0x753B36：`esi` = 程序表索引，`rec = [0x7D98A8][esi] + [0x7D98A4]`，`op = [rec]`（0x7D98A0 为 token 异或键；本转储 [0x7D98A4]=[0x7D98AC]=[0x7D98B0]=0x5FD000）。
+
+- **0x231**（0x753B4D–0x753B73）：内联原生调用——`target=[rec+4]+[0x7D98AC]`，`args=&rec.args`，`call target`（ecx=ctx、edx=delta、eax=基址、栈参数 &args 与 esi），`esi = eax`。
+- **≤0x3A**（0x753B75）：0x3A → 0x756424；0x00..0x39 → 表 @0x753B90（58 项）。
+- **>0x3A**（0x753C78）：0x50 → 0x757028；0x3B..0x4F → 表 @0x753C96（21 项）。
+- **0x5B 与 0x51..0x5A**（0x753CEA）：`cmp eax,0x5B; je 0x7576A1`；0x51..0x5A → 表 @0x753D08（10 项）。
+- **0x5C..0x66 比较链**（0x753D30 起）：0x60→0x7578D4；0x5C/0x5D/0x5E/0x5F→0x757736/0x757751/0x75776C/0x757820；0x61→0x757979；0x65→0x756193；0x66→0x7561B6；0x232→0x757935（`sub eax,0x1CC; je`）；其余回主循环。
+
+⇒ 可达值共 **102** 个：0x00–0x39（58）、0x3A、0x3B–0x4F（21）、0x50、0x51–0x5A（10）、0x5B、0x5C–0x5F（4）、0x60–0x61（2）、0x65–0x66（2）、0x231–0x232（2）。0x233 无 handler（见「与既有结论的差异」）。
+
+#### 记录、槽与上下文模型（✅；修正 E21-7 的 +0xE/+0xF 归属）
+
+- 头 0xC：op u32@0、target u32@4、args u32@8。`target` 语义随族：0x231 为原生偏移；算术/逻辑族为标志掩码（见下）；其余 0 或未用。
+- `args` 为子命令字：字节 +8 = 字符串指令前缀（0xF2/0xF3），字节 +9 = 子形态（0x49 = SEH 链单元，见 0x52/0x5A/0x5B）；其余 0。
+- 三槽 ×0x14 @0xC/@0x20/@0x34：kind u32@0、refA u32@4、refB u32@8、reloc u8@0xC（≠0 加 [0x7D98B0]）、width u8@0xD（8/16/32/64；64 按 32 处理）、u8@0xE（观测默认 0x20，无读路径，❓）、stride u8@0xF（refB 元素步长，0 按 1）、addend u32@0x10。
+- kind：**0x8C** 寄存器（refA=访问器号）；**0x8D** 内存左值（`address = 访问器(refA) + 访问器(refB)*stride + addend`，reloc 加基址，按 width 读；唯一例外：0x51 的槽 1 取地址不取值）；**0x8F/0x90** 立即数（值=addend，0x8F 支持 reloc）。
+- 访问器：getter 表 0x752AE2 / setter 表 0x752E04，各 53 项：0=nil；1–4=dword0–3 的字节 0；5–8=dword0–3 的字节 1；9–20=dword4–15 的字节 0；21–36=dword0–15 低字；37–52=dword0–15 全字。
+- 上下文（ctx = 槽块基址 0x7D98C0+n*0x64 之 +0x10）：ctx+0x00..0x1C = EAX、ECX、EDX、EBX、ESP、EBP、ESI、EDI（入口 thunk 0x757A34 由 pushal/pushfd 填入，出口回填）；ctx+0x20..0x2C = r8–r11 暂存（r10/r11 作字符串指令 ESI/EDI，r9–r11 由 0x5E/0x5F 保存）；**ctx+0x40 = 保存的 fs:[0]（SEH 链头）**（入口 0x7529A8 写入、出口 0x7529CC 还原），ctx+0x48/0x4C = TEB 栈界；**ctx+0x50 = EFLAGS 位图**。
+- 标志（ctx+0x50，x86 EFLAGS 位）：CF=0x1、PF=0x4、AF=0x10、ZF=0x40、SF=0x80、DF=0x400、OF=0x800。算术/逻辑 handler 经 0x75358C(结果, 操作数, 操作数, mode) 按 record.target 掩码更新：低位 0x1/0x2/0x4/0x8/0x10/0x80 分别选择「计算 CF/PF/AF/ZF/SF/OF」；0x100–0x8000 依次「强制清」同序 8 标志；0x10000–0x800000 依次「强制置」。样本观测：ADD/SUB/CMP 掩码 0x9F，INC/DEC 0x9E，AND/OR/XOR 0x811A（清 CF/OF、算 SF/ZF/PF），CMP-before-branch 0x8（仅 ZF）。
+- 槽写入 helper 0x7533EC 只写 0x8C/0x8D；0x8F/0x90 只读。
+- 退出/让出：0x60、0x61、0x2B 非立即路径把值写入 [ebp-4] 后走 0x757985（SEH 收尾）→ 0x7579B2 返回宿主；0x231 在循环内直调并继续。
+
+#### 操作码表（102 个可达值 + 0x233 枚举）
+
+样本列 = `data/bsxx.dat` 程序表 33,987 条中的出现数（同一程序表；0x231/0x233 为 0）。
+
+| 值 | handler RVA | 形态（操作数） | 语义 | 样本 | 证据 |
+|---|---|---|---|---|---|
+| 0x00 | 0x753B36（循环顶） | — | 原地重分派（不前进；halt/占位） | 2 | ❓ |
+| 0x01 | 0x756D1B | 3 槽；v0=目的 | DEC：v0←v0−1，写回槽 0，按 target 置标志 | 262 | ✅ |
+| 0x02 | 0x756C71 | 3 槽 | INC：v0←v0+1，写回，置标志 | 280 | ✅ |
+| 0x03 | 0x753D87 | — | NOP：仅 `esi++` | 111 | ✅ |
+| 0x04 | 0x753D8D | v0=低 32 位、v1=高 32 位、v2=计数 | SHLD：(v1:v0) 左移 (v2&0x1F) 位，低 32 位写槽 0，置标志（mode=1） | 0 | ✅ |
+| 0x05 | 0x753E15 | 同上 | SHRD：64 位右移，低 32 位写槽 0，置标志 | 0 | ✅ |
+| 0x06 | 0x753E9D | 3 槽 | BSWAP：v0 字节序反转（width=16 时结果 0，疑原厂空缺 ❓） | 0 | ✅ |
+| 0x07 | 0x753EFF | v0=除数；被除数取隐式 AL/AX/EAX（+AH/DX/EDX） | IDIV：商→AX/EAX，余数→AH/DX；8/16 位 `idiv` 直接、32 位经 0x74D128 有符号 64÷64 | 4 | ✅（32 位符号细节 ❓） |
+| 0x08 | 0x754098 | 同 0x07 | DIV（无符号）：8/16 位 `div`；32 位复用 0x74D128（dividend≥2^31 时可能偏离 x86 DIV ❓） | 1 | ✅ |
+| 0x09 | 0x754239 | v0=乘数 | IMUL 一操作数：AL×v0→AX、AX×v0→DX:AX、EAX×v0→EDX:EAX；溢出置 CF/OF | 38 | ✅ |
+| 0x0A | 0x7545D8 | v0=乘数 | MUL：同上，CF/OF=高半≠0 | 0 | ✅ |
+| 0x0B | 0x754829 | 3 槽 | NEG：v0←0−v0，写回，置标志 | 2 | ✅ |
+| 0x0C | 0x7548D0 | 3 槽 | NOT：v0←¬v0，写回，无标志 | 0 | ✅ |
+| 0x0D | 0x754950 | args+8=0xF2/F3 时 REP | MOVSB：[ESI]→[EDI]，两指针按 DF 增减；REP 计数 ECX | 0 | ✅ |
+| 0x0E | 0x754950 | 同上 | MOVSW | 5 | ✅ |
+| 0x0F | 0x754950 | 同上（样本含 0xF3） | MOVSD | 23 | ✅ |
+| 0x10 | 0x754950 | 同上 | STOSB：AL→[EDI]，EDI 按 DF 增减 | 0 | ✅ |
+| 0x11 | 0x754950 | 同上 | STOSW | 0 | ✅ |
+| 0x12 | 0x754950 | 同上 | STOSD | 0 | ✅ |
+| 0x13 | 0x754950 | 同上 | LODSB：[ESI]→AL | 0 | ✅ |
+| 0x14 | 0x754950 | 同上 | LODSW | 0 | ✅ |
+| 0x15 | 0x754950 | 同上 | LODSD | 0 | ✅ |
+| 0x16 | 0x754950 | 同上；F3 重复至 ZF=0、F2 重复至 ZF=1 | CMPSB：标志=[ESI]−[EDI] | 0 | ✅ |
+| 0x17 | 0x754950 | 同上 | CMPSW | 0 | ✅ |
+| 0x18 | 0x754950 | 同上 | CMPSD | 0 | ✅ |
+| 0x19 | 0x754950 | 同上 | SCASB：标志=AL−[EDI] | 0 | ✅ |
+| 0x1A | 0x754950 | 同上 | SCASW | 0 | ✅ |
+| 0x1B | 0x754950 | 同上 | SCASD | 0 | ✅ |
+| 0x1C | 0x754E2E | — | STC（置 CF=0x1） | 0 | ✅ |
+| 0x1D | 0x754E46 | — | CLC | 0 | ✅ |
+| 0x1E | 0x754E5E | — | STD（置 DF=0x400） | 0 | ✅ |
+| 0x1F | 0x754E76 | — | CLD | 0 | ✅ |
+| 0x20 | 0x754E8E | — | CDQ：EDX←sign(EAX)（0/−1） | 39 | ✅ |
+| 0x21 | 0x754EB1 | — | CMC：CF←¬CF | 16 | ✅ |
+| 0x22 | 0x754EDC | v0=值、v1=计数 | RCR：经 CF 循环右移 (v1&0xFF)%32 次，写回，置标志 | 0 | ✅ |
+| 0x23 | 0x755167 | 同上 | RCL | 0 | ✅ |
+| 0x24 | 0x7553DE | 同上 | SHL：逻辑左移，CF=末位出，置标志 | 0 | ✅ |
+| 0x25 | 0x755657 | 同上 | SAR：算术右移（符号填充） | 1 | ✅ |
+| 0x26 | 0x75592F | 同上 | ROL | 0 | ✅ |
+| 0x27 | 0x755BF1 | 同上 | ROR | 0 | ✅ |
+| 0x28 | 0x7553DE | 同上 | SHL（与 0x24 同 handler，别名） | 49 | ✅ |
+| 0x29 | 0x755EB2 | 同上 | SHR：逻辑右移 | 18 | ✅ |
+| 0x2A | 0x756136 | 跳转目标=槽 0.addend | LOOP：ECX−1，≠0 时跳转 | 0 | ✅ |
+| 0x2B | 0x756153 | 槽 0 | 槽 0.kind=0x90 → 无条件跳转（esi=槽 0.addend）；否则以槽 0 值退出宿主 | 816 | ✅（非立即路径 ❓） |
+| 0x2C | 0x7561D8 | 跳转目标=槽 0.addend | JZ（ZF） | 1123 | ✅ |
+| 0x2D | 0x7561FA | 同上 | JNZ | 845 | ✅ |
+| 0x2E | 0x75621C | 同上 | JS | 0 | ✅ |
+| 0x2F | 0x75623E | 同上 | JNS | 2 | ✅ |
+| 0x30 | 0x756260 | 同上 | JP | 0 | ✅ |
+| 0x31 | 0x756282 | 同上 | JNP | 0 | ✅ |
+| 0x32 | 0x7562A4 | 同上 | JO | 0 | ✅ |
+| 0x33 | 0x7562C6 | 同上 | JNO | 0 | ✅ |
+| 0x34 | 0x7562E8 | 同上 | JL（SF≠OF） | 121 | ✅ |
+| 0x35 | 0x75631C | 同上 | JGE | 6 | ✅ |
+| 0x36 | 0x756350 | 同上 | JLE（ZF 或 SF≠OF） | 66 | ✅ |
+| 0x37 | 0x756398 | 同上 | JG | 14 | ✅ |
+| 0x38 | 0x7563E0 | 同上 | JB（CF） | 36 | ✅ |
+| 0x39 | 0x756402 | 同上 | JAE | 16 | ✅ |
+| 0x3A | 0x756424 | 同上 | JBE（CF 或 ZF） | 39 | ✅ |
+| 0x3B | 0x75645A | 同上 | JA（¬CF 且 ¬ZF） | 50 | ✅ |
+| 0x3C | 0x756490 | v0=目的 | SETZ：槽 0←(ZF?1:0) | 11 | ✅ |
+| 0x3D | 0x7564DE | 同上 | SETNZ | 9 | ✅ |
+| 0x3E | 0x75652C | 同上 | SETS | 0 | ✅ |
+| 0x3F | 0x75657A | 同上 | SETNS | 0 | ✅ |
+| 0x40 | 0x7565C8 | 同上 | SETP | 0 | ✅ |
+| 0x41 | 0x756616 | 同上 | SETNP | 0 | ✅ |
+| 0x42 | 0x756664 | 同上 | SETO | 0 | ✅ |
+| 0x43 | 0x7566B2 | 同上 | SETNO | 0 | ✅ |
+| 0x44 | 0x756700 | 同上 | SETL | 0 | ✅ |
+| 0x45 | 0x756760 | 同上 | SETGE | 0 | ✅ |
+| 0x46 | 0x7567C0 | 同上 | SETLE | 0 | ✅ |
+| 0x47 | 0x756834 | 同上 | SETG | 1 | ✅ |
+| 0x48 | 0x7568A8 | 同上 | SETB（CF） | 0 | ✅ |
+| 0x49 | 0x7568F6 | 同上 | SETAE | 0 | ✅ |
+| 0x4A | 0x756944 | 同上 | SETBE | 0 | ✅ |
+| 0x4B | 0x7569A6 | 同上 | SETA | 0 | ✅ |
+| 0x4C | 0x756A08 | v0、v1 | ADC：v0←v0+v1+CF，写回，置标志 | 12 | ✅ |
+| 0x4D | 0x756BCF | 同上 | ADD | 783 | ✅ |
+| 0x4E | 0x756DC5 | 同上 | SBB：v0←v0−v1−CF | 23 | ✅ |
+| 0x4F | 0x756F86 | 同上 | SUB | 76 | ✅ |
+| 0x50 | 0x757028 | v0、v1 | CMP：只算 v0−v1 标志（target=0x9F/0x8），不写回 | 1251 | ✅ |
+| 0x51 | 0x7570A0 | v0=目的、v1=左值槽 | LEA：槽 0←槽 1 的地址（0x8D 不取值） | 1831 | ✅ |
+| 0x52 | 0x7570FA | args=0：v0←v1；args=0x4900：槽 0/槽 1 之一为 0x8D 地址 | MOV（args=0）；间接载入/存储（args=0x4900）：经 VM 数据段（0x752980/0x752984）按地址读写，地址 0 别名 ctx+0x40（SEH 链） | 12330 | ✅（段基址 ❓） |
+| 0x53 | 0x757240 | v0=目的（宽 16/32）、v1=源（宽 8/16） | MOVZX 零扩展 | 89 | ✅ |
+| 0x54 | 0x7572D1 | 同上 | MOVSX 符号扩展 | 14 | ✅ |
+| 0x55 | 0x757360 | v0、v1 | XCHG：槽 0↔槽 1（双写） | 46 | ✅（命名 ❓） |
+| 0x56 | 0x7573B4 | v0、v1 | XOR：写回，target=0x811A 类标志 | 1149 | ✅ |
+| 0x57 | 0x757456 | 同上 | AND：写回，置标志 | 30 | ✅ |
+| 0x58 | 0x7574F8 | 同上 | TEST：只算 AND 标志，不写回 | 869 | ✅ |
+| 0x59 | 0x757570 | 同上 | OR：写回，置标志 | 24 | ✅ |
+| 0x5A | 0x757612 | v0（按 width 8/16/32）；args=0x4900 → 压 ctx+0x40 | PUSH：ESP−width 后存值；0x49 形态压 SEH 链头 | 4220 | ✅ |
+| 0x5B | 0x7576A1 | v0（目的）；args=0x4900 → 弹到 ctx+0x40 | POP：从 ESP 取值写槽 0；0x49 形态弹到 SEH 链头 | 2042 | ✅ |
+| 0x5C | 0x757736 | — | PUSHF：压 ctx+0x50 | 18 | ✅ |
+| 0x5D | 0x757751 | — | POPF：弹到 ctx+0x50 | 142 | ✅ |
+| 0x5E | 0x75776C | — | PUSHSTATE：压 ESP、EBP、ESI、EDI、保存 SP、r9、r10、r11 | 9 | ✅ |
+| 0x5F | 0x757820 | — | POPSTATE：逆序弹回并恢复 SP | 9 | ✅ |
+| 0x60 | 0x7578D4 | 槽 0=目标、槽 1=参数指针 | CALLHOST：目标=（槽 0.kind=0x90 ? 槽 0 值+基址 : 槽 0 值）；把槽 1 值+基址压栈后以目标值退出宿主 | 3382 | ✅ |
+| 0x61 | 0x757979 | 槽 0.addend | RET/YIELD：以槽 0.addend+基址退出宿主 | 974 | ✅（宿主契约 ❓） |
+| 0x65 | 0x756193 | 跳转目标=槽 0.addend | JECXZ-16：CX=0 时跳转 | 0 | ✅ |
+| 0x66 | 0x7561B6 | 同上 | JECXZ-32：ECX=0 时跳转 | 3 | ✅ |
+| 0x231 | 0x753B4D | target@4、args@8 | NATIVECALL：target=[rec+4]+delta，args=&rec.args，返回值即下一条 esi | 0 | ✅ |
+| 0x232 | 0x757935 | 槽 0=跳转目标、槽 1=参数 | PUSHARG+JMP：把槽 1 值+基址压栈，esi=槽 0.addend | 575 | ✅ |
+| 0x233 | 无 | — | 无 handler：比较链落空回主循环原地重分派 | 0 | ✅ |
+
+#### 与既有结论的差异（适配器须回写）
+
+1. **0x5B 有 handler（0x7576A1）**：比较链 0x753CEA `cmp eax,0x5B; je` 实证；`vm.rs` 的 `DISPATCH` 以 (0x51,0x5A)+(0x5C,0x5F) 漏掉 0x5B → 现行实现会把 POP 记录误报成 `unknown BSXScript instruction 0x5b`。
+2. **0x233 无 handler**：`sub eax,0x1CC; je 0x757935` 只覆盖 0x232，0x233 落回 0x753B36 原地重分派；E21-6「0x233 走比较链」不成立，`vm.rs` 的 (0x231,0x233) 区间过宽。样本程序表中 0x231/0x233 各 0 条。
+3. **0x60 形态补齐**：slot0.kind=0x90 才加基址（否则按变量值），slot1 一律加基址后压栈；样本 slot0 kind=0x90/reloc=0、slot1 kind=0x8F/reloc=0。
+4. 0x04/0x05 为 64 位对移位（SHLD/SHRD）而非未定义；0x51 为 LEA（解析器对 0x51 槽 1 特判「取地址不取值」，E21-7 未记）。
+
+#### 未决（❓ 静态不可判；02.10b/02.10c 实现前必须解或红标 SATD）
+
+- **脚本内存段基址**：0x752980/0x752984 经 FS 段读写（`mov eax, fs:[eax]` / `mov fs:[eax], edx`）；入口只把 fs:[0]/fs:[0x18] 读入 ctx+0x40…0x4C 并改 TEB 栈界，未在解释器内改 FS 选择子。段基址来源（LDT、TEB 偏置或启动期其他代码）静态未定；0x52（args=0x4900）与一切 0x8D 取值语义都依赖它。
+- 槽字节 +0xE 无读路径（观测默认 0x20），语义未定。
+- 0x00：唯一行为是原地重分派；2 条样本（一条为全零 bss 记录），未观察执行。
+- 0x61：返回值落在 VM thunk/脚本区（样本 VA ≈0xCA6xxx），宿主续体契约未定。
+- 0x2B 非立即路径样本 0 条，宿主语义未定。
+- 0x55 双槽互写按 XCHG 命名，待行为验收。
+- 0x06 width=16 返回 0（非 bswap16），疑原厂实现空缺。
+- 0x07/0x08 的 32 位路径共用 0x74D128（有符号 64÷64），0x08 的 u32 语义在 dividend≥2^31 时可能偏离 x86 DIV。
+
+#### 复跑（只读；脚本与输出在仓外）
+
+```
+python3 ~/.pc2android/analysis/bishop-unpack/opcodes-02-10/disasm_opcodes.py
+# 重建 opcode-map.tsv（101 条表项；0x231 为内联特例单列）与 handlers/*.txt（86 个唯一 handler 反汇编）
+python3 - <<'PY'
+import hashlib
+BASE=0x400000
+for f in ['kkmp.final.bin','kkmp.unpacked.bin','kkmp.round100.unpacked.bin','kkmp.final.round22.bin']:
+    d=open('/Users/pengweiye/.pc2android/analysis/bishop-unpack/'+f,'rb').read()
+    seg=d[0x752A80-BASE:0x757A34-BASE]
+    print(f, hashlib.sha256(seg).hexdigest()[:16])
+PY
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
-- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
-- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
 - αᶜ（消费者锚）：`vm.rs`/`bootstrap.rs` 经 FormatRegistry/DecoderRegistry/crysirror_lua::Lua 消费 BsaArchive、decode_bsg、Machine；本域 PR 自含宿主注册（`crysirror-launch/src/core.rs` 调 `crysirror_bishop::adapter::register`）；共享 crate 零改动 —— 验证：cd /tmp/crysirror-bishop && grep -n "FormatRegistry\|DecoderRegistry\|crysirror_lua::" crates/crysirror-bishop/src/vm.rs crates/crysirror-bishop/src/bootstrap.rs && grep -n "crysirror_bishop::adapter::register" crates/crysirror-launch/src/core.rs && git -C /tmp/crysirror-bishop rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-bishop diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"
