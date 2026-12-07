@@ -92,6 +92,91 @@
 - `0x73`–`0x76` 语义（`0x41ebb2`/`0x41ecdf`/`0x41ed84`/`0x41eaf4` 的最终目标未闭合）——本叶维持具名 `Open`。
 - `ground+0x19e`/`+0x1a1`/`+0x1ce`/`+0x1cf` 四字节的上游写入者（存档字段来源未定，按原值透传）。
 
+## 游戏主流程（03.12 设计冻结 2026-12-07；只读静态取证）
+
+证据等级同 03.11 节：✅ 自 `Dragon.exe`/`AGS.dll` 指令与数据原文读出（地址均为 VA，映像基址 `0x400000`；AGS 基址 `0x10000000`）；❓ 推断；未确证者写「未知」，不以推断冒充。
+
+### 1. `GameStart` 是三帧原生任务链，不是「跑一个脚本」（✅）
+
+`0x422ce0(arg)`：`_AgsTaskAllocChild@20(init=0x422d0e, teardown=0, size=4, "GameStart", &out)`，并把 `arg` 写进任务工作块首字（`0x422d02`–`0x422d08`）。三帧：
+
+| 帧 | RVA | 静态行为 |
+| --- | --- | --- |
+| 1 | `0x422d0e` | `arg != 0`（新游戏 `-1`）：`0x422db0` 把 `ground+0x33a0` 起 `0x11114` 个 dword 清零（`rep stosd`，500×`0x1e8` 记录表及后续状态），置 `ground+0x4704c=0x0a`、`ground+0x47298=2`、`ground+0x475fc=1`，`_AgsTaskChangeNext(0x422d72)`。`arg == 0`（读档）：只置 `ground+0x475fc=1`、`ground+0x47602=1`，`_AgsTaskChangeNext(0x422d62)`（跳过脚本开启） |
+| 2 | `0x422d72` | `_AgsTaskGroundWorkGet` 后 `0x402334(ground+0x478b8 处句柄, "pro.box", 0, 0)` 以**子任务**打开 `pro.box/pro00.txt`（`0x4024b7` 定位条目 + `_AgsTaskAllocChild("Event", 0x204)`，`0x4023ff`），`_AgsTaskChangeNext(0x422d62)` |
+| 3 | `0x422d62` | `call 0x41f175`（分配 `Office` 任务）后 `_AgsTaskFree` 释放 `GameStart` 自身（`0x422d6a`） |
+
+调用点：标题轮询 `0x40a1d9` push `-1` 后 `_AgsTaskFree` 结束 Title 任务；读档 `0x4228af` 先把存档块 `+0x78` 的 `0x11114` dword 拷回 `ground+0x33a0`、`_AgsTaskFreeChildAll(0)`，再在 `0x4228de` push `0`。❓ `-1`=新游戏、`0`=读档（参数形态与存档块拷贝一致；无其它调用点）。
+
+**对交付阻断的判定**：现行 `AoiVm::dispatch` 把 GameStart 当「读 `pro.box/pro00.txt` 并跑完即 `finished`」，与原生「开子脚本后把会话交给 `Office` 任务」不符；`pro00` 跑完即 `VmYield::Halted`，故真机点「重新开始」后 `change=0.0004`、状态 Stopped。
+
+### 2. `Office` 任务是进游戏后的主画面（✅）
+
+`0x41f175`：`_AgsTaskAllocChild(init=0x41f1ac, teardown=0x41f19b, size=0x240, "Office", &out)`。
+
+Init（`0x41f1ac`）：
+
+- `_AgsTerritoryCreat(0x280,0x1e0)`（640×480）+ `_AgsTerritoryActiveSet` + `_AgsTerritoryPaint(..., "ofc_a00.iph")` + `_AgsTerritoryChangeEffect(0xb,0xffff)`；
+- `_MTaskAgsexButtonInit("se003.wav","se004a.wav",0x80000002)` 存 `work+0x1ec`；
+- `ofc_b00..b09`（`0x448438` 为 `ofc_b%02d.iph`，i∈0..9）：`_AgsSpriteCreatFile` 存 `work+4+i*4`，`_AgsSpritePossoffsetSet(sprite,0,0x1e0)`，`_MTaskAgsexButtonEntrySp` 入面板，`0x4211c0(sprite,i+0x28)`；
+- `ofc_c00..c08`（`0x448448`–`0x44849c`）与 `ofc_a01/a02/a03` 按 `ground+0x19e`/`+0x1a1` 条件建精灵（存入 `work+0x54`/`+0x84`/`+0x88`/`+0x8c`/`+0x90` 等）；
+- `_AgsTaskChangeNext(0x41f74d)`。
+
+第二帧 `0x41f74d`：
+
+- `0x42322b` 把 `ground+0x46e64`/`+0x46e60` 夹到 `0..0xbebc200`、`+0x46e6c` 夹到 `0..0x3e8`（经济/资源上限）；
+- `ground+0x47602 == 0` 时清 `ground+0x46f1c..` 与两张 `0x50` dword 表（`+0x3f308`/`+0x3f448`）；
+- 两分支之后都执行 `0x402334(ground+0x478b8 处句柄, 0xffff0000, 0, 0)`：数字名 `0xffff0000` 经 `0x402472(ctx,id)` 解析为 `gw+0x3204 + id*0x18` 的槽位名（`_AoiMathLimit(0x1d,0,id)` 只接受 0..29），而 `0x4a` 的 `0x405589` 用 `_AoiStrncpy` 把名字**内联**写进该 24 字节槽（写入夹取上限 `0x1e`，30 号槽与选项表 `gw+0x34d4` 重叠，本作未用）。`pro00.txt` 的 `0x4a 0 "ev0000.box"` 因此让 `Office` 打开 `ev0000.box` 条目 0 = `ev0000.txt`；
+- `_AgsTaskChangeNext(0x41f8ba)`：HUD 数字文本（`0x422e0a` 的 `%+010d`/`%+10d` 数字精灵）、`_CTaskWait(0)`，之后进按钮轮询链（`0x41fbf9`→`0x41fc80`…；`0x41fc92` 起 `_MTaskAgsexButtonRun`，命中 `work+0x2c` 调 `0x424013(1)`=SystemWnd）。轮询链后续段见未知项。
+
+`ofc_*` 全部在 `chip.vfs`（27 条、名字唯一，`ofc_a00.iph` 244,716 B），可经共享 `aoi/iph` 解码。
+
+### 3. `0x38` 的缺省容器 = 当前容器（✅，更正 03.4 结论）
+
+- `0x4040dc`（`0x38` handler）：第二操作数 tag `0x01`（absent）时把**解释器状态块指针** `[ebp+0ch]` 作为 name 传给 `0x402334`（`0x404168`–`0x404178`）。
+- 该状态块 = 任务工作块 `+4`（`0x402eac` 调 `0x402ee3(work[0], work+4)`）；其**首 `0x18` 字节**由 `0x4024b7` 写入容器文件名：`0x4028ec` `_AoiFilePathFileName(0x18, name)` → `0x4028fd` `strncpy(out+0, filename, 0x18)`（`0x4399f0`），随后整块被 `0x402334` 的 `rep movsd` 拷入子任务工作块。
+- `0x402334` 先看 name 首字节：`0x00` 或 `0x2a`（`*`）则不开启（`0x40239a`–`0x4023b1`）；容器名首字节为字母，正常进入 `0x4024b7`。
+- 结论：`0x38 <idx> absent` = 打开**当前脚本所在容器**的条目 `<idx>`。故 `pro00.txt` 的条件开（条目 3/2/1）与 `open00.txt` 的 `0x38 1 absent`（开 `open.box/open01.txt`）都是真实开启；现行 `vm.rs` 把 absent 记为「不能解析」须改为携带当前容器名。
+
+### 4. 新游戏脚本链（✅ 指令原文；❓ 调度次序）
+
+- `pro00.txt`（418 B 代码）：`0x05 0x50("ev901a0.iph",10) 0x05 0x40(2)`；16×`0x4a` 注册 `ev0000.box`…`ev1800.box` 到槽 0..6、10..18；清零 `0x0a/0x12c..0x137/0x149`，`0x11e=8`；`flag 0x8033`→条目 3（`pro03.txt`），否则 `flag 0x8032`→条目 2（`pro02.txt`），否则条目 1（`pro01.txt`）；`flag 0x8033/0x803c` 未置则置 `0x0190`；`flag 0x8035` 未置则置 `0x0191`；`flag 0x8037` 置位 → 直接 `0x18e`；否则 `0x30 "　要看ＯＰ么？"` + 两条 `0x33`（`0x18e "看"`、`0x1a0 "不看"`）+ `0x31`；`0x18e` 开 `open.box/open00.txt` 并置 `0x8037`；`0x1a0` `0x06 0x06` 结束。
+- `pro01/02/03.txt`（822–834 B）：新游戏数值（`0x0b=1000`、`0x0d=200`、`0x18=6` 等）、`0x81` 教学句「扩建巢穴，增加财富，也别忘了H的练习哦。」（GBK）→ `ground+0x3f588`；三份为近似变体。
+- `open00.txt`（9 B）：`0x38 1 absent` 后 `0x06 0x06`——即开 `open.box/open01.txt`（OP 脚本，22,709 B）。
+- `ev0000.txt`（3,391 B）：按日计数 `0x000a` 与 flags 开事件箱；首段 `flag 0x0006` 为真 → BGM 2 → `counter 0x000b >= 0` → 开 `ev0000.box` 条目 2 = `ev0002.txt`；否则落 `0xd37`（BGM 2 + 结束）。
+- `ev0002.txt`（543 B）：背景 `ev906a0.iph` + `ta05a05/ta06b00/ta06c00.iph`；13 段 `0x32`（说话人 + 语音 `!EA0773`..）/`0x30`/`0x31`，首句为「「主人。　我有话要跟您说」（说话人「库」，语音 `!EA0773`）；尾部 `0x50 ev027a0..a6` 换景 + `0x07 20/300` + `0xe0`。
+
+首场景与首句（❓ 取决于 `flag 0x0006` 与调度）：新档 flags 全零 → `flag 0x0006` 为假 → `ev0002` 不播；进游戏后**首条可见文本是 `pro00` 的 OP 询问**（`0x30/0x33/0x31` → `MessageWnd`），同时 `Office` 画面（`ofc_a00.iph`）与 `pro03` 初始化、状态栏显示 pro03 的 `0x81` 教学句。若 `flag 0x0006` 置位（来源未知），`ev0002` 的首句即开场白。
+
+### 5. 文本与选择的任务契约（✅ 除注明）
+
+- `0x30 <str>`：文本缓冲（`_AoiStringInit` 懒建）追加 `<u>` + 串 + `</u>`，`0x405d08` 处理 `&`/`s` 标记。
+- `0x32 <speaker> <voice>`：说话人串入缓冲 A，语音串存解释器字段（`!` 前缀）。
+- `0x31`：以 `code_base + cursor - 1`（`0x403df3`）为**恢复地址**，取缓冲/说话人/语音句柄调 `0x407af0` 分配 `MessageWnd` 任务（`init=0x407d14, teardown=0x407ca4, size=0xe4`，`0x407b0d`–`0x407b21`）。
+- `0x33 <u32 target> <str> <v2> <v3>`：往 `interp+0xf0/+0x11c/+0x144` 追加（恢复地址、`v2` 缺省 0、`v3` 缺省 1），上限 10（`0x403ff1` 检查 `interp+0x118 >= 0x0a`）；选项文本以 `<u>` 追加进同一文本缓冲。**操作数形态更正**：census 表 `0x33 => [W,V,V]`，真实 handler（`0x403ee7`）读 u32 + **三个** tagged 值；retail 306/306 处 0x33 全为 `(str, absent, absent)`，第三个 `0x01` 在 census 读法里恰是独立 NOP，两种读法同字节数；实现须按三值形态更新 `Machine::layout`，否则 `v2/v3` 立即数形态无法表达。
+- `MessageWnd`：`0x407d14` 把 `work+0x24..0x34` 五个精灵入面板并播语音 `_AgsSoundWavePlayFile(voice,0x80000001)`；轮询 `0x407dd0` 读 `_AgsKeyTrg & 0x1403` / `_AgsKeyCnt & 0x1002` 作确认，`ground+0x47601` 为「本文已显示」字节，`ground+7` 的 1..4 经跳表 `0x408816` 分派（四目标与恢复地址写回点未解码，未知）。
+- `0x81 <str>`：`0x405d08` 追加文本后 `_AoiStringGet` 取指针、`0x423a1c` `_AoiStrncpy(ground+0x3f588, ptr, 0x64)`——100 B 状态消息；`0x420290`（OfficeTarget，由 `0x4201e9` 的 mode 0 经 `0x420259` 分配）把它与 `<r0s2>` 拼接后经 `_AgsSpriteCreatText@24`（`0x4420d0`）作成文本精灵。AGS 的文本光栅化走 GDI（`CreateFontA`/`ExtTextOutA`），字体表为「黑体/宋体」（`AGS.dll:0x10027bf8/0x10027c08`）——游戏目录**不含字体资源**。
+- 未知：`_AgsSpriteCreatText` 在对话窗口路径上的确切调用者、两字体选择规则、`MessageWnd` 选项命中几何与恢复写回。
+
+### 6. 最小实现面（首场景可见 / 首句）
+
+1. **GameStart 任务链**（03.12）：标题轮询 → `GameStart(-1)` 三帧 → `Office` 任务 + `pro.box/pro00.txt` 子脚本；脚本 halt 不再冻结会话（现行 `finished` 早退删除）。
+2. **Office 首帧**（03.12）：640×480 territory + `ofc_a00.iph`（`chip.vfs`）经共享 `aoi/iph` 解码下发；`ofc_b*` 面板与 `ofc_c*` 状态件可选（首帧可见不依赖）。
+3. **槽位开启**（03.12）：`0x4a` 槽表 + `0xffff0000` 数字名 → `ev0000.box/ev0000.txt` 子脚本。
+4. **`0x38` 当前容器**（03.12）：`pro01/02/03` 与 `open.box/open01.txt` 的开启。
+5. **文本/选择任务**（03.13）：`0x30/0x31/0x32/0x33` → `MessageWnd`；文本经共享 text 服务（不移植 GDI）；确认 `Trg&0x1403` / `Cnt&0x1002` 关闭并按恢复地址续跑；选项按 `interp+0xf0` 表分派。
+6. **状态消息**（03.13）：`0x81` → `ground+0x3f588` → OfficeTarget 文本精灵；`pro01/03` 的教学句在此显示。
+
+不做/注明：`0x50/0x51` 版图指令的完整语义仍 Open（pro00 的 `ev901a0.iph` 与 `ev0002` 换景依赖它，首帧不依赖）；Office 轮询链与 `ground+7` 跳表保持未知，留实现叶回填。
+
+### 7. 未知项（显式）
+
+- `flag 0x0006`（bank8）的写入者：352 脚本无 `26/27 80 06 00` 字面形态；`0x66`（`0x407a3f` 名称置位）等间接路径未排查——决定 `ev0002` 开场对话是否在新档播放。
+- `MessageWnd` 确认后的选项几何、`0x408816` 四目标与恢复地址写回点。
+- AGS 文本光栅化的确切调用点、「黑体/宋体」选择规则；GBK 字体资产不在游戏目录（Android 交付须宿主/内置 CJK 字体，风险项）。
+- `0x50/0x51` 版图 operand 语义（03.11 已列，本叶不闭合）。
+- Office 轮询链 `0x41fbf9`→`0x4201e9` 的 mode 0..3 分派（0=`OfficeTarget`、1=`0x41afd2`、2=`0x41ee20`、3=`0x401217`）与按钮命中语义。
+
 ## 决策
 
 | 决策点 | 选择 | 理由 | 替代方案（未采用原因） |
@@ -109,10 +194,14 @@
 | 面板/记录表实现层（03.11） | 适配器内 `UiPanel`/`Ground` 数据结构 + 既有 `PutVisual` 下发 | 复用共享图像/文字/合成；按钮命中几何是原生语义而非通用机制 | 新建共享 `crysirror-ui-button` crate——越 T，须 ADR 0105 |
 | `0x73`–`0x76` 语义未闭合 | 维持具名 `Open`（WARN 一次 + 可见失败），只冻结 RVA 与布局 | adopt 契约「未知不得静默跳过」；反事实：强行派发会伪造控制流 | 猜一个语义派发——与 `0x0a` 停点同类错误 |
 | 等待单位（03.11） | tick 粒度（谓词每 tick 自增），`VmYield::WaitUntil` 仅用于纯时间等待 | `0x10004483` 静态证据只支持计数；毫秒读法无调用点支撑 | 沿用 `aoi.md` 的「毫秒」推断——与谓词计数矛盾 |
+| GameStart 的适配器模型（03.12） | 原生三帧任务链：开 `pro.box/pro00.txt` 子脚本 + 分配 `Office` 任务后自释放；脚本 halt 不结束会话 | 指令原文 `0x422d0e`/`0x422d72`/`0x422d62`；反事实：保留「halt 即 finished」则 enter 后必 Stopped（真机 change=0.0004 已示） | 维持「GameStart = 单脚本执行」（03.7/03.11 现行）——会话提前结束，与原生任务分配不符 |
+| `0x38` 缺省容器（03.12） | absent = 当前脚本所在容器 | `0x4040dc`→`0x402334`→`0x4024b7`→`0x4399f0` 的容器名内联证据链；`pro00` 的条件开与 `open00` 的开 `open01` 依赖它 | 维持 03.4 的「不能解析」——`pro01/02/03` 与 `open01` 永不开启，首场景链断 |
+| `0x33` 操作数形态（03.13） | u32 + 三个 tagged 值（census 表 `[W,V,V]` 更正为 `[W,V,V,V]`） | handler `0x403ee7` 三次 `0x40562d`；retail 306/306 为 `(str,absent,absent)`，同字节数但对立即数形态只有三值可表达 | 沿用 `[W,V,V]`——选项 `v2/v3` 立即数无法编码 |
+| 文本渲染（03.13） | 共享 text 服务 + 宿主 CJK 字体；不移植 GDI | AGS 用 `CreateFontA`/`ExtTextOutA`，字体表「黑体/宋体」非游戏资产；adopt 禁私有渲染器 | 复刻 GDI 光栅化——第二套文字渲染，违背 adopt |
 
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤运行一律 `--exact` 且核对 `test result: ok. N passed`（N≥1）；空转绿不算；流程性 MUST 为显式不可测裁决。
-- α⁺（正锚）：`test_census_reads_synthetic_vfs_and_box`、`test_load_image_decodes_iph_to_surface`、`test_machine_reaches_first_wait_from_synthetic_script`、`test_mount_archives_lists_all_vfs_entries`、`test_open_audio_strips_aog_header_via_shared_decoder`、`test_readme_records_adopt_mode_and_profile`、`test_syscall_inventory_covers_all_profile_entries`、`test_validation_doc_separates_evidence_classes`、`aoi_title_menu_opens_after_scroll_and_dispatches_game_start`、`aoi_halted_input_consumes_pointer_and_key_masks` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
-- α⁻（负锚）：`test_census_requires_game_dir_env`、`test_corrupt_box_index_rejected`、`test_truncated_vfs_entry_reports_names`、`test_unimplemented_syscall_fails_visibly`、`test_unknown_iph_subtype_fails_visibly`、`test_unknown_opcode_fails_with_pc`、`aoi_menu_command_before_panel_build_fails_visibly` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
-- αᶜ（消费者锚）：逐叶真实生产入口（03.11 为 `crates/crysirror-aoi/src/vm.rs#Machine`：面板/输入/等待谓词落 `Machine`，`AoiVm::step` 是唯一生产调用方）；真实游戏目录经 `examples/aoi_census.rs` 调 `census::census`（目录取自环境变量 `AOI_CENSUS_GAME`，未设即具名报错；census 以 `key=value` 行输出汇总；下列命令为本机取值，他机自设）；本域 PR 自含宿主注册；适配器内无自有音频解码器；共享 crate 零改动 —— 验证：cd /tmp/crysirror-aoi && touch /tmp/p2a-aoi-ro.stamp && find "$HOME/Downloads/巢作龙/解压" | LC_ALL=C sort > /tmp/p2a-aoi-ro.before && AOI_CENSUS_GAME="$HOME/Downloads/巢作龙/解压" cargo run --release -p crysirror-aoi --example aoi_census 2>&1 | tee /tmp/p2a-aoi-census.log | tail -1 && grep -q 'vfs_archives=19' /tmp/p2a-aoi-census.log && grep -q 'vfs_entries=10599' /tmp/p2a-aoi-census.log && grep -q 'box_scripts=352' /tmp/p2a-aoi-census.log && find "$HOME/Downloads/巢作龙/解压" | LC_ALL=C sort > /tmp/p2a-aoi-ro.after && cmp -s /tmp/p2a-aoi-ro.before /tmp/p2a-aoi-ro.after && test -z "$(find "$HOME/Downloads/巢作龙/解压" -type f -newer /tmp/p2a-aoi-ro.stamp)" && grep -n "crysirror_aoi::adapter::register" crates/crysirror-launch/src/core.rs && ! grep -rlE 'symphonia::|lewton|vorbis::|ogg::' crates/crysirror-aoi/src && git -C /tmp/crysirror-aoi rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-aoi diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"
+- α⁺（正锚）：`test_census_reads_synthetic_vfs_and_box`、`test_load_image_decodes_iph_to_surface`、`test_machine_reaches_first_wait_from_synthetic_script`、`test_mount_archives_lists_all_vfs_entries`、`test_open_audio_strips_aog_header_via_shared_decoder`、`test_readme_records_adopt_mode_and_profile`、`test_syscall_inventory_covers_all_profile_entries`、`test_validation_doc_separates_evidence_classes`、`aoi_title_menu_opens_after_scroll_and_dispatches_game_start`、`aoi_halted_input_consumes_pointer_and_key_masks`、`aoi_game_start_hands_over_to_office_and_first_scene`、`aoi_first_line_message_window_shows_prompt_and_advances` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁻（负锚）：`test_census_requires_game_dir_env`、`test_corrupt_box_index_rejected`、`test_truncated_vfs_entry_reports_names`、`test_unimplemented_syscall_fails_visibly`、`test_unknown_iph_subtype_fails_visibly`、`test_unknown_opcode_fails_with_pc`、`aoi_menu_command_before_panel_build_fails_visibly`、`aoi_game_start_missing_office_entry_fails_by_name`、`aoi_message_window_without_text_fails_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- αᶜ（消费者锚）：逐叶真实生产入口 —— 03.1 `crates/crysirror-aoi/src/census.rs#census`、03.2 `crates/crysirror-aoi/src/archive.rs#mount_archives`、03.3 `crates/crysirror-aoi/src/media.rs#load_image`、03.4 `crates/crysirror-aoi/src/vm.rs#Machine`、03.5 `crates/crysirror-aoi/src/adapter.rs#register`、03.6 `docs/NATIVE_ADAPTERS.md#Aoi`（文档叶无代码入口，下游为适配器索引）、03.7 `crates/crysirror-aoi/src/native.rs#boot_title`、03.9 `crates/crysirror-aoi/src/archive.rs#owner_stem`、03.10 `crates/crysirror-aoi/src/archive.rs#audio_path`、03.11 `crates/crysirror-aoi/src/vm.rs#Machine`（面板/输入/等待谓词落 `Machine`，`AoiVm::step` 是唯一生产调用方）、03.12 `crates/crysirror-aoi/src/adapter.rs#dispatch`（GameStart→Office 移交的唯一生产入口）、03.13 `crates/crysirror-aoi/src/vm.rs#Machine`（文本缓冲/选择表落 `Machine`）；真实游戏目录经 `examples/aoi_census.rs` 调 `census::census`（目录取自环境变量 `AOI_CENSUS_GAME`，未设即具名报错；census 以 `key=value` 行输出汇总；下列命令为本机取值，他机自设）；本域 PR 自含宿主注册；适配器内无自有音频解码器；共享 crate 零改动 —— 验证：cd /tmp/crysirror-aoi && touch /tmp/p2a-aoi-ro.stamp && find "$HOME/Downloads/巢作龙/解压" | LC_ALL=C sort > /tmp/p2a-aoi-ro.before && AOI_CENSUS_GAME="$HOME/Downloads/巢作龙/解压" cargo run --release -p crysirror-aoi --example aoi_census 2>&1 | tee /tmp/p2a-aoi-census.log | tail -1 && grep -q 'vfs_archives=19' /tmp/p2a-aoi-census.log && grep -q 'vfs_entries=10599' /tmp/p2a-aoi-census.log && grep -q 'box_scripts=352' /tmp/p2a-aoi-census.log && find "$HOME/Downloads/巢作龙/解压" | LC_ALL=C sort > /tmp/p2a-aoi-ro.after && cmp -s /tmp/p2a-aoi-ro.before /tmp/p2a-aoi-ro.after && test -z "$(find "$HOME/Downloads/巢作龙/解压" -type f -newer /tmp/p2a-aoi-ro.stamp)" && grep -n "crysirror_aoi::adapter::register" crates/crysirror-launch/src/core.rs && ! grep -rlE 'symphonia::|lewton|vorbis::|ogg::' crates/crysirror-aoi/src && git -C /tmp/crysirror-aoi rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-aoi diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"
