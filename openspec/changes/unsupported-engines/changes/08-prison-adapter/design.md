@@ -219,6 +219,62 @@ first_line 缺口（`dialogue-sequencing`）的设计证据。取证形态：只
 | 命令条在对话页可见（交付桥） | 放宽 `0xC4BDF78==1` 与 `0xC4BDF58==0` 两个原生门，README 记已知差异，`dialogue-sequencing` 落地后恢复 | save 步在引子首行后须见存读入口；原生门在页界后仍关闭（prologue 为 Open），不改桥则交付不可达 | 立即实现 prologue（L，越本叶）；把 save 步改为等待整段 prologue（无静态终点，不可验收） |
 | 槽删除与 `system.dat[0]` | 复刻 `0x430B60` 清记录 + `system.dat[0]`=最后槽/删除置 −1；写槽同语义（`0x430B07`/`0x4310BE`） | 字节保真；`system.dat` 是原生唯一可变元数据，写槽函数把槽号写进其首字 | 忽略 `system.dat[0]`——原生写出后的字节不可复现；把最后槽放进 SaveBlob 头——第二真相 |
 
+## 08.17 DATA 屏方向切换（2026-12-07）
+
+交付阻断 08.17（15 项口径的 load 缺口；W5-PAS6 记「DATA 屏无方向切换输入面」）的设计证据。取证形态：只读 `game.exe` 字节 + `objdump -d`（LLVM，PE32 i386，926,720 B），⊘ 执行。08.16 起 UI 引用为 VA（= RVA + 0x400000）、模块表为 RVA；本节逐处标注。方向字段 = DATA 对象 VA `0xC4BDE84` 的 `+0`（RVA 0x84BDE84，落在 `.data` 虚拟区 RVA 0x7A000–0xC0CF618 的 BSS 尾部——该节原始仅 0x41A00 B，对象初值 0）。
+
+### 1. 方向字段的写入点全集（⊢ 实测）
+
+- **文件级引用恰 7 处**（`objdump -d game.exe | grep c4bde84` 逐行核对；全文件字节计数同 7，`.data/.rdata/.trstr` 无对象指针副本）：
+  - 写点 2：`0x44400E` `movl %edi,0xC4BDE84`——标题项 1 分派（`0x443FFF` `cmpl $0x1,%edi` 成立，故写 1 = Load；同块 `0x444004` 置标题菜单态 2）；`0x42A2C2` `movl $0x0,0xC4BDE84`——命令条 item 4（`0x42A2B8` `movl $0x14,0x4(%esi)` 置游戏屏态 DATA，同块 `0x42A2C2`–`0x42A324` 清方向与 DATA 对象其余字）。
+  - 读点 1：`0x423A2D` `cmpl $0x1,0xC4BDE84`——更新体唯一的语义门：Load 方向下空档点击忽略（`0x423A2D`–`0x423A38`），Save 方向空档点击进取档确认（态 4，`0x423A9C`–`0x423AC4`；自动槽空档除外）。
+  - 传参 4：`0x42B551`（游戏更新分派 `jmp 0x423890`）、`0x42E942`（游戏绘制分派 `call 0x424270`）、`0x4441C7`（标题输入 `call 0x423890`）、`0x444716`（标题绘制 `call 0x424270`），皆 `movl $0xC4BDE84,%ecx`；更新体 0x4238B8、绘制体 0x424296 立即覆写 ecx，无经 `[ecx]` 的间接读写。
+- **调用链闭合**：`0x423890` 的直接调用者仅 `0x42B557`（游戏分派）与 `0x4441CC`（标题输入）；`0x424270` 仅 `0x42E947`（游戏绘制分派）与 `0x44471B`（标题绘制）。更新体被调函数（`0x406E60` wav 解析、`0x406FD0` 播放、`0x430A90` 写槽、`0x430B60` 清槽、`0x44C0DC` `wsprintfW`）对方向字段零引用（上句 7 处即全集）。
+- **屏内切换不存在**：绘制体 `0x424270`–`0x425B20` 对方向字段零引用（`grep -c` = 0），两个方向绘制同一帧——窗口标题 `pushl 0x4a34ac`（悬停标签表 `0x4a348c` 的 id 5 项，指针 VA `0x475190`「数据」），行标签 `DATA  %d`/`-AUTOSAVE-`，动作/提示/确认标签取表 `0x4a2eac`（`0x4247D8`/`0x425708`）。无 SAVE/LOAD 标签页、无页号或按下态字段可切方向。
+- **键盘不映射方向**：更新体输入面只读指针浮点 `0x4a3fe8/ec` 与鼠标字节 `0x4a3ff1`（左按）、`0x4a3ff2`（右按）、`0x4a3ff4`（左持）、`0x4a3ff7/8`（滚轮上/下）；键闩 `0x4a3d88–8d`、`0x4a3e88–8d` 零引用（WndProc `0x4448A0` 只记录 Shift/Ctrl/Alt，VK 0x10/0x11/0x12、物理 0xA0–0xA5，`0x444A1A`–`0x444B9D`）。逐帧轮询 `0x425BC1/0x425BF9/0x425C2A` 只 push VK 1/2/4（鼠标左/右/中；IAT `0x44C0CC` = `GetAsyncKeyState`），`WM_MOUSEWHEEL`（0x20A，`0x444C89`）只写滚轮字节。
+- **游戏内 DATA 屏唯一入口**：全 `.text` 把 `0x14` 写入 `[reg+4]` 的指令仅 `0x42A2B8` 一处 → 游戏内方向恒为 Save；Load 方向唯一入口是标题项 1。
+
+### 2. load 可达性（⊢ 实测，修正「load 仅 title 可达」）
+
+- 方向字段不门控读档：占用行的三动作初值 `0xC4BDE8C/90/94` 中 `0x423AED` `movl $0x2,0xC4BDE90`（读档）**无条件**；仅存档动作 `0x423AD4`–`0x423AE8` 依赖 `0xC4BC2EC==2`（游戏模式）且非自动槽（`0x423AD2` 的 `test edx,edx`）。
+- 读档确认（态 6）`0x423F3C`–`0x423F56` 写控制器 `+4`=2（状态）、`+0x10`=2（目标）、`+0x14`=选中记录号，`0x40856A` 分支把记录拷回活块并进游戏（与标题读档共用）。
+- 结论：游戏内 load 路径 = 命令条槽 4（`0x42A2B8`）→ DATA 屏（Save 方向）→ 点占用行（行带 x∈[204,1076]、y=193+80i±40）→ 动作钮 j=1（读档，中心 `0x476ECC`=563 + `0x476CF8`=205 → (768,605)）→ 确认钮 j=0（是，中心 `0x476FE0`=880 + `0x476C3C`=105 → (880, 行 y)）。方向字段全程不写、不切换。
+- 前置条件：占用行须日字 > 0（记录 `+8`；空档在 Save 方向点击走存档确认，自动槽空档点击只启关闭，`0x423AB6`）。交付 load 步因此要求 save 步真正写槽（§3 选项 A）。
+
+### 3. adopt 方案与 15 项口径选项（交 Ω 裁决）
+
+- 移植维持现状：`DataDirection::{Save,Load}` 仅在入口构造（标题项 1 / 命令条 item 4），屏内无切换件；⊘ 发明标签页或快捷键（非目标）。本节不立实现叶：原生不存在切换件。
+- 现状差距（`/tmp/wt-pasture` 实测）：适配器已具备游戏内读档——占用行 `actions[1]=2` 方向无关（`title.rs:888–895`）、`route_game_ui` 分发 `DataOutcome::Load`（`adapter.rs:863–865`）、`load_into_game` 执行 `0x40856A` 语义（`adapter.rs:962–979`）；`tests/game.rs::pasture_data_screen_save_slot_roundtrips` 已在 Save 方向走通「占用行 → 读档 → 确认 → Load」（集成树 `c2a812f9` 复跑 ok）。缺口不在适配器，在交付步骤脚本：save 步当前只观察 DATA 屏出现（W5-PAS6），未写槽；load 步无占用行可读，且可观察量不可能来自「方向切换」。
+- 选项：
+  - **A（建议）**：save 步补「选中行 → 存档钮 j=0（中心 (563,605)）→ 确认 j=0（中心 (880, 行 y)）」真正写槽；load 步开 DATA → 点同槽行 → 读档钮 j=1 → 确认 j=0；可观察量 = 态 6 提示（标签 id 6「要读取数据吗？」）出现、确认后回到游戏屏。坐标全为实测逻辑值；设备映射按该轮 save 步同法换算（08.16 §4 的 `573` 笔误已由 `0x476ECC`=563 修正）。
+  - **B**：load 步折返标题项 1（Load 方向）读档。与固定步序冲突（回标题为后续 `return_title` 步），且原生游戏内已可达，不采用。
+  - **C**：具名 skip「无方向切换输入面」。与 §2 证据矛盾（读档动作方向无关），不采用。
+- 伪事实勘误（登记待裁，不改旧行）：W5-PAS6 的「游戏内入口固定 Save 方向，方向/标签页 UI 未冻结」——方向固定属实，但 load 不需要方向切换；08.16 §2 已记「读档/删除与方向无关」。
+
+### 4. 失败可见策略
+
+- 无屏内方向切换：交付脚本或未来 UI 若请求「切换方向」，一律具名失败并指向本节（⊘ 静默改写 `0xC4BDE84`）。
+- 方向字只接受 0/1（`DataDirection::native`）；越界值（快照/导入）按具名 `Open`，不猜。
+- 标题方向出现 Save 结果已具名失败（`route_title_data` 的 bail）；游戏方向确认空档读档已具名失败（`load_into_game` 的 bail）。
+- Load 方向空档点击忽略是原生语义，保留（`title.rs:881–885`）；⊘ 改写成存档。
+- 未知键映射继续由 `input.rs` 具名失败（08.5 语义）；⊘ 以 F5/F9/ESC 自造 load 键。
+
+### 5. 证据复跑命令
+
+```
+EXE="$HOME/Downloads/cabi-被隔离的人们-解压/M/07/game.exe"
+objdump -d "$EXE" | grep -c 'c4bde84'                                  # 7：2 写 / 1 读 / 4 传参
+objdump -d "$EXE" | grep 'c4bde84'
+python3 -c "b=open('$EXE','rb').read(); print(b.count(bytes.fromhex('84 de 4b 0c')))"   # 7：数据节无指针副本
+objdump -d --start-address=0x423890 --stop-address=0x424263 "$EXE" | grep -cE '4a3d|4a3e[0-9a-f]{2}'   # 0：键闩不入更新体
+objdump -d --start-address=0x423890 --stop-address=0x424263 "$EXE" | grep -oE '0x4a3ff[0-9a-f]' | sort | uniq -c
+objdump -d --start-address=0x424270 --stop-address=0x425b20 "$EXE" | grep -c 'c4bde84'  # 0：方向不入绘制
+objdump -d --start-address=0x424270 --stop-address=0x425b20 "$EXE" | grep -E '4a2eac|4a34ac'
+objdump -d "$EXE" | grep -E 'movl\s+\$0x14, 0x4\(%e..\)'               # 仅 42a2b8：游戏内 DATA 唯一入口
+objdump -d --start-address=0x423aed --stop-address=0x423b01 "$EXE"     # 读档动作无条件（0xC4BDE90=2）
+cd /tmp/wt-integration && cargo test -p crysirror-pasture --release --test game 2>&1 | tee /tmp/p2a-pri-game17.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-game17.log && grep -qE '^test pasture_data_screen_save_slot_roundtrips \.\.\. ok' /tmp/p2a-pri-game17.log && grep -qE '^test pasture_game_menu_opens_save_screen \.\.\. ok' /tmp/p2a-pri-game17.log && cargo test -p crysirror-pasture --release --test title 2>&1 | tee /tmp/p2a-pri-title17.log | tail -1; grep -q 'test result: ok' /tmp/p2a-pri-title17.log && grep -qE '^test pasture_save_slot_list_roundtrips \.\.\. ok' /tmp/p2a-pri-title17.log && git -C /tmp/wt-integration diff --quiet fork-main-integration...HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05）：过滤运行一律逐名核对 `^test NAME \.\.\. ok` 且含 `test result: ok. N passed`（N≥1，不含 ` 0 passed`）；空转绿不算；流程性 MUST 为显式不可测裁决。
