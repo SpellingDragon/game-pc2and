@@ -52,7 +52,7 @@ sha256sum desktop/dist/*.exe > desktop/dist/SHA256SUMS
 
 ## 3. 发布
 
-- 合并发布 PR 后，从 `main` 打 tag：`v<desktop/VERSION>`。
+- 合并发布 PR 后，从 `main` 打 tag：`desktop-v<desktop/VERSION>`（前缀 `desktop-` 用于与仓库里程碑 tag 区分；工作流只响应 `desktop-v*`）。
 - `.github/workflows/release.yml` 会校验 tag 与 VERSION 一致，构建并创建一个 **draft** release；不会自动发布。
 - 维护者下载 draft 资产，在 Windows 上完成签名、复算哈希、更新 `SHA256SUMS`，再替换 draft 资产。
 - 只有在发布门槛全部通过后才点击 Publish；rc 版本使用 pre-release。
