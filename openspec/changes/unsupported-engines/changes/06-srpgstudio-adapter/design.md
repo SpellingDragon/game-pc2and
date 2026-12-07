@@ -105,6 +105,122 @@
 - 恢复 `srpg_title_reboot_reaches_same_frame`（同一库重开提交相同视觉集）。
 - αᶜ `crates/crysirror-srpgstudio/src/adapter.rs#present`（帧驱动入口；生产调用方为 `step`）。
 
+## 06.11 getConfigInfo / getUserExtension 接口语义（2026-12-07）
+
+本节冻结两个宿主接口的原生语义取证与 adopt 方案。取证只读 `game.exe` 1.316（PE32，image base `0x400000`；capstone 5.0.7 一次性探针，脚本按「静态分析脚本位置」决策留在仓外、不入库），数据文件未执行、未写入。全部地址为 VA。
+
+### 接口与派发
+
+| 项 | `root.getConfigInfo` | `root.getUserExtension` |
+| --- | --- | --- |
+| handler | `0x426700`：`mov esi,[0x5032D8]`，非空时 `call [vt+4]`（AddRef）后写回 out 参数 | `0x426720`：同一形态，接口全局 `[0x5032DC]` |
+| 构造点 | 初始化函数 `0x409BC0` 内 `0x40A03D..0x40A077`：`operator new 0x238`、`[edi]=0x4DEF94`、`[edi+0x230]=1`（引用计数）、`[edi+0x234]=0`（类型库派发槽） | 同函数 `0x40A091..0x40A0CB`：`new 0x238`、`[edi]=0x4DF144` |
+| vtable | `0x4DEF94`，15 项 = IUnknown/IDispatch 7 项（AddRef=`0x45F0E0`，`lock xadd [this+0x230]`）+ 方法 8 项（槽 7..14） | `0x4DF144`，40 项 = 前导 7 项 + 方法 33 项（槽 7..39） |
+| 类型库名 | `IScriptConfigInfo`（`.rsrc` typelib 相对 `0xCA90`；IID 16 B 于 `0x4E303C`，与 typelib GUID 表相对 `0x4EC4` 条目逐字节相等，该条目首字段 `0x206C` 即接口标识、次字段 `0x840` 用途未证） | `IScriptUserExtension`（相对 `0xCB74`；IID 于 `0x4E31EC`，GUID 表相对 `0x4EDC`，首字段 `0x20D0`、次字段 `0x750` 用途未证） |
+| 成员表 | 8 项（名字表 run 7 项 + `getMaxParameter` 名字记录与单位类接口共享，见 ⚠️） | 33 项（名字表 run 33 项，与 vtable 槽 7..39 严格同序） |
+
+名字表记录格式（实证）：`{DWORD 接口标识, DWORD 第二字段（用途未证）, WORD 名长, WORD 压缩位, ASCII 名}`；`IScriptConfigInfo` 成员 run 依次为 `getWindowTitle`/`getGameTitle`/`getStaffRollString`/`getMaxValue`/`getBattleValue`/`isGameOptionOn`/`getResolutionIndex`，`IScriptUserExtension` 的 33 项 run 与下表同序。类型库详情页（block `0x206C`/`0x20D0` 的 `+0x18` 与 FUNCDESC 页）分别只列 7/10 项，是该页的函数数、不是成员全集（与 vtable 8/33 项及调用面矛盾，已按名字 run + vtable + 调用点判全）。
+
+### 方法表（槽 7 起，RVA 为函数体；参数界与读取字段为体证据）
+
+`IScriptConfigInfo`（8 项）：
+
+| 槽 | JS 名 | RVA | 参数界 | 读取（project=[0x503270]） | 返回 |
+| ---: | --- | --- | --- | --- | --- |
+| 7 | `getWindowTitle` | `0x428EA0` | 0 | `+0x2D8` 宽串（BSTR，`OLEAUT32!#2`） | text |
+| 8 | `getGameTitle` | `0x428F50` | 0 | `+0x2DC` 宽串 | text |
+| 9 | `getStaffRollString` | `0x4290B0` | 0 | `+0x2E0` 宽串（HeapAlloc+lstrcpyW 后 SysAllocString） | text |
+| 10 | `getMaxValue` | `0x4291A0` | idx≤6，越界 out=0 | `+0x310+idx*4` | number |
+| 11 | `getMaxParameter` | `0x4291E0` | idx≤0xA，越界 out=0 | `[0x503080+idx*4]` 非零优先，否则 `+0x32C+idx*4` | number |
+| 12 | `getBattleValue` | `0x429240` | idx≤3，越界 out=0 | `+0x358+idx*4` | number |
+| 13 | `isGameOptionOn` | `0x429280` | 无界（见 ❓4） | `+0x2F0+idx*4` 非零 | bool |
+| 14 | `getResolutionIndex` | `0x4292B0` | 0 | `+0x368` | number |
+
+`IScriptUserExtension`（33 项，槽序 = 名字 run 序）：
+
+| 槽 | JS 名 | RVA | 读取（project 偏移） |
+| ---: | --- | --- | --- |
+| 7 | `getVoiceCategoryName` | `0x429000` | `+0x388` 宽串 |
+| 8 | `getVoiceExtIndex` | `0x4292D0` | `+0x38C` |
+| 9 | `getCriticalFactor` | `0x4292F0` | `+0x3A0` |
+| 10 | `getEffectiveFactor` | `0x429310` | `+0x3A4` |
+| 11 | `getSupportRange` | `0x429330` | `+0x3AC` |
+| 12 | `getExperienceRate` | `0x429350` | `+0x42C` |
+| 13 | `isDemoMapSoundEnabled` | `0x429370` | `+0x3B0`（bool） |
+| 14 | `getDemoMapId` | `0x429390` | `+0x3D0` |
+| 15 | `getLowExperienceFactor` | `0x4293B0` | `+0x3FC` |
+| 16 | `getHighExperienceFactor` | `0x4293D0` | `+0x400` |
+| 17 | `isUserOptionOn(idx)` | `0x4293F0` | idx≤0x1A；27 指针表（按序 `+0x390,394,39C,3A8,3B4,3B8,3BC,3C0,3C4,3C8,3CC,3DC,3E0,3E4,3E8,3F0,3F4,3F8,404,408,40C,410,414,41C,420,3EC,428`），越界 FALSE |
+| 18 | `isMotionGraphicsEnabled` | `0x429540` | `+0x390` |
+| 19 | `isWeaponInfinity` | `0x429560` | `+0x394` |
+| 20 | `isGuestTradeEnabled` | `0x429580` | `+0x39C` |
+| 21 | `isFullItemTransportable` | `0x4295A0` | `+0x3A8` |
+| 22 | `isFixedExperience` | `0x4295C0` | `+0x3B4` |
+| 23 | `isClassLimitEnabled` | `0x4295E0` | `+0x3B8` |
+| 24 | `isSkillInvocationBonusEnabled` | `0x429600` | `+0x3BC` |
+| 25 | `isUnitCommandMovable(id)` | `0x429620` | 遍历 `+0x298` 链表（节点 `{next+4, key+0xC}`），命中 TRUE |
+| 26 | `isCounterattackAllowed()` | `0x429680` | 常数 TRUE（`or ecx,-1`，不读字段） |
+| 27 | `isLeaderGameOver` | `0x4296A0` | `+0x3C4` |
+| 28 | `isWeaponLostDisplayable` | `0x4296C0` | `+0x3C8` |
+| 29 | `isDropTrophyLinked` | `0x4296E0` | `+0x3CC` |
+| 30 | `isAggregationVisible` | `0x429700` | `+0x3DC` |
+| 31 | `isSkillAnimeEnabled` | `0x429720` | `+0x3E0` |
+| 32 | `isMessageUnitNameDisplayable` | `0x429740` | `+0x3E4` |
+| 33 | `isAllyBattleFixed` | `0x429760` | `+0x3E8` |
+| 34 | `isFullDopingEnabled` | `0x429780` | `+0x3F0` |
+| 35 | `isWeaponLevelDisplayable` | `0x4297A0` | `+0x3F4` |
+| 36 | `isBuildDisplayable` | `0x4297C0` | `+0x3F8` |
+| 37 | `isAIDamageZeroAllowed` | `0x4297E0` | `+0x404` |
+| 38 | `isAIHitZeroAllowed` | `0x429800` | `+0x408` |
+| 39 | `isTurnDamageFinishAllowed` | `0x429820` | `+0x40C` |
+
+布尔读取一律 `neg/sbb` 后写 2 字节 VARIANT_BOOL；数值写 4 字节。槽 17 的 27 指针表含 10 个无具名成员的字段（`+0x398/+0x3C0/+0x3EC/+0x410/+0x414/+0x418/+0x41C/+0x420/+0x424/+0x428`，见 ❓7），它们只经 `isUserOptionOn` 下标触达。
+
+### 取值来源链
+
+| 环节 | 证据 | 结论 |
+| --- | --- | --- |
+| 项目对象 | `0x45E140` 函数 `0x45E149` 分配 0xBC8、`0x491B70` 构造，`mov [0x503270],eax` 于 `0x45E160`；构造器把 `+0x2D8..+0x2EC` 与 `+0x2C0..+0x2D4` 等清零 | `[0x503270]` = 项目记录基址，本两接口读取的都是它的字段 |
+| 数据段移交 | `0x45CE23..0x45CE31` 把段首 16 B（key 副本）`movups` 到 `[0x503270]`；`0x45CE38..0x45CE57` 读前导字（`0xFF` 多跳一字） | 项目记录来自 data.dts 尾段（06.7 已证） |
+| 版本门 | `[0x503268]` 由 `0x45C86B` 从 SDTS 头 `0x08` 写入（本 copy `0x524`）；段内 loader 以它为门 | 字段出现与否按项目数据版本门控（⚠️ 门值的语义归类） |
+| 三字符串 | `0x494160`（ecx=project+0x1F8）在 `0x49437E..0x4943B0` 连续 6 次 `0x48EFD0`（`u32` 字节长 + UTF-16LE）写 `+0xE0..+0xF4`（即 project `+0x2D8..+0x2EC`）；前三个正是 `getWindowTitle/getGameTitle/getStaffRollString` | 字符串写点实证 |
+| 扩展块（UserExtension 全部具名成员） | `0x483540`（ecx=project+0x388）：先 `0x48EFD0` 读 voice category 名到 `+0x388`，再按 `[0x503268]` 门读 `u32` 跑步 `+0x38C..+0x42C`，门不满足写原生默认（如 `+0x3E0/+0x3E4←0`（门 0x409/0x40F）、`+0x3E8←1`（0x413）、`+0x3F0←1`（0x418）、`+0x3FC/+0x400←100`（0x42B）、`+0x404..0x40C←1`（0x431）、`+0x42C←1`（0x4A6）等） | 每一具名布尔/数值字段的写点与门默认实证 |
+| 数值块（ConfigInfo `+0x2F0..+0x368`） | 读取侧见方法表；写入侧在 `.text` 全域无固定位移/`lea`/`rep movsd` 形态的写点（字节级扫描 `89/c7 <modrm> disp32`、`8D <modrm> disp32`、`F3 A5`） | ❓1：写入路径未定位，不得猜值 |
+
+字符串 getter 在 `[0x5102D0]==0` 时改从 `[0x503380]` 链表按键 0/1/3/4 取值、缺省空串（`0x428EB8..0x428F10`、`0x429018..0x429070`、`0x4290C8..0x429127`）；零售路径 `[0x5102D0]` 非零、直接读项目字段（⚠️ 回退面语义见 ❓3）。
+
+### adopt 方案
+
+1. **项目段解码先行**（06.11a）：新增 `crates/crysirror-srpgstudio/src/project.rs`，`pub fn decode_project_config(section: &event::DataSection) -> Result<ProjectConfig>`，按 `0x45CE5A` loader 链的 cursor 顺序精确走段（六文本块 `0x49437E..`、`0x483540` 的 voice 名 + 门控 u32 块，门默认值照原生分支写），越界/对不齐即具名失败；`ProjectConfig` 每字段注来源（读取点 RVA + project 偏移 + 门值/默认）。ConfigInfo 数值块写入点定位后才解码该块；定位失败则该块字段在 06.11b 保持具名 `Open`，不猜值（❓1）。
+2. **接口发布**（06.11b）：`host_api.rs` 两行由 `Open` 升 `Handled`（证据列改写为上两表）；`RootSurface::call_root_object`（`adapter.rs`）新增 `getConfigInfo`/`getUserExtension` 两臂，`script_js.rs` 按上表逐成员构建两个 Boa 对象：文本成员回答 `JsString`（UTF-16LE 原样解码），数值/布尔成员回答项目段数值；`isUserOptionOn` 的 27 下标按原生指针表映射。对象不缓存为全局单例（每次调用重取当前会话的 `ProjectConfig`，与 `getMetaSession` 的稳定单例形态不同）。
+3. **失败可见**：未声明成员名 → 具名失败并报接口名（`IScriptConfigInfo`/`IScriptUserExtension`）；`ProjectConfig` 缺失或段截断 → 具名失败并报字段与偏移，⊘ 空串/0 伪造。有界 getter 的越界回答镜像原生（0/FALSE，属原生分支而非默认值）；`isGameOptionOn` 原生无界读邻近 project 字段，端口只回答 0..7，其余索引具名失败并写明该差异（❓4）。
+4. **资源边界**：只复用已有 data.dts 读取面（`archive::sdts::read_data_section` → `event::DataSection`，adapter 启动阶段已解密），⊘ 私有 I/O、⊘ 猜值、⊘ 改共享 crate 公面。
+
+### 失败可见策略（摘要）
+
+| 情形 | 行为 |
+| --- | --- |
+| 未声明的成员名 | 具名失败：`IScriptConfigInfo`/`IScriptUserExtension` 不声明 `<name>` |
+| 段截断/文本长越界 | 具名失败：报字段、偏移与段长 |
+| ConfigInfo 数值块未解码（若 ❓1 未清） | 对应成员保持 `Open`，调用具名失败，不返回猜值 |
+| 有界索引越界 | 镜像原生：数值 0 / FALSE |
+| `isGameOptionOn` 越界 0..7 | 具名失败（原生无界行为不可安全镜像，文档化差异） |
+
+### ❓ 清单（补证）
+
+1. **ConfigInfo 数值块 `+0x2F0..+0x368` 写入点**：已证读取侧与项目对象；未证谁写这 31 个 dword（8 游戏选项 + 7 上限值 + 11 上限参数 + 4 战斗值 + 分辨索引）。补证：段内块拷贝（`rep movsd` 家族、预置基址的 `[reg+ecx*4]` 循环）、密文 bulk 组记录、或运行期默认/编辑器写入；落 `docs/native-api/srpgstudio.md` 06.11 勘误。
+2. **`getMaxParameter` 名字记录缺失**：`IScriptConfigInfo` 的 FUNCDESC 页只列 7 项，且名字 run 无该项；名字串 `getMaxParameter` 由单位类接口（typelib 相对 `0x9658` 的名字记录）持有。槽 11 的 11 项读取 + 游戏调用点 `DataConfig.initSingleton`（`getMaxParameter(i)`, i<11）+ 槽序推定其为该成员（⚠️）。补证：读 FUNCDESC 名字索引表（记录区尾部 `{memid,0x6002}` 对）或跟踪该对象派发槽 `[obj+0x234]` 的 `GetIDsOfNames`。
+3. **`[0x5102D0]` 与 `[0x503380]` 回退链表**：键 0/1/3/4 对应的语言/标题字符串来源未读；零售路径不经此面，adopt 不实现回退、缺失即具名失败。
+4. **`isGameOptionOn` 无界索引**：原生 `mov ecx,[project+idx*4+0x2F0]` 无门，越界读相邻字段；端口策略如上，需在 SATD 登记。
+5. **`isUnitCommandMovable` 的 `+0x298` 链表**：节点键 `+0xC` 的业务含义（单位 id/类 id？）与填充函数（`0x4834B0` 写 `+0x294/+0x298`）未读全。
+6. **门值 `[0x503268]` 归类**：来源（SDTS 头 `0x08`）实证；其值域与「项目数据版本」的对应（0x3EA..0x4D2 共 30 余门）未逐条命名，仅作为「字段存在性」门使用。
+7. **UserExtension 10 个无名 dword**（`+0x398/+0x3C0/+0x3EC/+0x410/+0x414/+0x418/+0x41C/+0x420/+0x424/+0x428`）：无具名 getter，只经 `isUserOptionOn` 下标暴露；其业务名未证，端口按索引原样回答数值/布尔即可。
+8. **`getMaxParameter` 覆盖表 `[0x503080+idx*4]`**：写入者仅见 vtable 外函数 `0x429220`（无直接调用点），引擎是否在运行期填充未证；端口以项目字段为准，覆盖表未填充时不改变回答。
+
+### 复跑
+
+一次性探针（不入仓）：`python3 /tmp/srpg_cfg_probe.py handlers`（两 handler 体）、`python3 /tmp/srpg_cfg_probe.py dump 0x409bc0 0x40a200`（构造序列）、`python3 /tmp/srpg_cfg_probe.py dump 0x428ea0 0x4298a0`（两 vtable 方法体）、`python3 /tmp/srpg_cfg_probe.py dump 0x45ce23 0x45d1f8`（段移交与 loader 链）、`python3 /tmp/srpg_cfg_probe.py dump 0x483540 0x4839c0`（扩展块门与默认）、`python3 /tmp/srpg_cfg_probe.py dump 0x494160 0x494460`（文本块）。typelib 证据为 `.rsrc` 文件偏移 `0x1457C0` 起（`MSFT`，version 2，LCID 0x0409）；名字记录/GUID 表相对偏移见上表。capstone 要求 `==5.0.7`。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
