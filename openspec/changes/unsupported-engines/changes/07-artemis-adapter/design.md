@@ -58,6 +58,53 @@
 | `var system="fullscreen"` 的宿主观察（07.14） | Android 宿主以 `!isInMultiWindowMode()` 为观察；初值随 `Native.start` 的 `boolean fullscreen` 实参写入 `Mailbox`，`onMultiWindowModeChanged` 经 `command(op=fullscreen)` 更新；C API/Apple 宿主不传即保持 `None` | 原生分支读窗口 fullscreen 标志（`host_map.rs:503-509`，`[ecx+0x5c]`），语义是「窗口占满显示」；Android 无桌面窗口态，唯一改变该事实的是多窗口（模板 `minSdk = 28`）；初值随 start 到达，`var` 查询不依赖 command 时序 | 恒 `true`（把宿主策略伪装成观察）；用系统栏隐藏代替窗口态（瞬时 inset，可下滑唤出）；先 start 后 command（首 tick 竞态）；写进 `Options`（启动请求契约，且 main 检出 WIP 的 `asset_apk` 字段已与集成树分叉） |
 | 07.14 的写入面与验证 | 平台 host 线（`crates/crysirror-desktop`+`crates/crysirror-mobile`+pc2and 模板/tests），集成树 Ω 单写；Rust 验证走 `--lib -- window_observation_tests` + pc2and unittest | 引擎侧 07.11 已实现查询、头侧替身已有值，缺的只是宿主发布；改引擎即造第二真相；平台面混入引擎 PR 会污染上游适配器面 | 改 `crysirror-artemis`（无缺口可补）；只做真机重测不做 CI 锚（无设备即不可复跑，✗R31） |
 
+## 07.15 setMagicPath 指令语义（2026-12-07）
+
+**结论**：`e:setMagicPath{name, prefix}` 是脚本层的虚拟前缀表写入指令：把 `name→prefix` 存入进程级字符串映射，不打开文件、不改资源根；随后形如 `":name/rest"` 的路径在存在性检查与资源读取处解析为 `prefix + "/rest"`。adopt 落 `Bindings` 的 VM 作用域表（生产形态一进程一 VM，与原生单进程全局表等价），解析结果直接交给共享 `Pack`/`HostServices`，⊘ 适配器私有 I/O。
+
+**静态取证（只读，2026-12-07）**：exe `启动程序.exe`（PE32、image base 0x400000、未加壳可读，只读映射，未执行）；一次性脚本 `/tmp/artemis_magicpath.py`（PE 映射 + capstone 5.0.7 反汇编）与 `/tmp/artemis_pfs_extract.py`（pf8 只读挂载，布局沿 `src/pfs.rs`），均不入仓。复跑：`python3 /tmp/artemis_magicpath.py > /tmp/p2a-art-magicpath-static.log`；`python3 /tmp/artemis_pfs_extract.py grep setMagicPath > /tmp/p2a-art-magicpath-calls.log`；`python3 /tmp/artemis_pfs_extract.py cat 'system\init.lua' > /tmp/artemis_init.lua`。body 反汇编清单 `/tmp/magicpath_body.txt`。
+
+| 证据点 | 位置（RVA，除注明外） | 观察 |
+|---|---|---|
+| 注册对 | `push 0x5bfef0` @0x1bc0e8、`push 0x7e1774`("setMagicPath") @0x1bc0ed | body = 0x1bfef0；`exe 0x3e0374`（host_map/docs 现值）是名字串**文件偏移** → RVA 0x3e1774；名字表首 0x3e0308（文件偏移）→ RVA 0x3e1708，与 `docs/native-api/artemis.md:655` 的 `include` 行同一写法 |
+| 参数形态 | body 0x1bff2c `call 0x1c5db0`、0x1bff31 `cmp eax,5`；失败 `push 0x7e1b4c; call 0x1bdff0` | 第一参数必须是 table（5=`LUA_TTABLE`；同型：`isFileExists` cmp 4=string、`setEventFilter` cmp 6=function）；错误串 Shift-JIS「setMagicPathの引数が不正です」 |
+| 表读取 | body 0x1bffb2–0x1c04c0 迭代表项；0x1c6660/0x1c63d0 转 `std::string`（检查 4=string） | 取表内两个字符串：元素 1=名字、元素 2=前缀；多于/少于两元素或非字符串的确切分支 ❓（错误串兜底可证） |
+| 写入对象 | 0x1c050f `mov ecx,0x8a6d80`；0x1c0519 `find` 0x12d440；0x1c056b 赋值 0x12bee0 + 0xa7f70；值空 → erase 0x12c720（0x1c054e） | 进程级 `std::map<std::string,std::string>`（VA 0x8a6d80；键串在树节点 +0x10、值串 +0x28）。键=元素 1、值=元素 2；空值删除映射（静态分支，真机未验 ❓）。函数体无文件/资源根操作 |
+| 解析规则 | 0x1aac10：0x1aac43 `cmp byte ptr [ebx],0x3a`；键自 `path+1` 至 `/`(0x2f)、`\`(0x5c) 或 NUL；空键（`edi==1`）即失败；同表 `find`；0x1aad34–0x1aad3e 以映射值拼自分隔符起的 `rest`；0x2032c0 疑似条目探测（❓） | `":key/rest"` → 映射值 + 自 `/` 或 `\` 起的余部；无冒号路径原样探测；本作前缀无尾斜杠（`csv_windows.tbl`：`image/`+`bg` → `image/bg`，拼接后 `image/bg/bg18a.png`）；0x2032c0 与 0x1aac10 的完整返回极性 ❓（`isFileExists` 处以 `sete` 取反，见下） |
+| 消费点 | `isFileExists` body 0x1bfe20 → 0x1bfea0 调 0x1aac10、0x1bfeb0 `sete` 取反；加载器调用点 0x147f29、0x127c64、0x1cdff0 同调（图像/音频归属未逐函数证 ❓） | 未知键在 0x1aad2c 未命中返回 1 → 取反后 `isFileExists`=false（键未知按「不存在」处理，无 Lua 错误）；本作 18 处 `e:isFileExists` 调用行含 `":bg/"..file..".ipt"`（`system/adv/image.lua:48`） |
+| 游戏侧调用 | `system/init.lua:530–554` 共 17 条（注释行不计）；前缀来自 `system/csv_windows.tbl`；消费 `path=":bg/"`（`script/00_pro.ast`）与 `readImage` 默认 `":bg/"`（`system/adv/image.lua:29`）；音频 `":se/"`/`":sysse/"`/`":vo/"`（`system/media/*.lua`） | 统一形态 `{"key", prefix}`；键=资源族（bg/ev/fg/cg/sd/face/mask/cutin/thumb/sys/etc/bgm/se/sysse/vo/lvo/ogv），前缀=目录；movie 不用 magic（`init.lua:552` 注释），走 `game.path.movie` |
+
+### ① 原生语义（行为模型）
+
+- `setMagicPath` 只写映射：无文件打开、无资源根变更、无 I/O（body 调用面无 pack/file 函数）。
+- 键、值均为任意字符串，后写覆盖先写；键比较大小写敏感（`std::map` 默认序）。
+- 消费语法：`":" + name`，name 终止于 `/`、`\` 或串尾；`":/..."`（空名）不解析。解析值 = 映射值 + 自分隔符起的余部（本作映射值不带尾斜杠，故 `:bg/bg18a` → `image/bg/bg18a`）。
+- 未知键：解析失败；`e:isFileExists` 对未知键返回 false（0x1aad2c 未命中 → 取反，证据在调用链内）。
+- 映射是进程级可变全局（VA 0x8a6d80），非 CLua 实例字段；脚本可在任意时刻重设。
+- ❓ 未证：表元素数量/类型的全部失败分支；空值删除映射的真机行为；0x2032c0 的返回极性及「存在」定义（目录条目 vs 可读条目）；原生资源打开层取原始串还是解析串（解析调用只见于存在性/加载器分支，最终解引用层未单证）。
+
+### ② adopt 实现方案
+
+- 状态落 `crates/crysirror-artemis/src/bindings.rs` 的 `Bindings`：新增 VM 作用域 `BTreeMap<String, String>`（生产一进程一 VM，等价原生进程全局；多 Machine 不共享，边界止于 `Bindings`）。`Host::call` 的 `"setMagicPath"` 分支：参数必须是共享 Lua 的 table 且恰含两个字符串元素（元素 1=名字、元素 2=前缀，UTF-8），全部校验通过后一次性写入，失败不留半写。
+- 解析器 `Bindings::resolve_magic_path(&self, path: &str) -> Result<MagicPath>`：`Plain`（无冒号，原样）、`Resolved(String)`（映射值 + 自 `/` 或 `\` 起的余部，分隔符统一按包内 `/`）、`Unknown{key}`。`\` 同样作名字终止符；空名返回具名错误。
+- 消费缝：`e:isFileExists`（`Bindings::call`，现 `bindings.rs:527`）先解析再按共享 `ScriptSource::has_script` 查包，magic 路径只按解析后的唯一候选、不再拼 `.lua` 候选；`Machine::create_layer`（`lyc` 的 `file`，`vm.rs:954`）与 `Machine::play_audio`（`splay`/`seplay`，`vm.rs:1020`）先解析，再把解析名交给 `Pack::open`。解析结果只进入共享 `Pack`（`crysirror-resource` 的 Archive/AssetReader）与 `HostServices` 的 `begin_*_resource`，⊘ `std::fs`/私有读取。
+- 不改 `lyc` 的 `path=` 属性语义（本作脚本把前缀拼进 `file`；`path=` 仍具名拒绝，错误文案改为「path 属性未证；把 magic 前缀放进 file」）。`anime`（`host_map.rs:281`）与 `e:file`（`host_map.rs:615`）同样会收到 `:key/...`，只登记为后续 Open，不在本叶扩界。
+
+### ③ 失败可见策略
+
+- `e:setMagicPath`：非 table、元素不足/多出、元素非字符串、非 UTF-8 → `e:setMagicPath: ...` 具名错误（含元素序号/类型），不写入任何键。
+- 空名字（`""`）→ 具名错误（原生解析器对 `":/..."` 直接失败）；空前缀按 0x1c054e 的 erase 分支实现为删除该键（⚠️ 静态依据，真机未验）。
+- 资源 tag（`lyc`/`splay`/`seplay`）遇未知键 → 具名错误，含键名、原路径、tag 来源；⊘ 回落为裸 `":"` 文件名或当前目录。
+- `e:isFileExists` 未知键/空名 → false（原生语义），不抛 Lua 错误；其余候选探测仅在无冒号路径保留。
+- 解析后的包名不存在 → 沿用现有「the pack holds no ...」错误，并带解析前/后两个名字。
+
+### ④ 与既有 Open 表的关系
+
+- `host_map.rs:573`：`setMagicPath` 由 `Route::Open("asset-prefix directive semantics not established")` 改 `Route::Handled`；`:753` 的 `UsedName` evidence 补 `def 0x1bc0ed, body 0x1bfef0`（`exe 0x3e0374` 的文件偏移约定保留）。
+- `docs/native-api/artemis.md:476/602`：状态 `Fails visibly (Open)` → `Dispatched`，证据列补 `def RVA 0x1bc0ed, body RVA 0x1bfef0`（仿 `:655` 的 `include` 行）；不新增行。
+- `crates/crysirror-artemis/tests/vm.rs:1322` 的 frozen inventory：`setMagicPath` 自 `open_methods` 移入 `handled_methods`；冻结表只允许经此显式改动。
+- 本域其余 Open 不动：`anime`、`lyc path=`、`e:file`，以及 boot 越过 `system/init.lua:530` 后出现的下一停点如实记录，不在本门修。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：本域 Rust 验证一律 `cargo test -p crysirror-artemis --release --test <集成测试文件>`（集成测试 target 名；target 不存在时 cargo 直接报错，区别于过滤名空转绿），并核对 `test result: ok. N passed`（N≥1）与逐名 `^test <NAME> \.\.\. ok`；流程性 MUST 为显式不可测裁决，执行靠派发白名单与 Ω 复验。**07.14 口径扩展（2026-12-06 设计门）**：该叶改平台宿主而非适配器，Rust 验证为 `cargo test -p crysirror-desktop --release --lib -- window_observation_tests`（`--lib` 点名单元测试 target，同名过滤不空转）+ `python3 -m unittest tests.test_crysirror_host_fullscreen`；JNI 符号的真实绑定由真机交付重测单独证明，不以 CI 绿冒充。
