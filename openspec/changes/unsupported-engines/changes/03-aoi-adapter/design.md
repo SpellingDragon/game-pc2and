@@ -199,6 +199,67 @@ Init（`0x41f1ac`）：
 | `0x33` 操作数形态（03.13） | u32 + 三个 tagged 值（census 表 `[W,V,V]` 更正为 `[W,V,V,V]`） | handler `0x403ee7` 三次 `0x40562d`；retail 306/306 为 `(str,absent,absent)`，同字节数但对立即数形态只有三值可表达 | 沿用 `[W,V,V]`——选项 `v2/v3` 立即数无法编码 |
 | 文本渲染（03.13） | 共享 text 服务 + 宿主 CJK 字体；不移植 GDI | AGS 用 `CreateFontA`/`ExtTextOutA`，字体表「黑体/宋体」非游戏资产；adopt 禁私有渲染器 | 复刻 GDI 光栅化——第二套文字渲染，违背 adopt |
 
+## 03.15 游戏内存档/菜单入口（2026-12-07）
+
+只读静态取证；证据等级同 03.11：✅ 自 `Dragon.exe`/`AGS.dll` 指令与数据原文读出（VA = 映像基址 `0x400000`；AGS 基址 `0x10000000`），❓ 推断，未证写「未知」。复跑脚本（只读游戏目录，产物只落 /tmp，游戏文本不入仓）：`/tmp/aoi-static/pe.py`（PE 节表/导入/导出 + capstone 5.0.7 反汇编）、`/tmp/aoi-static/scripts.py`（VFS→BOX8→AOIEV8 提取与字符串堆；`python3 scripts.py` 输出 `scripts 352`）、`/tmp/aoi-static/census_layout.py`（操作数布局）；本节省略的逐指令清单由两脚本重放。
+
+### 1. 确认后的脚本走向（✅ 逐单元）
+
+`pro00.txt`（418 B）的 OP 询问段（`0x175`–`0x18d`：两条 `0x33` 目标 `0x18e`/`0x1a0`、`0x30` 提示、`0x31`）之后：
+
+| 单元 | 字节 | 语义 |
+| --- | --- | --- |
+| `0x16b` | `0a 80 37 80 40 ff 8e 01 00 00` | flag `0x8037` 为真 → 跳 `0x18e`（跳过询问）；否则落 `0x175` |
+| `0x18e` | `38 10 00 00 00 00 04 14 00` | `0x38 0 "open.box"` → **open.box/open00.txt** |
+| `0x197` | `26 80 37 80` | 置 flag `0x8037` |
+| `0x19b` | `02 a0 01 00 00` | 跳 `0x1a0`；`0x1a0: 06 06` 结束（同时是「不看」目标） |
+
+`open00.txt`（9 B）= `38 10 01 00 00 00 01`（`0x38 #1 absent`，当前容器条目 1 = **open01.txt**）+ `06 06`。
+
+`open01.txt`（22,709 B：代码 5,096 B + 字符串堆 17,613 B）是 OP/引子脚本：1,390 单元 = 638×`0x30`、386×`0x31`（逐行确认）、160×`0x32`、33×`0x52`/`0x53`、28×`0x50`/`0x51`、10×`0x40`+1×`0x41`，以及 `0x237` 的 `0xe1 "dragon.avi"`（Indeo 5，共享无解码器，ADR 0105）；尾部 `06 06`。**确认之后没有任何存档/菜单 UI，只有连续确认的引子文本与 OP 影片。**
+
+Office 第二帧（03.12）同时按槽 0 开 `ev0000.box/ev0000.txt`；`ev0000.txt` 是日次/flag 分发器（首查 flag `0x0006`、计数 `0x000b`/`0x000a`，尾部 `0xd37` = BGM 2 + 结束），新档走 `0xd37`。`ev0000` 链无存档 UI：352/352 脚本字符串堆无 `sav_*`/`sys_*`/`dragon.sav` 引用，64 个定义操作码无存档/读档 op；含 save 字样的 4 个脚本（`mk0030` 未采用台词、`setu001` 体验版说明、`end001` staff、`open01` 影片名）都是剧情/说明文本，均不在 `ev0000` 链上。
+
+结论：交付 save 步「确认后无可点击存档入口」的根因是入口不在脚本层，在 **Office 的原生按钮栏**（§2）。
+
+### 2. 存档入口的原生形态（✅ 除注明）
+
+1. **Office 按钮栏**（`0x41f1ac` init、`0x41f74d` 第二帧、`0x41f8ba` 尾段、`0x41fbf9`→`0x41fc80` 轮询）：
+   - init 创建 `ofc_b00..b08`（170×90，i<9）与 `ofc_c00`（64×128，`work+0x2c`）；`ground+0x19e == 0` 时再建 `ofc_c02`（81×62，`+0x34`，存档键）与 `ofc_c03`（82×62，`+0x38`，读档键）；无条件建 `ofc_c04..c08`（`+0x3c`..`+0x4c`）与 `ofc_a0*` 状态件；全部 `_AgsSpritePossoffsetSet(sprite, 0, 0x1e0)`（收起）。`ground+0x19e` 仅 `0x409a5c` 启动置 0；352 脚本对 `0x19e` 的 flag/变量写法（`26/27 80|82 9e 01`、`20/22/80/82 9e 01`）零命中。
+   - 尾段 `0x41f8ba`：清 `ground+0x47602`；i<9 时按 `ground+0x47606+i` 显示/隐藏 `ofc_b`，可见项 `_AgsSpritePossSet(sprite, 0xe, 0xf + i*0x31)` + `_AgsSpritePossoffsetSet(sprite, 0, 0x1e0)`；HUD 数字 `0x422e0a`；转 `0x41fa9f`（收起动画段）。
+   - 轮询 `0x41fc80`：`_MTaskAgsexButtonRun(panel,&out)`；`out[0]`（命中项绑定的精灵句柄）与 `work+4+i*4`（i<9，b 栏）比较 → 记 `work+0x1e4`、转 `0x41fe50`；与 `work+0x2c` → `0x424013(1)` **SystemWnd**；`work+0x34` → `0x421b10(1)` **GameSave 存档窗**；`work+0x38` → `0x421b10(0)` **GameSave 读档窗**。展开段 `0x41fe50` 以 `_DTaskSpriteDirectionB@20` 滑动 b/c/状态三组，收起段 `0x41fa9f` 反向；`0x41fd99` 另以 `_MTaskAgsexButtonGet(panel, work+0x4c, &rect)` + `_MTaskAgsexButtonEntryBt` 建展开热点。标题轮询 `0x40a1a9` 的 `+0x08` 亦调 `0x421b10(0)`（标题只提供读档），`+0x0c` 调 `0x424013(0)`。
+   - 命中的原生来源：`_MTaskAgsexButtonRun`/`RunHit`（`0x10001794`/`0x100017ed`）→ `0x100197df` → `_AgsSpriteHitPoss@12`（`0x1001195a`）→ 矩形体 `0x100119e5`（由精灵当前矩形字段构造 `x1/y1/x2=x+w-1/y2=y+h-1`）→ `_AoiRectHitPoss@12`（`0x10009889`：`x1≤px≤x2 ∧ y1≤py≤y2`，含边界）。收起态 bar 精灵在 possoffset (0,480)，其矩形在屏外 → 不可点；展开热点的矩形来源 ❓。
+2. **GameSave 原生任务**（`0x421b10(arg)`；init `0x421b66`、第二帧 `0x421f23`、teardown `0x421b44`；任务块 `0x44700` B）：
+   - arg≠0 = 存档窗，arg=0 = 读档窗（`0x421be2` 选字母 `'c'`/`'b'`）。精灵：`sav_a00` 120×93、`sav_a01` 104×93、`sav_%c00` 640×480（`sav_c00`/`sav_b00`）、`sav_%c12` 140×90、十槽 `sav_%c01..c10` 30×96（`_AgsSpritePossSet` 到 `(0x142, i*0x2b+0x2a)`）、十行 `sav_%c11` 312×132；确认键绑 `+0x444d4`（id `0x14` 存档/`0x15` 读档），取消键绑 `+0x444d0`（id `0x16`）。
+   - 状态：`work+4` 页（初 -1）、`work+8` 槽、`work+0xc` 选中槽（初 -2）、`work+0x10+slot` 占用字节、`work+0x74` 载入成功标志；页 -1 时 `0x43a468(&hdr)` 建头并把 `ground+0x33a0` 的 `0x11114` dword 快照进 `work+0x78`（`0x42236c`–`0x422380`）。
+   - 槽文件 `dragon.sav\dragon%02d.dat`（`0x4491d8`）：**存档** `0x4228ec` 调 `0x408d60(name, ground+0x33a0, 0x44450)`——容器编码 `0x434b40`（`0x408db6`）+ 逐字节 XOR `0x94`（`0x408e38`）+ `CreateFileA`/`WriteFile`（`0x408df5`/`0x408e54`）；**读档** 选中槽时 `0x422405` 调 `0x408f3f(name, work+0x78, 0x44450)`——`_AoiVfsCreateFile` + XOR `0x94`（`0x408fca`）+ 容器解码 `0x438130`（`0x408ff2`；13 B 头 `{u32,u32,u32,u8}`、5 B 块头 `{u32,u8}`、子码 `0x4392b0`/`0x438f69`/`0x438d10`，解压长度必须恰为 `0x44450`），确认键后 `0x4228af` 把 `work+0x78` 拷回 `ground+0x33a0`、`_AgsTaskFreeChildAll(0)`、`GameStart(0)`。
+   - 返回：`_AgsKeyTrg & 0x1002`（`0x42275f`；SystemWnd 同掩码 `0x4244b2`）= 右键或 Esc；左键只选槽/确认。
+3. **SystemWnd 是声音设置窗，不是存档**（`0x424013`，init `0x424066`）：640×480 `sys_a00` + 26×`sys_b%02d`（`sys_b00..b25`）+ `sys_c00..c02`（222×135）+ `sys_d00..d02`（58×464 长条）+ 6 个 `EntryBt` 矩形；轮询动作仅 `_AgsSoundBgmGet/Set`、`_AgsSoundWaveModeGet`、`_AgsSoundWaveVolumeGet/Set`、`_AgsSoundWavePlayPermitOn/Off`、`_AgsSoundCddaDriveGet`（`0x424794`–`0x424dd9`）。**无存档/读档项**。
+4. **输入位表**（✅，`_AgsKeyRun` `0x100077ca` 经 `GetAsyncKeyState` `0x10023310`）：bit0=VK_LBUTTON、bit1=VK_RBUTTON、bit4..7=↑↓←→、bit8=Apps、bit9=Shift、bit10=Enter、bit11=Space、bit12=Esc、bit13=Ctrl、bit14=Alt、bit16+=F1..；宿主 `InputFrame` 的 `MOUSE_LEFT`（bit16）经 `vm.rs::ags_button_bits` 移到 bit0。故 `0x1403`（bit0/1/10/12）=左/右/Enter/Esc（MessageWnd 确认），`0x1002`=右/Esc（窗口返回），`0x2000`=Ctrl（`0x07` 等待掩码）。
+
+### 3. adopt 实现方案（03.15b 叶）
+
+1. `native::OfficeTask` 补轮询链：可见 b 项按 `ground+0x47606+i`（原值透传）、c 栏三入口（`+0x2c`/`+0x34`/`+0x38`，`ground+0x19e == 0` 才建项，与 `ui::Ground::second_button` 同字节）；收起/展开两态；命中模型沿用 03.11 §7 的「共享解码 extent 按项序堆叠」，native 矩形与滑入曲线维持 ❓（aoi.md 标「模型非原生矩形」）。
+2. 新增 `native::SaveTask`（GameSave）：共享 `aoi/iph` 解码 `sav_*`（全部在 chip.vfs、无重名）、`PutVisual` 下发、十槽/页与 `0x421f23` 状态；存档写/读档读经 `save.rs` 容器与 `HostServices::storage(client)` 可写命名空间（`dragon.sav/dragon%02d.dat`；读取先 storage 后回退只读挂载）；读档走 `GameStart(0)` 回装地面块。`SystemWnd` 只实现入口与首帧（声音项逐项行为留后续叶，⊘ 冒充 config 判据）。
+3. 共享零改动：⊘ 新 `Command`/`VmYield` 变体、⊘ 私有渲染/解码/压缩轮子进共享 crate；图像/文本/音频/字体全走共享能力；存盘只落宿主可写命名空间。
+4. 失败可见：缺 `sav_*`/`ofc_c03` 具名失败（⊘ 空窗）；容器头/长度/子码不符具名拒绝（⊘ 部分写）；页/槽越界具名拒绝；`ground+0x19e != 0` 时两键不建（原生语义，不补 UI）。
+5. 快照：`SaveTask` 相位/页/槽/占用表/快照块入 `AOIVMS` 快照（schema +1，旧快照具名拒绝）。
+
+### 4. 与交付 15 项的关系
+
+- 本门覆盖：**save**（Office `ofc_c02` → GameSave(1) 十槽写盘）、**load**（Office `ofc_c03` / 标题 `+0x08` → GameSave(0) → `GameStart(0)`）。
+- 部分覆盖：**config** 的入口（`ofc_c00` / 标题 `+0x0c` → SystemWnd 声音设置）随本门呈现；逐页/滑条行为与判据留后续叶。
+- 不覆盖（具名）：backlog、auto、skip、return_title、choice、page、transition——未取证到对应原生入口。`dragon.red`（`ARead8\0\0` 读文 DB；写者 `0x406960`，删后重写 `0x4062ec`）提示「已读」数据面存在，查看 UI 未定位（❓）；return_title 未在 SystemWnd/GameSave 找到分派。
+- 交付其余项（title/enter/first_line 已过）不重开。
+
+### 5. 未知项（显式）
+
+- `0x100119e5` 的矩形字段语义（possoffset 是否并入）与 `0x41fe50`/`0x41fa9f` 的 `_DTaskSpriteDirectionB` 参数曲线 ❓。
+- 容器子码 `0x4392b0`/`0x438f69`/`0x438d10` 的算法与 13 B 头第二/三字段语义；`dragon.dat`（写长 `0x339c`，首 u32 = `0x339c`；读 `0x423f50`/写 `0x423e30`）字段表 ❓。
+- `work+0x4c` 展开热点矩形来源与 `0x41fd99` 的四项比较语义 ❓。
+- `ground+0x19e` 的上游语义（只证启动写 0；标题第二键与 Office 存读键同门）❓。
+- 触屏无右键/Esc：读档窗返回只走槽位确认或宿主映射 Esc（交付风险，叶内具名）。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤运行一律 `--exact` 且核对 `test result: ok. N passed`（N≥1）；空转绿不算；流程性 MUST 为显式不可测裁决。
