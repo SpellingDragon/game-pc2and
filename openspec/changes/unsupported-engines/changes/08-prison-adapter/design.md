@@ -133,6 +133,74 @@ first_line 缺口（`dialogue-sequencing`）的设计证据。取证形态：只
 - α⁺：`pasture_story_intro_page_presents_two_lines`；α⁻：`pasture_story_page_scene_record_fails_by_name`；αᶜ：`crates/crysirror-pasture/src/story.rs#Story`（经 `CLOSURE_EXTRA_ROOTS=/tmp/wt-pasture`；`ScriptPage` 为实施叶入口符号，落码前 closure 按开放叶具名红）。
 - 另三点：`pasture_story_dialogue_line_draws_native_box`（正锚族）、`pasture_story_intro_page_real_file_parses`（`PRISON_GAME_DIR` 门控，未设即具名 skip）、`test_story_replay_is_deterministic`（既有叶锚保留）；皆随叶行命令逐名核对。
 
+## 08.16 游戏内存档/读档（设计冻结 2026-12-07）
+
+交付阻断 08.16（save 步「该台未呈现此界面（menu.md：无菜单）」）的设计证据。取证形态同 08.15：只读 `game.exe` 字节 + `srpgdis`（iced-x86）反汇编与 `.tad`/`.data` 静态解码，⊘ 执行。RVA 为 profile `pasture-i386-2026-06` 内偏移（VA = RVA + `0x400000`）；`.data` 内全局对象与表按 VA 存储；`.tad` 段号按装载后的容器索引。
+
+### 1. 游戏屏状态机与命令条（⊢ 实测）
+
+- **对象**：控制器 `0x408100`（对象 VA `0xC4BC2E0`）状态 2 / 子屏 2 时以 `ecx = 0xC4BDF58` 调游戏主体 `0x42B200`（RVA `0x2B200`；调用点 `0x40815C`）。`0xC4BDF58` 是剧本/游戏共用对象：`+0` 剧本态（0 空闲；1–3 运行，`0x431120` 置 1）、`+4` 游戏屏态 `0xC4BDF5C`（0 地图默认屏；`0x14` DATA 存读屏；`0x15` 设定屏）、`+0x20` 命令条门 `0xC4BDF78`、`+0x30` 命令条悬停 `0xC4BDF88`（1 基）。
+- **分派**：更新 `0x42B50A`（RVA `0x2B50A`）：屏态 `0x14` → `jmp 0x423890` 且 `ecx = 0xC4BDE84`（`0x42B551`/`0x42B557`）；`0x15` → `0x42EC50`（设定，08.14 之外）。绘制 `0x42E8E0`（RVA `0x2E8E0`）：屏态 `0x14` → `call 0x424270`（`0x42E93D`/`0x42E947`）；`0x15` → `0x42F7A0`。
+- **命令条（默认屏）**：更新 `0x42A0D0`（RVA `0x2A0D0`），入口门 `[0xC4BDF78] == 1`（`0x42B2F9`）且剧本不在 1–3（`0x42B2A3` 的 `dec/cmp/ja`）；绘制 `0x42BF10`（RVA `0x2BF10`），门在 `0x42E230`（`[0xC4BDF78]==1`）与 `0x42E23D`/`0x42E244`（`[0xC4BDF58]==0`）。六槽循环 `cmp edi,6`（`0x42A337`；绘制 `cmp esi,6` @ `0x42C441`）。
+  - 命中：`x ∈ [1168, 1246]`（`0x477088`/`0x4770B4`），`y = 115 + 82i ± 39`（`0x476C74`/`0x476BF8`/`0x476B70`，i = 0..5）；悬停写 `0xC4BDF88 = i + 1`（`0x42A152`）。
+  - 图：`pic\menu\map.tad`（字面量 RVA `0x76398`，对象 VA `0x4AAE40`，装载 `0x44518E`/`0x445193`）。悬停高亮 = 段 6（`0x42BFEF` push 6，绘制 `0x42C056`）；六项图标 = 段 `7 + i`（`0x42C2D8` `mov eax,7; add eax,esi`，绘制 `0x42C2E5`）；另有段 `0x2B` 装饰（`0x42C3B4`）。
+  - 点击路由（`0x42A18C`–`0x42A2C2`，按悬停值 1..5）：i0 → 屏态 4、i1 → 5、i2 → 6、i3 → 7、**i4 → 屏态 `0x14`（DATA 存读屏，存档方向）**（`[esi+4]=0x14` @ `0x42A2B8`）；i5 无动作。进入时重置 DATA 对象：`0xC4BDE84 = 0`（存档方向）、`0xC4BDE88/98/9C/A0/A4/A8/B8/BC = 0`、`0xC4BDE8C/90/94 = 0`（`0x42A2C2`–`0x42A324`）。
+- **无快捷存读**：WndProc 只对 Shift/Ctrl/Alt 做 `GetAsyncKeyState`（VK 0xA0–0xA5；`0x444A1A`–`0x444B9D`）并维护 6 个键闩；逐帧轮询只读鼠标左/右/中（VK 1/2/4；`0x425BC1`/`0x425BF9`/`0x425C2A`）与 `WM_MOUSEWHEEL`（0x20A；`0x444C89`，写滚轮字节 `0x4A3FF7/8`）。全文无 F5/F9/ESC 处理，原生没有 quicksave/quickload；右键（`0x4A3FF2`）在 DATA 屏/设定屏是返回（`0x423DB2`/`0x42F6EC`）。
+
+### 2. DATA 存读屏（⊢ 实测）
+
+- **对象 VA `0xC4BDE84`**：`+0` 方向（1 = 读档/标题入口，`0x44400E`；0 = 存档/游戏入口，`0x42A2C2`）、`+4` 对话框态 `0xC4BDE88`（0 无，4 空槽存档，5 覆盖存档，6 读档，7 删除）、`+8/+0xC/+0x10` 行内动作 `0xC4BDE8C/90/94`（1 存档、2 读档、3 关闭）、`+0x14` 点击行 `0xC4BDE98`、`+0x18` 选中行 `0xC4BDE9C`（1 基绝对行）、`+0x1C/+0x20` `0xC4BDEA0/A4`、`+0x24` `0xC4BDEA8`、`+0x28` `0xC4BDEAC`、`+0x2C` 行悬停 `0xC4BDEB0`、`+0x30` 顶端行 `0xC4BDEB4`（0..0x10）、`+0x34` `0xC4BDEB8`、`+0x38` 滚动条拖拽 `0xC4BDEBC`。
+- **槽表**：21 × `0xC18`，基址 VA `0xC4BECA8`（`0xFDF8 @ 0x40F56`）；记录 `+8` = 日（0 = 空槽）。行 0 = 自动存档（标签 `DATA  %d  -AUTOSAVE-` RVA `0x508D0`；其余 `DATA  %d` RVA `0x508FC`；`wsprintfW` 实参 = 0 基行号，`0x424B95` 的 `test ecx,ecx` 选自动槽格式）。
+- **视口**：5 行可见（输入循环 `cmp esi,5` @ `0x423B15`），行带 `x ∈ [204, 1076]`、`y = 193 + 80i ± 40`（`0x476CF4`/`0x477050`/`0x476CD8`/`0x476BF0`/`0x476B74`）；顶端 `0..0x10`（17 个位置）。滚轮上/下（`0x423B1B`/`0x423B41`）步进并钳制；滚动条 `x ∈ [1097, 1131]`、`y ∈ [132, 580]`，步长 448/17 ≈ 26.3529（`0x41D2D2D3`），拖拽 `0x423B56`–`0x423C17`。
+- **绘制**（`0x424270`）：`DATA  %d`/`-AUTOSAVE-` 框 (`240, row−36`) 20 px（`wsprintfW` @ `0x424BA2`/`0x424B9A`）；`DAY   %d` (`240, row−4`) 20 px（`0x424E81`，`wsprintfW` @ `0x424E8B`）；`-NO DATA-` (`485, row−20`) 28 px（`0x425545`）；记录 `+0` 的 `%d` (`225, row−20`) 23 px（`0x425000`）与记录 `+0x18` 的 `%d%%` (`370, row−20`)（`0x425140`）——两字段语义未证（§6，留 Open）。选中行高亮 `0x42462C`–`0x42471D`；对话框与按钮 `0x424749`–`0x424B40`；底板/选中条用 `pic\menu\sys.tad`（对象 VA `0x4A8E18`，段 push 见 `0x4243A6`/`0x424CA7`）与 `pic\menu\ward.tad`（对象 VA `0x4A5B90`，`0x424ED4`/`0x425056`）。
+- **行点击**：
+  - 占用行（`+8 > 0`）：右端删除条 `x ∈ [1043, 1077]`（`0x47702C`/`0x477054`）点击 → 选中该行并直接进删除确认（态 7；`0x42399E`）；行体 → 选中并启三动作钮（`0x423AD0`）：存档 id 1 仅当屏模式 `0xC4BC2EC == 2`（游戏）且非自动槽（`0x423ADE` 的 `cmp/cmove`），读档 id 2，关闭 id 3；读档/删除与方向无关。
+  - 空行：行体点击 → 存档确认（态 4；`0x423A9C`）；自动槽（行 0）点击只启关闭钮（`0x423AB6` 的 `edx==0` 支）；读档方向（`[0xC4BDE84]==1`）下空行点击忽略（`0x423A2D`–`0x423A38`）。
+  - 行选择后三动作钮 `j = 0..2`（屏底横排）：`x = 573 + 205j ± 96`、`y ∈ [570, 640]`（`0x476ECC`/`0x476CF8`/`0x476C24`/`0x476ED8`/`0x476F30`；`0x424060`–`0x42417E`）；id 1 → 态 4（日 0）/5（日 > 0），id 2 → 态 6，id 3 → 清选中（`0x424170` 的 `cmp edx,3`）。
+- **确认对话框**（态 > 0，两钮 `j = 0..1`，落在选中行）：`x = 880 + 105j ± 43`、`y = 选中行 ± 19`（`0x476FE0`/`0x476C3C`/`0x476B80`/`0x476B2C`；`0x423E60`–`0x42403A`）。是（j0）：态 4/5 → `0x430A90(selected−1)` 写槽（`0x423FD6`；`0x423FA3` 播 se 8）；态 6 → 控制器 `+4 = 2`、`+0x10 = 2`、`+0x14 = selected−1`（`0x423F3C`–`0x423F56`），由 `0x40856A` 分支把记录拷回活块（`imul 0xC18` @ `0x4085BC`）并进游戏；态 7 → `0x430B60(selected−1)` 清槽（`0x423F9C`）。否（j1）→ 清对话框/悬停/选中（`0x423FDD`–`0x424008`）。
+- **按钮/提示文字**：标签表 VA `0x4A2EAC`（8 B/项，项号即 id；第二字为链式 next id，与绘制无关）：1 `存档`（VA `0x476028`）、2 `读档`（`0x476030`）、3 `算了`（`0x459580`）、4 `要保存数据吗？`（`0x476038`）、5 `要覆盖数据吗？`（`0x476054`）、6 `要读取数据吗？`（`0x476070`）、7 `要删除数据吗？`（`0x47608C`）、8 `确定`（`0x475208`）、9 `取消`（`0x4760A4`）。动作条标签取 id 1/2/3（`0x425708`；钮图 `pic\menu\item.tad` 对象 VA `0x4AA9A8` 段 8 + 悬停 1，`0x42564C`–`0x425697`）；确认提示取 id = 对话框态（`0x4247D8`），两钮取 8/9（`0x424B1B`）。移植按池段 id（指针 − 0x400000）引用，⊘ 内嵌文本。
+- **关闭与返回**：右上关闭钮 `x ∈ [1029, 1067]`、`y ∈ [102, 132]`（`0x477018`/`0x47704C`/`0x476C34`/`0x476C80`）→ 清选中/悬停，标题侧清标题对象（`0x424232`），游戏侧置屏态 0、清 `0xC4BDF88`（`0x42424D`）；右键同（`0x423DB2`）。标题侧另保留返回钮 `[80,200] × [620,670]`（08.14 已记，`0x4441D8`），点击清标题菜单（`0x44424F`/`0x444256`）。
+- **标题入口**：标题项 1 置标题菜单态 2、`0xC4BDE84 = 1` 并清 DATA 对象（`0x444004`–`0x444076`）；标题输入 `0x4441BE` 调同一 `0x423890`。故 DATA 屏是标题与游戏共用的一台，方向差只在 `+0`；08.14 的「行点击即读/写」路由被本节取代为「选中 → 三动作钮 → 确认」（本叶不改 08.14 旧行，登记待裁）。
+
+### 3. 写盘/读盘/自动存档（⊢ 实测）
+
+- **存档对象 VA `0xC4BEC98`**：`+0x0C` FILE*、`+0x10` 21×`0xC18` 槽数组（= `0xC4BECA8`）、`+0xFE08` `system.dat` 镜像（= `0xC4CEAA0`，1,044 B）。
+- **写槽 `0x430A90(slot)`**（RVA `0x30A90`）：`fopen_s("system\save.dat","wb")`（IAT `0x44C1A8`）→ `imul 0xC18` + `rep movsd`（`0x306` dword）把活块 `0xC4BC318` 抄入记录 → `fwrite(…,0xFDF8,…)` @ `0x430AE0` → `fclose`；随后 `system.dat[0] = slot`（`0x430B07` 写 `this+0xFE08`）→ `fopen_s("system\system.dat","wb")` @ `0x430B09` → `fwrite(0xC4CEAA0, 0x414, 1)` @ `0x430B20` → `fclose`；`ret 4`。
+- **清槽/删除 `0x430B60(slot)`**（RVA `0x30B60`）：重初始化该记录（清零；记录 `+0x100/+0x104/+0x108 = 1`；8 个 `0x30` 子记录、13 个 `0xA0` 病人记录），若 `system.dat[0] == slot` 则置 `0xFFFFFFFF`（`0x4310BE`–`0x4310CC`），再 `fwrite` 整个 `save.dat`（`0x4310B1`）与 `system.dat`（`0x431104`）。
+- **自动存档**：日推进尾部 `0x427CFB`（RVA `0x27CFB`）：`cmp [0xC4BC320],0x3C; jge skip`，否则 `push 0; ecx = 0xC4BEC98; call 0x430A90`（`0x427D0C`）→ 每个日推进（日 < 60）把活块写进槽 0；随后 `0x427D70` 算周/日模。08.8.1 的 `advance_day` 自动存档即此语义，槽 0 即 `-AUTOSAVE-` 行。
+- **读档**：控制器 `+0x10`（目标）= 2 的分支 `0x40856A`（RVA `0x856A`）：置屏模式 2（`0x408578`）、初始化视图、把记录 `[+0x14]` 拷回活块并恢复资源；标题「继续」与游戏 DATA 屏的读档共用该分支。
+
+### 4. 移植契约与交付桥（save 步）
+
+- **交付桥（端口裁决，README 记为已知差异）**：原生命令条只在剧本空闲（`0xC4BDF58 == 0`）且门 `0xC4BDF78 == 1` 时绘制（`0x42E23D`/`0x42E244`），而引子页界（记录 VA `0x488AC0` kind `0x16`）交页调度 `0x431BBD` 装载表 VA `0x488EC8`（同处清屏态 0、悬停 0），其后的 prologue 记录流（kind 1/0/2/0x16 长链，VA `0x488EC8`–`0x4893F0` 至少 56 条）仍是 `dialogue-sequencing` 的 Open。为让交付 save 步在引子首行后可达存读屏，端口在 `Screen::Game` 每帧绘制命令条（HUD → 对话行 → 命令条），即**放宽上述两个原生门**；地图底图 `0x42D890` 未移植仍具名 Open；输入优先级定为命令条/DATA 屏先于对话推进（命中 UI 的点击不消费对话行）。`dialogue-sequencing` 落地后恢复门控并删除桥（README/验证节写明）。
+- **交付坐标**：逻辑 1280×720 → 设备 2400×1080 按既有步进实测映射（`x×1.875, y×1.5`；`enter` 步 1740,357 ≡ 逻辑 928,238）。命令条 item 4 中心 (1207,443) → 设备 (2263,664)；DATA 行 i 中心 y=289.5+120i；行选中后底部动作钮 j 中心 (573+205j, 605) → 设备 (1074.4+384.4j, 907.5)；确认钮 j 中心 (880+105j, 选中行 y) → 设备 x 1650+196.9j；删除条设备 x 1956..2019；关闭钮 (1965,175)；滚动条 x 2057..2121。`save` 步由 observe 改为 tap (2263,664) 后观察存读屏（交付表在实施叶回填）。
+- **快捷存读**：原生无（§1），`quicksave`/`quickload` 不自造按键；两交付步按 DATA 屏的槽写/读映射并在交付表具名（或按不适用具名 skip）。
+- **规模与拆分**：本叶 M = 命令条 S + 游戏屏态 S + DATA 屏模型/交互 M + 槽持久化 S；若实施超过 M，按 08.16a（命令条 + DATA 屏壳）/08.16b（槽写/读/删 + `system.dat[0]` 语义）拆。
+
+### 5. 与现有 crate 的缺口（file:line 实测于 `/tmp/wt-pasture`）
+
+| 能力 | 已有 | 缺 |
+|---|---|---|
+| 游戏屏 | `adapter.rs:298` `Screens`（Boot/Title/Game）、`adapter.rs:498` `step_inner` 的 Game 臂只绘 HUD+对话行 | 游戏屏态 `0xC4BDF5C`（0/0x14）、命令条对象/命中/item→屏态路由、输入优先级 |
+| 命令条 | 无 | `game.rs` 新 `CommandBar`（6 槽、悬停、段 6/7+i 绘制、item 4 入口） |
+| DATA 屏 | `title.rs:356` `SlotList`（标题读档列表、`title.rs:407` 行点击即命令）、`save.rs:339` `write_slot`/`save.rs:353` `read_slot` | 共用 `DataScreen`（方向 0/1、top/滚轮/滚动条、行悬停/选中、三动作钮、两钮确认、删除条、关闭/返回钮、对话框态） |
+| 槽持久化 | `SaveBlob`/`Mount::Save`、`save.rs:272` `slot_day`、`save.rs:339` `write_slot` | `system.dat[0]` = 最后槽/删除置 −1 的字节保真写、`clear_slot`、`load_slot`（记录→活块） |
+| 自动存档 | `rules.rs:740` `advance_day` 自动存档槽（08.8.1） | 与 DATA 行 0 的展示接线（`-AUTOSAVE-`） |
+| 快捷存读 | 无 | 原生无（按键面零证据）；交付步映射 DATA 存/读 |
+
+### 6. 未知项（不臆测，标条件）
+
+- **命令条 i0–i3/i5 的屏名**：dispatch 只给出索引→屏态（4/5/6/7；i5 无动作），不命名其界面内容；i4 的图标 art 为 `pic\menu\map.tad` 段 11（= 7+4），语义仅由点击效果推定（DATA 存读屏），不补文字。
+- **记录 `+0`（`%d` @ x=225）与 `+0x18`（`%d%%` @ x=370）字段语义未证**：列表不解释；实施叶可原样整数显示或具名 Open（不得赋予含义）。
+- **DATA 屏 sys.tad/ward.tad 段映射与选中/对话框贴图**：`0x424270` 内段号 push 已列，逐段视觉对应留实施叶按 RVA 核对；不臆测段号。
+- **`0x488EC8` 之后的 prologue 流**（页调度大 switch 的其余键与场景命令）仍属 `dialogue-sequencing` 的 Open，不属本叶。
+- **0x42A0D0 的 item i0–i3 分支行为**（states 4/5/6/7 的对象初始化）不在本叶展开，触达即具名失败。
+
+### 三锚（08.16，冻结）
+
+- α⁺：`pasture_game_menu_opens_save_screen`；α⁻：`pasture_game_menu_unknown_item_fails_by_name`；αᶜ：`crates/crysirror-pasture/src/title.rs#SlotList`（经 `CLOSURE_EXTRA_ROOTS=/tmp/wt-pasture`；落码后以 `src/game.rs#CommandBar`/`src/title.rs#DataScreen` 为实施叶入口，closure 按开放叶具名红）。
+- 另五点：`pasture_data_screen_save_slot_roundtrips`（正锚族）、`pasture_data_screen_confirm_required_for_occupied`、`pasture_data_screen_delete_clears_slot`、`pasture_data_screen_top_clamps_to_sixteen`、`pasture_save_system_slot_word_tracks_write`；皆随叶行命令逐名核对。
+
 ## 决策
 
 | 决策点 | 选择 | 理由 | 替代方案（未采用原因） |
@@ -147,6 +215,9 @@ first_line 缺口（`dialogue-sequencing`）的设计证据。取证形态：只
 | 行为清单真源 | `rules::BEHAVIOURS` 常量表为唯一真源，`docs/native-api/prison.md` §4 由测试核对一致性 | 单一真相；清单完备性可机判（`test_behaviour_inventory_covers_all_profile_rows`） | 文档手抄两份——第二真相 |
 | 热度着色（`RedLevel`/`BlueLevel`） | 不复刻 | 原生顶点着色器内结果被 `output.color = input.color` 覆盖，从未生效（安装内原文 ⊢） | 复刻——实现原生不存在的行为 |
 | 真实数据验证形态 | `examples/prison_extract.rs` 以 `PRISON_GAME_DIR` 门控（未设即具名报错），证据记 `docs/validation/prison.md` | 游戏数据不可入仓；沿 `ws2_census.rs`/`aoi_census.rs` 先例 | 入仓 fixture——违反不分发游戏数据 |
+| 游戏内存档入口 | 命令条 item 4（index 4）→ 屏态 `0x14`；DATA 屏方向 `+0`：0=存档（游戏入口）1=读档（标题入口），标题与游戏共用一台 | 原生唯一入口（`0x42A2B8`；`0x44400E` 与 `0x42A2C2` 两个方向写点）；无按键快捷（§08.16.1）；共用屏避免第二套槽交互 | 自造快捷键/暂停菜单——无字节证据；另建游戏专用存读屏——第二真相 |
+| 命令条在对话页可见（交付桥） | 放宽 `0xC4BDF78==1` 与 `0xC4BDF58==0` 两个原生门，README 记已知差异，`dialogue-sequencing` 落地后恢复 | save 步在引子首行后须见存读入口；原生门在页界后仍关闭（prologue 为 Open），不改桥则交付不可达 | 立即实现 prologue（L，越本叶）；把 save 步改为等待整段 prologue（无静态终点，不可验收） |
+| 槽删除与 `system.dat[0]` | 复刻 `0x430B60` 清记录 + `system.dat[0]`=最后槽/删除置 −1；写槽同语义（`0x430B07`/`0x4310BE`） | 字节保真；`system.dat` 是原生唯一可变元数据，写槽函数把槽号写进其首字 | 忽略 `system.dat[0]`——原生写出后的字节不可复现；把最后槽放进 SaveBlob 头——第二真相 |
 
 ## 三锚（冻结）
 
