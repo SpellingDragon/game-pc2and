@@ -456,6 +456,7 @@ python3 ~/.pc2android/analysis/bishop-recovery/payload_scan.py         # 113 文
 2. **0x233 无 handler**：`sub eax,0x1CC; je 0x757935` 只覆盖 0x232，0x233 落回 0x753B36 原地重分派；E21-6「0x233 走比较链」不成立，`vm.rs` 的 (0x231,0x233) 区间过宽。样本程序表中 0x231/0x233 各 0 条。
 3. **0x60 形态补齐**：slot0.kind=0x90 才加基址（否则按变量值），slot1 一律加基址后压栈；样本 slot0 kind=0x90/reloc=0、slot1 kind=0x8F/reloc=0。
 4. 0x04/0x05 为 64 位对移位（SHLD/SHRD）而非未定义；0x51 为 LEA（解析器对 0x51 槽 1 特判「取地址不取值」，E21-7 未记）。
+5. **勘误（2026-12-07，02.11b 实现回写）**：§02.10.5 的操作码表 0x5E/0x5F 行把 `PUSHSTATE/POPSTATE` 的压栈序写成 ctx 相对；handler `0x75776C`/`0x757820` 实证为 base 相对（base=ctx−0x10），序为 EAX/ECX/EDX/EBX/SP/EBP/ESI/EDI。实现按字节序落地，勘误同步 `docs/native-api/bishop.md`。
 
 #### 未决（❓ 静态不可判；02.10b/02.10c 实现前必须解或红标 SATD）
 
