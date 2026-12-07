@@ -306,6 +306,8 @@ python3 ~/.pc2android/analysis/bishop-recovery/payload_scan.py         # 113 文
 
 与 15 项交付验收的关系：15 项 = `title` 帧 + 14 能力步（`tests/test_delivery_path.py` 的 `menu_steps`：enter/first_line/save/load/quicksave/quickload/backlog/auto/skip/config/return_title/choice/page/transition）。本路线只承诺第 1–3 项；其余 12 项在 `menu.md`/`delivery-steps.tsv` 逐项具名记录（未触达 / 具名 `Open` / 实现后按实测菜单补坐标），D11 保持红、05.12 不勾、构建仅为内部验证件（D2 口径）。⊘ 以「按实际菜单不适用」掩饰未绘制菜单——`absent=` 只在标题菜单实际出现且缺项时使用（测试文件注释原文）。
 
+**勘误（2026-12-07，02.10c 实证 + §02.10.6 取证；不改写本节历史）**：本节隐含的「六单元最小重写 + `LoadExScript` 注册表足以出标题帧」被 02.10c 实证推翻——六单元夹具锚 20 例绿（提交 `7244b4e5`），但零售 `boot.lua` 的六次 `LoadExScript` 之后，标题帧仍取决于 `data/bsxx.dat` 脚本程序的解码与执行；五个最小路径值（0xd8c/0xeab/0xefa/0xf48/0x37a97）是标签索引的代码偏移（§02.10.6），不是原生入口。视觉验收前移条件重冻结为：BSXScript 程序解码（02.10d）＋执行语义与宿主派发（02.10e）落地；title/enter/first_line 三项随其实施叶执行，3/15 口径与 05.12 证据链不变；02.10c 叶维持未勾（视觉验收未达成），⊘ 以夹具锚代勾。后续阻断（引擎解释器不在可读镜像、18 字节算子族操作数语义未证）逐层登记于 §02.10.6 ❓ 清单。
+
 ### 02.10.4 风险与并存路线
 
 - **选项①（放弃交付）并存**：本方案不删改 02.2–02.6 既有实现与证据，随时可回退；02.10a 前 `vm.rs` 现行为（记录具名拒绝）保持不变。
@@ -484,9 +486,111 @@ for f in ['kkmp.final.bin','kkmp.unpacked.bin','kkmp.round100.unpacked.bin','kkm
 PY
 ```
 
+## 02.10.6 压缩码流 loader 展开（2026-12-07，只读静态取证）
+
+**结论**：五个最小路径值（`boot` 0xd8c、`boot_end` 0xeab、`title` 0xefa、`opening` 0xf48、`L00_001` 0x37a97）是 `data/bsxx.dat` **标签索引的代码偏移**，相对代码基址 **0x100**（`@0x2C`=0x100、`@0x30`=0x169369），不是 0x400 ✅；「loader 展开」不是「紧凑流 → 0x48 记录」的转译，而是 BSXScript **单字节操作码字节码**的直接解码：全流 128,338 条指令、46 个不同操作码值、0 未知值、终址 = 块尾 0x169469 精确、2,010/2,010 标签偏移落在指令边界、每个标签首指令是 `0x38 <标签号>`（操作数 = 自身序号，恒等置换）✅。`op 0x60` 的 580 即时目标与 53 变量记录属于 exe 内**静态驻留的 0x48 字节记录程序**（`arr=[0x7D98A8]`）：210 份全尺寸转储中 204 份逐字节同一、6 份仅差两处已登记 `SCRIPT_PATCH` 单字节（0xCCAEB7/0xCF342F），最早 `kkmp.unpacked.bin` 已含全部记录 ⇒ 静态镜像内容；02-8-notes round122–125 口径（VM runner 0x70E9D0 由载荷入口 0xD915B7 调用、PlayDRM 表单/记录读写在其中）判其为 **Enigma 虚拟化启动程序**，与 bsxx.dat 字节码是两套 VM ✅ ⇒「展开 bsxx.dat 得 CALLHOST 到达集」链不成立，02.10b 的 `SATD-bishop-subset-arrival` 前提须重述（见「与既有结论的差异」）。
+
+### 容器、描述符与标签表（✅ 字节级）
+
+- 容器 `data/bsxx.dat` 4,573,162 B：签名 `BSXScript 3.3\0`（16 B）；`@0x2C` = 代码偏移 0x100、`@0x30` = 代码长 0x169369（代码块 `[0x100,0x169469)`）；`@0x34` = 0x90DE = 37,086（与 §02.7 文本串数一致 ⚠️ 语义按对位推断）；`@0x38` 起 14 组 (u32 offset, u32 size) 描述符逐项与实测表起点吻合：标签索引 (0x169470, 0x3ED0 = 2,010×8)、标签名 (0x16D340, 0xF934)、对象索引 (0x17CC80, 0x11C84 = 18,209×4)、对象名 (0x18E910, 0x75A6C)、0x204380–0x229E40 的变量/角色名/消息诸表（偏移列表与 UTF-16 块成对出现）；末组 size 0x2E73E6 超出文件尾 ❓（实际消息块 `0x229E40–EOF` 为 2,304,426 B）。`@0x10` = 0x400 的语义 ❓；`§02.7` 把它当代码起点的清点行以本节为准修正。
+- 标签索引 2,010 × (u32 code_off, u32 name_off)；`name_off` 以 UTF-16 码元相对 0x16D340（名以 NUL 结尾、偶对齐）；`code_off` 相对代码基址 0x100。**基址判定**：以 0x100 为基址线性解码，2,010/2,010 标签偏移落在指令边界；以 0x400 为基址仅 73/2,010 ⇒ 基址 0x100 实证 ✅。
+- 标签自证：2,010 个标签偏移处首字节均为 `0x38`，其 u32 = 该标签序号（identity 置换），即「标签 id ↔ 入口指令」可双向校验 ✅。五值对应标签号 2/3/4/5/6，文件偏移 = 0x100 + code_off：boot @0xe8c、boot_end @0xfab、title @0xffa、opening @0x1048、L00_001 @0x37b97。
+
+### 指令编码与解码算法（长度 ✅；操作数语义部分 ❓）
+
+单字节操作码 + 定长/变长操作数；长度表与独立开源实现 `crskycode/BSXScript_Tool` 的 `ExtractTextByOpcodeOrder`（3.0–3.3 签名同族）一致，仅作格式交叉、未取代码：
+
+| op | 长度 | 已证操作数形态 |
+|---|---|---|
+| 0x00/0x01/0x02 | 1 | 控制流单字节（工具注：goto boot label / return）❓ |
+| 0x03/0x07/0x08/0x09 | 5 | u32 标签号（全量 < 2,010，0 越界）✅ |
+| 0x04/0x05/0x06 | 5 | u32 代码块相对偏移（0x04×778、0x06×1,410 全量落在指令边界；0x05 本数据 0 例）✅ |
+| 0x0C–0x11、0x13–0x19、0x3A–0x3C | 18 | 表达式算子；操作数字段布局未证 ❓ |
+| 0x12（mov） | 18 | 同 18 字节族；含对象/变量引用字段 ❓ |
+| 0x1A/0x1B/0x1C/0x3D | 12 | 一元/赋值类；字段布局 ❓ |
+| 0x1D（message） | 4×v2 + v1 + 6 | v2 = code[+1] ∈ {0,1,2}（37,000 条）；v2 > 1 时 v1 = 4×u32(code+10) |
+| 0x1E–0x32 | 1 | UI/流程单字节族（工具注）❓ |
+| 0x33 | 13 | ❓ |
+| 0x34/0x36 | 5 | 操作数含 0xFFFFFFFF 哨兵（语义 ❓） |
+| 0x38 | 5 | 标签标记：u32 = 自身标签号（2,010 条，identity）✅（执行语义 = 标记 ❓） |
+| 0x35/0x37/0x39 | 1 | ❓ |
+| 0x3E | 5 + 4×n | n = u32(code+1) ❓ |
+| 0x3F–0x41 | 1 | ❓ |
+
+- 全流解码：128,338 条指令、46 个操作码值（0x00、0x03、0x04、0x06、0x08–0x0A、0x0C–0x0E、0x10–0x15、0x17–0x19、0x1B–0x1F、0x21–0x23、0x26–0x28、0x2A–0x32、0x33–0x38、0x3F；0x01/0x02/0x05/0x07/0x0B/0x0F/0x16/0x1A/0x20/0x24/0x25/0x29/0x39–0x3E/0x40/0x41 未出现）、0 未知、终址精确 ✅。
+- 标签图（0x03/0x07/0x08/0x09 边）：boot(2) → boot_end(3) 为唯一边入（0x08 03）；title(4)/opening(5) **0 处标签边引用**；opening(5) → L00_001(6)（0x09 06）；prologue(17) → main(18)（0x03 12），main 自环。⇒「boot→boot_end→title→首场景」不是静态标签链；title/opening 由引擎按入口选择（规则 ❓）。
+
+### 与 0x48 记录 VM 的关系（✅ 两套 VM 判分）与 580+53 交叉
+
+- 记录块 VA 0xCA43F7–0xD916EB（11,606 × 0x48 记录 + 33,987×4 偏移表 @0xD703DF）在 210 份全尺寸转储中 204 份逐字节同一、6 份仅差两处 `SCRIPT_PATCH` 单字节（0xCCAEB7/0xCF342F），最早 `kkmp.unpacked.bin` 已含 ⇒ 静态镜像内容，从无运行期「展开」步骤 ✅；217 份转储对 bsxx.dat 流前缀与名表 0 命中，与 `BSA OPEN=0` 一致（⚠️ 转储为定点快照）⇒ 本副本自然 run 从未执行 bsxx.dat 读取。
+- 交叉数据（本门重算）：op 0x60 即时目标 580 个（min 0x5FF724、max 0x70C560，全部位于可执行节；样本 0x5FF724 `push ebx; test eax,eax; jle`、0x70C560 `push ebp; mov ebp,esp; add esp,0xfffffee8`）、变量目标记录 53 条 ✅。它们是保护壳 VM 的调用面，**不是**六单元/游戏脚本的 API 面；bsxx.dat 的宿主调用路径在可读数据中不存在（18 字节算子族的操作数字段布局未证，❓ 归 02.10e）。
+- 六名复证：`ScrollBar`/`CHInfoWindow`/`territory`/`training`/`day_result`/`check_achievement` 与 `LoadExScript`/`OutputData`/`InputData` 在 bsxx.dat 的标签名/对象名/文本（ASCII + UTF-16LE）各 0 命中 ✅ ⇒ 六单元重写注册表路径不因本门改变。
+
+### 与既有结论的差异（适配器须回写）
+
+1. **代码基址 0x100（非 0x400）**：§02.7 的「代码 0x400–0x169369」来自 `@0x10`；实测 `@0x2C/@0x30` 与 2,010/2,010 标签边界检验一致为 0x100。
+2. **不存在「紧凑流 → 0x48 记录」loader**：bsxx.dat 是单字节字节码；0x48 记录程序为 Enigma 虚拟化启动程序（静态驻留、跨转储同一）。§02.10.1/§02.10.5 的 102 值目录与 02.11a–c 实现照旧有效，但归属是保护壳 VM，不是 BSXScript。
+3. **580+53 到达集重述**：`SATD-bishop-subset-arrival` 的阻断点不是「loader 展开」，而是 BSXX 执行语义/引擎入口选择（本门 ❓ 清单）；不再以 CALLHOST 行做六单元 API 分母（分母保持 638 行现状，状态不改）。
+4. **标签 id → 入口映射规则（接口常数）**：`label_id i → code_off = label_index[i].0 → 文件 0x100+code_off`；加载时全表校验 `code[0x100+code_off] == 0x38 且 u32(+1) == i`，任一不符具名失败；标签号操作数（0x03/0x07/0x08/0x09/0x38）越界即失败；偏移操作数（0x04/0x05/0x06）不在指令边界即失败。脚本标签没有原生 VA 入口——「展开后原生入口」即上述标记指令位置。
+
+### adopt 实现方案
+
+- `script.rs`：在既有 `open_script_pack` 之上增 `BsxProgram`——容器头有界读（签名/版本/描述符）、标签表与名区、指令解码（长度表 + 0x1D/0x3E 变长 + 未知值拒绝 + 全表标签边界自检）。Bishop 专有格式，⊘ 入共享 crate（共享 crate 无此格式；Lua 四前端不覆盖 BSXScript，§技术要点判据沿用）。
+- `bootstrap.rs`：`bsxx.dat` 只读挂载；启动序扩展为 `embed.bsa → boot.lua → LoadExScript → bsxx.dat 程序`；程序对象与标签映射交给 `Machine`。
+- `vm.rs`/`system.rs`：BSXScript 执行器只落地已证形态（0x38 标记、0x03/0x07/0x08/0x09 标签边、0x04/0x05/0x06 边界偏移、长度表）；18 字节算子族与 0x1E–0x32 单字节族在操作数语义未证前逐 op 具名拒绝并登 SATD；`LoadExScript` 六名注册表与重写单元沿用 02.10c。
+
+### 失败可见策略
+
+签名/版本不符、描述符越出文件、代码块/标签表越界、标签号越界、标签偏移非指令边界、标签首指令非 0x38 或 id 不符、未知操作码（含块内偏移与字节值）、0x1D 变体 v2 ∉ {0,1,2}、0x3E 长度越界——全部具名失败；⊘ 部分解码冒充成功，⊘ 未知值跳 1 字节续走。
+
+### 对 02.10c 视觉验收的解锁关系与验收重冻结
+
+- 本门完成**解码层**；视觉验收（title/enter/first_line）还需要**执行层**：18 字节算子族操作数语义、0x1E–0x32 流程族、title/opening 的引擎入口选择、宿主分派。引擎解释器/派发表未在可读镜像定位（`BSXScript` 魔数、`bsxx.dat`/`bsxx` 串、长度表均 0 命中；疑在 PlayDRM 暗区 VA 0x852000–0xAF2000，❓）；adopt 路线以自实现解释器取代原引擎。后续阻断按层登记：解码/映射（本门冻结，02.10d）→ boot 路径到达集与执行语义（02.10e）→ 视觉验收叶。
+- §02.10.3 重冻结建议：3/15 定义不变，视觉验收随 02.10d/02.10e 落地后的实施叶执行；02.10c 叶维持未勾，⊘ 以夹具锚代勾。
+
+### 未决（❓ 清单）
+
+1. 18 字节算子族（0x0C–0x11/0x13–0x19/0x3A–0x3C 与 0x12 mov）的操作数字段布局；0x1E–0x32 单字节族语义；0x33/0x3E/0x34/0x36 载荷与哨兵。
+2. title(4)/opening(5) 的引擎入口选择规则（按名/固定 id/外部事件）。
+3. 0x38 除标签标记外的执行语义（恰每标签一次、identity，未观察执行）。
+4. `@0x10`=0x400 与末组描述符 size 0x2E73E6 的语义。
+5. BSXX 解释器/派发表的 RVA（可读镜像未定位）。
+6. 0x1D 变体 v2 的 3.3 语义细节（工具按 3.0 的 v2∈{0,1,2,3} 处理，本数据仅见 0/1/2）。
+
+### 复跑（只读；游戏目录零写入）
+
+```
+python3 - <<'PY'
+import struct, os
+ROOT = os.path.expanduser('~/Downloads/黑教室/解压/黒の教室')
+d = open(os.path.join(ROOT, 'data', 'bsxx.dat'), 'rb').read()
+B, E = 0x100, 0x100 + 0x169369
+LEN = {0x00:1,0x01:1,0x02:1,0x03:5,0x04:5,0x05:5,0x06:5,0x07:5,0x08:5,0x09:5,0x0A:1,0x0B:1,
+       0x12:18,0x1A:12,0x1B:12,0x1C:12,0x33:13,0x34:5,0x35:1,0x36:5,0x37:1,0x38:5,0x39:1,0x3D:12,0x3E:5}
+LEN.update({k:18 for k in (0x0C,0x0D,0x0E,0x0F,0x10,0x11,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x3A,0x3B,0x3C)})
+u32 = lambda p: struct.unpack_from('<I', d, p)[0]
+a, bounds, n, unk = B, set(), 0, 0
+while a < E:
+    bounds.add(a); op = d[a]
+    if op == 0x1D:
+        v2 = d[a+1]; v1 = 4*u32(a+10) if v2 > 1 else 0; step = v1 + 4*v2 + 6
+    elif 0x1E <= op <= 0x32 or 0x3F <= op <= 0x41: step = 1
+    elif op == 0x3E: step = 5 + 4*u32(a+1)
+    elif op in LEN: step = LEN[op]
+    else: unk += 1; step = 1
+    a += step; n += 1
+# 注：0x1E–0x32/0x3F–0x41 的 1 字节步长在 46 个实见值内与工具表一致
+N = 2010
+labels = [u32(0x169470 + 8*i) for i in range(N)]
+print('instrs', n, 'unknown', unk, 'end', hex(a), a == E)
+print('labels on boundary', sum(1 for L in labels if B+L in bounds), '/', N)
+print('0x38 identity', sum(1 for i, L in enumerate(labels) if d[B+L] == 0x38 and u32(B+L+1) == i), '/', N)
+PY
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
-- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
-- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame`、`bishop_bsx_program_maps_labels_to_marker_entries`、`bishop_bsx_boot_path_reaches_title_entries` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name`、`bishop_bsx_unlisted_opcode_fails_by_name`、`bishop_bsx_unproven_operator_fails_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
 - αᶜ（消费者锚）：`vm.rs`/`bootstrap.rs` 经 FormatRegistry/DecoderRegistry/crysirror_lua::Lua 消费 BsaArchive、decode_bsg、Machine；本域 PR 自含宿主注册（`crysirror-launch/src/core.rs` 调 `crysirror_bishop::adapter::register`）；共享 crate 零改动 —— 验证：cd /tmp/crysirror-bishop && grep -n "FormatRegistry\|DecoderRegistry\|crysirror_lua::" crates/crysirror-bishop/src/vm.rs crates/crysirror-bishop/src/bootstrap.rs && grep -n "crysirror_bishop::adapter::register" crates/crysirror-launch/src/core.rs && git -C /tmp/crysirror-bishop rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-bishop diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"
