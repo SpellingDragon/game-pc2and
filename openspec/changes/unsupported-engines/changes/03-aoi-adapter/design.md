@@ -260,6 +260,43 @@ Office 第二帧（03.12）同时按槽 0 开 `ev0000.box/ev0000.txt`；`ev0000.
 - `ground+0x19e` 的上游语义（只证启动写 0；标题第二键与 Office 存读键同门）❓。
 - 触屏无右键/Esc：读档窗返回只走槽位确认或宿主映射 Esc（交付风险，叶内具名）。
 
+## 03.19 Aoi 交付项第一批（2026-12-07）
+
+只读静态取证与实现记录（分页/快存/配置/回标题四项；第二批 backlog/auto/skip/choice/page/transition 不在本节）。证据等级同 03.11：✅ 自 `Dragon.exe`/`AGS.dll` 指令与数据原文读出（VA = 映像基址 `0x400000` + RVA；AGS 基址 `0x10000000`），❓ 推断，未证写「未知」。
+
+### 1. 四结论
+
+| 交付项 | 结论 | 实现面 | 证据 |
+| --- | --- | --- | --- |
+| 翻页（page） | ✅ 原生十页签 × 十行 = 100 槽，已实现 | `save::{SLOT_PAGES, SLOT_TOTAL}`；`native::SaveTask` 页签/行框/百字节占用表；`ui::Ground` `+0x34` 页缓存；`0x44450` 块外的页值随会话保留 | `0x421e59`（十行框 `sav_%c11` `(0x142, 0x2a + i*0x2b)`，312×132 重叠 → 一 stride 为行命中带）；`0x4227c6`（页签命中存 `ground+0x34`）；`0x421f23`（刷新读 `ground+0x34` → `work+4`，按 `page*10+i` 探 `dragon%02d.dat`）；`0x422354`/`0x422321`（`work+0xc = page*10+row`）；`0x4228ec`（存档名零基 `page*10+row`）；`work+0x10..work+0x74` 百占用字节（0 未探/1 存在/0xff 缺失，`work+0x74` 载入标志） |
+| 快存/快读（quicksave/quickload） | ⊘ 原生不存在（具名 absence），不写适配器代码 | 无 | `0x421b10` 的分派点只有两处：标题轮询 `0x40a1a9` `+0x08`（`GameSave(0)`）与 Office 轮询 `0x41fc80` `work+0x34`/`work+0x38`（`GameSave(1)`/`GameSave(0)`）；SystemWnd `0x424794`–`0x424dd9` 仅声音项；352/352 脚本串堆无 `sav_*`/`sys_*`/`dragon.sav` 引用、64 定义操作码无存读 op（03.15 §1 实测）；`chip.vfs` `sav_*` 28 条即全部存档精灵（03.17 实测）；`_AgsKeyRun` 位表无专用快存键路径（上述轮询只测 `0x1002`/`0x1403`） |
+| 配置（config） | ✅ 声窗声音项 BGM/SE 音量已映射共享音频增益 | `native::SystemWndTask::set_sound_option`（`SYSTEM_VOLUME_ITEMS` 0=BGM/1=SE，`0..=0xf` 夹取，`gain_milli = v*1000/0xf`）→ `Command::SetAudioGain` 通道 0/1；`AoiVm::set_system_sound_option` 为宿主入口 | `0x42493c`–`0x424aab`（`_AgsSoundBgmVolumeGet/Set(-1, v)`）；`0x424b82`（`_AgsSoundWaveVolumeGet/Set(0x80000002, v)`）；`0x42498a`（`_AoiMathLimit(0, 0xf, v)`）；`sys_d00..d02` 滑条柄 |
+| 回标题（return_title） | ✅ Office 开窗的 `sys_c01` 确认 → 重入 Title 链；同窗 `sys_c02` 结束会话 | `SystemWndTask::tick` → `SystemTick::{Close, ReturnTitle, EndGame}`；`Machine::return_to_title`（清 Office/脚本帧/窗口，保留 ground 块，起四段 Title 链）；`AoiVm` 对 `Halted` 置 `finished` | `0x424f95`/`0x42501d`–`0x425032`（「要返回标题画面吗？」`0x44958c` → `_AgsTaskFreeChildAll(0)`）；标题开窗在 `0x424fbd` 直接关；`sys_c02` 「要结束游戏吗？」`0x4495a4` → `_AgsexSystemEnd`（`0x424fc9`/`0x425006`）；退出键绑 `work+0x80/+0x84/+0x88`（按钮 id `0xe2/0xe3/0xe4`，`0x4241a0`–`0x424296`） |
+
+### 2. adopt 与失败策略
+
+- 共享零改动：音量走既有 `Command::SetAudioGain`；⊘ 新 `Command`/`VmYield` 变体、⊘ 私有混音/渲染/解码轮子。
+- 适配器模型（native 未解码处具名）：页签与退出键矩形为「共享解码 extent 按创建序堆叠」（native `EntrySp` 放置 ❓）；两个 yes/no 消息框（`0x420630`，应答 `_AgsTaskCchildMsg`）折叠为按钮按下即确认；`return_to_title` 是问题文本「要返回标题画面吗？」的模型——解码源只证 boot 安装器创建 Title（`0x409d51` 单调用点），不证原生重入路径。
+- 失败可见（⊘ 静默）：`ground+0x34` 页越界、`0x422354` 行越界、未知声音项代码均具名失败；`AOIVMS6` 旧快照（含 `AOIVMS5`）具名拒绝；窗口资产缺失沿用 03.17 具名失败。
+- 具名 absence：快存/快读无原生入口（§1 证据面）；交付步骤映射最近原生路径（GameSave 存/读：标题 `+0x08` 或 Office `ofc_c02`/`ofc_c03`）或具名 skip，⊘ 伪造菜单。
+- 快照 schema `AOIVMS6`：+ 百槽页状态（page、百占用字节、十行框、十页签、`ground+0x34`）+ SystemWnd mode/volumes/exits。
+
+### 3. 分页实测计数
+
+- 合成夹具：10 页签、10 行框/页、100 占用字节、槽名 0..99 零基；`dragon90.dat`（page 9 row 0）经 `HostServices::storage` 写入并回读为同一 `0x44450` 地面块。
+- 真实数据：`sav_*` 28 条 `.iph`（a00/a01、b00..b12、c00..c12，03.17 `strings -a chip.vfs` 实测）覆盖页签/行框/确认键全组；页面切换与占用探测不触碰游戏目录（只读挂载仅作读回退）。
+
+### 4. 复跑命令
+
+`cd /tmp/wt-integration && export PATH="$HOME/.cargo/bin:$PATH" && cargo test -p crysirror-aoi --release --test adapter 2>&1 | tee /tmp/p2a-aoi-0319.log | tail -1`；逐名 grep 六锚（正锚 `aoi_save_pages_switch_across_ten_page_tabs`、`aoi_system_window_applies_proven_sound_options`、`aoi_system_window_office_exit_returns_to_title`；负锚 `aoi_save_page_out_of_range_fails_by_name`、`aoi_system_window_unknown_option_fails_by_name`、`aoi_system_window_end_game_halts_the_session`）与共享 crate 零守卫（`git diff --name-only fork-main-integration...HEAD -- crates/crysirror-{core,runtime,text,lua,resource,image,audio,video,formats-arc}` 为空）。整 crate 回归 `cargo test -p crysirror-aoi --release`。
+
+### 5. 未知项（显式）
+
+- 页签/退出键的 native `EntrySp` 矩形 ❓；行框 312×132 与一 stride 命中带的取舍为适配器模型（native 命中体 `0x100119e5` ❓）。
+- `sys_b*` 源/开关项（`_AgsSoundBgmGet/Set(0..2)`、`_AgsSoundWavePlayPermitOn/Off`）与 `sys_d*` 滑条矩形未映射；voice 组 `0x80000001` 无第二波形通道，保持具名。
+- 两消息框的 UI（`0x420630`）未移植，只实现其确认分支的后果。
+- 触屏无右键/Esc 的窗口返回缺口沿 03.15b（交付风险，叶内具名）。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤运行一律 `--exact` 且核对 `test result: ok. N passed`（N≥1）；空转绿不算；流程性 MUST 为显式不可测裁决。
