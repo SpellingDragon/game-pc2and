@@ -588,9 +588,129 @@ print('0x38 identity', sum(1 for i, L in enumerate(labels) if d[B+L] == 0x38 and
 PY
 ```
 
+## 02.10.7 0x37 场景命令表（2026-12-08）
+
+**结论**：`0x37` 的消费点不可读，且是「命令表与其名字注册表一并缺席」，不是「可读镜像内未查到」——三条独立证据见下。26 站点操作数形态已全量实测：恒为单参数、descriptor 2/3 名字 id；4 站为引擎入口名（`title`→`title`、`opening`→`op`、`staffroll`→`staffroll`、`map_main`→`custom map`），22 站为表达式名（`is animeted #result , 1`×7、`random bg`×7、`ActionType1`×7、`random #w,5`×1）。操作数不是脚本标签（`op`/`custom map` 在 2,010 标签表 0 命中），而是引擎侧名字注册表的键（`op`/`staffroll` 与 `data/movie/op.mpg`/`staffroll.mpg` 逐字同名 ✅；`title`/`custom map` 与 `data/bsxx.cfg` 的 `[title phase]`/`[custom map phase]` 对应 ⚠️）⇒ `0x37` 是按名触发引擎侧条目的调用。其效果模型不落地，具名拒绝保持；⊘ 以「开始场景」单一读法补全——22/26 站操作数为表达式名，该读法已被数据推翻。
+
+### 站点全量（✅ 字节级；`data/bsxx.dat` 代码块 [0x100,0x169469)，128,338 指令全解码、终址精确）
+
+| 站型 | 站点（文件偏移） | arg1（name id/文本） | 站后序列（实测） |
+|---|---|---|---|
+| 入口体 | 0x1047 `title` / 0x118f `opening` / 0x2555 `staffroll` / 0x514a `map_main` | n2 `title` / n3 `op` / n9 `staffroll` / n68 `custom map` | 下一 `0x38` marker ×2（title/staffroll）；`0x03 goto prologue(17)`（opening）；`0x11` 算子 + `0x06` 条件跳 + `0x03 goto`（map_main） |
+| eyecatch 表达式 | 0x25e1, 0x2bb0, 0x2dd0, 0x2ff0, 0x3210, 0x3430, 0x3650 | n10 `is animeted #result , 1` | `0x10` 算子 + `0x06` 条件跳 |
+| | 0x26b8 | n14 `random #w,5` | `0x11` 算子 + `0x06` 条件跳 |
+| | 0x2623, 0x2bf2, 0x2e12, 0x3032, 0x3252, 0x3472, 0x3692 | n11 `random bg` | `0x27(1,3)` 帧等待 |
+| | 0x2680, 0x2c4f, 0x2e6f, 0x308f, 0x32af, 0x34cf, 0x36ef | n12 `ActionType1` | `0x1e('eyecatch_bar',2)` |
+
+（4+7+1+7+7 = 26 ✅。）补充实测：①每站前恰为连续 `0x12` dest kind 4 写，arg1 = descriptor 2/3 名字 id，0 越界；②「入口体以 0x37 收尾」仅 title/staffroll 成立（站后即下一 `0x38` marker）；opening 以 `goto prologue` 续、map_main 以 18 字节算子 + 条件跳续——`docs/native-api/bishop.md` §Compact command mapping 的「entry bodies end on it」按此精确化（不改该节历史）；③descriptor 2/3 共 18,209 名，仅 4 名含空格/`#`：n10/n11/n14 与 n68 `custom map`；`0x37` 是唯一消费 n10–n14 的操作码（命令参数面内；n10–n14 中 `0x1e` 只消费 n13 `eyecatch_bar`×7）。
+
+### 可读性判定（✅ 缺席；❓ 藏匿点不可再分）
+
+1. **引擎字符串整体缺席**（210 份 `kkmp.*.bin` 转储逐份实测）：`bsxx`、`BSXScript`、`.bsa`、`movie`、`.mpg`、`BSXS`（u32 立即数）各 0 命中；canonical 镜像（`kkmp.final.bin`，12,447,744 B，VA 0x400000–0xFDF000）对 ASCII/UTF-16 的 `title`/`opening`/`title phase`/`custom map`/`staffroll` 各 0。载入/派发代码必须命名其文件与容器 ⇒ 不在可读字节中。
+2. **可读派发表普查**（`FF 24 [85|8D|95|9D|B5|BD]` 字节型 + 表项落可读代码校验）：133 处、123 张 ≥5 项。族已定性：record VM 三表 0x753B90(58)/0x753C96(21)/0x753D08(10)（0x1D 记录=CLC vs 流=message，opcode 空间不同 ✅）；0x6C 簇（0x6C1DD7/0x6C2111/0x6C23E3 等站，界 0xFF/0x24/0x4F）= TRegExpr p-code 类机（同簇类名 `TRegExpr` 0x6C62A7、`TRegExpr(comp)` 消息 0x6C66B8 起，归属 ⚠️）；0x6ECFDB(0x41) 族 = 非脚本派发（handler 置数值状态码，同簇 0x137–0x1ae；默认径查 `[ebp-0x9c]==5 ∧ [ebp-0x98]==2`；结构判定 ✅，保护侧归属 ⚠️）——唯一 0x00–0x41 界表不是引擎命令表；无任何表 handler 表现为「读名字→查名字表」。
+3. **暗区边界**（canonical 镜像页级）：0x86F000–0x9AF000、0x9B0000–0xAF2000 全零（≈2.9 MB；0x9AF000 单页仅两段 trampoline：0x9AF158 `mov eax,[esp+4]; ret 4`、0x9AF18A `xor eax,eax; ret 4`）。round130/148 在 0x86F000 起有少量页内容（区段零页率约 71%），引擎字符串仍 0 命中。
+4. **运行时生成无证据**：可读代码未见向这些地址构造或解码表的路径。
+
+⇒ 命令表确不可读。可读区内的「最小可用替代」不是引擎入口直连——title/opening 的引擎启动函数在可读代码节不可定位（名字常量 0 命中 + 无相关派发），入口与表一并缺席；唯一可直连的入口面是适配器的标签名 seam（`Machine::entry`/`enter`，`SATD-bishop-subset-arrival`）。⊘ 以猜名映射伪造直连。
+
+### adopt 实现方案（具名停止，不造语义）
+
+- `vm.rs`：`0x37` 保持具名拒绝；消息从通用 compact-command 拒绝特化为本节冻结形态——opcode `0x37`、实测 arg1（name id + 文本）、当前标签名（pc 可映回标签）、原因「场景/表达式名注册表不在可读镜像（SATD-bishop-bsx-semantics）」；pc 不前进（02.10f）。
+- 入口语义：`title`/`opening` 等入口的选择维持按**标签名**的适配器 seam；⊘ 以 `0x37` 操作数驱动入口（操作数不是标签；`op`/`custom map` 无标签可入）。
+- 交付证据：4 个入口体站点的 (label, arg1 名) 对经拒绝消息与既有 `bishop_bsx_boot_reaches=title:0xf47:0x37` 可复核；不新增状态结构（无第二消费方）。
+- 解锁条件：仅当 ①owner 提供可通过 PlayDRM 的授权数据取得原厂运行追踪，或 ②外部发行版/文档给出命令表时，才为 `0x37` 立效果实现叶；§02.10.4 选项②优先不变。
+
+### 失败可见
+
+拒绝路径不变：未证/未知命令具名失败、pc 不前进（α⁻ 顺延）；`0x37` 消息必须含操作数（name id + 文本）与标签名（02.10f 测试锚钉住）；⊘ 返回 nil/空场景/静默跳过，⊘ 部分实现冒充完整（ADR 0105）。
+
+### 与 02.10c 视觉验收的关系
+
+零售 boot 停在 `title:0xf47:0x37`；title 帧取决于 `0x37` 的引擎效果（场景启动），本门后仍不可达 ⇒ 02.10c 维持未勾、3/15 与 05.12 证据链不变。`Machine::entry`/`enter` 只证明按名选中 `title`/`opening` 并执行其 `0x38` marker，⊘ 冒充 title 帧或首句。
+
+### 未决（❓）
+
+1. `0x37` 的效果模型（场景名与表达式名两种用途在引擎内如何分流）。
+2. PlayDRM 暗区内命令表/名字注册表的结构（若存在）。
+3. `op`/`staffroll` 与 movie 同名的语义（是否即影片播放请求）。
+4. 站后 18 字节算子的操作数与 `0x37` 结果的值流关系。
+
+### 复跑（只读；脚本内联，游戏目录零写入）
+
+```
+python3 - <<'PY'
+# 26 站点全量：输出 sites 26 与每站 label/arg1；名字表空格/# 清单 4 项
+import struct, os, bisect
+d = open(os.path.expanduser('~/Downloads/黑教室/解压/黒の教室/data/bsxx.dat'), 'rb').read()
+u = lambda p: struct.unpack_from('<I', d, p)[0]
+B, E = 0x100, 0x169469
+step = {op: 1 for op in (0x00, 0x01, 0x02, 0x0A, 0x0B, 0x35, 0x37, 0x39)}
+step.update({op: 5 for op in (0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x34, 0x36, 0x38)})
+step.update({op: 12 for op in (0x1A, 0x1B, 0x1C, 0x3D)})
+step.update({op: 18 for op in list(range(0x0C, 0x1A)) + [0x3A, 0x3B, 0x3C]})
+step[0x33] = 13
+ins, a = [], B
+while a < E:
+    op = d[a]
+    if op == 0x1D: s = 4 * d[a+1] + (4 * u(a+10) if d[a+1] > 1 else 0) + 6
+    elif 0x1E <= op <= 0x32 or 0x3F <= op <= 0x41: s = 1
+    elif op == 0x3E: s = 5 + 4 * u(a+1)
+    else: s = step[op]
+    ins.append((a, op)); a += s
+assert a == E
+def name_at(base, off):
+    p = base + 2 * off
+    while d[p:p+2] != b'\x00\x00': p += 2
+    return d[base + 2*off:p].decode('utf-16le')
+objs = [name_at(0x18E910, u(0x17CC80 + 4*i)) for i in range(18209)]
+lab = sorted((u(0x169470 + 8*i), name_at(0x16D340, u(0x169470 + 8*i + 4))) for i in range(2010))
+starts = [x[0] for x in lab]
+def label(a): return lab[bisect.bisect_right(starts, a - B) - 1][1]
+def arg1(i):
+    j, regs = i - 1, {}
+    while j >= 0:
+        aa, oop = ins[j]
+        if oop == 0x12 and d[aa+6] == 4 and 1 <= u(aa+8) <= 4:
+            regs[u(aa+8)] = (d[aa+12], u(aa+14)); j -= 1; continue
+        break
+    return regs.get(1)
+sites = [(a, label(a), arg1(i)) for i, (a, op) in enumerate(ins) if op == 0x37]
+print('sites', len(sites))
+for a, l, v in sites: print(f'{a:#07x} {l:16s} n{v[1]} {objs[v[1]]!r}')
+print('expr-like names', [(i, n) for i, n in enumerate(objs) if ' ' in n or '#' in n])
+PY
+```
+
+```
+python3 - <<'PY'
+# 210 份转储引擎字符串缺席 + canonical 零区 + 跳表普查（133 处/123 张）
+import os, re, struct
+D = os.path.expanduser('~/.pc2android/analysis/bishop-unpack')
+pats = [b'bsxx', b'BSXScript', b'.bsa', b'movie', b'.mpg', b'BSXS']
+hits = {p: 0 for p in pats}; n = 0
+for f in sorted(x for x in os.listdir(D) if x.startswith('kkmp.') and x.endswith('.bin')):
+    d = open(os.path.join(D, f), 'rb').read(); n += 1
+    for p in pats: hits[p] += p in d
+print('dumps', n, 'string hits', hits)
+d = open(os.path.join(D, 'kkmp.final.bin'), 'rb').read(); B = 0x400000
+def zero(lo, hi): return all(not any(d[x-B:x-B+0x1000]) for x in range(lo, hi, 0x1000))
+print('zero', zero(0x86F000, 0x9AF000), zero(0x9B0000, 0xAF2000))
+def code(va): return (0x401000<=va<0x562000) or (0x5FD000<=va<0x7DDA00) or (0x7E0000<=va<0x86F000) or (0x9AF000<=va<0x9B0000)
+sites = tables = 0
+for m in re.finditer(rb'\xff\x24[\x85\x8d\x95\x9d\xb5\xbd]', d):
+    sites += 1; t = struct.unpack_from('<I', d, m.start() + 3)[0]; k = 0
+    while True:
+        a = t - B
+        if a < 0 or a + 4 > len(d) or not code(struct.unpack_from('<I', d, a)[0]): break
+        k += 1; t += 4
+    tables += k >= 5
+print('jmp sites', sites, 'validated tables>=5', tables)
+PY
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
-- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame`、`bishop_bsx_program_maps_labels_to_marker_entries`、`bishop_bsx_boot_path_reaches_title_entries` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
-- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name`、`bishop_bsx_unlisted_opcode_fails_by_name`、`bishop_bsx_unproven_operator_fails_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame`、`bishop_bsx_program_maps_labels_to_marker_entries`、`bishop_bsx_boot_path_reaches_title_entries`、`bishop_bsx_scene_command_operands_are_measured` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name`、`bishop_bsx_unlisted_opcode_fails_by_name`、`bishop_bsx_unproven_operator_fails_by_name`、`bishop_bsx_scene_command_stops_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
 - αᶜ（消费者锚）：`vm.rs`/`bootstrap.rs` 经 FormatRegistry/DecoderRegistry/crysirror_lua::Lua 消费 BsaArchive、decode_bsg、Machine；本域 PR 自含宿主注册（`crysirror-launch/src/core.rs` 调 `crysirror_bishop::adapter::register`）；共享 crate 零改动 —— 验证：cd /tmp/crysirror-bishop && grep -n "FormatRegistry\|DecoderRegistry\|crysirror_lua::" crates/crysirror-bishop/src/vm.rs crates/crysirror-bishop/src/bootstrap.rs && grep -n "crysirror_bishop::adapter::register" crates/crysirror-launch/src/core.rs && git -C /tmp/crysirror-bishop rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-bishop diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"
