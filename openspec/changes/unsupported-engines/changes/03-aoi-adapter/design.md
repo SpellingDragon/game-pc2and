@@ -297,6 +297,41 @@ Office 第二帧（03.12）同时按槽 0 开 `ev0000.box/ev0000.txt`；`ev0000.
 - 两消息框的 UI（`0x420630`）未移植，只实现其确认分支的后果。
 - 触屏无右键/Esc 的窗口返回缺口沿 03.15b（交付风险，叶内具名）。
 
+## 03.20 Aoi 交付项第二批（2026-12-07）
+
+只读静态取证与实现记录（backlog/auto/skip/choice/page/transition 六项）。证据等级同 03.11：✅ 自 `Dragon.exe`/`AGS.dll` 指令与数据原文读出（VA = 映像基址 `0x400000` + RVA；AGS 基址 `0x10000000`），❓ 推断，未证写「未知」。复跑：本节 RVA 可由 `/tmp/aoi-static/{pe.py,scripts.py}`（capstone 5.0.7 反汇编 + VFS→BOX8→AOIEV8 提取）重放，游戏目录只读、文本不入仓。
+
+### 1. 六项结论
+
+| 交付项 | 结论 | 实现面 | 证据 |
+| --- | --- | --- | --- |
+| 回想（backlog） | ✅ `LogWnd` 任务 `0x401217` 已实现 | `native::LogWnd`（20 行可见、一页 `0x14`、`0x1002` 关闭）；`ui::Ground` 会话历史 500 行（`0x4010de` 行表 `ground+0x2fe4` + 字符区 `ground+4` + 游标 `ground+0x2fe0` 于 `0x2fda` 回绕）；开窗时 `0x408859` 把说话人/`0x30` 行/空格追加进历史（`0x40897c`/`0x408beb`/`0x408c3c`）；`0x401000` 切 `<`/`>` 标记并按 `0x30` 字节切行；消息窗 `mes_a05` 命中开窗（`0x407fe2`，`ground+0x3f5ec` 实参）；快照 `AOIVMS7` 带历史与开窗态（`AoiVm::snapshot_schema=7`） | `0x401217` 分配（init `0x4012a3`、teardown `0x401253`、大小 `0x17c4`、名 `0x4450b4`）；init 置 `+0x17a8=0`/`+0x17ac=0xa`/`+0x17b0=1`/`+0x17b4=0x14`；精灵 `log_a00.iph`×2/`log_a01`/`log_a05`/`log_a06`（`0x445054`..`0x445084`）；`0x4010de` 行表 500×u32 与 `rep stosd` -1 初值；`0x408859` 三处 `0x401000` 调用 |
+| 自动（auto） | ⊘ 原生不存在（具名 absence），不写适配器代码 | 无 | `0x407dd0` 轮询只读 `_AgsTaskGroundWorkGet`/`_AgsKeyTrg`（`0x4420e0`）/`_AgsKeyCnt`（`0x4420d8`）/`_AgsKeyWheel`（`0x442100`），无帧钟/计时器；`mes_a03..a07` 五个面板项恰五路处理：`mes_a03` 切 `ground+0x47601`（`0x407f62`）、`mes_a04` `_CTaskWait(-1,0x1c03,0,0)`（`0x407f97`）、`mes_a05` 开 `LogWnd`（`0x407fe2`）、`mes_a06` 重播语音（`0x407fff`）、`mes_a07` 开 SystemWnd（`0x40801c`），均不无输入自动推进；`ground+7` 是打字机速度档（`0x408816` 四目标 `0x408129`/`0x4081f2`/`0x4082bb`/`0x40837f` = 帧计数 mod 1/2/5/8），唯一写者 `0x423e15`（`dragon.dat` 写者，值 2）；352/352 脚本串堆的 `自動`/`快进` 均为台词内文字 |
+| 快进（skip） | ✅ 已实现（掩码即全部机制） | `MESSAGE_CLOSE_TRG_MASK=0x401`/`MESSAGE_SKIP_CNT_MASK=0x2000`/`MESSAGE_SKIP_RIGHT_MASK=0x2`；`MessageTask::confirmed` 接受 `Trg&0x1403`/`Cnt&0x1002` 与三掩码并集 | `0x408484`–`0x4084aa`（另内联于 `0x408052`–`0x408078`）：`_AgsKeyTrg & 0x401` 或 `_AgsKeyCnt & 0x2000`（Ctrl）/`_AgsKeyCnt & 0x2`（右键）即关窗；无独立 skip 状态字段 |
+| 选项（choice） | ✅ 已实现（行矩形为模型） | `MessageTask::option_rows`/`hit_option`/`choice`；`0x33` 标签进独立选项缓冲（`[ebp-0x10]`，`<u>`+标签+`\n`），不进 `0x30` 行缓冲（`[ebp-0x14]`）；命中把下标交给父任务、父任务夹 `_AgsTaskCchildMsg` 为 `0..count-1`（空=0）并落到 `interp+0xf0[i]`；`v2/v3` 增量写（`0x403051`）指针空间未解码→具名 WARN 不应用 | `0x4084cd`–`0x4087be`：`mes_b00.iph`（`0x44675c`）为单、`mes_b02.iph`（`0x44676c`）逐行（`work+0x7c[i]`），起点 `count*10` 夹 `0..=0x1e0`（`0x408533`）；`0x4087e5` `_AgsTaskPearentMsg(i)`；`0x402fe7`/`0x402ff1` 夹取；`0x403006` 写回 `interp+0xf0[i]`；`0x403f26`–`0x403f56` 选项缓冲；retail 306/306 `(str,absent,absent)` |
+| 翻页（page） | ✅ 已实现（宿主键映射为模型） | `LogWnd::tick`：`PAGE_UP`/`PAGE_DOWN` → `work+0x7ec`/`work+0x7f0` 两按钮（±`0x14`），AGS 位 `0x10`/`0x20`（↑/↓）→ 单行 `work+0x7e4`/`work+0x7e8`；`_AgsexScroolBarPoint` 夹 `0..=total-20` | `0x401b19` 轮询：`0x401c35`（`trg&0x40000000`）→`0x401d5a` 命中 `work+0x7ec`，`0x401d7e: sub ecx,0x14`；`0x401c5b`（`trg&0x80000000`）→`0x401da4` 命中 `work+0x7f0`，`0x401dbf: add ecx,0x14`；`0x401bed`/`0x401c11` 单行键（`0x401cfe: sub ecx,1`）；滚轮 `0x401c82`；`0x401cc4` 命中 `work+0x7e0`（`log_a01`）链 `0x401e5d` 关闭动画；`0x401bc7` `trg&0x1002` 强制关闭按钮；夹取 `0x10002f50`；`InputFrame` 无滚轮通道（记录为 Open） |
+| 转场（transition） | ✅ 已实现 family `0xa` digit 1（其余具名失败） | `native::Transition`（strength 步进 rate 2、cap `0xf`、`alpha=strength*255/0xf`）；Title 卷动段每帧把 alpha 进 territory tint（`0x409d92` 的 `(0xb,0xffff)`）；`from_progress` 供快照重建 | `_AgsTerritoryChangeEffect`（`0x100101b8`）写 `territory+0xd0/+0xd2`；`_AgsSpriteRun`（`0x1000f22a`）→`0x10011ee0` 拆分 `10*family+digit`（`0x10011ef4`）→ family `0xa` `0x10011fe9`；rate 表 `0x10011ff1` digit 1=2；cap `0x100120a3`；digit 1 延迟 30 ms（`0x10012158`，`_AgsSleep(0)` 轮询）；`param 0xffff` 跑完（`0x10012119` 仅在 <0xffff 时重置）；Office 首帧 `0x41f1ac` 同轮 |
+
+### 2. adopt 与失败策略
+
+- 共享零改动：⊘ 新 `Command`/`VmYield` 变体；回想/选项行全部走既有 `PutVisual`/`RemoveVisual`（共享 text 服务 + `SIMPLE_TEXT_LAYOUT`），关闭走 `RemoveVisual`；转场只改既有 Sprite tint；⊘ 私有渲染/文字/解码轮子。
+- 适配器模型（native 未解码处具名）：LogWnd 行矩形 `LOG_LEFT/LOG_TOP/LOG_WIDTH/LOG_LINE_HEIGHT`（`log_*` 精灵几何 ❓）；`mes_b02` 选项行矩形（命中体在 vtable 后，03.11 §7 ❓）为 `MESSAGE_WIDTH` 宽一行高、堆在文本行下；历史按字符而非 GBK 字节切 `0x30`、额外按 `\n` 分行、语音引用不进可见行；`PAGE_UP`/`PAGE_DOWN` 映射 `log_a03` 两按钮（AGS 位 30/31 的 VK 未反解）；转场不做双屏交叉淡入、不睡眠（tick 粒度），只做版图 tint。
+- 失败可见（⊘ 静默）：`Transition::from_effect` 对非 family `0xa`、非 digit 1、负数效果字具名失败；第 11 条 `0x33` 具名 `0x403ff1`；log 按钮无左键不动作；`v2/v3` 非零只 WARN（`0x403051` 指针空间未解码）；`AOIVMS6` 旧快照具名拒绝。
+- 具名 absence：auto 无原生入口（§1 证据面）；交付步骤映射重复确认或具名 skip，⊘ 伪造自动模式。
+- 快照 schema `AOIVMS7`：+ 会话历史行（`0x44450` 块外）与开窗 `LogWnd`（top、visual ids）；`AoiVm::snapshot_schema = 7`。
+
+### 3. 复跑命令
+
+`cd /tmp/wt-integration && export PATH="$HOME/.cargo/bin:$PATH" && cargo test -p crysirror-aoi --release --test adapter 2>&1 | tee /tmp/p2a-aoi-0320.log | tail -1`；逐名 grep 十锚（正锚 `aoi_backlog_window_pages_the_session_history`、`aoi_backlog_page_keys_scroll_by_the_native_step`、`aoi_message_choice_rows_resume_at_the_tapped_option`、`aoi_held_skip_keys_close_the_message_window`、`aoi_title_transition_ramps_the_territory_fade`；负锚 `aoi_backlog_button_needs_a_left_press`、`aoi_backlog_scroll_clamps_at_the_history_edges`、`aoi_message_choice_table_over_the_limit_fails_by_name`、`aoi_held_shift_does_not_close_the_message`、`aoi_transition_rejects_unmeasured_effects`）与共享 crate 零守卫（`git diff --name-only fork-main-integration...HEAD -- crates/crysirror-{core,runtime,text,lua,resource,image,audio,video,formats-arc}` 为空）。整 crate 回归 `cargo test -p crysirror-aoi --release`。
+
+### 4. 未知项（显式）
+
+- `log_*` 精灵的 `EntrySp` 矩形与 `mes_b00`/`mes_b02` 行矩形 ❓（命中体经 vtable 分派）。
+- `ground+7` 速度档的上游写者除 `dragon.dat` 写者 `0x423e15` 外未见 ❓；打字机逐字显示未移植（`ground+0x47601` 开窗即置 1）。
+- AGS 键位 bit30/31 的 VK ❓（`PAGE_UP`/`PAGE_DOWN` 映射为模型）；`InputFrame` 无滚轮通道。
+- 转场其余 family/digit 的 rate/delay 表未解（`0x14`/`0x1e`/`0x82`/`0xa0`…/`0x208`… 有分派目标无参数行），一律具名失败。
+- `0x408859` 说话人块追加的语音引用（`0x40894b`–`0x40895c`）在 LogWnd 中的渲染语义 ❓；适配器只保留 `@名` 行。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤运行一律 `--exact` 且核对 `test result: ok. N passed`（N≥1）；空转绿不算；流程性 MUST 为显式不可测裁决。
