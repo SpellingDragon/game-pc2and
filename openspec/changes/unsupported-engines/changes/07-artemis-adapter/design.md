@@ -105,6 +105,58 @@
 - `crates/crysirror-artemis/tests/vm.rs:1322` 的 frozen inventory：`setMagicPath` 自 `open_methods` 移入 `handled_methods`；冻结表只允许经此显式改动。
 - 本域其余 Open 不动：`anime`、`lyc path=`、`e:file`，以及 boot 越过 `system/init.lua:530` 后出现的下一停点如实记录，不在本门修。
 
+## 07.16 setEventHandler 语义（2026-12-07）
+
+**结论**：`e:setEventHandler{...}` 是脚本层的**事件名→Lua 全局函数名**注册表写入指令：把表中已知事件键的字符串值存进脚本引擎对象的 7 个字符串槽（引擎级单实例），不检查函数是否存在、无 I/O、不立即回调；引擎在各自事件点按名字查找 Lua 全局函数并调用 `(e, 参数表)`，调用成功后清空该槽（一次性）。原生语义是**引擎生命周期回调**（帧/点击等待/存读档/debugSkip），不是窗口消息回调（帧 tick 内先处理一个队列再触发 onEnterFrame，窗口事件不在注册面内）。adopt 落 `Bindings` 的 VM 作用域槽表；本叶只接一个已存在的真实触发缝——`Machine::step` 的帧 tick → `onEnterFrame`；其余触发面（点击等待/存读档/debugSkip）的注册被接受、触发按各自叶子接线，`onInputEvent` 无原生触发点 ❓。
+
+**静态取证（只读，2026-12-07）**：exe `启动程序.exe`（PE32、image base 0x400000、未加壳可读，只读映射，未执行）；一次性脚本 `/tmp/artemis_seteventhandler.py`（PE 映射 + capstone 5.0.7 反汇编），不入仓；真实卷只读挂载辅助 `/tmp/artemis_pfs_extract.py`（07.15 沿用的 pf8 布局）。复跑：`python3 /tmp/artemis_seteventhandler.py > /tmp/p2a-art-seteventhandler-static.log`（PE 事实、名字串、注册对、body 全清单、槽偏移访问扫描）。body 反汇编清单 `/tmp/seteventhandler_body_full.txt`；触发点/槽读取清单 `/tmp/seteventhandler_reads.txt` 与 `/tmp/seteventhandler_sites{,2,3,4,5}.txt`（`/tmp` 一次性产物，不入仓）。
+
+| 证据点 | 位置（RVA，除注明外） | 观察 |
+|---|---|---|
+| 注册对 | `push 0x5c2f20` @0x1bc05c、`push 0x7e1838`("setEventHandler") @0x1bc061 | body = 0x1c2f20；`exe 0x3e0438`（host_map/docs 现值）是名字串**文件偏移** → RVA 0x3e1838（VA 0x7e1838）；同段注册链邻项 setTagFilter def 0x1bc0c5/body 0x1c1640 与 07.5b 行逐字一致，setEventFilter 0x1bc0bb/body 0x1c1680、setMagicPath 0x1bc0ed/body 0x1bfef0 亦在链中 |
+| 参数形态 | body 0x1c2f5f `call 0x1c5db0`、0x1c2f64 `cmp eax,5`；失败 0x1c2f69 `push 0x7e1cfc; push 1; call 0x1bdff0` | 第一参数必须是 table（5=`LUA_TTABLE`；同型 setMagicPath/setTagFilter/setEventFilter）；错误串 Shift-JIS「setEventHandlerの引数が不正です」（VA 0x7e1cfc → RVA 0x3e1cfc）；body `ret 4` 只取第一实参 |
+| 表迭代与键匹配 | 0x1c2f7c 起构造 `next` 迭代器（0x1c60e0/0x1c6280）；键转 `std::string` 0x1c63d0 检查 4=string（非字符串键跳过 0x1c30ab→0x1c37b4）；值 0x1c6660 转 `std::string`（非 string 走 0x1c6738/0x1c8650 的 luabind 转换失败路径） | 键逐个与 8 个字面量 strcmp：onEnterFrame@0x1c3177、onClickWait@0x1c3259、onClickWaitIn@0x1c3339、onClickWaitOut@0x1c3419、onSave@0x1c34d1、onLoad@0x1c3589、onInputEvent@0x1c3641、onDebugSkipOut@0x1c36f9；未匹配键 0x1c3727 静默跳过（无错误） |
+| 写入对象 | 首槽 0x1c31cf `mov edi,[eax+0x20]; add edi,0x3970`；其余 0x1c32b2/0x1c3392/0x1c3471/0x1c3529/0x1c35e1/0x1c3699/0x1c3751 | 值存于 `[CLua+0x20]` 指向的脚本引擎对象（std::string，size 在 +0x10）：+0x3970 onEnterFrame、+0x3988 onClickWait **与** onClickWaitIn（同名同槽）、+0x39a0 onClickWaitOut、+0x39b8 onSave、+0x39d0 onLoad、+0x39e8 onInputEvent、+0x3a00 onDebugSkipOut；`CLua+0x20` 为引擎指针的同型证据：getScriptStatus body 0x1c1727 读 `[+0x20]+0xb60`；构造路径 0x14924c–0x149294 七槽初始化（0xa7a80）、销毁路径 0x14d4e9 逆序释放 |
+| 触发：帧回调 | 0x14f68c–0x14f6ea（帧 tick 函数内，先处理一个队列 0x14f650） | 槽非空 → 0x146940 按名调用全局函数（空参数表）→ 记 `[Lua] onEnterFrame %s: %s`（0x7d8b0c）→ 清空槽（`[esi+0x10]=0`，0x14f6d8）；调用失败（0x14f6ac `je`）跳过记录与清空 |
+| 触发：点击等待 | onClickWaitIn：0x15c3eb（点击等待进入例程 0x15c320 内）与 0x1559b9（帧状态机进入）；onClickWaitOut：0x155927/0x15593a（帧状态机离开旧状态 1） | 状态字段 `[engine+0xb60]`（1=点击等待，写于 0x15c3ba）；日志 `[Lua] onClickWaitIn %s: %s`（0x7de1c8）/`[Lua] onClickWaitOut %s: %s`（0x7de1ac）；成功后清槽；`onClickWait` 注册的槽与 `onClickWaitIn` 同（触发时记 In 名） |
+| 触发：存档/读档 | onSave 0x1cd42a（存档例程）；onLoad 0x1ce3d9（读档例程） | 参数表带 `file` 键（"file" 串 0x7d8a68，0x182730 插入 map，0x1cd4e7/0x1ce496 调 0x1bc7a0；0x1bcf37–0x1bd0d4 把 map 逐项转 Lua table）；日志 `[Lua] onSave %s: %s`（0x7e21dc）/`[Lua] onLoad %s: %s`（0x7e21f0）；成功后清槽 |
+| 触发：debugSkip / 输入 | onDebugSkipOut 0x150f96–0x150fe2（debugSkip 停止路径）；onInputEvent 无触发点 | onDebugSkipOut：0x146940（空参数表）→ 日志 `[Lua] luaOnDebugSkipOut %s: %s`（0x7d8b40）→ 成功后清槽；`onInputEvent` 全 .text 仅见注册、属性 id 0x54 序列化登记（0x1cf099）与析构读，无 size 读/调用点 → 本作未证触发 ❓ |
+| 调用与一次性 | 0x146940（建空 map → 0x1bc7a0）；0x1bc7a0 缺失函数错误串 0x1bc9a6「指定されたfunctionが見つかりません」（VA 0x7e19a4） | 触发按名字查全局函数并调用（e + 参数表）；函数缺失记错误并返回假 → 调用点跳过记录与清槽（注册保留、下次重试）；调用成功才清槽 = 一次性语义 |
+| 槽的分组序列化（❓） | 0x1cf02b–0x1cf0b7 七槽逐项登记（push 0x22/0x26/0x32/0x45/0x46/0x54/0x50 后 add 槽偏移） | 七槽被当作带属性 id 的可序列化字段遍历；其为存档/快照/反射三者中的哪一种未证 ❓ |
+| 游戏侧调用 | `system/init.lua:219` 全脚本唯一注册点 | 一张 6 键表：onSave/onLoad/onClickWaitIn/onClickWaitOut/onDebugSkipOut/onEnterFrame，值均为 Lua 全局函数名；目标函数在 `system/adv/vsync.lua`（vsync/keyClickStart/keyClickEnd）与 `system/adv/fileio.lua`（store/restore，读参数表 `p.file`）、`system/adv/system.lua`（exskip_end）定义；仅注册一次，不重注册（与一次性清槽并存 ⇒ 各事件至多回调一次，框架侧以 `e:enqueueTag` 等继续驱动） |
+
+### ① 原生语义（行为模型）
+
+- 注册面：唯一参数必须是 table；8 个键字面量大小写敏感、逐字 strcmp；未知键与非字符串键静默忽略；值必须是字符串（Lua 全局函数名），非字符串值经 luabind 转换失败报 Lua 错误；空串等于清槽（槽 size=0）。
+- 槽布局：7 个槽（引擎对象 `+0x3970`…`+0x3a00`），`onClickWait` 与 `onClickWaitIn` 同槽；注册是引擎级单实例，跨脚本可见；同表两键并存时的覆盖序取决于 Lua table 迭代序（原生未定域）。
+- 注册不校验函数存在；触发时才按名查找（0x146940/0x1bc7a0），缺失函数为原生可见错误且**不清槽**（下次重试）。
+- 一次性：成功调用后槽被清空，事件至多回调一次；脚本要持续接收必须重注册（本作不重注册，框架以其它路径继续驱动）。
+- 触发语义：onEnterFrame 每帧一次（帧 tick 内、先处理一个队列后）；onClickWaitIn 在点击等待开始时（状态字段 `+0xb60` 进入 1）；onClickWaitOut 在离开旧状态 1 时；onSave/onLoad 在存读档例程，参数表 `{file=…}`；onDebugSkipOut 在 debugSkip 停止后；onInputEvent 未见触发点。
+- ❓ 未证：`onInputEvent` 的触发者；空参数表是否以「第二实参」传入 Lua（0x146940 构造空 map，Lua 侧两种形态无差）；触发调用中 Lua 函数自身报错时的槽处置；槽值非 UTF-8/二进制串时的按名查找行为；`onClickWait` 与 `onClickWaitIn` 同表并存的覆盖序（原生 table 迭代序）；0x1cf02b 的属性 id 序列化归属。
+
+### ② adopt 实现方案
+
+- 状态落 `crates/crysirror-artemis/src/bindings.rs` 的 `Bindings`：新增 VM 作用域 `event_handlers: BTreeMap<EventSlot, String>`，`pub enum EventSlot { EnterFrame, ClickWaitIn, ClickWaitOut, Save, Load, InputEvent, DebugSkipOut }`（7 槽；`onClickWait` 注册归一到 `ClickWaitIn`）。API：`set_event_handler(slot, name)`（空串删除）、`event_handler(slot) -> Option<&str>`、`take_event_handler(slot) -> Option<String>`（一次性取走）。生产一进程一 VM，与原生引擎级单实例等价；多 Machine 不共享，边界止于 `Bindings`。
+- `Host::call` 的 `"setEventHandler"` 分支：第一参数必须是共享 Lua 的 table；按原生 8 个字面量固定顺序用 `Table::get_str` 读已知键（未知键天然不读 = 原生 next 迭代的静默跳过；`__index` 元表不参与，原生 next 同样不查）；`Nil` 跳过、`Str` 收集、其它类型具名错误；**先全部收集再一次性写入**（失败不留半写；⚠️ 原生在转换失败时保留迭代序中已写键，属错误路径差异，原生顺序本就不定）。UTF-8 之外的槽值具名错误（按名查找需要 `&str`）。
+- 触发缝（本叶只接真实输入面）：`Machine::step` 在 `bindings.advance(...)` 之后、驱动标签流之前调 `fire_event(EventSlot::EnterFrame)`——槽非空则 `lua.global(name)` 必须为函数（否则具名错误，含槽名/函数名），调 `lua.call(fn, [e, 空参数表])`，成功后 `take_event_handler` 清槽。这是本架构唯一已存在的「帧 tick」缝（step = 引擎 tick），⊘ 伪造事件、⊘ 空回调。
+- 其余触发面只登记不接线（各自叶接线时复用同一 `fire_event`）：onClickWait*/ClickWait 的等价物是本架构 `wait` tag → `VmYield::WaitForInput`，但原生「点击等待状态 1」与 `wait`（含时间等待）的等价性未证，本叶不猜；onSave/onLoad 等 `save`/`load` tag 的 Unsupported 收口（SATD）后接线，参数表 `{file}` 语义已由上表固化；onDebugSkipOut 等 `e:debugSkip` 的 Open 收口；onInputEvent 无原生触发点，只存不发。
+- 事件调用走共享 `crysirror-lua` 的 `global`/`call`（与 `[calllua]` 同一条路），不新增 `HostServices` 或共享 crate API；⊘ 适配器私有 I/O。
+
+### ③ 失败可见策略
+
+- `e:setEventHandler`：缺参/非 table → `e:setEventHandler: ...` 具名错误（原生错误串意译 + 实际类型）；已知键非字符串值 → 具名错误含键名与类型，不写入任何槽；未知键/非字符串键按原生静默忽略（不是 Open 契约面）。
+- 触发时函数缺失或非函数 → 具名错误含槽名与函数名；⚠️ 与原生差异：原生记错误继续、保留注册，适配器无引擎日志汇，按 fail-visible 契约停（偏离记录在案，恢复手段 = 修正脚本或重注册）。
+- 未接线的触发面（ClickWait/Save/Load/DebugSkip/InputEvent）不会被伪触发；注册照样成功（原生注册本就不校验函数），各面以具名单登记在 SATD 与 design 表内，⊘ 静默假装已回调。
+- 一次性清槽只在调用成功后发生；失败停步时槽保持原值（与原生「缺失不清槽」同向）。
+
+### ④ 与既有 Open 表 / 文档 / inventory 的同步点
+
+- `host_map.rs:585`：`setEventHandler` 由 `Route::Open("event handler model not established")` 改 `Route::Control`；`:751` 的 `UsedName` evidence 补 `def 0x1bc061, body 0x1c2f20`（`exe 0x3e0438` 的文件偏移约定保留，RVA 0x3e1838）。
+- `docs/native-api/artemis.md:488`（CLua 表）：`Fails visibly (Open)` → `Dispatched`，证据列补 `def 0x1bc061, body 0x1c2f20`；`:609`（used 表）：`Open: event handler model` → `Dispatched: 8 键→7 槽注册，onEnterFrame 帧缝`；`Recovered CLua method semantics` 节（:645 起）新增一行：8 键字面量/7 槽偏移/同名同槽/一次性/触发点表。
+- `crates/crysirror-artemis/tests/vm.rs:1405` 的 frozen inventory：`setEventHandler` 自 `open_methods` 移入 `handled_methods`；冻结表只允许经此显式改动。
+- `crates/crysirror-artemis/SATD.md` 的 `SATD-artemis-event-callbacks`：范围改写为 40 个 `seton*`/`delon*` 对与五个未接线触发面（ClickWait/Save/Load/DebugSkip/InputEvent）；setEventHandler 注册面收口。
+- 本域其余 Open 不动：`setEventFilter`/`setLogFilter`/`setScriptStatus` 族、`e:isDown` 族、`e:debugSkip`、`save`/`load` 等；boot 越过 `system/init.lua:219` 后出现的下一停点如实记录（预期为 vsync 内 `e:isDown` 的 Open，⚠️ 未断言，以实测为准）。行为节回填 `docs/validation/artemis.md`。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：本域 Rust 验证一律 `cargo test -p crysirror-artemis --release --test <集成测试文件>`（集成测试 target 名；target 不存在时 cargo 直接报错，区别于过滤名空转绿），并核对 `test result: ok. N passed`（N≥1）与逐名 `^test <NAME> \.\.\. ok`；流程性 MUST 为显式不可测裁决，执行靠派发白名单与 Ω 复验。**07.14 口径扩展（2026-12-06 设计门）**：该叶改平台宿主而非适配器，Rust 验证为 `cargo test -p crysirror-desktop --release --lib -- window_observation_tests`（`--lib` 点名单元测试 target，同名过滤不空转）+ `python3 -m unittest tests.test_crysirror_host_fullscreen`；JNI 符号的真实绑定由真机交付重测单独证明，不以 CI 绿冒充。
