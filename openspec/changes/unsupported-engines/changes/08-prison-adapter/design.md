@@ -71,6 +71,68 @@
 - α⁺：`pasture_title_menu_hit_maps_five_items`；α⁻：`pasture_title_menu_unknown_item_fails_by_name`；αᶜ：`crates/crysirror-pasture/src/adapter.rs#step_inner`（经 `CLOSURE_EXTRA_ROOTS=/tmp/wt-integration`）。
 - 另四点：`pasture_title_frame_draws_native_segments`、`pasture_title_start_reaches_begin_day`、`pasture_save_slot_list_roundtrips`（正锚族），`pasture_title_click_outside_menu_is_ignored`（负锚族）；皆随叶行命令逐名核对。
 
+## 08.15 对话/剧本系统（设计冻结 2026-12-07）
+
+first_line 缺口（`dialogue-sequencing`）的设计证据。取证形态：只读 `game.exe` 字节 + `srpgdis`（iced-x86）反汇编，⊘ 执行。早年行文 RVA/VA 混写；本节一律成对标注（VA = RVA + 0x400000），`.data` 剧本表与 `.rdata` 文本指针按 VA 存储，池段 id 仍按 `text.rs` 口径取 RVA（id = 指针值 − 0x400000）。
+
+### 1. 剧本容器 = `.data` 内 24 B 记录流（⊢ 实测）
+
+对话/剧本既不是 `.tad` 池段，也不是独立脚本文件，而是 exe `.data` 内的**静态记录数组**：每条 24 B（步长 0x18），记录地址本身即调度键。
+
+| 偏移 | 字段 | 实测 |
+|---|---|---|
+| +0x00 | kind u32 | 0 = 文本行；1 = 场景命令（+0x10 携辅助指针，如 VA 0x452424）；0x16 = 页界；6/7/9 = 选项记录（RVA 0x3D288 以同一 24 B 步长读 kind）；其余未解（具名失败） |
+| +0x0C | voice u32 | ≤0 或 0xFFFFFF9B(−101) 静默；>0 → `sound\voice\%d.wav`（RVA 0x38DAC–0x38ED1） |
+| +0x10 | aux u32 | 场景命令的辅助指针/对象（语义未解，具名留开） |
+| +0x14 | text u32 | UTF-16 池段 VA；id = 值 − 0x400000（与 `text.rs` 同口径） |
+
+首场景（新档引子）实测：表基 VA 0x488A78 / RVA 0x88A78。
+- 记录 0（+0x00）kind 1、+0x10 = VA 0x452424；
+- 记录 1（+0x18，VA 0x488A90）+0x14（VA 0x488AA4）= VA 0x456E48 → 段 id 0x56E48；
+- 记录 2（+0x30，VA 0x488AA8）+0x14（VA 0x488ABC）= VA 0x456E80 → 段 id 0x56E80；
+- 记录 3（+0x48，VA 0x488AC0）kind 0x16（页界）；记录 4（+0x60，VA 0x488AD8）kind 1。
+- 记录 1/2 的 voice 字（+0x24/+0x3C）皆 0 → 静默。字节：RVA 0x88A78 `01 00 00 00`…+0x10 `24 24 45 00`…+0x2C `48 6E 45 00`…+0x44 `80 6E 45 00`…+0x48 `16 00 00 00`。
+
+剧本运行期对象 VA 0xC4CF388：+0x0C = 当前页基（记录指针）；+0x14 = 当前行文本指针（= VA 0xC4CF39C，绘制侧读取）；+0x38 = 已揭示字数（VA 0xC4CF3C0）；+0x3C = 行索引（VA 0xC4CF3C4）；+0x94/+0x98 打字机状态。页基/行索引/已揭示的写入在 RVA 0x38ED9–0x38F3F（§2）。
+
+### 2. 行推进与确认（⊢ 实测）
+
+每帧链：游戏绘制 RVA 0x2DB80 尾部 `cmp [0xc4bdf58],0; jle`（RVA 0x2EC30）→ 脚本态 >0 时调 RVA 0x3F710（RVA 0x2EC39）；0x3F710 按 0xC4BDF58 分派：3 → 文本页绘制 RVA 0x1ED90（RVA 0x3F73D）；2/5 → 选项层 RVA 0x1F210（RVA 0x3F750）；其余 → 淡变 RVA 0x3E510（RVA 0x3F749）。游戏绘制中段还调脚本更新主体 RVA 0x2F7A0（RVA 0x2E958）。
+
+行推进在 RVA 0x2F7A0 内（RVA 0x38ED6–0x38F81）：
+- 行文本 = `[页基 + 行索引*0x18 + 0x14]`（RVA 0x38ED9–0x38EDF；结果存 [obj+0x14]，RVA 0x38EE3）；
+- 行 voice = `[页基 + 行索引*0x18 + 0x0C]`（RVA 0x38DA2–0x38DA9；`cmp …,0xFFFFFF9B`，≤0 跳过）；
+- 打字机：已揭示 < 行长则逐拍 +1（RVA 0x38F07）；Ctrl 释放沿 0x4A3D8A/0x4A3D8B 立即补全（RVA 0x38F0B–0x38F3F；两字节由 WM_KEYUP 分支 RVA 0x44B4D/0x44B69 置 1）；
+- 确认：左键本帧按下字节 0x4A3FF1（轮询分支 RVA 0x25BD1–0x25BEE，写点在 RVA 0x25BE9）或键闩 0x4A3DF5（RVA 0x38F62；写入点未定位，⊘ 声称）；下一页记录 kind `[页基+(索引+1)*0x18]`（RVA 0x38F6F）== 0x16 → 调页调度 RVA 0x315A0（RVA 0x38F7C）；否则行索引 +1、已揭示清零（镜像路径 RVA 0x1ED69–0x1ED76）。
+
+页调度 RVA 0x315A0（大 switch，键 = 当前页/记录地址）：
+- 首场景记录基 0x488A78 分支（RVA 0x315C6）：播 se 7、置覆盖标记 0xC4BDFFC=1、坐标 0xC4BDFE4=440.0/0xC4BDFE8=510.0（RVA 0x315F5–0x31629）；
+- 页界后的记录 0x488AD8 分支（RVA 0x31BBD）：经 RVA 0x31120 装载下一脚本表 VA 0x488EC8（RVA 0x31BC5/0x31BCF），并清 0xC4BDF5C/0xC4BDF88；
+- 剧本装载 RVA 0x31120：`[obj+0x0C]=表指针`、清 +0x38/+0x3C、置 0xC4BDF58=1（RVA 0x31128）。
+
+### 3. 文本渲染（字体/窗口，⊢ 实测）
+
+文本页绘制 RVA 0x1ED90（VA 0x41ED90；DWrite 助手 RVA 0x6770，`SimHei` 字面量 RVA 0x4C900）：
+- 行文来自 VA 0xC4CF39C、裁剪长度来自 VA 0xC4CF3C0（RVA 0x1F082/0x1F0E1/0x1F134/0x1F13A）；
+- 同一行两遍：盒 `.rdata` RVA 0x77DB0 = `(122, 544, 1080, 40)` 与 RVA 0x77DA0 = `(120, 542, 1080, 40)`（阴影/描边两遍），字号 `0x41E00000` = 28.0 px，色常量 RVA 0x77E10 = `[0,0,0,255]`、RVA 0x77E40 = `[255,255,255,255]`；
+- 池内零控制码（`text.rs` census）→ 折行只能来自 1080 px 定宽；本场景两行 21/24 字（`len` 实测），28 px 下可单行容纳（⊢ 字数；字形度量以共享整形器为准）。
+
+### 4. 「enter 之后首句可见」最小实现面（冻结）
+
+- **启动接线**：标题项 0（新档、空自动存档）在控制器 RVA 0x82B4 处 `push 0x488A78`（VA）、`call` VA 0x431120（RVA 0x31120），并置 0xC4BC338=1（RVA 0x82BE）。移植：`adapter.rs::start_or_continue` 的 NewCampaign 臂装载首场景页（运行期从用户 exe 重建）；续档臂维持现状（其 0x487C38「是否观看序章？」确认脚本仍具名 Open）。
+- **页模型**：`story.rs::ScriptPage`——按表基 RVA 0x88A78 从 `.data` 重建记录流：逐条 24 B、kind ∈ {0,1,0x16}（其余携 RVA 具名失败）、文本指针必须解析为当前 `TextTable` 的段 id（否则具名失败）、页界必须出现（上限 64 条）；⊘ 内嵌文本，产物只有 kind/voice/aux/segment id。页界后的场景记录地址即 `PageStep::SceneCommand(rva)`。
+- **展示**：`Story::open_page` 呈现当前行；前进语义本叶裁决：整行呈现（原生逐拍打字机 +1 字/拍 RVA 0x38F07，移植记为已知差异并落 README）；左键（宿主 pressed 边沿）→ 下一行；行索引越过页界 → 具名 `Open`（`dialogue-sequencing`，携场景记录 RVA 0x88AD8），⊘ 静默跳过。
+- **绘制**：`render.rs` 增 `NativeDraw::DialogueLine { site: 0x1ED90, text, style }`（原始池文本，不经 `wsprintfW` 站点；复用 `NATIVE_FACE`/`wrap_fixed_width`/`Visual::Text` 路径），盒 `(122,544,1080,40)`、28 px、白色，阴影第二遍 `(120,542)` 黑色；`adapter.rs::step_inner` 的 `Screen::Game` 在 HUD 之外绘当前行（顺序 HUD → 对话行）。
+- **复用点**：08.14 的标题路由（`TitleItem::Start` → `start_or_continue`）、`Scene::draw/finish`、`story::Story` 的 present/resume、`input::InputMap` 的按下边沿；共享 crate 零改动。
+- **规模与拆分**：本叶 M = 页重建 S + 行推进 S + `DialogueLine` M + 启动/帧接线 S；页界后的场景命令流（RVA 0x315A0 大 switch，L）与检查/记录交互族如实拆出，留 `dialogue-sequencing`/`examination-flow` 的既有 `Open`，不并入本叶。
+- **有界缺口（具名 Open，⊘ 臆测）**：页界后场景命令流（RVA 0x315A0 的数百分支、0x488AD8→0x488EC8 及其后续）、页界推进时 [obj+0x0C] 的写入点（寄存器间接，未静态定位）、记录 kind 1 的 aux 语义（0x452424）、0x4A3DF5 键闩写入点、打字机速率；另 record kind 9 的报文族（RVA 0x3CB48–0x3CB5F：name=[cmd+0xA0]、line=[cmd+0xD4]）不属本叶口径。以上留 `dialogue-sequencing`，触达即具名失败。
+- **旧行勘误（待裁）**：旧行所引检查流程锚 `0x10000a` 不是本镜像可解析的 RVA/VA（⊢ `.text` 上界 RVA 0x4B400，VA 0x10000A 亦低于基址 0x400000）；后续检查流程叶须重新定址。本叶不改旧行。
+
+### 三锚（08.15，冻结）
+
+- α⁺：`pasture_story_intro_page_presents_two_lines`；α⁻：`pasture_story_page_scene_record_fails_by_name`；αᶜ：`crates/crysirror-pasture/src/story.rs#Story`（经 `CLOSURE_EXTRA_ROOTS=/tmp/wt-pasture`；`ScriptPage` 为实施叶入口符号，落码前 closure 按开放叶具名红）。
+- 另三点：`pasture_story_dialogue_line_draws_native_box`（正锚族）、`pasture_story_intro_page_real_file_parses`（`PRISON_GAME_DIR` 门控，未设即具名 skip）、`test_story_replay_is_deterministic`（既有叶锚保留）；皆随叶行命令逐名核对。
+
 ## 决策
 
 | 决策点 | 选择 | 理由 | 替代方案（未采用原因） |
