@@ -663,12 +663,13 @@ def aoi_menu_steps():
                   '0x1403 触发 → GameStart(-1) 重置 ground 块并开 pro00/Office；'
                   '标题层撤除、Office 帧与 OP 窗进入画面（整帧换段，取通行 1%）'),
         Step('choice', '菜单面 选项（不看：回 Office）', ('tap', 1200, 891),
-             min_delta=0.003, plane='menu,play', context='游戏内',
+             min_delta=0.001, plane='menu,play', context='游戏内',
              note='OP 窗的「不看」选项行（canvas 320,396；MessageTask::hit_option 的模型行 '
                   'x 16..624、y 384..408）：0x1a0 的 0x06 对结束 pro00，'
-                  '_AgsTaskFreeChildAll 回 Office 场景，OP 窗离帧（文本带，取 0.003；'
-                  'first_line 实测 0.0051 / ambient 0.0000）。游玩面的一次场景段切换：'
-                  'pro00 OP 场景 → Office 场景段'),
+                  '_AgsTaskFreeChildAll 回 Office 场景，OP 窗离帧（'
+                  'fourplane-attempt4 实测 0.0023：前后帧核验=「要看这段OP吗？」询问窗整窗离帧、'
+                  'Office 场景与 c-bar 保留；ambient 0.0000，静态估 0.003 偏高，取 0.001）。'
+                  '游玩面的一次场景段切换：pro00 OP 场景 → Office 场景段'),
         Step('save', '菜单面 存（Office c02 → slot 0）',
              ('taps', [(570, 358), (1238, 203), (1238, 203)]),
              min_delta=0.01, plane='menu', context='游戏内',
@@ -2803,7 +2804,9 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual(('tap', 1200, 891), choice.action, '不看 选项行的设备像素')
         self.assertEqual('menu,play', choice.plane, '同一次按压覆盖菜单与游玩两面')
         self.assertEqual('', choice.gap)
-        self.assertEqual(0.003, choice.min_delta)
+        self.assertEqual(0.001, choice.min_delta,
+                         'fourplane-attempt4 实测 0.0023（OP 询问窗整窗离帧），'
+                         'ambient 0.0000，取 0.001')
         self.assertLess(order.index('menu-enter'), order.index('choice'),
                         '第二趟标题进入后才有 OP 窗')
         self.assertLess(order.index('choice'), order.index('save'),
