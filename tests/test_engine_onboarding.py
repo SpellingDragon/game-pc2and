@@ -147,6 +147,61 @@ def status_failure(texts):
     return None
 
 
+def observe_state(device, evidence, deadline_seconds=600, quiet_needed=20):
+    """Classify the host state from the device alone; never raises for a product verdict.
+
+    The host keeps a status TextView for every non-running phase (loading, waiting_surface,
+    paused) and shows the engine's error text for `phase: failed`; only `running` hides it
+    (`embedded.rs:505`, `MainActivity.java` poll). The phase turns `running` when the surface
+    attaches, *before* the first VM tick, and a session's boot (volume index, script load)
+    runs inside that tick: a failure can land tens of seconds after the text disappears.
+    `running` is therefore only reported after `quiet_needed` consecutive polls without text
+    (60 s at 3 s), otherwise the 2026-12-06 Artemis run reports running while the boot had
+    already failed. `Stopped` is terminal: the runtime only reports it after the VM sessions
+    halted (`vm_sessions_halted`).
+    """
+    deadline = time.time() + deadline_seconds
+    seen = []
+    quiet = 0
+    last_reclaim = 0.0
+    while time.time() < deadline:
+        if device.pid() == 0:
+            time.sleep(2)
+            continue
+        if device.package not in device.focus():
+            # Another app (e.g. a parallel session's test build) can steal
+            # focus; the dump only sees the active window, so reclaim ours
+            # instead of counting a sample we cannot read.
+            if time.time() - last_reclaim >= 15:
+                device.shell('am', 'start', '-n',
+                             f'{device.package}/org.crysirror.player.MainActivity', check=False)
+                last_reclaim = time.time()
+            time.sleep(2)
+            continue
+        hierarchy = device.ui_hierarchy()
+        texts = device.ui_texts(hierarchy)
+        failure = status_failure(texts)
+        if failure:
+            (evidence / 'status-failure.txt').write_text(failure, encoding='utf-8')
+            return 'failed', failure
+        if texts and any(text.lower() == 'stopped' for text in texts):
+            (evidence / 'status-texts.txt').write_text('\n'.join(texts), encoding='utf-8')
+            return 'stopped', '宿主报告 Stopped：VM 会话已 halted，没有可观察的标题帧'
+        if texts:
+            seen = texts
+            quiet = 0
+        elif f'package="{device.package}"' in hierarchy and 'android.view.SurfaceView' in hierarchy:
+            quiet += 1
+            if quiet >= quiet_needed:
+                (evidence / 'status-texts.txt').write_text(
+                    '\n'.join(seen) or '（未捕获到加载态文本：首帧界面已是 running）', encoding='utf-8')
+                return 'running', f'宿主状态层已收起：{quiet_needed} 次连续轮询（{quiet_needed * 3}s）无状态文本'
+        else:
+            quiet = 0
+        time.sleep(3)
+    return 'timeout', f'等待运行态超时；最后一次状态文本：{seen[-1] if seen else "未观察到状态文本"}'
+
+
 def build_fixture(root, engine):
     for name in next(files for key, _, files in GAMES if key == engine):
         path = root / name
@@ -445,58 +500,9 @@ class TestEngineOnboarding(unittest.TestCase):
         self.fail(f'等待 {device.package} 成为前台 Activity 超时，当前焦点：{focus or "无"}')
 
     def _observe_state(self, device, evidence, deadline_seconds=600, quiet_needed=20):
-        """Classify the host state from the device alone; never raises for a product verdict.
-
-        The host keeps a status TextView for every non-running phase (loading, waiting_surface,
-        paused) and shows the engine's error text for `phase: failed`; only `running` hides it
-        (`embedded.rs:505`, `MainActivity.java` poll). The phase turns `running` when the surface
-        attaches, *before* the first VM tick, and a session's boot (volume index, script load)
-        runs inside that tick: a failure can land tens of seconds after the text disappears.
-        `running` is therefore only reported after `quiet_needed` consecutive polls without text
-        (60 s at 3 s), otherwise the 2026-12-06 Artemis run reports running while the boot had
-        already failed. `Stopped` is terminal: the runtime only reports it after the VM sessions
-        halted (`vm_sessions_halted`).
-        """
-        deadline = time.time() + deadline_seconds
-        seen = []
-        quiet = 0
-        last_reclaim = 0.0
-        while time.time() < deadline:
-            if device.pid() == 0:
-                time.sleep(2)
-                continue
-            if device.package not in device.focus():
-                # Another app (e.g. a parallel session's test build) can steal
-                # focus; the dump only sees the active window, so reclaim ours
-                # instead of counting a sample we cannot read.
-                if time.time() - last_reclaim >= 15:
-                    device.shell('am', 'start', '-n',
-                                 f'{device.package}/org.crysirror.player.MainActivity', check=False)
-                    last_reclaim = time.time()
-                time.sleep(2)
-                continue
-            hierarchy = device.ui_hierarchy()
-            texts = device.ui_texts(hierarchy)
-            failure = status_failure(texts)
-            if failure:
-                (evidence / 'status-failure.txt').write_text(failure, encoding='utf-8')
-                return 'failed', failure
-            if texts and any(text.lower() == 'stopped' for text in texts):
-                (evidence / 'status-texts.txt').write_text('\n'.join(texts), encoding='utf-8')
-                return 'stopped', '宿主报告 Stopped：VM 会话已 halted，没有可观察的标题帧'
-            if texts:
-                seen = texts
-                quiet = 0
-            elif f'package="{device.package}"' in hierarchy and 'android.view.SurfaceView' in hierarchy:
-                quiet += 1
-                if quiet >= quiet_needed:
-                    (evidence / 'status-texts.txt').write_text(
-                        '\n'.join(seen) or '（未捕获到加载态文本：首帧界面已是 running）', encoding='utf-8')
-                    return 'running', f'宿主状态层已收起：{quiet_needed} 次连续轮询（{quiet_needed * 3}s）无状态文本'
-            else:
-                quiet = 0
-            time.sleep(3)
-        return 'timeout', f'等待运行态超时；最后一次状态文本：{seen[-1] if seen else "未观察到状态文本"}'
+        """Delegate to the module-level classifier the delivery harness shares."""
+        return observe_state(device, evidence, deadline_seconds=deadline_seconds,
+                             quiet_needed=quiet_needed)
 
     def _capture_logcat(self, device, pid, evidence, started=0.0):
         excerpt = device.run('logcat', '-d', f'--pid={pid}', check=False, timeout=180).stdout
