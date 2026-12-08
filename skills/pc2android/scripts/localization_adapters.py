@@ -32,6 +32,7 @@ import localization
 import localization_dispatch
 import localization_table
 import qlie_localization
+import rgss3_localization
 import rpgm_localization
 import willplus_localization
 
@@ -77,6 +78,28 @@ def _rpgm_post_apply(staged_root, table, executable=None):
     if not text:
         return None
     return font_fallback.ensure_glyph_coverage(_rpgm_assets(staged_root), text)
+
+
+def _rgss3_extract(game_root, executable=None):
+    del executable
+    units = rgss3_localization.extract_units_for_root(Path(game_root))
+    return localization_table.LocalizationTable(
+        engine='rgss3',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+    )
+
+
+def _rgss3_apply(staged_root, table, executable=None):
+    del executable
+    return rgss3_localization.apply_table(Path(staged_root), table)
+
+
+def _rgss3_post_apply(staged_root, table, executable=None):
+    del executable
+    text = '\n'.join(table.targets())
+    if not text:
+        return None
+    return rgss3_localization.inject_zh_font(Path(staged_root), text)
 
 
 def _qlie_extract(game_root, executable=None):
@@ -219,6 +242,7 @@ def _crysirror_adapter(engine):
 
 
 _RPGM = EngineAdapter('rpgm', _rpgm_extract, _rpgm_apply, _rpgm_post_apply)
+_RGSS3 = EngineAdapter('rgss3', _rgss3_extract, _rgss3_apply, _rgss3_post_apply)
 _QLIE = EngineAdapter('qlie', _qlie_extract, _qlie_apply)
 _WILLPLUS = EngineAdapter('willplus', _willplus_extract, _willplus_apply)
 _KRKR = EngineAdapter('krkr', _krkr_extract, _krkr_apply)
@@ -233,6 +257,8 @@ def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_
     """Return the adapter for a detected engine, or ``None`` when it is not localizable."""
     if engine in RPGM_ENGINES:
         return _RPGM
+    if engine == 'rgss3':
+        return _RGSS3
     if engine == 'crysirror':
         if qlie:
             return _QLIE

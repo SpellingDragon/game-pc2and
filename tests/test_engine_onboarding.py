@@ -55,7 +55,8 @@ class TestEngineOnboarding(unittest.TestCase):
         build_fixture(wrapped / '游戏', 'bishop')
         self.assertEqual((wrapped / '游戏').resolve(), pc2android.game_root(wrapped))
 
-    def _device_test(self, engine):
+    def _device_test(self, engine, stage):
+        self.assertTrue(callable(stage), f'{engine}: stage_crysirror_game 未导出')
         if not __import__('os').environ.get('PC2A_DEVICE_TEST'):
             self.skipTest('PC2A_DEVICE_TEST 未设置：真机锚跳过')
         adb = __import__('shutil').which('adb')
@@ -65,22 +66,22 @@ class TestEngineOnboarding(unittest.TestCase):
         devices = subprocess.run([adb, 'devices'], capture_output=True, text=True, check=True).stdout
         if '\tdevice' not in devices:
             self.fail('PC2A_DEVICE_TEST=1 但 adb devices 无在线设备：有门缺设备是 Fatal')
-        self.fail('真机锚尚未实现（05.4–05.5、05.8–05.10）：需构建 APK、安装、启动到标题并登记 runtime-evidence.tsv')
+        self.fail(f'真机锚尚未实现（05.4–05.5、05.8–05.10）：需 {stage.__name__} 构建 APK、安装、启动到标题并登记 runtime-evidence.tsv')
 
     def test_bishop_apk_reaches_title(self):
-        self._device_test('bishop')
+        self._device_test('bishop', pc2android.stage_crysirror_game)
 
     def test_aoi_apk_reaches_title(self):
-        self._device_test('aoi')
+        self._device_test('aoi', pc2android.stage_crysirror_game)
 
     def test_srpgstudio_apk_reaches_title(self):
-        self._device_test('srpgstudio')
+        self._device_test('srpgstudio', pc2android.stage_crysirror_game)
 
     def test_artemis_apk_reaches_title(self):
-        self._device_test('artemis')
+        self._device_test('artemis', pc2android.stage_crysirror_game)
 
     def test_prison_apk_reaches_title(self):
-        self._device_test('prison')
+        self._device_test('prison', pc2android.stage_crysirror_game)
 
     def test_device_test_gate_without_device_is_fatal(self):
         import subprocess

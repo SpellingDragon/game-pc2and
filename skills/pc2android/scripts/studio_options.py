@@ -29,7 +29,7 @@ def flag_for(option_id):
 
 def translation_capable(info):
     engine = info.get('engine')
-    return engine in RPGM_ENGINES or (
+    return engine in RPGM_ENGINES or engine == 'rgss3' or (
         engine == 'crysirror'
         and (bool(info.get('qlie')) or bool(info.get('willplus')) or bool(info.get('krkr'))))
 

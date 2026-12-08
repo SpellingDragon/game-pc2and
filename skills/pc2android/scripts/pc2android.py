@@ -45,6 +45,7 @@ import hymt3_settings
 import localization_adapters
 import localization_table
 import pipeline_state
+import rgss3_localization
 import rpgm_localization
 import studio_options
 import think_leak
@@ -839,6 +840,55 @@ def krkr_layout(root):
     return any(path.is_file() for path in root.glob('*.xp3'))
 
 
+RGSS3_LIBRARY_RE = re.compile(r'Library\s*=\s*[^;\r\n]*RGSS30[01]\.dll', re.I)
+
+
+def rgss3_ini_text(root):
+    """Game.ini 解码（UTF-8/BOM 优先、回退 cp932——F6 容错），返回 (text, encoding)。"""
+    ini = root / 'Game.ini'
+    if not ini.is_file():
+        return '', ''
+    raw = ini.read_bytes()
+    for encoding in ('utf-8-sig', 'cp932'):
+        try:
+            return raw.decode(encoding), encoding
+        except UnicodeDecodeError:
+            continue
+    return raw.decode('cp936', errors='replace'), 'unknown'
+
+
+def rgss3_detected(root):
+    """RPG Maker VX Ace：Game.ini Library=RGSS30[01].dll 且 Game.rgss3a 存在（spec C1）。"""
+    text, _ = rgss3_ini_text(root)
+    return bool(text) and RGSS3_LIBRARY_RE.search(text) is not None \
+        and (root / 'Game.rgss3a').is_file()
+
+
+def rgss3_root(source):
+    """含 Game.ini/Game.rgss3a 的游戏根（source 本身或其直接子目录）。"""
+    path = Path(source).expanduser()
+    if not path.is_dir():
+        path = path.parent
+    candidates = [path]
+    candidates.extend(sorted(p for p in path.iterdir() if p.is_dir()))
+    for candidate in candidates:
+        if rgss3_detected(candidate):
+            return candidate
+    return None
+
+
+def rgss3_layout(root):
+    """inspect 载荷（顶层 rgss3 字段，D1 键集）。"""
+    _, encoding = rgss3_ini_text(root)
+    return {
+        'archive': (root / 'Game.rgss3a').is_file(),
+        'audioDir': (root / 'Audio').is_dir(),
+        'fontsDir': (root / 'Fonts').is_dir(),
+        'hasPublicData': (root / 'PublicData.rvdata2').is_file(),
+        'iniEncoding': encoding,
+    }
+
+
 def detect_engine(source):
     root = game_root(source)
     try:
@@ -854,6 +904,8 @@ def detect_engine(source):
         return 'rmmz'
     if (root / 'js/rpg_core.js').is_file():
         return 'rmmv'
+    if rgss3_root(source) is not None:
+        return 'rgss3'
     if (root / 'app.asar').is_file() or (source / 'Data/resources/base.asar').is_file():
         return 'electron'
     if (root / 'package.json').is_file() and (root / 'index.html').is_file():
@@ -9650,9 +9702,9 @@ HYMT3_STYLE_GUIDE = (
     '6. 拟声词按语境自然处理，不机械音译；比喻、夸张、反问必须保留，不得改成平铺直叙。\n'
 )
 HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v2'
-HYMT3_NEGATIVE_SOURCE = re.compile(r'ない|なし|なく(?!ちゃ|ては|なり|ほしい|て|ても)|まい|ありません|ないで|なくて|ずに|否定|拒否')
+HYMT3_NEGATIVE_SOURCE = re.compile(r'ない|なし|なく(?!ちゃ|ては|なり|ほしい|て|ても)|(?<![しち])まい|ありません|ないで|なくて|ずに|否定|拒否')
 HYMT3_NEGATIVE_TARGET = re.compile(r'不|没|無|无|未|别|非|勿|绝|毫|难以|不愿|不肯|只能|只有|仅仅|仅|唯独|不去|不做|不说|不看|不听|不感|不觉得|不相信|不想要|不需要|不必要|无法|不能|不可|不要|不再|从不|毫无|毫不|并非|并没有|并不意味着')
-HYMT3_OBLIGATION_SOURCE = re.compile(r'なければ|なくちゃ|なきゃ|ないと')
+HYMT3_OBLIGATION_SOURCE = re.compile(r'なければ|なくちゃ|なきゃ|ないと(?:いけない|ならない|だめ|ダメ|駄目)|ないと(?![\u4e00-\u9fff])')
 HYMT3_OBLIGATION_TARGET = re.compile(r'必须|务必|应当|应该|不可|绝不能|一定要|得')
 HYMT3_OBLIGATION_BAD_TARGET = re.compile(r'违背|违反|破坏|打破|忘记|忘掉|欠下|落下|失败')
 # The prompt layer knows two target languages; the CLI only offers the first
@@ -9787,6 +9839,9 @@ def prepare_hymt3_source(text):
 
 def hymt3_source_negative(text):
     probe = re.sub(r'(?:ん)?じゃない(?:かな|か|だろう|だろうか)?', '', prepare_hymt3_source(text))
+    # 「〜ではないか」 is rhetorical (must be rendered as a statement, not a
+    # negation), same exclusion as 「じゃない」.
+    probe = re.sub(r'(?:の)?ではない(?:かな|か|だろう|だろうか)?', '', probe)
     return bool(HYMT3_NEGATIVE_SOURCE.search(probe))
 
 
@@ -9810,7 +9865,9 @@ def hymt3_tone_sensitive(text):
 
 
 def hymt3_plain_kana(text):
-    return bool(re.search(r'[\u3040-\u30ff]', re.sub(r'\[[^\]]+\]', '', text)))
+    # U+30FB (・) is punctuation kept by Chinese renderings; see KANA_RE in
+    # localization_table.
+    return bool(re.search(r'[\u3040-\u30fa\u30fc-\u30ff]', re.sub(r'\[[^\]]+\]', '', text)))
 
 
 def normalize_hymt3_labels(text):
@@ -9883,7 +9940,7 @@ def hymt3_request(server, prompt, max_tokens=1024, schema=None):
     return result['choices'][0]['message']['content'].strip()
 
 
-def hymt3_structured_prompt(batch, language=studio_options.DEFAULT_TARGET_LANGUAGE, terms=()):
+def hymt3_structured_prompt(batch, language=studio_options.DEFAULT_TARGET_LANGUAGE, terms=(), history=()):
     name = hymt3_language_name(language)
     joined = '\n'.join(batch)
     relevant = [(source, target) for source, target in glossary_lib.hint_terms(terms)
@@ -9893,6 +9950,18 @@ def hymt3_structured_prompt(batch, language=studio_options.DEFAULT_TARGET_LANGUA
         term_block = (
             '# 术语参考（以下译名必须保持一致）\n'
             + '\n'.join(f'{source} → {target}' for source, target in relevant) + '\n')
+    history_block = ''
+    if history:
+        payload = {
+            'history': [
+                {'source': text, 'role': 'context', 'do_not_translate': True}
+                for text in history
+            ],
+        }
+        history_block = (
+            '# 历史前文（仅用于理解指代与语气）\n'
+            '下列 JSON 中 do_not_translate=true 的内容只读，不要翻译或输出：\n'
+            + json.dumps(payload, ensure_ascii=False) + '\n')
     return (
         f'# 任务目标\n'
         f'你是一名资深游戏本地化译者，负责把日文游戏剧本翻译成{name}。\n'
@@ -9910,7 +9979,7 @@ def hymt3_structured_prompt(batch, language=studio_options.DEFAULT_TARGET_LANGUA
         '2. 选择性翻译：仅翻译面向用户展示的可见文本内容。\n'
         '3. 禁止修改：严禁翻译或更改任何代码标签、键名、变量占位符或代码属性。\n'
         '4. 输出必须是与原数组等长、同顺序的 JSON 字符串数组。\n'
-        + term_block +
+        + history_block + term_block +
         '# 数据输入\n' + json.dumps(batch, ensure_ascii=False)
     )
 
@@ -10004,7 +10073,7 @@ def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agree
         obligation = True
     antonym = chinese_only and bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', restored))
     semantic_risk = negative or obligation or antonym
-    source_kana = bool(re.search(r'[\u3040-\u30ff]', prepared))
+    source_kana = bool(re.search(r'[\u3040-\u30fa\u30fc-\u30ff]', prepared))
     tone_sensitive = hymt3_tone_sensitive(prepared)
     unchanged = restored == prepared
     length_ratio = len(restored) / max(len(prepared), 1)
@@ -10588,6 +10657,10 @@ def plan_localization(source, args, executable=None):
     requested_engine = getattr(args, 'engine', 'auto')
     engine = detect_engine(source) if requested_engine == 'auto' else requested_engine
     root = game_root(source)
+    if engine == 'rgss3':
+        # Same reason as --export-table: game_root() may stop on a nested www/
+        # tree; VX Ace data only exists at the rgss3 root.
+        root = rgss3_root(source) or root
     qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
     willplus = willplus_layout(root)
     krkr = krkr_layout(root)
@@ -11910,7 +11983,9 @@ def parse_args(argv=None):
     parser.add_argument('--name', default=None, help='Display name used for APK filename and Android label (derived from the game when omitted)')
     parser.add_argument('--application-id', default=None, help='Android package id, e.g. com.example.game (derived from the name when omitted)')
     parser.add_argument('--out', type=Path, default=Path('.'), help='Output directory (default: current directory)')
-    parser.add_argument('--engine', choices=['auto', 'rmmz', 'rmmv', 'nwjs', 'electron', 'crysirror', 'godot'], default='auto')
+    parser.add_argument('--engine', choices=['auto', 'rmmz', 'rmmv', 'nwjs', 'electron', 'crysirror', 'godot', 'rgss3'], default='auto')
+    parser.add_argument('--rgss3-fork', type=Path, help='mkxp-z Android fork checkout (default: RGSS3_FORK_ROOT or ~/.pc2android/mkxp-z-android-reworked)')
+    parser.add_argument('--rgss3-abi', default='arm64-v8a', help='ABIs packaged into the rgss3 preset APK (comma separated)')
     parser.add_argument('--dry-run', action='store_true', help='Only detect and stage files, do not build APK')
     parser.add_argument('--preflight', action='store_true', help='Validate packaged scenes and saves in headless Chromium')
     parser.add_argument('--browser', type=Path, help='Chrome or Chromium executable used by --preflight')
@@ -11947,6 +12022,7 @@ def parse_args(argv=None):
     if args.name is None:
         args.name, _ = derive_identity(args.source.parent if args.source.is_file() else args.source)
         print(f'[identity] --name not given; derived {args.name!r}', file=sys.stderr, flush=True)
+    args._explicit_application_id = args.application_id
     if args.application_id is None:
         args.application_id = _application_id_from_name(args.name)
         print(f'[identity] --application-id not given; derived {args.application_id}', file=sys.stderr, flush=True)
@@ -12063,7 +12139,7 @@ TEXT_SUFFIXES = {'.js', '.json', '.html', '.txt', '.xml', '.csv', '.ini', '.cfg'
 # The cheat patcher reads RPG Maker data files and HTML5 GameData; every other
 # engine silently has nothing to patch, so the flag is reported as inapplicable
 # instead of looking like it worked.
-CHEAT_APPLICABLE_ENGINES = ('rmmv', 'rmmz', 'nwjs', 'electron')
+CHEAT_APPLICABLE_ENGINES = ('rmmv', 'rmmz', 'nwjs', 'electron', 'rgss3')
 
 
 def warn_cheat_inapplicable(engine, cheat):
@@ -12174,6 +12250,266 @@ def apply_cheats(assets):
     return summary
 
 
+# --- RPG Maker VX Ace (rgss3) via the mkxp-z Android fork ------------------
+
+RGSS3_FORK_REPO = 'https://github.com/SpellingDragon/mkxp-z-android-reworked'
+
+
+def rgss3_fork_root(explicit=None):
+    candidates = [
+        Path(explicit).expanduser() if explicit else None,
+        Path(os.environ['RGSS3_FORK_ROOT']).expanduser() if os.environ.get('RGSS3_FORK_ROOT') else None,
+        TOOLCHAIN_HOME / 'mkxp-z-android-reworked',
+        Path.home() / 'Documents/codes/mkxp-z-android-reworked',
+    ]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        path = candidate.resolve()
+        if (path / 'app/src/main/assets').is_dir() and (path / 'deps.json').is_file():
+            return path
+    raise RuntimeError(
+        'rgss3 builds need the mkxp-z Android fork: set RGSS3_FORK_ROOT or pass '
+        f'--rgss3-fork (clone {RGSS3_FORK_REPO})')
+
+
+def rgss3_ini_title(root):
+    text, _ = rgss3_ini_text(root)
+    match = re.search(r'^Title\s*=\s*(.+)$', text, re.M)
+    return match.group(1).strip() if match else ''
+
+
+def rgss3_stage(source_root, stage_dir):
+    """原样暂存（C2 字节保真），返回 {rel: sha256} 并复验。"""
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    manifest = {}
+    for name in ('Game.rgss3a', 'Game.ini', 'PublicData.rvdata2'):
+        src = source_root / name
+        if src.is_file():
+            shutil.copy2(src, stage_dir / name)
+            manifest[name] = sha256(src)
+    for name in ('Audio', 'Fonts'):
+        src = source_root / name
+        if not src.is_dir():
+            continue
+        for entry in sorted(src.rglob('*')):
+            if not entry.is_file() or entry.is_symlink():
+                continue
+            rel = entry.relative_to(source_root).as_posix()
+            if len(rel) > 240:
+                raise RuntimeError(f'rgss3 stage: path too long {rel}')
+            dst = stage_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(entry, dst)
+            manifest[rel] = sha256(entry)
+    drift = [rel for rel, digest in manifest.items() if sha256(stage_dir / rel) != digest]
+    if drift:
+        raise RuntimeError(f'rgss3_stage_hash_drift: {drift[0]}')
+    return manifest
+
+
+def rgss3_font_placeholder(stage_dir):
+    """D2：缺 VL-Gothic-Regular.ttf 时以游戏自带 TTF 注入占位并记录。"""
+    fonts = stage_dir / 'Fonts'
+    target = fonts / 'VL-Gothic-Regular.ttf'
+    if target.is_file():
+        return False
+    candidates = [
+        p for p in sorted(fonts.glob('*.ttf'))
+        if p.is_file() and p.name != target.name
+    ] if fonts.is_dir() else []
+    if candidates:
+        shutil.copy2(candidates[0], target)
+        print(f'Font placeholder: {candidates[0].name} -> {target.name}', flush=True)
+        return True
+    print('Font warning: no TTF under Fonts/ to stand in for VL-Gothic-Regular.ttf', flush=True)
+    return False
+
+
+def rgss3_write_game_config(stage_dir):
+    """游戏目录 mkxp.json：请求 VL Gothic 时替换为游戏自带日文字体。"""
+    config = {}
+    if (stage_dir / 'Fonts' / 'VL-PGothic-Regular.ttf').is_file():
+        config['fontSub'] = ['VL Gothic>VL PGothic']
+    (stage_dir / 'mkxp.json').write_text(
+        json.dumps(config, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
+def rgss3_tree_manifest(root):
+    lines = []
+    for path in sorted(root.rglob('*')):
+        if path.is_file() and not path.is_symlink():
+            lines.append(f'{sha256(path)}  {path.relative_to(root).as_posix()}')
+    return '\n'.join(lines) + '\n'
+
+
+def rgss3_write_licenses(assets, fork):
+    """C3：GPL-3.0 文本与源码入口（fork pin）随包，缺失即阻断。"""
+    license_src = fork / 'LICENSE'
+    if not license_src.is_file():
+        raise RuntimeError('gpl_entry_missing: fork LICENSE (GPL-3.0 text) not found')
+    licenses = assets / 'licenses'
+    licenses.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(license_src, licenses / 'GPL-3.0.txt')
+    try:
+        pin = subprocess.check_output(
+            ['git', '-C', str(fork), 'rev-parse', 'HEAD'], text=True).strip()
+        dirty = subprocess.run(
+            ['git', '-C', str(fork), 'status', '--porcelain'],
+            capture_output=True, text=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pin, dirty = 'unknown', ''
+    lines = [
+        'mkxp-z Android runtime (GPL-3.0+)',
+        f'Source: {RGSS3_FORK_REPO}',
+        f'Pin: {pin}',
+    ]
+    if dirty:
+        lines.append('Worktree: dirty (uncommitted changes at build time; see fork diff)')
+    lines.append('Build: PC2Android rgss3 preset integration.')
+    (licenses / 'SOURCE.txt').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def rgss3_slug(name):
+    return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', name.lower())).strip('-') or 'game'
+
+
+def rgss3_localize_assets(game_assets, args):
+    """04：对暂存游戏目录做表驱动翻译、回写 Game.rgss3a 并注入中文字体。
+
+    路线复用 ``--localization-source auto/workbook/hymt3`` 的既有规划
+    （``plan_localization``），但与 WebView 路线一样只写暂存副本
+    ``assets/game``；游戏原目录保持字节不变。干跑沿用
+    ``gate_dry_run_localization``，只报告不下载、不翻译。
+    """
+    plan = plan_localization(args.source, args)
+    if gate_dry_run_localization(args, plan):
+        return None
+    adapter = localization_adapters.adapter_for('rgss3')
+    route = plan.get('route')
+    if adapter is None or route == 'none':
+        return None
+    table = adapter.extract(game_assets)
+    if route == 'workbook':
+        shipped = plan.get('translations') or {}
+        skipped = sum(1 for target in shipped.values() if not target or not target.strip())
+        if skipped:
+            record_remediation(f'workbook blank translations skipped: {skipped}')
+        _fill_table(table, plan)
+        rejected = rgss3_localization.reject_invalid_targets(table)
+        if rejected:
+            record_remediation(
+                f'rgss3 workbook targets rejected (source-language residue): {rejected}')
+            print(f'rgss3 workbook targets rejected: {rejected}', flush=True)
+    else:
+        # An explicit model run re-translates every row, so provided targets
+        # are replaced rather than merely filling gaps (same as WebView).
+        rows = table.rows()
+        if rows:
+            result = run_hymt3_translation(
+                args.source, rows, args, adapter_name=adapter.name,
+                terms=plan.get('terms'))
+            table.fill_by_source(result['translations'], overwrite=True)
+    stats = adapter.apply(game_assets, table)
+    font = adapter.post_apply(game_assets, table)
+    if stats.get('drift'):
+        record_remediation(f'rgss3 table source drift rejected: {stats["drift"]}')
+    dump_translation_table(table, args)
+    print(
+        f'rgss3 translation: route={route} applied={stats.get("applied", 0)} '
+        f'drift={stats.get("drift", 0)} files={stats.get("files", 0)}',
+        flush=True)
+    if font:
+        missing = font.get('missing') or []
+        print(f'rgss3 font: path={font.get("font")} missing={len(missing)}', flush=True)
+        subs = font.get('fontSub') or {}
+        if subs:
+            pairs = ', '.join(f'{key}>{value}' for key, value in subs.items())
+            print(f'rgss3 fontSub: {pairs}', flush=True)
+    return {'route': route, 'apply': stats, 'font': font}
+
+
+def run_rgss3_pipeline(args):
+    source_root = rgss3_root(args.source)
+    if source_root is None:
+        raise RuntimeError(
+            f'Not an RPG Maker VX Ace project (Game.ini RGSS30x + Game.rgss3a): {args.source}')
+    source_root = source_root.resolve()
+    name = args.name or source_root.name
+    explicit_appid = getattr(args, '_explicit_application_id', None)
+    application_id = explicit_appid or f'com.p2a.rgss3.{rgss3_slug(name)}'
+    print(json.dumps({'source': str(args.source), 'engine': 'rgss3', 'name': name,
+                      'application_id': application_id}, ensure_ascii=False, indent=2))
+    out = Path(args.out).expanduser().resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    work = out / '.rgss3-work'
+    stage_dir = work / 'stage'
+    assets = work / 'assets'
+    if work.exists():
+        shutil.rmtree(work)
+    stage_dir.mkdir(parents=True)
+    manifest = rgss3_stage(source_root, stage_dir)
+    print(f'Staged {len(manifest)} file(s); hashes verified', flush=True)
+    rgss3_font_placeholder(stage_dir)
+    rgss3_write_game_config(stage_dir)
+    game_assets = assets / 'game'
+    shutil.copytree(stage_dir, game_assets)
+    title = rgss3_ini_title(source_root) or name
+    preset = {'gameDir': 'game', 'targetDir': 'game', 'externalDir': True, 'title': title}
+    (assets / 'game.preset.json').write_text(
+        json.dumps(preset, ensure_ascii=False, indent=2), encoding='utf-8')
+    rgss3_localize_assets(game_assets, args)
+    if getattr(args, 'cheat', False):
+        cheat = rgss3_localization.apply_cheats(game_assets)
+        print(
+            f'Cheat: rgss3 prices negated {cheat["prices"]}, '
+            f'exp boosted {cheat["exp"]} (files {cheat["files"]})',
+            flush=True)
+    # Translation rewrites Game.rgss3a and may inject a font, so the manifest
+    # is built from the final staged bytes rather than the pre-translation copy.
+    (assets / 'game.manifest.sha256').write_text(
+        rgss3_tree_manifest(game_assets), encoding='utf-8')
+    rgss3_write_licenses(assets, rgss3_fork_root(getattr(args, 'rgss3_fork', None)))
+    if getattr(args, 'dry_run', False):
+        print(f'Dry run: rgss3 preset assets prepared at {assets}', flush=True)
+        return
+    rgss3_build_apk(args, assets, name, application_id, out)
+
+
+def rgss3_build_apk(args, assets, name, application_id, out):
+    fork = rgss3_fork_root(getattr(args, 'rgss3_fork', None))
+    sdk = getattr(args, 'sdk', None)
+    java_home = getattr(args, 'java_home', None)
+    if not sdk or not java_home:
+        toolchain = ensure_toolchain(need_browser=False, need_gradle=True)
+        sdk = sdk or toolchain['sdk']
+        java_home = java_home or toolchain['java_home']
+    env = os.environ.copy()
+    env['ANDROID_HOME'] = str(sdk)
+    if java_home:
+        env['JAVA_HOME'] = str(java_home)
+    abis = getattr(args, 'rgss3_abi', None) or 'arm64-v8a'
+    studio_event('build', engine='rgss3')
+    print(f'Building rgss3 preset APK (fork: {fork}, ABIs: {abis})', flush=True)
+    os.chmod(fork / 'gradlew', 0o755)
+    subprocess.run(
+        [str(fork / 'gradlew'), 'assembleRelease', '--no-daemon',
+         f'-PmkxpAbis={abis}', f'-PapplicationId={application_id}',
+         f'-PextraAssets={assets}'],
+        cwd=str(fork), env=env, check=True)
+    candidates = sorted((fork / 'app/build/outputs/apk/release').glob('*.apk'))
+    if not candidates:
+        raise RuntimeError('rgss3 build produced no APK')
+    first_abi = abis.split(',')[0].strip()
+    pick = next((p for p in candidates if first_abi in p.name), candidates[0])
+    target = out / f'{name}-Rgss3.apk'
+    shutil.copy2(pick, target)
+    digest = sha256(target)
+    print(f'APK: {target}', flush=True)
+    print(f'SHA-256: {digest}', flush=True)
+    return target
+
+
 def run_pipeline(args):
     engine = detect_engine(args.source) if args.engine == 'auto' else args.engine
     studio_event('inspect', engine=engine, source=str(args.source))
@@ -12201,7 +12537,17 @@ def run_pipeline(args):
         studio_event('export-workbook', engine=engine, path=str(destination), rows=len(rows))
         return
     if getattr(args, 'export_table', None):
-        root = game_root(args.source).resolve()
+        if engine == 'rgss3':
+            # game_root() descends toward any nested www/ tree (MTool/Tool/www),
+            # leaving the VX Ace root; the archive/Data live at the rgss3 root.
+            rgss3_source = rgss3_root(args.source)
+            if rgss3_source is None:
+                raise LocalizationEngineError(
+                    f'--export-table: 未找到 RPG Maker VX Ace 项目'
+                    f'（Game.ini 声明 RGSS30x 且存在 Game.rgss3a）：{args.source}')
+            root = rgss3_source.resolve()
+        else:
+            root = game_root(args.source).resolve()
         target = Path(args.export_table).resolve()
         if target == root or root in target.parents:
             raise LocalizationEngineError(
@@ -12236,6 +12582,8 @@ def run_pipeline(args):
         raise RuntimeError(f'Source directory not found: {args.source}')
     if engine == 'crysirror':
         return run_crysirror_pipeline(args)
+    if engine == 'rgss3':
+        return run_rgss3_pipeline(args)
     if engine in ('windows', 'unknown'):
         raise RuntimeError('This tool handles RPG Maker MV/MZ, NW.js, Electron, CrySirror-supported VN and Godot games. Use Winlator for unsupported Windows-native engines.')
     print(json.dumps({'source': str(args.source), 'engine': engine, 'name': args.name, 'application_id': args.application_id}, ensure_ascii=False, indent=2))
@@ -12694,9 +13042,10 @@ def studio_inspect(source):
     qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
     willplus = willplus_layout(root)
     krkr = krkr_layout(root)
+    rgss3 = rgss3_layout(rgss3_root(path) or root) if engine == 'rgss3' else False
     workbook = studio_workbook_info(path)
     info = {'engine': engine, 'qlie': qlie, 'willplus': willplus, 'krkr': krkr,
-            'workbook': workbook}
+            'rgss3': rgss3, 'workbook': workbook}
     return {
         'contract': STUDIO_CONTRACT_VERSION,
         'source': str(path),
@@ -12711,6 +13060,7 @@ def studio_inspect(source):
         'qlie': qlie,
         'willplus': willplus,
         'krkr': krkr,
+        'rgss3': rgss3,
     }
 
 

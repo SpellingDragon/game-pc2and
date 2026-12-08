@@ -73,6 +73,19 @@ def _covers(path, required):
     return required.issubset(_cmap(path))
 
 
+def _font_family(path):
+    """Family name a font registers under (mkxp-z keys its Fonts/ map by it)."""
+    options = {'lazy': True}
+    if Path(path).suffix.lower() == '.ttc':
+        options['fontNumber'] = 0
+    with open(path, 'rb') as stream:
+        font = TTFont(stream, **options)
+        try:
+            return font['name'].getDebugName(1) or ''
+        finally:
+            font.close()
+
+
 def _game_codepoints(root, notes):
     """Union of every game font's code points.
 

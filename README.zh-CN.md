@@ -1,6 +1,6 @@
 # game-pc2and：PC 游戏转安卓 APK 构建器
 
-一条命令，把 PC 视觉小说、RPG Maker MV/MZ 与 Godot 游戏打成已签名、已校验的安卓安装包。引擎识别、工具链安装、触屏适配与本地翻译全部内置，无需 Android Studio。Windows x64 另有图形界面 PC2Android Studio，拖入游戏文件夹即可转换。
+一条命令，把 PC 视觉小说、RPG Maker MV/MZ、RPG Maker VX Ace 与 Godot 游戏打成已签名、已校验的安卓安装包。引擎识别、工具链安装、触屏适配与本地翻译全部内置，无需 Android Studio。Windows x64 另有图形界面 PC2Android Studio，拖入游戏文件夹即可转换。
 
 [![CI](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml/badge.svg)](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SpellingDragon/game-pc2and?label=release)](https://github.com/SpellingDragon/game-pc2and/releases/latest)
@@ -15,7 +15,7 @@
 - **一条命令。** 自动识别工程，选择 WebView、CrySirror 或 Godot 恢复导出，直接生成可安装的 `<name>-*.apk`，并打印 `APK=` 与 `SHA256=`。
 - **Windows 图形界面。** PC2Android Studio 以 `Setup.exe` 安装，首次启动自动配置 WSL2 与 Ubuntu；拖拽导入游戏，实时查看进度与日志，转换记录可复用配置。
 - **零环境负担。** 缺失的 JDK、SDK、Gradle、Rust、NDK 自动装入 `~/.pc2android/`，后续构建复用。
-- **视觉小说覆盖广。** KiriKiri、Siglus、RealLive、QLIE 等二十余种引擎经 CrySirror 原生运行；RPG Maker MV/MZ、NW.js、Electron 走 WebView；Godot GDScript/GL 项目自动恢复并导出。
+- **视觉小说覆盖广。** KiriKiri、Siglus、RealLive、QLIE 等二十余种引擎经 CrySirror 原生运行；RPG Maker MV/MZ、NW.js、Electron 走 WebView；RPG Maker VX Ace 由随包 mkxp-z Android 运行时以单游戏预置包运行（源码与 GPL-3.0 许可随包）；Godot GDScript/GL 项目自动恢复并导出。
 - **触屏可玩。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
 - **本地翻译。** `v2.6.0` 覆盖 QLIE 与 RPG Maker MV/MZ；当前开发线另含 WillPlus/AdvHD 与 KiriKiri 表驱动翻译抽取。无对照表时均从游戏数据抽取原文翻译；QLIE 译文写入覆盖数据包，RPG Maker 写回数据文件并注入思源黑体保证字形；HYMT3 通过本地 llama.cpp 服务完成翻译，无需云端密钥。
 - **失败即拒绝。** 签名、对齐、CRC、资源、存档往返和后端检查必须全部通过，否则返回非零退出码，不交付未检查产物。
@@ -52,6 +52,7 @@ PC2Android Studio 是原版 Python 转换核心的 Windows 桌面前端（WPF �
 | 输入 | 输出 |
 |---|---|
 | RPG Maker MV/MZ（可自动翻译）、NW.js、Electron | `<name>-WebView.apk` |
+| RPG Maker VX Ace（`rgss3`，mkxp-z 运行时，GPL-3.0） | `<name>-Rgss3.apk`（单游戏预置，`com.p2a.rgss3.<slug>`） |
 | KiriKiri、Siglus、RealLive、QLIE 等视觉小说引擎 | `<name>-CrySirror.apk` |
 | Godot 4 GDScript + GL Compatibility | `<name>-Godot.apk` 与恢复报告 |
 | 其他 Win32 原生游戏 | 使用 Winlator 等兼容层；本工具不模拟任意二进制 |

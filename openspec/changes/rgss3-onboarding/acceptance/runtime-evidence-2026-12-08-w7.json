@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-08T17:36:28+0800",
+  "mode": "full",
+  "source": {
+    "root": "/private/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-",
+    "files": {
+      "Game.rgss3a": {
+        "path": "/private/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-/Game.rgss3a",
+        "sha256": "cb01be8ab06a240009829599346235dcef5c1ff572cf1c5ae73500098880f04a",
+        "size": 340204987
+      },
+      "Game.ini": {
+        "path": "/private/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-/Game.ini",
+        "sha256": "6060e748e69051430713b4acefd88e7d34d56d16b056c1addb3019d64dcf5c58",
+        "size": 112
+      }
+    }
+  },
+  "artifact": {
+    "path": "/Users/pengweiye/.pc2android/rgss3-out-w7/Celes-Rgss3.apk",
+    "sha256": "54553ec069ed3ed5b951dfa5fd2f431e1127f426bee76f582e339cdd4be0208c",
+    "size": 581404311
+  },
+  "installed": {
+    "serial": "emulator-5554",
+    "package": "com.p2a.rgss3.celes",
+    "path": "/data/app/~~XJOWnZQzvVZuqYLwuJhMBg==/com.p2a.rgss3.celes-VIisXJgQ1q44ccTdBFcEzA==/base.apk",
+    "sha256": "54553ec069ed3ed5b951dfa5fd2f431e1127f426bee76f582e339cdd4be0208c",
+    "size": 581404311
+  },
+  "matched": true
+}

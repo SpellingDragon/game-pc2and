@@ -91,6 +91,37 @@ class HyMt3TranslationTests(unittest.TestCase):
         )
         self.assertTrue(ok)
         self.assertFalse(negative)
+        # 「〜ではないか」 is rhetorical; 「しまいます」 is completive, not まい.
+        target, ok, negative = pc2android.hymt3_acceptable(
+            'お前達の知りたい事は多い、その全てに答えてやろうではないか',
+            '你们想知道的事情很多，就让我来一一回答吧',
+            glossary,
+        )
+        self.assertTrue(ok)
+        self.assertFalse(negative)
+        target, ok, negative = pc2android.hymt3_acceptable(
+            '\u3000大きな声を出したら……お父さんの部下が来てしまいます……♪」',
+            '要是大声嚷嚷……爸爸的手下会过来的……♪」',
+            glossary,
+        )
+        self.assertTrue(ok)
+        self.assertFalse(negative)
+        # 「ちまう」 is a colloquial completive, not the まい conjecture;
+        # 「〜ないと＋引用動詞」 quotes a wish, it is not an obligation.
+        target, ok, negative = pc2android.hymt3_acceptable(
+            '\u3000また不覚を取っちまいましたよぉ……',
+            '又栽了个跟头啊……',
+            glossary,
+        )
+        self.assertTrue(ok)
+        self.assertFalse(negative)
+        target, ok, negative = pc2android.hymt3_acceptable(
+            '「だってセレス様、俺の珍棒は見たくもないと仰いますし……',
+            '“因为塞雷斯大人也说了，根本不想看我这个……',
+            glossary,
+        )
+        self.assertTrue(ok)
+        self.assertFalse(negative)
 
     def test_confidence_classifies_selective_upgrade_candidates(self):
         glossary = []
@@ -183,6 +214,18 @@ class HyMt3TranslationTests(unittest.TestCase):
         negative = pc2android.hymt3_retry_prompt('こんにちは', '参考', True, 'zh-Hans')
         self.assertIn('【补充要求】', negative)
         self.assertIn('参考下面的翻译', negative.split('【补充要求】')[0])
+
+    def test_structured_prompt_injects_history_before_data(self):
+        prompt = pc2android.hymt3_structured_prompt(
+            ['現在の文'], 'zh-Hans', history=['一つ前の文', '二つ前の文'])
+        self.assertIn('# 历史前文（仅用于理解指代与语气）', prompt)
+        self.assertIn('"history"', prompt)
+        self.assertIn('"do_not_translate": true', prompt)
+        self.assertIn('"role": "context"', prompt)
+        self.assertIn('一つ前の文', prompt)
+        self.assertLess(prompt.index('# 历史前文'), prompt.index('# 数据输入'))
+        without = pc2android.hymt3_structured_prompt(['現在の文'], 'zh-Hans')
+        self.assertNotIn('# 历史前文', without)
 
     def test_stage_uses_single_model_and_writes_report(self):
         with tempfile.TemporaryDirectory() as temporary:

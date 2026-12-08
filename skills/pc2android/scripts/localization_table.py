@@ -24,7 +24,9 @@ REQUIRED_COLUMNS = ('key', 'source', 'target')
 OVERRIDE_NAME = 'pc2android-l10n.tsv'
 OVERRIDE_COLUMNS = TABLE_COLUMNS + ('build',)
 BUILD_RE = re.compile(r'[0-9a-f]{64}')
-KANA_RE = re.compile(r'[\u3040-\u30ff]')
+# U+30FB (katakana middle dot) is a CJK punctuation mark, not kana: Chinese
+# renderings legitimately keep it (魔力石・炎会心); only kana letters signal residue.
+KANA_RE = re.compile(r'[\u3040-\u30fa\u30fc-\u30ff]')
 MARKUP_RE = re.compile(r'\[[^\]]+\]')
 
 REMEDIATION = []

@@ -46,6 +46,23 @@ jobs:
             --out /tmp/godot-out \
             --engine auto \
             --dry-run
+      - name: Smoke-test rgss3 detection
+        run: |
+          python3 - <<'PY'
+          import sys
+          import tempfile
+          from pathlib import Path
+          sys.path.insert(0, 'skills/pc2android/scripts')
+          import pc2android
+          root = Path(tempfile.mkdtemp())
+          (root / 'Game.ini').write_bytes(
+              b'[Game]\r\nLibrary=System\\RGSS301.dll\r\nScripts=Data\\Scripts.rvdata2\r\n')
+          (root / 'Game.rgss3a').write_bytes(b'RGSSAD\x03\x00\x00\x00')
+          assert pc2android.detect_engine(root) == 'rgss3', 'rgss3 detect failed'
+          layout = pc2android.rgss3_layout(root)
+          assert layout['archive'] and layout['iniEncoding'] in ('utf-8-sig', 'cp932'), layout
+          print('rgss3 detect ok')
+          PY
       - name: Validate Agent Skills metadata
         run: |
           python - <<'PY'

@@ -1,6 +1,6 @@
 # game-pc2and: PC Game to Android APK Builder
 
-One command turns PC visual novels, RPG Maker MV/MZ and Godot titles into a signed, verified Android APK. Engine detection, toolchains, touch adaptation and optional local translation are built in — no Android Studio required. On Windows x64, PC2Android Studio wraps the same engine in a desktop app: drop a game folder and convert.
+One command turns PC visual novels, RPG Maker MV/MZ, RPG Maker VX Ace and Godot titles into a signed, verified Android APK. Engine detection, toolchains, touch adaptation and optional local translation are built in — no Android Studio required. On Windows x64, PC2Android Studio wraps the same engine in a desktop app: drop a game folder and convert.
 
 [![CI](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml/badge.svg)](https://github.com/SpellingDragon/game-pc2and/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SpellingDragon/game-pc2and?label=release)](https://github.com/SpellingDragon/game-pc2and/releases/latest)
@@ -15,7 +15,7 @@ One command turns PC visual novels, RPG Maker MV/MZ and Godot titles into a sign
 - **One command.** Detects the project, picks WebView, CrySirror or Godot recovery, and emits a ready-to-install `<name>-*.apk` with `APK=` and `SHA256=` printed.
 - **Windows GUI.** PC2Android Studio installs with `Setup.exe`, configures WSL2 and Ubuntu on first launch, and offers drag-and-drop import, live progress, logs and reusable conversion history.
 - **Zero setup debt.** Missing JDK, SDK, Gradle, Rust and NDK components land in `~/.pc2android/` and are reused across builds.
-- **Broad visual-novel coverage.** KiriKiri, Siglus, RealLive, QLIE and twenty-plus more engines run natively through CrySirror; RPG Maker MV/MZ, NW.js and Electron use the WebView backend; Godot GDScript/GL titles are recovered and exported.
+- **Broad visual-novel coverage.** KiriKiri, Siglus, RealLive, QLIE and twenty-plus more engines run natively through CrySirror; RPG Maker MV/MZ, NW.js and Electron use the WebView backend; RPG Maker VX Ace runs on the bundled mkxp-z Android runtime as a single-game preset APK (source and GPL-3.0 licence shipped inside); Godot GDScript/GL titles are recovered and exported.
 - **Playable on touch.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous play, and forwards wheel/PageUp/PageDown to native QLIE screens.
 - **Local translation.** The v2.6.0 release covers RPG Maker MV/MZ and QLIE; the current development line also adds WillPlus/AdvHD and KiriKiri table-driven translation extractors. All extract source text from the game when no table ships; QLIE translations become a generated data pack with translated scripts, while RPG Maker writes them back and injects Source Han Sans glyphs; HYMT3 translates through a local llama.cpp server without cloud keys.
 - **Fails closed.** Signing, alignment, CRC, assets, save round-trip and backend checks must pass, or the command exits nonzero instead of shipping an unchecked build.
@@ -52,6 +52,7 @@ Limitations: x64 only (ARM64 Windows is not supported); builds depend on WSL2 an
 | Input | Output |
 |---|---|
 | RPG Maker MV/MZ (auto-translatable), NW.js, Electron | `<name>-WebView.apk` |
+| RPG Maker VX Ace (`rgss3`, mkxp-z runtime, GPL-3.0) | `<name>-Rgss3.apk` (preset, `com.p2a.rgss3.<slug>`) |
 | KiriKiri, Siglus, RealLive, QLIE and other visual-novel engines | `<name>-CrySirror.apk` |
 | Godot 4 GDScript with GL Compatibility | `<name>-Godot.apk` plus a recovery report |
 | Other Win32-native titles | Use a Windows compatibility layer such as Winlator; arbitrary binaries are not emulated |
