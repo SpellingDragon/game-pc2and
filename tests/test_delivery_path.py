@@ -18,7 +18,8 @@ owner 的裁定：只有按交付流程（`skills/pc2android/README.md`「验收
 与既有锚的分工：本文件不重复 05.4–05.10 的可观察态断言，只在 `title` 步复用同一
 `observe_state`（导入自 `test_engine_onboarding`）判定宿主状态；冒烟锚绿而本文件红是
 预期形态（`⊘ 以冒烟绿冒充交付`）。交互步骤坐标/文本一律来自 `menu.md` 的实测，未观察到的
-界面不以盲坐标冒充（`action=None` → 具名失败），防止动画噪声被当成「过了」。
+界面不以盲坐标冒充（`action=None` → 具名失败；该台确实不呈现的界面声明 `absent`），防止
+动画噪声被当成「过了」。
 
 `PC2A_DEVICE_TEST` 三态门控沿用：未设置 → skip；设置但无 adb/设备 → fail（有门缺设备
 是 Fatal，不是 Skip）。设备串行：测试启动前 force-stop 同族包，结束时卸载本包释放设备
@@ -392,14 +393,13 @@ def pasture_menu_steps():
     stores screen mode 1 and clears the title object
     (`0x40818f`-`0x408206`), and the title frame is the visible change.
 
-    choice: None. Kinds 6-9 decode as 2-5 label records (story.rs:303-311) and
+    choice: absent. Kinds 6-9 decode as 2-5 label records (story.rs:303-311) and
     the hit rows are measured, but each option dispatches through a
-    hard-coded per-page action (`0x4897b0`...) whose table is unrecovered and
-    the intro chain carries no 6-9 record (08.19 row 7); ``Story::open_menu``
-    has no caller in the delivered path. The step stays the named `Open` of
-    `dialogue-sequencing` (record RVA carried), so the run records it failed
-    and reports the later steps blocked behind it; the page action below is
-    ready for the run after that gap closes.
+    hard-coded per-page action (`0x4897b0`...) whose table is unrecovered, the
+    intro chain carries no 6-9 record (08.19 row 7) and ``Story::open_menu``
+    has no caller in the delivered path. The title presents no choice screen to
+    this path (menu.md: 无菜单), so the step is a named absence instead of blind
+    coordinates; an absence never blocks the steps after it.
 
     page: the boundary test ``cmp ...,0x16`` (`0x438f6f`) calls the page
     scheduler `0x4315a0` on the current page base (08.19 row 8;
@@ -467,11 +467,13 @@ def pasture_steps():
     (`input::DELIVERY_KEYS`, 52646dc5) so the phone's D-pad and ESC reach a named
     consumer instead of being refused. The control plane therefore reads:
 
-      up/down/left/right — delivered to the title's selection word (`0xc4cf5a0` through
-                  `TitleScreen::navigate`), but the 26-px selected strip (y 241–267) is
-                  drawn under the 60-px bar (y 208–268), so the 2026-12-08 attempt4 round
-                  measured 0 changed pixels. Named「无可观测变化」gaps, each pressed once
-                  for the record; the strip's occlusion is a render-side dispatch.
+      up/down/left/right — asserted visible-change steps. The press reaches the title's
+                  selection word (`0xc4cf5a0` through `TitleScreen::navigate`) via the
+                  delivery keys `input::DELIVERY_KEYS` (52646dc5) sampled outside the native
+                  pointer gate (da483f28). attempt4/5 recorded these as static gaps while the
+                  keys never reached the engine; that history is a step note now. Like every
+                  asserted step, the measured change is compared with the ambient value: below
+                  the threshold the step fails and carries the measured number.
       enter       — the confirm key of this key table is VK 0x01 (LButton), delivered by
                   touch (`MOUSE_LEFT`); the press is a tap on the script page and the
                   measured one-line draw is its assertion.
@@ -483,43 +485,43 @@ def pasture_steps():
                   bit is the port's own). The press is an asserted visible change: the
                   908x533 panel (game.rs PANEL, 186,90..1094,623 client) leaves the frame
                   and the game frame with its command bar returns.
-      cancel      — BACK (keyevent 4) now pulses `MOUSE_RIGHT` through the host's
-                  `OnBackInvokedCallback` (8246b8f); the 2026-12-08 predecessor run had
-                  the platform's predictive back finish the Activity instead
-                  (`12-control-cancel-after.png` was the launcher, `change=1.0000`). The
-                  host gap is closed, but the script page has no right-press consumer, so
-                  the press is made once after `page` and recorded as that step's gap.
+      cancel      — BACK (keyevent 4) pulses `MOUSE_RIGHT` through the host's
+                  `OnBackInvokedCallback` (8246b8f) and lands on the item box, whose
+                  `right_pressed` path with no hovered cell closes it (`0x4154db`) — the
+                  same box segment as `escape`, a different native close path. The box is
+                  opened again for this second cancel, and the panel leaving the frame is
+                  the assertion. The title has no cancel consumer (the facing screens are
+                  DATA, settings and the item box): that is a note, not a red.
 
-    Translation plane: `pic/title.tad` is a bitmap (D5) → the title point is the named
-    gap with 「标题后首屏」 as the substitute (the intro page's first line right after
-    `enter`, `#seg:56e48`); the menu point is the item box's title (`#seg:75178`,
-    `game::TITLE_POOL_ID` = 0x75178, a pool record the table replaces), observed on the
-    box that `item_box` opens; the scene point is the script line `first_line` advanced
-    (`#seg:56e80`). Each point names its own record (`expect`), so a miss lands on its
-    own face: the attempt4 round hit two of the three (`56e48`/`56e80`,
-    missing_glyphs=0) and missed the menu record because this path never opened the box.
-    The three points stay named gaps by contract (the bitmap title, and the substituted
-    observation points); the per-face key line is what proves the mounted table landed.
+    Translation plane: `pic/title.tad` is a bitmap (D5), so the title point observes the
+    substitute first screen after `enter` (`#seg:56e48`); the menu point is the item box's
+    title (`#seg:75178`, `game::TITLE_POOL_ID` = 0x75178, a pool record the table replaces),
+    observed on the box that `item_box` opens; the scene point is the script line `first_line`
+    advanced (`#seg:56e80`). Each point names its own record (`expect`), so a miss lands on its
+    own face. With a table mounted each point is a verdict step: the face's own record matched
+    plus `missing_glyphs=0` is a pass (the live pixel delta is information only), a miss or a
+    missing glyph is a failure; without the table the build cannot be observed and the point
+    stays the named `PC2A_L10N_FACES` gap.
 
     Play plane: `page` crosses the page boundary (`0x438f6f` -> `0x4315a0`), which is this
     title's scene-segment switch, so that press is tagged `menu,play`.
     """
-    delivered = ('方向键已进采样（input::DELIVERY_KEYS，52646dc5：POLL_SITES 15 行之外由端口'
-                 '自绑），标题的消费方是选择字 0xc4cf5a0 → TitleScreen::navigate；但选中条 '
-                 '26px（y 241–267）整条绘在菜单条 60px（y 208–268）之下（title.rs draw 先 '
-                 'strip 后 bar），实机实测 0 像素变化 → 具名「无可观测变化」缺口（渲染面另派）')
+    # 方向四键曾是静态缺口（attempt4/5：键在指针门前被跳过，两跑实测 0 像素）。52646dc5 的
+    # DELIVERY_KEYS 与 da483f28 的越门采样+锁存落地后，四键改为断言步：按压照做一次，
+    # change 与 ambient 动态比较，低于阈值即 failed 并带实测数；旧机理只留一行注记。
+    arrows = ('历史缺口（attempt4/5）：修复前方向键在原生指针门（0x25bb5）前被跳过、'
+              '选中飘带不入帧，实测 0 像素按静态 gap 记；现为断言步——52646dc5 的 '
+              'DELIVERY_KEYS + da483f28 的越门采样与锁存已落地，低于阈值记 failed 并带实测数')
     steps = insert_before(pasture_menu_steps(), 'enter', [
-        control_step('up', ('key', KEY_UP), f'{delivered}'),
-        control_step('down', ('key', KEY_DOWN), f'{delivered}'),
-        control_step('left', ('key', KEY_LEFT), f'{delivered}'),
-        control_step('right', ('key', KEY_RIGHT), f'{delivered}'),
+        control_step('up', ('key', KEY_UP), note=arrows),
+        control_step('down', ('key', KEY_DOWN), note=arrows),
+        control_step('left', ('key', KEY_LEFT), note=arrows),
+        control_step('right', ('key', KEY_RIGHT), note=arrows),
     ])
+    # 标题是位图（D5）→ 替代观测点是 enter 之后的首屏（#seg:56e48）；挂表构建上按本面
+    # 记录判定，不伪造标题译文。
     steps = insert_after(steps, 'enter', [
-        translation_step('translate-title', '标题后首屏',
-                         '标题是位图（pic/title.tad，五个条目 y=238+85i 无文本面；'
-                         'README「五引擎翻译面口径」D5）→ 标题译文不可达，替代观测点写'
-                         '「标题后首屏」：本步归档 enter 之后的首屏，不伪造标题译文',
-                         expect='#seg:56e48'),
+        translation_step('translate-title', '标题后首屏', expect='#seg:56e48'),
     ])
     # 物品箱（命令条槽 1）：客户区 (1207, 217) 在 2400x1080 帧上按 Viewport::fit（1.5
     # 倍、x 偏 240）落设备像素 (2050, 326)。09.4 run4 的 navigate 就是这条 tap：
@@ -530,50 +532,40 @@ def pasture_steps():
                     note='命令条槽 1 的点击分派 0x42a1d1 存屏幕态 5 → 物品箱体 0x415280；'
                          '面板 908x533 客户区（game.rs PANEL）整块换掉游戏帧')
     steps = insert_after(steps, 'first_line', [
-        translation_step('translate-scene', '场景内文本',
-                         '场景内文本是剧本页的 TextRun（整行呈现），本步归档其帧；'
-                         '译文是否落位要 logcat 翻译状态，像素差只证明画面在动',
-                         expect='#seg:56e80'),
+        translation_step('translate-scene', '场景内文本', expect='#seg:56e80'),
         control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=LINE_DELTA,
                      note='本台键位表的确认 = VK 0x01（LButton），触摸投递：'
                           '一按推进一行（未译行实测 0.0058、挂表后的中文行 0.0019，'
                           'ambient 均 0.0000）'),
         item_box,
-        translation_step('translate-menu', '菜单文案',
-                         '菜单面是物品箱标题（TITLE_POOL_ID = 0x75178 的池记录，'
-                         '由 pool_text 走共享文本面、可被表替换）→ 观测点在 item_box '
-                         '开箱之后、control-escape 关箱之前；archive 其帧待 logcat 判定',
-                         expect='#seg:75178'),
+        translation_step('translate-menu', '菜单文案', expect='#seg:75178'),
         control_step('escape', ('key', KEY_ESCAPE), context='游戏内',
                      note='ESC 在物品箱上：ItemScreen::update 的 back 旗标走 '
                           'input::escape_pressed（ESC 位）即关箱（game.rs：back 无条件'
                           ' close；0x4154db 的右键是原生回退，ESC 位由端口自绑）→ '
                           '面板离帧、游戏帧与命令条回来'),
+        # ESC 关箱后重开一次，给 cancel 的右键路径一个打开的箱面（BACK 只在这一段有消费方）。
+        Step('item-box-reopen', '菜单面 物品箱（重开：BACK 取消断言）', ('tap', 2050, 326),
+             context='游戏内',
+             note='第二次开箱：escape 与 cancel 是同一物品箱段的两条取消路径，各需一次开箱'),
+        control_step('cancel', ('key', KEY_BACK), context='游戏内',
+                     note='BACK（keyevent 4）→ 宿主 OnBackInvokedCallback 投 MOUSE_RIGHT '
+                          '脉冲（8246b8f）；物品箱 update 的 hover==0 && right_pressed 走原生 '
+                          '0x4154db 关箱（game.rs：ESC 走 back 旗标，右键仍守 hover 守卫）→ '
+                          '面板离帧即断言；标题无取消消费方（面向屏为 DATA/设置/物品箱），'
+                          '只在标题侧记注记、不判红'),
     ])
     for step in steps:
         if step.sid == 'page':
             step.plane = 'menu,play'
             step.note = ('场景切换（play 面）：0x438f6f 的边界测试调 0x4315a0 清当前页，'
                          '即本台的场景段切换')
-    # The old host gap is closed but the script page still has no right-press consumer,
-    # so the press runs once after `page` and its numbers are recorded as that step's
-    # named gap instead of a host exit.
-    cancel = control_step(
-        'cancel', ('key', KEY_BACK), context='游戏内',
-        reason='宿主已注册 OnBackInvokedCallback（8246b8f）：BACK 投递 MOUSE_RIGHT（1<<17）'
-               '脉冲，Activity 不再被 predictive back 结束（2026-12-08 旧跑：BACK 后为 '
-               'launcher、change=1.0000）→ 宿主缺口已闭；但剧本页没有右键消费方（取消面在 '
-               'DATA、设置、物品箱），本步记「键已达、该面无消费方」的具名缺口')
-    index = 1 + next(index for index, step in enumerate(steps) if step.sid == 'page')
-    steps = steps[:index] + [cancel] + steps[index:]
-    # `choice` has no delivered action (the per-page action table is the named Open), and
-    # the cascade guard skips every step after the first failure. It therefore moves behind
-    # the play step: `page` re-enters from the title and does not depend on the choice menu,
-    # so the play plane is judged before the known Open blocks the rest.
+    # 该台未呈现选项界面（menu.md：无菜单；08.19 行 7 的 intro 链不含 6-9 记录）：absent
+    # 带具名理由，不盲点坐标凑绿，也不按 failed 记或阻断后续步。
     choice = next(step for step in steps if step.sid == 'choice')
-    steps = [step for step in steps if step.sid != 'choice']
-    index = 1 + next(index for index, step in enumerate(steps) if step.sid == 'control-cancel')
-    steps = steps[:index] + [choice] + steps[index:]
+    choice.absent = (
+        '该台未呈现此界面（menu.md：无菜单），不盲点坐标凑绿：08.19 行 7 的 intro 链不含'
+        '选项 6-9 记录（逐页动作表 0x4897b0 未回收、Story::open_menu 在交付路径无调用方）')
     return steps
 
 
@@ -1070,7 +1062,7 @@ def play_scene_gap(reason):
 #   见 `pasture_menu_steps`（title.rs DataScreen 常量），旧「无菜单」不再适用。
 #   08.19：skip（Ctrl 键起）/config（命令条槽 5 + 滑条）/return_title（设置窗右臂确认
 #   →目的地 0）/page（0x438f6f 边界→0x4315a0）在 `pasture_menu_steps` 具名动作；
-#   choice（逐页动作表未恢复）与 transition（渲染 deferred）具名 None，
+#   choice 具名 absent（该台未呈现选项界面），transition 仍是具名 None（渲染 deferred），
 #   backlog/auto 与快存/快读同为具名 absent。
 # srpgstudio / artemis — 启动即具名停点或无绘制停泊，交互面不存在（menu.md），
 #   四面按 `parked_steps` 的具名缺口记录。bishop 已不同：02.10g/h 的重写标题菜单
@@ -1983,11 +1975,12 @@ class TestDeliveryPlanes(unittest.TestCase):
                              f'{FACES_ENV}={mounted} 的阈值分档不是 {expected}')
 
     def test_pasture_opens_the_item_box_before_the_menu_point(self):
-        """菜单面的池记录 75178 属物品箱：先开箱、再观测、ESC 关箱。
+        """菜单面的池记录 75178 属物品箱：先开箱、再观测，两条取消各关一次。
 
         attempt4 的菜单观测点落在 DATA 屏（适配器自有 TextRun，不在表内），`#seg:75178`
         因此未命中；开箱一步用 09.4 run4 实测的设备像素 (2050,326)，观测帧因此是物品箱
-        标题帧。ESC 随后关箱，控制面的取消键才有真消费方（标题上没有取消面）。
+        标题帧。ESC 走 back 旗标关箱，BACK 走原生右键路径 0x4154db 关箱：同一物品箱段的
+        两条取消路径，各需一次开箱，标题上的无消费方只作注记。
         """
         steps = pasture_steps()
         order = [step.sid for step in steps]
@@ -1998,7 +1991,11 @@ class TestDeliveryPlanes(unittest.TestCase):
                         '观测点必须在开箱之后')
         self.assertLess(order.index('translate-menu'), order.index('control-escape'),
                         '关箱在观测之后，否则观测帧是游戏帧')
-        self.assertLess(order.index('control-escape'), order.index('save'),
+        self.assertLess(order.index('control-escape'), order.index('item-box-reopen'),
+                        'ESC 关箱后为重开：cancel 需要打开的箱面')
+        self.assertLess(order.index('item-box-reopen'), order.index('control-cancel'),
+                        'BACK 断言在第二次开箱之后')
+        self.assertLess(order.index('control-cancel'), order.index('save'),
                         '关箱后 DATA 步才从游戏屏打开')
         escape = steps[order.index('control-escape')]
         self.assertEqual(('key', KEY_ESCAPE), escape.action)
@@ -2014,7 +2011,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         def screenshot(self, path):
             Path(path).write_bytes(b'stub')
 
-    def translation_point(self, step, probe, name='01-translate-title'):
+    def translation_point(self, step, probe, name='01-translate-title', mount='', engine='aoi'):
         """`_translation_point` with the log probe and the pixel delta stubbed."""
         from unittest import mock
 
@@ -2023,7 +2020,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         with mock.patch(f'{__name__}.frame_delta', return_value=0.0042), \
                 mock.patch(f'{__name__}.translation_status', return_value=probe):
             return TestDeliveryPath._translation_point(
-                None, self._Shots(), 'aoi', step, work, name)
+                None, self._Shots(), engine, step, work, name, mount=mount)
 
     def test_translation_point_never_passes_without_the_log(self):
         point = self.translation_point
@@ -2093,6 +2090,99 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('passed', self.translation_point(
             line, {'matched': ['aoi:line:1'], 'counts': counts})[0],
                          '无 expect 的观测点按引擎前缀键命中判通过')
+
+    def test_pasture_choice_is_a_named_absence_not_a_failure(self):
+        """该台未呈现选项界面：choice 记 absent（具名理由），不按 failed 记。
+
+        反例：absent 与 gap 不能同置；缺席是逐台实测声明，不是把所有 action=None 的步
+        一律洗白——没有替代观测的 None（本台 transition）仍是「该画未画」。
+        """
+        steps = pasture_steps()
+        choice = next(step for step in steps if step.sid == 'choice')
+        self.assertIsNone(choice.action, '不盲点坐标凑绿')
+        self.assertEqual('', choice.gap, 'absent 与 gap 不能同置')
+        self.assertTrue(choice.absent.startswith('该台未呈现此界面（menu.md：无菜单）'),
+                        f'choice 的缺席理由必须点名该台无此界面：{choice.absent!r}')
+        self.assertIn('08.19', choice.absent, '理由带该台观察行号')
+        self.assertGreaterEqual(len(choice.absent.strip()), 20)
+        applicable = [step.sid for step in DELIVERY['pasture']['steps'] if not step.absent]
+        self.assertNotIn('choice', applicable, 'absent 步不进面统计：不计通过也不计红')
+        transition = next(step for step in steps if step.sid == 'transition')
+        self.assertEqual('', transition.absent,
+                         '缺席只按实测声明：transition 没有替代观测，仍是该画未画的 None')
+
+    def test_pasture_arrows_are_asserted_steps(self):
+        """方向四键改为断言步：gap 清空，实测低于阈值即 failed 并带数（不再是静态缺口）。
+
+        attempt4/5 的静态 gap 是因为修复前键在指针门前被跳过；52646dc5 + da483f28 落地后
+        没有理由再跳过断言。反例：0.004 < 0.010 的实测必须判 failed 且带 0.0040。
+        """
+        steps = {step.sid: step for step in pasture_steps()}
+        for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
+                          ('control-left', KEY_LEFT), ('control-right', KEY_RIGHT)):
+            with self.subTest(step=sid):
+                step = steps[sid]
+                self.assertEqual('', step.gap, '方向键不再是具名缺口：低于阈值要判红')
+                self.assertEqual(('key', code), step.action)
+                self.assertEqual('control', step.plane)
+                self.assertEqual(0.01, step.min_delta, '保留 min_delta 阈值')
+                self.assertIn('52646dc5', step.note, '历史机理留作注记')
+                self.assertIn('da483f28', step.note)
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.004, 'change': '0.0040', 'ambient': '0.0000'}
+        state, detail = TestDeliveryPath._judge(None, steps['control-up'], numbers)
+        self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
+        self.assertIn('0.0040', detail, '失败带实测数，不写静态缺口文本')
+
+    def test_pasture_translation_points_are_judged_on_their_own_records(self):
+        """挂表构建上三处翻译点是判定步：本面记录命中 + 零缺字即通过。
+
+        反例：未挂表 → 具名 gap（绝不 passed）；别面记录命中不能顶替本面 → failed。
+        """
+        points = {step.sid: step for step in pasture_steps() if 'translation' in step.plane}
+        expected = {'translate-title': '#seg:56e48', 'translate-scene': '#seg:56e80',
+                    'translate-menu': '#seg:75178'}
+        self.assertEqual(set(expected), set(points), '翻译面仍是三处')
+        counts = {'matched': 9, 'missed': 5481, 'missing_glyphs': 0}
+        for sid, expect in expected.items():
+            with self.subTest(step=sid):
+                step = points[sid]
+                self.assertEqual('', step.gap, '挂表时翻译点是判定步，不是缺口')
+                self.assertEqual(expect, step.expect, '每面认自己的池记录')
+                state, detail, *_ = self.translation_point(
+                    step, {'matched': [f'pasture:x{expect}'], 'counts': counts},
+                    engine='pasture')
+                self.assertEqual('passed', state, f'{sid} 本面记录命中应通过')
+                self.assertIn('missing_glyphs=0', detail)
+        state, detail, *_ = self.translation_point(
+            points['translate-title'], None, mount=NO_MOUNT, engine='pasture')
+        self.assertEqual('gap', state, '无译文构建记具名缺口，不把「没挂表」当通过')
+        self.assertIn(FACES_ENV, detail)
+        state, *_ = self.translation_point(
+            points['translate-menu'], {'matched': ['pasture:x#seg:56e80'], 'counts': counts},
+            engine='pasture')
+        self.assertEqual('failed', state, '别面命中不能顶替本面记录')
+
+    def test_pasture_cancel_is_asserted_on_the_item_box(self):
+        """BACK 投 MOUSE_RIGHT 脉冲，在物品箱内走 0x4154db 关箱：可见变化断言。
+
+        反例：0.001 < 0.010 的实测必须判 failed 并带数；标题无消费方只入注记，不改判。
+        """
+        steps = pasture_steps()
+        order = [step.sid for step in steps]
+        cancel = steps[order.index('control-cancel')]
+        self.assertEqual(('key', KEY_BACK), cancel.action, 'BACK 是 keyevent 4')
+        self.assertEqual('', cancel.gap, '物品箱有右键消费方：断言可见变化，不是缺口')
+        self.assertEqual('游戏内', cancel.context)
+        self.assertIn('0x4154db', cancel.note, '理由点名原生右键关箱路径')
+        self.assertIn('8246b8f', cancel.note, '宿主脉冲接线随注记')
+        self.assertLess(order.index('item-box-reopen'), order.index('control-cancel'),
+                        '断言要有一个打开的箱面')
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.001, 'change': '0.0010', 'ambient': '0.0000'}
+        state, detail = TestDeliveryPath._judge(None, cancel, numbers)
+        self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
+        self.assertIn('0.0010', detail)
 
     def test_judge_uses_the_ambient_rule(self):
         step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)

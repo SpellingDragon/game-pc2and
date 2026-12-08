@@ -33,6 +33,8 @@
   交付 harness 的译文构建走同一条路径：设 `PC2A_L10N_FACES` 时克隆游戏树、按同一
   faces JSON 填表并加 `--localization-engine`+`--localization-source workbook`
   构建（原始树零改写）；未设时翻译面三处记具名缺口，不把「没挂表」当通过。
+  挂表构建上三处是判定步：本面记录命中且 `missing_glyphs=0` 即通过，未命中或缺字
+  判红，live-delta 只入证据。
 - 设备可读翻译通道（09.2 宿主接线）。`MainActivity.startIfReady` 仅在暂存根
   存在 `pc2android-l10n.tsv` 时把其绝对路径作为 `translation` 传给
   `Native.start`（不存在则请求逐字不变）；status 轮询读
