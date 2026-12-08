@@ -696,13 +696,18 @@ def aoi_menu_steps():
              note='回标题后的重入：tit_a01 起新局（GameStart(-1) 重置 ground），'
                   '0.8 s 后 OP 窗的「不看」行结束 pro00 → Office；净帧是标题 → Office '
                   '（整帧，取 1%）。存档仍在磁盘，随后的 load 是往返的读半'),
-        Step('load', '菜单面 读（Office c03 → slot 0）',
-             ('taps', [(572, 497), (1238, 203), (1238, 203)]),
+        Step('load-window', '菜单面 读窗（Office c03）', ('tap', 572, 497),
              min_delta=0.01, plane='menu', context='游戏内',
-             note='ofc_c03 → GameSave(0)；slot 0 已占用，首按选中并 stage 文件块、次按确认 → '
-                  '0x4228af（apply_save_load）复制 0x44450 块、释放子任务树、重跑 '
-                  'GameStart(0) 并新建 Office（vm.rs:1077-1130）→ 窗口离帧（整帧，取 1%）。'
-                  'load 是本路径最后一个按压步：载入后的首条消息窗没有已证的回 c-bar 出口'),
+             note='ofc_c03 的 0x1403 命中 → GameSave(0)；slot 0 已占用，读窗开（sav 满屏帧，'
+                  '与存窗同形取 1%）——读窗开出且槽位列出，是载入可交互的第一步证据'),
+        Step('load', '菜单面 读（slot 0 选中+确认）',
+             ('taps', [(1238, 203), (1238, 203)]),
+             min_delta=0.01, plane='menu', context='游戏内',
+             note='窗口已开：首按选中并 stage 文件块、次按确认 → 0x4228af（apply_save_load）'
+                  '复制 0x44450 块、释放子任务树、重跑 GameStart(0) 并新建 Office'
+                  '（vm.rs:1077-1130）→ 窗口离帧（对读窗帧整窗，取 1%）。载入恢复到与存档'
+                  '同画面，故基线=读窗帧：fourplane-attempt5 三按合步净差 0.0000 恰是'
+                  '「恢复到同帧」而非无效——合步判据无法区分两者，拆步后各按窗帧判'),
     ]
     page = Step('page', '翻页', None, plane='menu')
     page.gap = (
@@ -2960,15 +2965,22 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('ofc_c02', save.note)
         self.assertEqual(('longkey', KEY_CTRL), by['window-return'].action,
                          '存窗的 0x1002 返回由独立关窗步承担（长按让 down 跨帧），开/关各一次')
+        load_window = by['load-window']
+        self.assertEqual(('tap', 572, 497), load_window.action)
+        self.assertEqual('', load_window.gap)
+        self.assertIn('ofc_c03', load_window.note)
         load = by['load']
-        self.assertEqual(('taps', [(572, 497), (1238, 203), (1238, 203)]), load.action)
+        self.assertEqual(('taps', [(1238, 203), (1238, 203)]), load.action,
+                         '读窗帧为基线：选槽+确认两步对「开着的窗」判定离帧，'
+                         '不与载入后的同画面净差混淆')
         self.assertEqual('', load.gap)
         self.assertIn('0x4228af', load.note)
         self.assertLess(order.index('save'), order.index('window-return'))
         self.assertLess(order.index('window-return'), order.index('config'))
         self.assertLess(order.index('config'), order.index('return_title'))
         self.assertLess(order.index('return_title'), order.index('menu-reentry'))
-        self.assertLess(order.index('menu-reentry'), order.index('load'))
+        self.assertLess(order.index('menu-reentry'), order.index('load-window'))
+        self.assertLess(order.index('load-window'), order.index('load'))
         pressing = [step.sid for step in steps if step.action is not None and not step.absent]
         self.assertEqual('load', pressing[-1],
                          'load 必须是最后一个按压步：载入后的消息窗无已证的回 c-bar 出口')
