@@ -307,7 +307,6 @@ class TestArtemisRealPack(unittest.TestCase):
         census = artemis_localization.census(root)
         for key, expected in GATED_CENSUS.items():
             self.assertEqual(expected, census[key], key)
-        self.assertEqual('utf-8', max(census['encodings'], key=census['encodings'].get))
         self.assertEqual({'utf-8': 744, 'cp932-comments': 2}, census['encodings'])
         for suffix, expected in GATED_EXTENSIONS.items():
             self.assertEqual(expected, census['extensions'][suffix], suffix)
