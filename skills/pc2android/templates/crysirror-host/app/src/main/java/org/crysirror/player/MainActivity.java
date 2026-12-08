@@ -6,6 +6,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -54,6 +55,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean resumed;
     private long down;
     private float px, py;
+    // Last translation counters printed to logcat; -1 so the first mounted
+    // report is always emitted. The tag P2ATranslation is the device harness
+    // contract (skills/pc2android/README.md, 「验收与证据」).
+    private long translationMatched = -1;
+    private long translationMissed = -1;
+    private long translationMissingGlyphs = -1;
 
     private final Runnable poll = new Runnable() { public void run() {
         if (session != 0) {
@@ -73,6 +80,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } else if (phase.equals("stopped")) {
                 status.setText("Stopped");
                 status.setVisibility(View.VISIBLE);
+            }
+            JSONObject translation = result.optJSONObject("translation");
+            if (translation != null) {
+                long matched = translation.optLong("matched", 0);
+                long missed = translation.optLong("missed", 0);
+                long glyphs = translation.optLong("missing_glyphs", 0);
+                if (matched != translationMatched || missed != translationMissed
+                        || glyphs != translationMissingGlyphs) {
+                    translationMatched = matched;
+                    translationMissed = missed;
+                    translationMissingGlyphs = glyphs;
+                    Log.i("P2ATranslation", "matched=" + matched + " missed=" + missed
+                            + " missing_glyphs=" + glyphs);
+                }
             }
         }
         main.postDelayed(this, 250);
@@ -411,8 +432,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void startIfReady() {
         if (session != 0 || !gameReady || !surfaceReady || surfaceWidth <= 0 || surfaceHeight <= 0 || activeSurface == null || game == null) return;
         String saves = new File(getFilesDir(), "saves/" + new File(game).getName()).getAbsolutePath();
+        // The build writes pc2android-l10n.tsv into the staged root; mounting is
+        // explicit, so a tree without the artifact keeps the previous request
+        // byte for byte.
+        File translation = new File(game, "pc2android-l10n.tsv");
+        JSONObject request = translation.isFile()
+            ? object("game", game, "state_dir", saves, "nls", "auto",
+                "translation", translation.getAbsolutePath())
+            : object("game", game, "state_dir", saves, "nls", "auto");
         JSONObject result = parse(Native.start(
-            object("game", game, "state_dir", saves, "nls", "auto").toString(),
+            request.toString(),
             activeSurface.getSurface(), surfaceWidth, surfaceHeight
         ));
         session = result.optLong("session", 0);

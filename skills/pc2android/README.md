@@ -23,6 +23,15 @@
 - 五引擎翻译面口径（D5）。标题、菜单、场景内文本各抽一处；Aoi 与 Pasture 的
   标题菜单是位图（无文本面），记具名缺口并以「标题后首屏」替代观测，不伪造
   标题译文；三处 key 均须 `matched`、`missed` 不含、`missing_glyphs` 空。
+- 设备可读翻译通道（09.2 宿主接线）。`MainActivity.startIfReady` 仅在暂存根
+  存在 `pc2android-l10n.tsv` 时把其绝对路径作为 `translation` 传给
+  `Native.start`（不存在则请求逐字不变）；status 轮询读
+  `Status.translation`，计数变化时写一行 logcat：tag `P2ATranslation`，
+  message `matched=<n> missed=<n> missing_glyphs=<n>`，未挂载表的会话不写行。
+  运行时逐 key 首命中 `log::info!("translation: matched <key>")` 经同一 tag 进
+  logcat（`crysirror-mobile` 在 `Native.initialize` 安装 android_logger，只放行
+  `crysirror_runtime::translation`，总量受运行时 1024 key 预算约束）；harness 以
+  `adb logcat -d -s P2ATranslation` 抓取这两类行。
 
 ## 失败与日志
 
