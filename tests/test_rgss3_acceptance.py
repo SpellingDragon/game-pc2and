@@ -12,6 +12,8 @@
   test_touch_polish 只自动断言触摸确认键后进程存活、画面持续渲染。
 - V7/V8（licenses 随包与 fork pin、验收记录绑定构建 sha）纯本地读交付 APK，
   默认 /tmp/rgss3-out/Celes-Rgss3.apk，可用 PC2A_RGSS3_APK 指向。
+- 05 域已归档（a28f0ac）：acceptance/ 随变更整体移入
+  openspec/changes/archive/2026-12-08-rgss3-onboarding/，本测试按该入库副本读取。
 """
 import hashlib
 import json
@@ -28,7 +30,7 @@ PKG = "com.p2a.rgss3.celes"
 APP_GAME_DIR = f"/sdcard/Android/data/{PKG}/files/game"
 ARTIFACT_APK = Path(os.environ.get("PC2A_RGSS3_APK", "/tmp/rgss3-out/Celes-Rgss3.apk"))
 ACCEPT_DIR = (Path(__file__).resolve().parent.parent /
-              "openspec/changes/rgss3-onboarding/acceptance")
+              "openspec/changes/archive/2026-12-08-rgss3-onboarding/acceptance")
 FORK_PIN = "88d16d3f"
 
 
@@ -130,10 +132,12 @@ class TestDeviceAcceptance(unittest.TestCase):
 
         路径范围按 owner 2026-12-08 裁定：游玩跨过一个场景即止，被剧情锁定的
         菜单项（地图菜单、存/读档）记「不可达」，不为解锁推进游玩。
+        设备门控同 V1-V6 的 _adb 三态：无设备的机器（CI 等）未设 PC2A_DEVICE_TEST
+        即具名 skip；设而缺 adb/在线设备则 Fatal fail，锚点不因缺设备而假绿。
         """
-        self.assertTrue(shutil.which("adb"), "直译锚红：缺少 adb，无法验证用户路径")
+        cmd = self._adb()
         path = subprocess.run(
-            ["adb", "shell", "pm", "path", PKG],
+            cmd + ["shell", "pm", "path", PKG],
             capture_output=True,
             text=True,
         )
