@@ -513,10 +513,10 @@ def pasture_steps():
               '选中飘带不入帧，实测 0 像素按静态 gap 记；现为断言步——52646dc5 的 '
               'DELIVERY_KEYS + da483f28 的越门采样与锁存已落地，低于阈值记 failed 并带实测数')
     steps = insert_before(pasture_menu_steps(), 'enter', [
-        control_step('up', ('key', KEY_UP), note=arrows),
-        control_step('down', ('key', KEY_DOWN), note=arrows),
-        control_step('left', ('key', KEY_LEFT), note=arrows),
-        control_step('right', ('key', KEY_RIGHT), note=arrows),
+        control_step('up', ('key', KEY_UP), note=arrows, min_delta=0.003),
+        control_step('down', ('key', KEY_DOWN), note=arrows, min_delta=0.003),
+        control_step('left', ('key', KEY_LEFT), note=arrows, min_delta=0.003),
+        control_step('right', ('key', KEY_RIGHT), note=arrows, min_delta=0.003),
     ])
     # 标题是位图（D5）→ 替代观测点是 enter 之后的首屏（#seg:56e48）；挂表构建上按本面
     # 记录判定，不伪造标题译文。
@@ -566,6 +566,11 @@ def pasture_steps():
     choice.absent = (
         '该台未呈现此界面（menu.md：无菜单），不盲点坐标凑绿：08.19 行 7 的 intro 链不含'
         '选项 6-9 记录（逐页动作表 0x4897b0 未回收、Story::open_menu 在交付路径无调用方）')
+    # 该台无独立转场界面：转场记录 1 随 page 帧呈现（story.rs:703-722），不单列步骤。
+    transition = next(step for step in steps if step.sid == 'transition')
+    transition.absent = (
+        '该台无独立转场界面；转场记录 1 随 page 帧内呈现（story.rs:703-722），'
+        '场景段切换由 page 面覆盖，不单列步骤')
     return steps
 
 
