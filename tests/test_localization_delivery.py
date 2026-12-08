@@ -1,0 +1,841 @@
+"""09.4：五引擎翻译面设备硬门（Aoi / Pasture / SRPG Studio / Artemis / Bishop）。
+
+五台各一条具名用例（`aoi_/pasture_/srpgstudio_/artemis_/bishop_localization_face_renders_chinese_and_lands`），
+负锚 `localization_unit_miss_is_fatal`；unittest 的发现要求方法名以 `test_` 开头，锚名逐字留在
+方法名内（`-k` 子串命中）。每台的判定面（09-localization design D5、tasks 09.4）：
+`--export-table` 只读导出 → /tmp 填标题/菜单/场景三处译文（Aoi/Pasture 标题菜单是位图，
+记具名缺口并以「标题后首屏」替代观测）→ `--localization-source workbook` 构建
+（`CRYSIRROR_SOURCE` = 集成树）→ 安装启动 → 断言三 key 命中且 `missing_glyphs` 空、
+语言门绿 → before/after 截图与 `localization-evidence.tsv` 绑 APK/installed sha256 与日期。
+
+三态门（沿用 05 口径）：`PC2A_DEVICE_TEST` 未设 → 具名 skip（计缺口）；设置但找不到 adb
+或无在线设备 → Fatal（不是 skip）；门开且设备在线 → 实跑。游戏目录与三处面由运行者提供
+（`PC2A_<ENGINE>_GAME`、`PC2A_L10N_FACES` 指向的 /tmp JSON），未设 → 具名 skip 并计缺口；
+设了但不可读 → 红。测试不读游戏字节：导出与构建都走 CLI，三处面的 key/target 从 /tmp
+运行期映射取（抽取器 key 只带定位，把「哪个 key 是标题」写进仓库等于复制抽取器内部知识
+并把零售文本入仓）。
+
+翻译面可观测性实证（只读复核集成树与 pc2android 宿主模板）：
+- `crates/crysirror-runtime/src/translation.rs` 的 `Status` 只有 matched/missed/missing_glyphs
+  三个计数，逐 key 证据只有 `log::info!("translation: matched <key>")` 一行；
+- Android 构建走 `crates/crysirror-mobile` → `crysirror-desktop::embedded`，这条路径没有
+  Android log sink（`crates/crysirror-mobile/Cargo.toml` 无 android_logger；桌面 env_logger
+  只在桌面 CLI 的 `run()` 里初始化），故该日志不进 logcat；
+- `skills/pc2android/templates/crysirror-host/.../MainActivity.java` 的 `Native.start` 只传
+  game/state_dir/nls，不传 `translation`；`status` 轮询只读 phase/message，`Status.translation`
+  既不进 UI 也不进 logcat。
+所以设备侧今天不存在挂载 `Options.translation` 的入口，也不存在 matched/missed/missing_glyphs
+的可读通道。本文件把硬门拆两层：构建期可证项（导出/填表/构建产物/覆盖产物解析/语言门/集成树
+接口面/APK 内的产物条目）先跑完并把证据落盘；设备侧由 `device_translation_channel()` 逐项探测，
+探不到就按具名缺口红（不 skip、不拿标题或首句截图冒充命中），通道出现后同一断言转为真断言
+（`translation_face_failure` 已由负锚钉住）。未过项一律红并具名。
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / 'skills' / 'pc2android' / 'scripts'
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import localization_table  # noqa: E402
+
+SCRIPT = SCRIPTS / 'pc2android.py'
+HOST_TEMPLATE = ROOT / 'skills' / 'pc2android' / 'templates' / 'crysirror-host'
+HOST_ACTIVITY = HOST_TEMPLATE / 'app' / 'src' / 'main' / 'java' / 'org' / 'crysirror' / 'player' / 'MainActivity.java'
+INTEGRATION = Path(os.environ.get('PC2A_CRYSIRROR_SOURCE') or '/tmp/wt-integration')
+
+DEVICE_GATE = 'PC2A_DEVICE_TEST'
+FACES_ENV = 'PC2A_L10N_FACES'
+EVIDENCE_ENV = 'PC2A_L10N_EVIDENCE_DIR'
+OVERRIDE = localization_table.OVERRIDE_NAME
+PAK_MAGIC = b'PC2APAK1'
+ACTIVITY = 'org.crysirror.player.MainActivity'
+OBSERVE_SECONDS = 30
+
+ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop')
+# design D5：标题菜单是位图、没有文本面 → 具名缺口 + 「标题后首屏」替代观测。
+TITLE_BITMAP = ('aoi', 'pasture')
+GAME_ENV = {
+    'aoi': 'PC2A_AOI_GAME',
+    'pasture': 'PC2A_PASTURE_GAME',
+    'srpgstudio': 'PC2A_SRPGSTUDIO_GAME',
+    'artemis': 'PC2A_ARTEMIS_GAME',
+    'bishop': 'PC2A_BISHOP_GAME',
+}
+# 构建身份；包名带 l10n 段，避免覆盖 05 域真机锚的安装。
+BUILDS = {
+    'aoi': ('AoIL10n', 'com.pc2android.l10n.aoi'),
+    'pasture': ('PastureL10n', 'com.pc2android.l10n.pasture'),
+    'srpgstudio': ('SrpgStudioL10n', 'com.pc2android.l10n.srpgstudio'),
+    'artemis': ('ArtemisL10n', 'com.pc2android.l10n.artemis'),
+    'bishop': ('BishopL10n', 'com.pc2android.l10n.bishop'),
+}
+EVIDENCE_COLUMNS = ('engine', 'kind', 'path', 'sha256', 'date', 'detail')
+EVIDENCE_KINDS = ('apk', 'installed', 'override', 'screenshot-before', 'screenshot-after')
+# 覆盖产物被放进 game.pak 时散文件已删除，APK 成员名仍证明它随包出厂（行内容以构建日志为准）。
+REQUIRED_EVIDENCE = ('apk', 'installed', 'screenshot-before', 'screenshot-after')
+
+
+# --- 三处翻译面（D5）与运行期映射 -----------------------------------------
+
+def load_faces(path):
+    """Read the operator face map; it lives in /tmp and never ships with the repo."""
+    source = Path(path)
+    document = json.loads(source.read_text(encoding='utf-8'))
+    if not isinstance(document, dict):
+        raise ValueError(f'face map {source} must be a JSON object keyed by engine')
+    return document
+
+
+def _face(engine, name, face):
+    if not isinstance(face, dict):
+        raise ValueError(f'{engine}: {name} face must be an object with key and target')
+    key = str(face.get('key') or '').strip()
+    target = str(face.get('target') or '')
+    if not key:
+        raise ValueError(f'{engine}: {name} face has no key')
+    if not key.startswith(f'{engine}:'):
+        raise ValueError(f'{engine}: {name} face key {key!r} does not carry the engine prefix')
+    if not target.strip():
+        raise ValueError(f'{engine}: {name} face has no target')
+    return {'face': name, 'key': key, 'target': target}
+
+
+def three_faces(engine, spec):
+    """Resolve the D5 triple for one engine: title (or its substitute), menu, scene.
+
+    A text title is ``{'key', 'target'}``. A bitmap title is ``{'gap': reason}``
+    plus a ``substitute`` face and an ``observation`` note, which is the only
+    form Aoi and Pasture may use (design D5: the title menu has no text face,
+    so the first screen after the title is observed instead). Anything else
+    fails by name; a fabricated title translation is never accepted.
+    """
+    if engine not in ENGINES:
+        raise ValueError(f'unknown engine {engine!r}')
+    if not isinstance(spec, dict):
+        raise ValueError(f'{engine}: face map entry must be an object')
+    title = spec.get('title')
+    faces = []
+    if isinstance(title, dict) and 'gap' in title:
+        if engine not in TITLE_BITMAP:
+            raise ValueError(f'{engine}: only Aoi/Pasture carry the bitmap-title gap')
+        if not str(title.get('gap') or '').strip():
+            raise ValueError(f'{engine}: the bitmap-title gap needs a reason')
+        if not str(spec.get('observation') or '').strip():
+            raise ValueError(
+                f'{engine}: a bitmap-title gap needs the substitute observation note '
+                '（"标题后首屏…"），否则无从核对替代观测点')
+        substitute = spec.get('substitute')
+        if not isinstance(substitute, dict):
+            raise ValueError(f'{engine}: a bitmap-title gap needs a substitute face')
+        faces.append(_face(engine, 'substitute', substitute))
+    else:
+        faces.append(_face(engine, 'title', title))
+    for name in ('menu', 'scene'):
+        faces.append(_face(engine, name, spec.get(name)))
+    keys = [face['key'] for face in faces]
+    if len(set(keys)) != 3:
+        raise ValueError(f'{engine}: the three faces must name three distinct keys, got {keys}')
+    return faces
+
+
+def apply_faces(table, faces):
+    """Fill the three targets by key and return the sources behind them.
+
+    Fails by name when a key is not in the extracted table, when a target
+    still carries source-language kana (the 09.2b gate), or when two faces
+    share one source: the runtime table is keyed by source, so a shared source
+    cannot carry two targets (design R12).
+    """
+    by_key = {entry.key: entry for entry in table.entries}
+    missing = [face['key'] for face in faces if face['key'] not in by_key]
+    if missing:
+        raise ValueError(f'{table.engine}: these face keys are not in the exported table: {missing}')
+    seen = {}
+    for face in faces:
+        entry = by_key[face['key']]
+        if localization_table.target_leaks_source_language(entry.source, face['target']):
+            raise ValueError(
+                f'{table.engine}: {face["face"]} target for {face["key"]!r} still carries '
+                'source-language kana: the language gate would reject it')
+        if entry.source in seen:
+            raise ValueError(
+                f'{table.engine}: faces {seen[entry.source]} and {face["face"]} share one source; '
+                'the runtime table is keyed by source, so the two faces cannot differ (design R12)')
+        seen[entry.source] = face['face']
+        entry.target = face['target']
+    return list(seen)
+
+
+# --- 设备侧翻译面通道探测 --------------------------------------------------
+
+def device_translation_channel(integration=INTEGRATION, activity=HOST_ACTIVITY):
+    """Report which device-readable channels exist; ``None`` means present.
+
+    ``mount``   — the Android host passes ``Options.translation`` at all;
+    ``matched`` — the runtime's per-key ``translation: matched <key>`` line
+                  reaches logcat (needs an Android log sink);
+    ``counters``— the host publishes ``Status.translation`` somewhere a device
+                  run can read (today only ``Native_command`` returns it).
+    Everything else is a named gap, never an assumed capability.
+    """
+    activity = Path(activity)
+    host = activity.read_text(encoding='utf-8', errors='replace') if activity.is_file() else ''
+    mount = None
+    if '"translation"' not in host:
+        mount = ('宿主 Native.start 的选项不含 translation：设备端没有挂载 '
+                 f'{OVERRIDE} 的入口（{activity}）')
+    mobile = Path(integration) / 'crates' / 'crysirror-mobile' / 'Cargo.toml'
+    mobile_text = mobile.read_text(encoding='utf-8', errors='replace') if mobile.is_file() else ''
+    matched = None
+    if 'android_logger' not in mobile_text:
+        matched = ('Rust 侧没有 Android log sink（crysirror-mobile 未声明 android_logger），'
+                   '`translation: matched <key>` 不进 logcat')
+    counters = None
+    if not re.search(r'Log\.[dviwe]\([^;]*toString\(\)', host):
+        counters = ('宿主 status 轮询只读 phase/message，不把 Status.translation 写进 logcat '
+                    '或状态层')
+    return {'mount': mount, 'matched': matched, 'counters': counters}
+
+
+def matched_keys_from_logcat(text):
+    """Keys the runtime logged as matched, one line each (09.2a, bounded at 1024)."""
+    return {match.strip() for match in re.findall(r'translation: matched (.+)', text or '')}
+
+
+def counters_from_logcat(text):
+    """``Status.translation`` counters as the host renders the status JSON.
+
+    Field order is not assumed: a Java ``JSONObject.toString()`` reorders the
+    serde output, so each name is looked up inside the translation object.
+    """
+    for match in re.finditer(r'"translation"\s*:\s*\{[^}]*\}', text or ''):
+        block = match.group(0)
+        values = {name: re.search(rf'"{name}"\s*:\s*(\d+)', block)
+                  for name in ('matched', 'missed', 'missing_glyphs')}
+        if all(values.values()):
+            return {name: int(found.group(1)) for name, found in values.items()}
+    return None
+
+
+def translation_face_failure(matched_keys, missing_glyphs, keys):
+    """Named reason the three-face gate is red, or ``None`` when it passes.
+
+    A key missing from ``matched`` means the face was never submitted (or was
+    submitted unchanged): the runtime replaces only text it actually receives,
+    so an absent key is a red gate, not a silent skip. Any uncovered glyph
+    marks the rendered string red. Never returns ``None`` on incomplete
+    evidence.
+    """
+    missing_glyphs = int(missing_glyphs or 0)
+    absent = [key for key in keys if key not in set(matched_keys)]
+    if missing_glyphs:
+        return f'missing_glyphs={missing_glyphs}：译文里有字体未覆盖的字形'
+    if absent:
+        return f'matched 不含 {absent}：三处翻译面未全部命中（该面没有被提交或未替换）'
+    return None
+
+
+# --- 证据行（localization-evidence.tsv） -----------------------------------
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _today():
+    return datetime.date.today().isoformat()
+
+
+def artifact_rows(engine, artifacts, date=None, notes=None):
+    """Evidence rows for the artifacts a run judged; each binds sha256 and date."""
+    day = date or _today()
+    notes = notes or {}
+    rows = []
+    for kind in EVIDENCE_KINDS:
+        path = artifacts.get(kind)
+        if path is None:
+            continue
+        rows.append((engine, kind, str(Path(path)), sha256_file(path), day, notes.get(kind, '')))
+    return rows
+
+
+def gap_row(engine, detail, date=None):
+    """A named gap: the run could not observe this item, so it is not a pass."""
+    return (engine, 'gap', '-', '-', date or _today(), detail)
+
+
+def write_evidence(path, rows):
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    lines = ['\t'.join(EVIDENCE_COLUMNS)]
+    for row in rows:
+        cells = [str(cell).replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+                 for cell in row]
+        lines.append('\t'.join(cells))
+    destination.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    return destination
+
+
+def read_evidence(path):
+    lines = Path(path).read_text(encoding='utf-8').splitlines()
+    if not lines:
+        raise RuntimeError(f'evidence {path} is empty')
+    header = tuple(lines[0].split('\t'))
+    if header != EVIDENCE_COLUMNS:
+        raise RuntimeError(f'evidence {path} header {header} != {EVIDENCE_COLUMNS}')
+    rows = []
+    for line in lines[1:]:
+        if not line.strip():
+            continue
+        cells = line.split('\t')
+        if len(cells) != len(EVIDENCE_COLUMNS):
+            raise RuntimeError(f'evidence {path} row has {len(cells)} cells: {line!r}')
+        rows.append(dict(zip(EVIDENCE_COLUMNS, cells)))
+    return rows
+
+
+def evidence_failures(rows):
+    """Named reasons the evidence cannot bind the build it judged (empty = bound)."""
+    problems = []
+    by_kind = {}
+    for row in rows:
+        by_kind.setdefault(row['kind'], []).append(row)
+        if row['kind'] == 'gap':
+            if not row['detail'].strip():
+                problems.append('gap row has no reason')
+            continue
+        if not re.fullmatch(r'[0-9a-f]{64}', row['sha256']):
+            problems.append(f"{row['kind']} row carries no sha256: {row['path']}")
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', row['date']):
+            problems.append(f"{row['kind']} row carries no date: {row['path']}")
+    for kind in REQUIRED_EVIDENCE:
+        if kind not in by_kind:
+            problems.append(f'evidence has no {kind} row')
+    apk = by_kind.get('apk') or []
+    installed = by_kind.get('installed') or []
+    if apk and installed and apk[0]['sha256'] != installed[0]['sha256']:
+        problems.append('installed base.apk sha256 differs from the built APK sha256')
+    return problems
+
+
+# --- 构建期可证项 ----------------------------------------------------------
+
+def _read_exact(stream, size):
+    data = stream.read(size)
+    if len(data) != size:
+        raise RuntimeError('asset pak header is truncated')
+    return data
+
+
+def apk_override_members(apk):
+    """Where the override artifact sits inside a built APK.
+
+    A loose ``assets/game/pc2android-l10n.tsv`` or an entry name in the
+    ``assets/game.pak`` header (names and sizes are plain, the payload is one
+    zstd stream, so the header alone answers whether the table shipped).
+    """
+    found = set()
+    with zipfile.ZipFile(apk) as archive:
+        names = set(archive.namelist())
+        loose = f'assets/game/{OVERRIDE}'
+        if loose in names:
+            found.add(loose)
+        pak = 'assets/game.pak'
+        if pak in names:
+            with archive.open(pak) as stream:
+                if _read_exact(stream, len(PAK_MAGIC)) != PAK_MAGIC:
+                    raise RuntimeError(f'{apk} assets/game.pak is not a {PAK_MAGIC.decode()} container')
+                _version, count = struct.unpack('<II', _read_exact(stream, 8))
+                for _ in range(count):
+                    (length,) = struct.unpack('<H', _read_exact(stream, 2))
+                    name = _read_exact(stream, length).decode('utf-8')
+                    _read_exact(stream, 8)
+                    if name == OVERRIDE:
+                        found.add(f'{pak}:{name}')
+    return found
+
+
+SURFACES = {
+    'Options.translation': ('crates/crysirror-desktop/src/app/embedded.rs',
+                            'pub translation: Option<PathBuf>'),
+    'Status.translation': ('crates/crysirror-desktop/src/app/embedded.rs',
+                           'pub translation: Option<crysirror_runtime::translation::Status>'),
+    'install_translation_override': ('crates/crysirror-desktop/src/app/embedded.rs',
+                                     'install_translation_override'),
+    'matched key log line': ('crates/crysirror-runtime/src/translation.rs',
+                             'translation: matched'),
+    'missing glyph counter': ('crates/crysirror-runtime/src/translation.rs',
+                              'missing_glyphs'),
+}
+
+
+def integration_surfaces(root):
+    """The interface a built tree must carry for the translation face to exist."""
+    root = Path(root)
+    present = {}
+    for name, (relative, needle) in SURFACES.items():
+        path = root / relative
+        present[name] = path.is_file() and needle in path.read_text(encoding='utf-8', errors='replace')
+    return present
+
+
+def clone_game(game, destination):
+    """Clone the game tree so the filled table never touches the original bytes.
+
+    APFS clones (``cp -c``) share extents, so a multi-GB tree stays cheap; any
+    other filesystem falls back to a full copy. Only the clone is written.
+    """
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == 'darwin' and shutil.which('cp'):
+        result = subprocess.run(['cp', '-c', '-R', str(game), str(destination)],
+                                capture_output=True, text=True)
+        if result.returncode == 0:
+            return destination
+        shutil.rmtree(destination, ignore_errors=True)
+    shutil.copytree(game, destination)
+    return destination
+
+
+def top_level_stamp(root):
+    """Stat-only fingerprint: the run must not rewrite the original game tree."""
+    root = Path(root)
+    return sorted(
+        (entry.name, entry.stat().st_size, entry.stat().st_mtime_ns)
+        for entry in root.iterdir()
+    )
+
+
+def run_cli(arguments, log_path, timeout=1800):
+    """One pc2android CLI call with ``CRYSIRROR_SOURCE`` bound to the integration tree."""
+    command = [sys.executable, str(SCRIPT)] + [str(item) for item in arguments]
+    env = dict(os.environ)
+    env['CRYSIRROR_SOURCE'] = str(INTEGRATION)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, env=env)
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(log_path).write_text(
+        f'$ {" ".join(command)}\n\n[stdout]\n{result.stdout}\n[stderr]\n{result.stderr}\n',
+        encoding='utf-8')
+    return result
+
+
+def apk_from_log(result, out, name):
+    for line in result.stdout.splitlines():
+        if line.startswith('APK='):
+            return Path(line.split('=', 1)[1].strip())
+    candidate = Path(out) / f'{name}-CrySirror.apk'
+    return candidate if candidate.is_file() else None
+
+
+def evidence_dir(engine):
+    configured = os.environ.get(EVIDENCE_ENV)
+    path = (Path(configured) / engine) if configured \
+        else Path(tempfile.mkdtemp(prefix=f'p2a-l10n-{engine}-'))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+class Device:
+    """One adb entry point so every device command shares the timeout and failure text."""
+
+    def __init__(self, test, adb):
+        self.test = test
+        serial = os.environ.get('PC2A_DEVICE_SERIAL')
+        self.prefix = [adb] + (['-s', serial] if serial else [])
+
+    def run(self, *arguments, check=True, timeout=180):
+        result = subprocess.run(self.prefix + [str(item) for item in arguments],
+                                capture_output=True, text=True, timeout=timeout)
+        if check and result.returncode != 0:
+            self.test.fail(
+                f'adb {" ".join(str(item) for item in arguments)} 失败'
+                f'（exit {result.returncode}）：{result.stderr.strip()[-500:]}')
+        return result
+
+    def shell(self, *arguments, **options):
+        return self.run('shell', *arguments, **options)
+
+    def screencap(self, path):
+        result = subprocess.run(self.prefix + ['exec-out', 'screencap', '-p'],
+                                capture_output=True, timeout=120)
+        self.test.assertEqual(0, result.returncode, 'adb screencap 失败')
+        self.test.assertGreater(len(result.stdout), 1024, 'adb screencap 输出过小，不是完整屏幕')
+        Path(path).write_bytes(result.stdout)
+        return Path(path)
+
+    def focus(self):
+        output = self.shell('dumpsys', 'window', check=False).stdout
+        match = re.search(r'mCurrentFocus=([^\n]*)', output)
+        return match.group(1).strip() if match else ''
+
+    def pid(self, package):
+        match = re.search(r'\d+', self.shell('pidof', package, check=False).stdout or '')
+        return int(match.group()) if match else 0
+
+    def pull_installed(self, package, target):
+        paths = self.shell('pm', 'path', package).stdout
+        candidates = [line.split(':', 1)[1].strip()
+                      for line in paths.splitlines() if line.startswith('package:')]
+        base = next((path for path in candidates if path.endswith('base.apk')), None)
+        self.test.assertIsNotNone(base, f'pm path 未返回 base.apk：{paths}')
+        self.run('pull', base, str(target), timeout=900)
+        self.test.assertTrue(Path(target).is_file(), '未取回设备上的 base.apk')
+        return Path(target)
+
+
+class TestLocalizationDeliveryFaces(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='p2a-l10n-delivery-')).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def _device(self):
+        if not os.environ.get(DEVICE_GATE):
+            self.skipTest(
+                f'{DEVICE_GATE} 未设置：翻译面设备硬门跳过（计缺口；设置后缺 adb/设备是 '
+                'Fatal，不是 Skip）')
+        adb = shutil.which('adb')
+        if adb is None:
+            self.fail(f'{DEVICE_GATE}=1 但找不到 adb：有门缺设备是 Fatal，不是 Skip')
+        devices = subprocess.run([adb, 'devices'], capture_output=True, text=True).stdout
+        if '\tdevice' not in devices:
+            self.fail(f'{DEVICE_GATE}=1 但 adb devices 无在线设备：有门缺设备是 Fatal，不是 Skip')
+        return adb
+
+    def _fixture(self, engine):
+        game = os.environ.get(GAME_ENV[engine])
+        if not game:
+            self.skipTest(
+                f'{GAME_ENV[engine]} 未设置：{engine} 翻译面设备轮缺游戏目录（计缺口）')
+        game = Path(game)
+        if not game.is_dir():
+            self.fail(f'{GAME_ENV[engine]}={game} 不是目录')
+        faces = os.environ.get(FACES_ENV)
+        if not faces:
+            self.skipTest(
+                f'{FACES_ENV} 未设置：缺 {engine} 的标题/菜单/场景 key 与 target 运行期映射（计缺口）')
+        path = Path(faces)
+        if not path.is_file():
+            self.fail(f'{FACES_ENV}={path} 不存在')
+        spec = load_faces(path).get(engine)
+        if not isinstance(spec, dict):
+            self.fail(f'{path} 没有 {engine} 的面条目')
+        return game, three_faces(engine, spec)
+
+    def _localization_face(self, engine):
+        adb = self._device()
+        game, faces = self._fixture(engine)
+        evidence = evidence_dir(engine)
+        before_stamp = top_level_stamp(game)
+        # 1) 只读导出：先克隆，填表不得写原始游戏目录。
+        clone = clone_game(game, self.tmp / f'{engine}-source')
+        exported = self.tmp / f'{engine}-table.tsv'
+        result = run_cli(['--source', clone, '--localization-engine', engine,
+                          '--localization-source', 'workbook',
+                          '--export-table', exported], evidence / 'export.log')
+        self.assertEqual(0, result.returncode,
+                         f'--export-table 失败（日志 {evidence / "export.log"}）：'
+                         f'{result.stderr[-800:]}')
+        table = localization_table.read_table(exported)
+        self.assertEqual(engine, table.engine,
+                         f'导出的标准表 engine={table.engine!r}，不是 {engine}')
+        apply_faces(table, faces)
+        workbook = clone / 'pc2android-l10n-workbook.tsv'
+        localization_table.write_table(workbook, table)
+        refilled = localization_table.read_table(workbook)
+        self.assertEqual(3, refilled.filled_count(), '填进克隆树的表不是恰好三处译文')
+        found = localization_table.find_table(clone)
+        self.assertIsNotNone(found, f'克隆树 {clone} 里找不到填好的标准表')
+        self.assertEqual(workbook.resolve(), Path(found[0]).resolve(),
+                         '标准表发现器选中的不是填好的克隆树表：构建会按别的表填译文')
+        # 2) workbook 路线构建：覆盖产物落 staged 游戏根，原始档案零改写。
+        name, package = BUILDS[engine]
+        out = evidence / 'build'
+        result = run_cli(
+            ['--engine', 'crysirror', '--source', clone, '--out', out, '--name', name,
+             '--application-id', package, '--localization-engine', engine,
+             '--localization-source', 'workbook', '--fresh'],
+            evidence / 'build.log', timeout=5400)
+        self.assertEqual(0, result.returncode,
+                         f'APK 构建失败（日志 {evidence / "build.log"}）：\n'
+                         f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
+        self.assertIn(f'wrote 3 translated row(s) into {OVERRIDE}', result.stdout,
+                      f'构建日志没有写出三行覆盖产物：{result.stdout[-800:]}')
+        self.assertNotIn('override language gate cleared', result.stdout,
+                         '语言门清空了 target：译文没通过语言门，不得带病上机')
+        apk = apk_from_log(result, out, name)
+        self.assertIsNotNone(apk, f'构建日志没有 APK= 行，且 {out} 下没有 {name}-CrySirror.apk')
+        self.assertTrue(apk.is_file(), f'构建产物不存在：{apk}')
+        members = apk_override_members(apk)
+        self.assertTrue(
+            members,
+            f'APK 里没有 {OVERRIDE}：assets/game 散文件与 game.pak 头都找不到它')
+        staged = out / '.crysirror-work' / 'crysirror-android' / 'app' / 'src' / 'main' \
+            / 'assets' / 'game' / OVERRIDE
+        notes = {'apk': f'--localization-source workbook（{engine}）构建产物',
+                 'installed': 'adb pm path 拉回的 base.apk；sha256 须等于 APK',
+                 'override': f'staged 覆盖产物；APK 成员 {sorted(members)[0]}',
+                 'screenshot-before': '启动前截图', 'screenshot-after': '启动后截图'}
+        if staged.is_file():
+            parsed = localization_table.read_override_artifact(staged)
+            self.assertEqual(engine, parsed.engine)
+            self.assertEqual(3, len(parsed.entries), '覆盖产物不是三行')
+            for entry in parsed.entries:
+                self.assertFalse(
+                    localization_table.target_leaks_source_language(entry.source, entry.target),
+                    f'覆盖产物 {entry.key!r} 的 target 仍有源语言假名')
+        # 3) 构建期可证项：集成树必须带着 09.2a 的接口面。
+        surfaces = integration_surfaces(INTEGRATION)
+        absent = sorted(item for item, present in surfaces.items() if not present)
+        self.assertEqual([], absent,
+                         f'集成树 {INTEGRATION} 缺翻译面接口 {absent}：'
+                         'CRYSIRROR_SOURCE 不是带 09.2a 的树')
+        # 4) 设备轮：安装、启动、截图、logcat，证据先落盘再断言。
+        device = Device(self, adb)
+        install = device.run('install', '-r', apk, timeout=5400)
+        self.assertIn('Success', install.stdout, f'adb install 未返回 Success：{install.stdout}')
+        device.shell('pm', 'clear', package, check=False)
+        device.shell('am', 'force-stop', package, check=False)
+        device.screencap(evidence / 'screen-before.png')
+        started = time.time()
+        device.shell('am', 'start', '-W', '-n', f'{package}/{ACTIVITY}', timeout=300)
+        self._await_foreground(device, package, evidence)
+        time.sleep(OBSERVE_SECONDS)
+        device.screencap(evidence / 'screen-after.png')
+        pid = device.pid(package)
+        self.assertTrue(pid, '会话开始后进程已退出，无法保留 logcat')
+        logcat = device.run('logcat', '-d', f'--pid={pid}', check=False, timeout=180).stdout
+        (evidence / 'logcat.txt').write_text(logcat[-200000:], encoding='utf-8')
+        self.assertNotIn('FATAL EXCEPTION', logcat, '本进程 logcat 出现 FATAL EXCEPTION')
+        installed = device.pull_installed(package, evidence / 'installed-base.apk')
+        artifacts = {
+            'apk': apk,
+            'installed': installed,
+            'screenshot-before': evidence / 'screen-before.png',
+            'screenshot-after': evidence / 'screen-after.png',
+        }
+        rows = []
+        if staged.is_file():
+            artifacts['override'] = staged
+        rows += artifact_rows(engine, artifacts, notes=notes)
+        channel = device_translation_channel()
+        gaps = [(item, reason) for item, reason in channel.items() if reason]
+        rows += [gap_row(engine, f'{item}: {reason}') for item, reason in gaps]
+        if not staged.is_file():
+            rows.append(gap_row(
+                engine,
+                f'override: {OVERRIDE} 已进 game.pak（成员名在场），散文件被移除：'
+                '没有 zstd 读取器时无法照抄产物字节，行内容以构建日志为准'))
+        tsv = write_evidence(evidence / 'localization-evidence.tsv', rows)
+        problems = evidence_failures(read_evidence(tsv))
+        self.assertEqual([], problems, f'证据 {tsv} 不能绑定本次构建：{problems}')
+        self.assertNotEqual(sha256_file(evidence / 'screen-before.png'),
+                            sha256_file(evidence / 'screen-after.png'),
+                            '启动后截图与启动前相同：屏幕没有切换到播放器')
+        self.assertEqual(before_stamp, top_level_stamp(game), '运行改写了原始游戏目录')
+        if gaps:
+            detail = '；'.join(f'{item}: {reason}' for item, reason in gaps)
+            self.fail(
+                f'{engine} 翻译面设备硬门未过（具名缺口，不 skip 也不拿截图冒充命中）：{detail}；'
+                f'证据 {evidence}')
+        matched = matched_keys_from_logcat(logcat)
+        counters = counters_from_logcat(logcat)
+        self.assertIsNotNone(
+            counters,
+            f'通道探测声称 Status.translation 可读，但 logcat 里没有该计数：{evidence}')
+        self.assertGreaterEqual(counters['matched'], 3,
+                                f"Status.translation.matched={counters['matched']} < 3；证据 {evidence}")
+        failure = translation_face_failure(matched, counters['missing_glyphs'],
+                                           [face['key'] for face in faces])
+        self.assertIsNone(failure, f'{engine} 翻译面红：{failure}；证据 {evidence}')
+        print(f'\n{engine} 翻译面证据：{evidence}\n'
+              f'  APK={apk} sha256={sha256_file(apk)}\n'
+              f'  installed={installed} sha256={sha256_file(installed)}\n'
+              f'  matched={counters["matched"]} missed={counters["missed"]} '
+              f'missing_glyphs={counters["missing_glyphs"]} '
+              f'boot+assert={time.time() - started:.0f}s')
+
+    def _await_foreground(self, device, package, evidence, deadline_seconds=180):
+        deadline = time.time() + deadline_seconds
+        focus = ''
+        while time.time() < deadline:
+            focus = device.focus()
+            if package in focus:
+                return
+            time.sleep(2)
+        device.screencap(evidence / 'screen-foreground-failure.png')
+        self.fail(f'等待 {package} 成为前台 Activity 超时，当前焦点：{focus or "无"}')
+
+    def test_aoi_localization_face_renders_chinese_and_lands(self):
+        self._localization_face('aoi')
+
+    def test_pasture_localization_face_renders_chinese_and_lands(self):
+        self._localization_face('pasture')
+
+    def test_srpgstudio_localization_face_renders_chinese_and_lands(self):
+        self._localization_face('srpgstudio')
+
+    def test_artemis_localization_face_renders_chinese_and_lands(self):
+        self._localization_face('artemis')
+
+    def test_bishop_localization_face_renders_chinese_and_lands(self):
+        self._localization_face('bishop')
+
+
+class TestLocalizationDeliveryUnit(unittest.TestCase):
+    """无需设备的一层：面选择/填表、证据行、APK 产物定位、接口面、三态门。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='p2a-l10n-unit-')).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def _table(self, engine, count=5, sources=None):
+        sources = sources or [f'テスト{index}' for index in range(count)]
+        return localization_table.LocalizationTable(
+            engine=engine,
+            entries=[localization_table.TableEntry(f'{engine}:unit#{index}', source)
+                     for index, source in enumerate(sources)],
+        )
+
+    def test_face_map_selects_three_keys_and_keeps_the_bitmap_title_gap(self):
+        table = self._table('aoi')
+        keys = [entry.key for entry in table.entries]
+        spec = {
+            'observation': '标题后首屏 MessageWnd 提示窗',
+            'title': {'gap': '标题菜单是 tit_a01..a04.iph 位图，无文本面'},
+            'substitute': {'key': keys[0], 'target': '要不要看开场动画？'},
+            'menu': {'key': keys[1], 'target': '看'},
+            'scene': {'key': keys[2], 'target': '……'},
+        }
+        faces = three_faces('aoi', spec)
+        self.assertEqual(['substitute', 'menu', 'scene'], [face['face'] for face in faces])
+        self.assertEqual(3, len(apply_faces(table, faces)))
+        self.assertEqual(3, table.filled_count())
+        self.assertEqual('', table.entries[3].target, '面外的行不得被填')
+        srpg = [entry.key for entry in self._table('srpgstudio').entries]
+        text_title = {
+            'title': {'key': srpg[0], 'target': '标题'},
+            'menu': {'key': srpg[1], 'target': '读档'},
+            'scene': {'key': srpg[2], 'target': '正文'},
+        }
+        self.assertEqual(['title', 'menu', 'scene'],
+                         [face['face'] for face in three_faces('srpgstudio', text_title)])
+
+    def test_face_map_rejects_a_gap_without_note_or_a_shared_key(self):
+        keys = [entry.key for entry in self._table('pasture').entries]
+        with self.assertRaisesRegex(ValueError, 'substitute'):
+            three_faces('pasture', {'title': {'gap': '位图'}, 'observation': '首屏',
+                                    'menu': {'key': keys[0], 'target': '读'},
+                                    'scene': {'key': keys[1], 'target': '正文'}})
+        with self.assertRaisesRegex(ValueError, 'distinct keys'):
+            three_faces('pasture', {'title': {'gap': '位图'}, 'observation': '首屏',
+                                    'substitute': {'key': keys[0], 'target': '看'},
+                                    'menu': {'key': keys[1], 'target': '读'},
+                                    'scene': {'key': keys[1], 'target': '正文'}})
+        with self.assertRaisesRegex(ValueError, 'only Aoi/Pasture'):
+            three_faces('artemis', {'title': {'gap': '位图'}, 'observation': '首屏',
+                                    'substitute': {'key': 'artemis:root.pfs/x#1:0', 'target': '看'},
+                                    'menu': {'key': 'artemis:root.pfs/x#2:0', 'target': '读'},
+                                    'scene': {'key': 'artemis:root.pfs/x#3:0', 'target': '正文'}})
+
+    def test_face_fill_rejects_kana_a_foreign_key_and_a_shared_source(self):
+        table = self._table('bishop')
+        keys = [entry.key for entry in table.entries]
+        kana = [{'face': 'menu', 'key': keys[0], 'target': 'みる'}]
+        with self.assertRaisesRegex(ValueError, 'source-language kana'):
+            apply_faces(table, kana)
+        foreign = [{'face': 'menu', 'key': 'aoi:pro00.txt#1', 'target': '看'}]
+        with self.assertRaisesRegex(ValueError, 'not in the exported table'):
+            apply_faces(table, foreign)
+        shared = self._table('bishop', sources=['テスト', 'テスト', '本文', '本文'])
+        shared_keys = [entry.key for entry in shared.entries]
+        with self.assertRaisesRegex(ValueError, 'share one source'):
+            apply_faces(shared, [
+                {'face': 'menu', 'key': shared_keys[0], 'target': '看'},
+                {'face': 'scene', 'key': shared_keys[1], 'target': '正文'},
+            ])
+
+    def test_evidence_rows_bind_apk_and_installed_sha256(self):
+        artifacts = {}
+        for kind, name in (('apk', 'a.apk'), ('installed', 'a.apk.pulled'), ('override', 'l.tsv'),
+                           ('screenshot-before', 'before.png'), ('screenshot-after', 'after.png')):
+            path = self.tmp / name
+            # 设备上拉回的 base.apk 与安装的 APK 逐字节相同（05 的 runtime-evidence 同口径）
+            path.write_bytes(b'same-bytes' if kind in ('apk', 'installed') else name.encode('utf-8'))
+            artifacts[kind] = path
+        rows = artifact_rows('aoi', artifacts, date='2026-12-08')
+        rows.append(gap_row('aoi', 'counters: 设备侧无 Status.translation 通道', date='2026-12-08'))
+        tsv = write_evidence(self.tmp / 'localization-evidence.tsv', rows)
+        loaded = read_evidence(tsv)
+        self.assertEqual('2026-12-08', loaded[0]['date'])
+        self.assertEqual(sha256_file(artifacts['apk']), loaded[0]['sha256'])
+        self.assertEqual([], evidence_failures(loaded))
+        mismatched = [dict(row) for row in loaded]
+        next(row for row in mismatched if row['kind'] == 'installed')['sha256'] = '0' * 64
+        self.assertTrue(any('installed' in item for item in evidence_failures(mismatched)))
+        missing = [row for row in loaded if row['kind'] != 'apk']
+        self.assertTrue(any('apk' in item for item in evidence_failures(missing)))
+
+    def test_apk_override_members_reads_loose_and_packed_layouts(self):
+        loose = self.tmp / 'loose.apk'
+        with zipfile.ZipFile(loose, 'w') as archive:
+            archive.writestr(f'assets/game/{OVERRIDE}', 'key\tsource\ttarget\n')
+        self.assertEqual({f'assets/game/{OVERRIDE}'}, apk_override_members(loose))
+        packed = self.tmp / 'packed.apk'
+        header = [PAK_MAGIC, struct.pack('<II', 1, 1)]
+        name = OVERRIDE.encode('utf-8')
+        header += [struct.pack('<H', len(name)), name, struct.pack('<Q', 16)]
+        with zipfile.ZipFile(packed, 'w') as archive:
+            archive.writestr('assets/game.pak', b''.join(header))
+        self.assertEqual({f'assets/game.pak:{OVERRIDE}'}, apk_override_members(packed))
+        broken = self.tmp / 'broken.apk'
+        with zipfile.ZipFile(broken, 'w') as archive:
+            archive.writestr('assets/game.pak', b'NOTAPAK\x00')
+        with self.assertRaisesRegex(RuntimeError, 'container'):
+            apk_override_members(broken)
+
+    def test_host_translation_surfaces_exist_in_the_integration_tree(self):
+        if not INTEGRATION.is_dir():
+            self.skipTest(f'集成树 {INTEGRATION} 不在场：接口面核对跳过（PC2A_CRYSIRROR_SOURCE 可覆盖）')
+        absent = sorted(item for item, present in integration_surfaces(INTEGRATION).items()
+                        if not present)
+        self.assertEqual([], absent, f'{INTEGRATION} 缺翻译面接口 {absent}')
+
+    def test_device_gate_without_adb_is_fatal(self):
+        env = {DEVICE_GATE: '1', 'PATH': '/nonexistent'}
+        result = subprocess.run(
+            [sys.executable, '-m', 'unittest',
+             'tests.test_localization_delivery.TestLocalizationDeliveryFaces'
+             '.test_aoi_localization_face_renders_chinese_and_lands'],
+            capture_output=True, text=True, env=env, cwd=ROOT)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn('找不到 adb', result.stderr)
+
+    def test_localization_unit_miss_is_fatal(self):
+        """负锚：三 key 缺一即红；正面控制证明这个判定不是恒红。"""
+        keys = ('aoi:pro00.txt#12', 'aoi:pro00.txt#34', 'aoi:pro00.txt#2')
+        self.assertIsNone(translation_face_failure(set(keys), 0, keys))
+        self.assertIn('未全部命中', translation_face_failure(set(keys[:2]), 0, keys))
+        self.assertIn('missing_glyphs=2', translation_face_failure(set(keys), 2, keys))
+        self.assertIn('matched 不含',
+                      translation_face_failure(set(), 0, keys))
+
+
+if __name__ == '__main__':
+    unittest.main()
