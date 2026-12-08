@@ -1,0 +1,1621 @@
+"""05.12 互动路径交付验收（D11 / owner 2026-12-06 裁定：标题截图不是交付）。
+
+owner 的裁定：只有按交付流程（`skills/pc2android/README.md`「验收与证据」「交付门槛」）
+通过互动路径验收的构建才算「接入完成」；05.4/05.5/05.8–05.10 的冒烟锚只是内部验证件。
+
+本文件对五引擎逐台串行执行：构建（`CRYSIRROR_SOURCE`=集成树）→安装→启动→标题截图→
+按该游戏实际菜单逐步操作（进入场景/首句、存/读、快存/快读、回溯、自动、跳过、设置、
+回标题、选项、翻页、转场）→每步截图与操作日志。判据是**可见状态发生预期变化且无失败
+文本/FATAL**；适配器的具名停点（状态层文本）即红并记录停点原文。
+
+证据（每台一个目录，默认 `/tmp/p2a-delivery-<engine>/`，`PC2A_DELIVERY_DIR` 可覆盖）：
+- `delivery-evidence.tsv`：source/artifact/installed 的 sha256 与日期（绑定本次构建）；
+- `delivery-steps.tsv`：逐步 action/change/ambient/state/detail（可复跑的判定原始数据）；
+- `title.png` 与每步 `NN-<step>-before/after.png`；
+- `menu.md`：该台实际观察到的菜单结构（截图名 + 屏幕坐标 + 文本），无界面时写明观察
+  方式与 delta，供修复叶重定坐标。
+
+与既有锚的分工：本文件不重复 05.4–05.10 的可观察态断言，只在 `title` 步复用同一
+`observe_state`（导入自 `test_engine_onboarding`）判定宿主状态；冒烟锚绿而本文件红是
+预期形态（`⊘ 以冒烟绿冒充交付`）。交互步骤坐标/文本一律来自 `menu.md` 的实测，未观察到的
+界面不以盲坐标冒充（`action=None` → 具名失败），防止动画噪声被当成「过了」。
+
+`PC2A_DEVICE_TEST` 三态门控沿用：未设置 → skip；设置但无 adb/设备 → fail（有门缺设备
+是 Fatal，不是 Skip）。设备串行：测试启动前 force-stop 同族包，结束时卸载本包释放设备
+空间；构建产物在绑定 sha 之后删除（证据只留 tsv/log/截图）。
+
+## 四面口径（owner 2026-12-08 裁定）
+
+README「验收与证据」把交付路径收成四面：**控制面**（方向/确认/取消及其余映射键各操作
+一次）、**菜单面**（打开菜单完成一项，优先存/读）、**翻译面**（标题、菜单文案、场景内
+文本各抽一处）、**游玩面**（从标题进入后跨过一个场景）。每一步带 `plane` 标注；
+`delivery-steps.tsv` 的列与顺序不动，`detail` 列以 `[plane]` 前缀标出（sha 绑定与
+`runtime-evidence.tsv` 不变）。一次按压只算一步：同一按压覆盖多面时 `plane` 以逗号并记
+（Aoi 的 `choice`、Pasture 的 `page`、Bishop 的 `control-enter`）。
+
+`gap` 是第四种状态（既有 `absent` 之外）：路径内该面存在但**本台不可达或本台键位表没有
+消费方**，按具名缺口记录、不计为通过、也不阻断后续步。它与 `action=None` 的 `failed`
+分工不变：`failed` 仍是「该画出界面而没画」，`gap` 是「该面按本台实际键位/剧情不可达」。
+缺口步仍按一次（证据留 change/ambient 实数），只是状态记 `gap`。
+
+键位面只有一条路：`MainActivity.keyMask` 把 ENTER/SPACE/DPAD_*/TAB/SHIFT/CTRL/ESCAPE
+映到共享 `buttons` 位（ENTER=bit0、SPACE=bit1、LEFT=bit2、RIGHT=bit3、UP=bit4、
+DOWN=bit5、TAB=bit6、SHIFT=bit11、CTRL=bit12、ESCAPE=bit19），触摸落
+`MOUSE_LEFT`(bit16)，BACK/Menu 脉冲落 `MOUSE_RIGHT`(bit17)；`adb shell input keyevent`
+的码因此是 19/20/21/22（方向）、66（ENTER）、111（ESCAPE）、113（CTRL）、4（BACK）。
+每台的 `control-*` 步按该引擎自己的键位表（Aoi 的 AGS 位表、Pasture 的 `POLL_SITES`、
+SRPG 的 `input_key_mask`、Artemis 的 `KEY_BINDINGS`、Bishop 的 `title_scene`）决定
+「断言可见变化」还是「具名无变化缺口」；键到不了引擎与键到了但无消费方分开写清。
+
+翻译面静态结论（2026-12-08，未上机，代码实证）：`crysirror-runtime/src/translation.rs`
+的 `Override::note_match` 用 `log::info!("translation: matched {key}")`（key 首命中、
+`LOG_BUDGET` 1024 键上限），但移动端交付路径**没有安装 Android logger**——整个工作区只有
+`siglus-integrated`/`softpal` 调 `android_logger::init_once`，`env_logger` 只在桌面 CLI
+的 `run()` 里；`MainActivity` 读 `{"op":"status"}` 只用 `phase`/`message`（第 46-51 行），
+也不打印 `Status.translation`。所以 `{matched,missed,missing_glyphs}` 和那行 log 都不在
+设备可观察面上（与 `tests/test_engine_onboarding.py:7-8` 的既有结论一致）。翻译面因此
+先探 logcat：有 `translation: matched` 行才做「引擎前缀键命中、missed 不含、
+missing_glyphs 空」断言；探不到就记具名缺口并归档观测点 before/after 截图与像素差，
+**不以像素差冒充译文落位**（`⊘ 以像素差冒充翻译通过`）。Aoi/Pasture 的标题是位图
+（README「五引擎翻译面口径」D5），替代观测点写「标题后首屏」。
+"""
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from xml.etree import ElementTree
+
+from tests.test_engine_onboarding import (
+    AOI_GAME,
+    Device,
+    ENGINE_SPECS,
+    build_apk,
+    frames,
+    locate_apk,
+    observe_state,
+    pc2android,
+    runtime_evidence,
+    snapshot_source,
+    status_failure,
+    tree_stamp,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+VALIDATE = Path.home() / '.qoder/skills/openspec-multilevel-planning/scripts/validate.sh'
+ACTIVITY = '{package}/org.crysirror.player.MainActivity'
+DATE = time.strftime('%Y-%m-%d')
+# Gap between the taps of one `('taps', ...)` action: each press must be sampled as its
+# own down edge by the running frame loop, and a menu must redraw its next control (the
+# DATA row -> action button -> confirmation chain) before the next press lands.
+TAP_GAP = 0.8
+
+
+class Step:
+    """One delivery-path step: an observed action plus the change it must produce.
+
+    `action` is `('tap', x, y)` / `('key', code)` / `('text', label)` / `('taps', [(x, y),
+    ...])` / `('seq', [action, ...])` in **device pixels** (the host maps viewport points
+    into the VM canvas, so device coordinates are what the user actually touches).
+    `('taps', ...)` presses its points in order, `TAP_GAP` seconds apart, for a menu that
+    only reveals the next control after the previous press; `('seq', ...)` runs its
+    sub-actions in order, `TAP_GAP` apart, for a step that must mix a key with presses
+    (Aoi's save window return). The before/after pair still brackets the whole sequence.
+    `None` means the menu that would carry this step was never observed for this title:
+    the step fails by name instead of tapping blind.
+
+    `plane` is the owner's four-plane tag (`control` / `menu` / `translation` / `play`,
+    comma-joined when one press serves two), `context` says whether the press lands on
+    the title or in-game, `gap` turns the step into a named gap (unreachable or no
+    consumer: recorded, never counted as passed), `note` is appended to a passing step's
+    detail, and `translate` names a translation observation point (no input; the log
+    probe decides the state).
+    """
+
+    def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
+                 plane='menu', context='', gap='', note='', translate=''):
+        self.sid = sid
+        self.label = label
+        self.action = action
+        self.settle = settle
+        self.min_delta = min_delta
+        self.absent = absent
+        self.plane = plane
+        self.context = context
+        self.gap = gap
+        self.note = note
+        self.translate = translate
+
+
+def menu_steps(**actions):
+    """The leaf's fixed capability list; a step without an observed action stays `None`.
+
+    Declaring `absent=` is reserved for a capability the *title* demonstrably
+    does not have (observed menu without that entry), not for an adapter that never drew
+    a menu: an undrawn menu is a defect, not a missing game feature.
+    """
+    ordered = (
+        ('enter', '进入（开始/继续/新游戏）'),
+        ('first_line', '进入场景/首句'),
+        ('save', '存'),
+        ('load', '读'),
+        ('quicksave', '快存'),
+        ('quickload', '快读'),
+        ('backlog', '回溯'),
+        ('auto', '自动'),
+        ('skip', '跳过'),
+        ('config', '设置'),
+        ('return_title', '回标题'),
+        ('choice', '选项'),
+        ('page', '翻页'),
+        ('transition', '转场'),
+    )
+    return [Step(sid, label, actions.get(sid)) for sid, label in ordered]
+
+
+# The Android key codes that actually reach an `InputFrame`: `MainActivity.keyMask`
+# maps exactly these to shared `buttons` bits (ENTER=1, SPACE=2, DPAD_LEFT=4,
+# DPAD_RIGHT=8, DPAD_UP=16, DPAD_DOWN=32, TAB=64, SHIFT=2048, CTRL=4096,
+# ESCAPE=1<<19); BACK/Menu is the `MOUSE_RIGHT` pulse (`onBackPressed`).
+KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT = 19, 20, 21, 22
+KEY_ENTER, KEY_ESCAPE, KEY_CTRL, KEY_BACK = 66, 111, 113, 4
+
+
+def control_step(name, action, reason='', context='标题', min_delta=0.01, note=''):
+    """One control-plane press: an asserted visible change or a named no-change gap.
+
+    `reason` makes it a gap (the engine's own key table has no row for the key, or the
+    key reaches the engine with no consumer); `note` names what the press is expected to
+    do when it is asserted. Both carry `context` so the evidence says whether the press
+    landed on the title or in-game.
+    """
+    step = Step(f'control-{name}', f'控制面 {name}', action,
+                min_delta=min_delta, plane='control', context=context)
+    step.gap = f'{context}：{reason}' if reason else ''
+    step.note = note
+    return step
+
+
+def translation_step(sid, point, reason=''):
+    """One translation observation point: screenshots plus the logcat status probe.
+
+    No input. `reason` marks a point the log cannot prove (a bitmap title, or a declared
+    substitute observation point); the probe still runs, so a build that grows a log
+    outlet is tested rather than assumed.
+    """
+    step = Step(sid, f'翻译面 {point}', ('probe',), settle=0.0, min_delta=0.0,
+                plane='translation')
+    step.translate = point
+    step.gap = reason
+    return step
+
+
+def insert_before(steps, sid, extra):
+    """The same list with `extra` placed immediately before the step `sid`."""
+    index = next(index for index, step in enumerate(steps) if step.sid == sid)
+    return steps[:index] + list(extra) + steps[index:]
+
+
+def insert_after(steps, sid, extra):
+    """The same list with `extra` placed immediately after the step `sid`."""
+    index = 1 + next(index for index, step in enumerate(steps) if step.sid == sid)
+    return steps[:index] + list(extra) + steps[index:]
+
+
+def pasture_menu_steps():
+    """Pasture: intro page, DATA save/load, skip, settings, return title and the page boundary.
+
+    A single text line is a real visible change but smaller than the generic
+    1% step threshold; `first_line` gets 0.4% (still above the measured 0.0000
+    ambient noise). See ``/tmp/p2a-delivery-pasture/03-first_line-after.png``.
+    The save/load DATA swaps keep the generic 1% (the measured bar-strip and
+    list swap is 0.0112/0.0163 over 0.0000 ambient).
+
+    Geometry from design sections 08.17/08.19 and the recovered hit models in
+    ``crates/crysirror-pasture/src/{title,game,settings}.rs``. Rows: band
+    x in [204, 1076], row i centre y = 193 + 80i +-40 (ROW_LEFT/ROW_RIGHT/
+    ROW_Y/ROW_STEP/ROW_HALF, title.rs:565-575); an occupied row's delete strip
+    starts at x 1043, so row presses use x 640. Target is record 3
+    (`prison_003.sav`, the crate roundtrip test's slot); row 0 is skipped: it
+    is `-AUTOSAVE-`, an empty autosave row enables only the close action
+    (`0x423ab6`) and `advance_day` rewrites it. An empty numbered row's body
+    press itself raises the state-4 confirmation (`0x423a9c`) and its action
+    slots are [0,0,3], so the 存档 button has no hit box there and save taps
+    the confirmation yes directly (every run starts from `pm clear`, so
+    record 3 is empty and the state-5 overwrite branch cannot occur).
+    Confirmations land on the selected row, yes j=0 centre (880, row y)
+    (CONFIRM_X/CONFIRM_HALF, title.rs:620-626). The occupied row's load action
+    is direction-independent (`0x423aed`): action j=1 centre (563 + 205, 605)
+    (ACTION_X/ACTION_STEP/ACTION_TOP/ACTION_BOTTOM, title.rs:610-618), then the
+    state-6 confirmation yes.
+
+    Canvas 1280x720 (title.rs CANVAS, RECT `0x776f0`) maps to the 2400x1080
+    device frame at 1.5x centred: device = (canvas_x*1.5 + 240,
+    canvas_y*1.5), floored like the verified taps (2050, 694 from canvas
+    (1207, 463)). Verified by the existing taps: enter (1740, 357) = canvas
+    (1000, 238) on title item 0, and command-bar slot 4 (2050, 694) inside
+    the bar strip x 1168..1246 (game.rs HIT_LEFT/HIT_RIGHT/HIT_Y/STEP).
+    Derived centres:
+      row 3            (640, 433)  -> (1200, 650)
+      confirm yes j=0  (880, 433)  -> (1560, 650)
+      action load j=1  (768, 605)  -> (1392, 908)
+      close button     (1048, 121) -> (1812, 182)  (CLOSE_BOX, title.rs:631)
+      slot 5           (1207, 545) -> (2050, 817)  (HIT_Y + STEP*5)
+      slider 0 plus    (945, 270)  -> (1657, 405)  (SLIDER_PLUS_X, SLIDER_Y)
+      settings right   (952, 556)  -> (1668, 834)  (BUTTON_X + BUTTON_STEP)
+      settings left    (752, 556)  -> (1368, 834)  (BUTTON_X)
+
+    save: command-bar slot 4 -> row 3 -> confirm yes; the record write
+    (`0x430a90`) keeps the DATA screen open (the adapter only refreshes it),
+    so load first closes the screen, reopens DATA through slot 4, presses the
+    now-occupied row 3 -> 读档 j=1 -> confirm yes; state 6 (`0x423f3c`) copies
+    the record back and returns to the game screen (`0x40856a`). The close
+    press is not optional: a command-bar tap under the open screen misses
+    every DATA rectangle and would fall through to the script page. The
+    direction word is never toggled; the in-game entry stores Save only
+    (`0x42a2b8`).
+
+    The load step also carries the navigation the later steps need, because
+    the confirmed load drops the presented page (`load_into_game` replaces
+    ``Story``; a record carries no page — port decision, README) and the
+    in-game settings screen is the only recovered game -> title route
+    (destination 0, `0x2f4e1`-`0x2f4f9`). Its tail: command-bar slot 5 opens
+    the settings screen (the sixth arm tests hover word 6 and stores screen
+    state `0x15` @ `0x42a3aa`; game.rs:36-41/158-181), the bottom-right
+    button arms the confirmation (`0x2f61c`, game mode only @ `0x2f2ee`;
+    settings.rs:358-398), the bottom-left button confirms, and the port
+    enters the title (``Screens::enter_title``, adapter.rs:1164-1201; the
+    native fade is the deferred transition render). Title item 0 (1740, 357)
+    then starts a campaign — the autosave record is still empty because the
+    save target is record 3 — and presents the intro page's first line.
+
+    skip: the scripted page's confirmation mask reads the Ctrl key-up bytes
+    (`0x38f47`-`0x38f69`, adapter.rs:228-236) and the native Ctrl key-up also
+    fills the revealed count to the line length (`0x438f0b`-`0x438f3f`, 08.19
+    row 4). ``input keyevent 113`` is KEYCODE_CTRL_LEFT; the player template's
+    keyMask lands it on host bit 12 (``buttons::CTRL``), the same mapping
+    Aoi's steps use. The port presents whole lines, so one release advances
+    one line: line 1 -> line 2 of the same box `first_line` measured (0.0058
+    change over 0.0000 ambient, delivery-steps.tsv), so the step takes the
+    0.4% line threshold. Named host dependency: Pasture confirms on the
+    release edge, which ``InputMap`` derives as ``previous_down & !down``
+    (input.rs:175-182) — the host's pressed mask alone is not the confirm, so
+    a tick must sample the Ctrl hold between the Android onKeyDown/onKeyUp
+    commands; a keyevent pair that never spans a frame shows change 0.0000
+    and this threshold reports it red instead of passing.
+
+    config: command-bar slot 5 stores game screen state `0x15` (`0x42a3aa`)
+    and the settings body owns the frame (update `0x42ec50`, draw `0x42f7a0`;
+    settings.rs:2-4). Canvas (1207, 135 + 82*5 = 545) -> device (2050, 817).
+    The draw queues only the three volume values (settings.rs:428-456); the
+    container art is the crate README's known difference, so the visible
+    change is the six-icon bar strip leaving the frame — the strip the save
+    pair measured at 0.0112, which is why the generic 1% stays (the delta is
+    named as the bar strip, not a full-frame swap). The second press is
+    slider 0's `+` (centre x 945, row y 270, half 20; settings.rs:93-103): it
+    steps one VOLUME_STEP (10) through the ``v < 100`` guard
+    (settings.rs:304-337) and re-applies the shared-mixer gains; the value
+    text is black (DATA_TEXT_COLOR) on the black game frame, so that press
+    adds no visible delta of its own.
+
+    return_title: the game-mode settings bottom-right button arms the
+    confirmation and the left button confirms state 2 / destination 0
+    (`0x2f4e1`-`0x2f4f9`; settings.rs:358-398). Geometry BUTTON_X +
+    BUTTON_STEP*b with half-width 96 and band y [521, 591]
+    (settings.rs:109-118): right (952, 556) -> (1668, 834), left (752, 556)
+    -> (1368, 834). The step runs on the settings screen left open by
+    `config` (the same window dependency Aoi's return_title has); the port
+    stores screen mode 1 and clears the title object
+    (`0x40818f`-`0x408206`), and the title frame is the visible change.
+
+    choice: None. Kinds 6-9 decode as 2-5 label records (story.rs:303-311) and
+    the hit rows are measured, but each option dispatches through a
+    hard-coded per-page action (`0x4897b0`...) whose table is unrecovered and
+    the intro chain carries no 6-9 record (08.19 row 7); ``Story::open_menu``
+    has no caller in the delivered path. The step stays the named `Open` of
+    `dialogue-sequencing` (record RVA carried), so the run records it failed
+    and reports the later steps blocked behind it; the page action below is
+    ready for the run after that gap closes.
+
+    page: the boundary test ``cmp ...,0x16`` (`0x438f6f`) calls the page
+    scheduler `0x4315a0` on the current page base (08.19 row 8;
+    story.rs:40-50), and the intro base `0x488a78` is a measured row: se 7
+    through `0x315e9`, transition 1, page ends (story.rs:703-722). No
+    page-back input exists. From the title left by `return_title`, item 0
+    (1740, 357) starts the campaign (line 1), two presses on (1200, 540)
+    reach line 2 and then the boundary dispatch, which clears the page. The
+    composite delta is dominated by the campaign re-entry (title frame ->
+    game), so the generic 1% stays and the boundary is named here rather
+    than isolated in the pixel fraction.
+
+    transition: None. Page rows write the transition word and its overlay
+    quad (measured 1 and `0x10`; story.rs:640-650/703-746); the port records
+    them and the renderer/fade families stay the named deferred step (08.19
+    row 9). Transitions have no trigger input of their own — they gate or
+    dismiss clicks — so the recorded transition 1 rides inside `page`'s
+    SceneEnd instead of a step.
+
+    The four named absences are 08.19 rows 1-3: quicksave/quickload and
+    backlog (the story object keeps only the current name/line/choice
+    pointers; the line-pointer word has exactly 8 references and no ring
+    buffer), and auto (the line advance is exclusively the confirm mask —
+    no mode flag, timer or per-tick counter, and no key/button to toggle
+    one).
+    """
+    steps = menu_steps(
+        enter=('tap', 1740, 357),
+        first_line=('tap', 1200, 540),
+        save=('taps', [(2050, 694), (1200, 650), (1560, 650)]),
+        load=('taps', [(1812, 182), (2050, 694), (1200, 650), (1392, 908),
+                       (1560, 650), (2050, 817), (1668, 834), (1368, 834),
+                       (1740, 357)]),
+        skip=('key', 113),
+        config=('taps', [(2050, 817), (1657, 405)]),
+        return_title=('taps', [(1668, 834), (1368, 834)]),
+        page=('taps', [(1740, 357), (1200, 540), (1200, 540)]),
+    )
+    for step in steps:
+        if step.sid in ('first_line', 'skip'):
+            step.min_delta = 0.004
+        elif step.sid in ('quicksave', 'quickload'):
+            step.absent = (
+                '原生无快存/快读：窗口过程仅轮询三修饰键与三鼠标键，无 F5/F9 '
+                '键源（game.rs 文档；08 域矩阵）')
+        elif step.sid == 'backlog':
+            step.absent = (
+                '原生无回溯：故事对象 0xC4CF388 只存当前名/行/选项指针，行指针字 '
+                '0xc4cf39c 恰 8 处引用（1 写 7 读）无环形缓冲；故事体 '
+                '0x436bd0–0x439130 不读滚轮/右键字节（08.19 行 2）')
+        elif step.sid == 'auto':
+            step.absent = (
+                '原生无自动模式：行推进仅为确认掩码 0x438f47–0x438f69（Ctrl 键起 '
+                '0x4a3d8a/b、左按 0x4a3ff1、键锁存 0x4a3df5），无模式字/计时器/'
+                '逐帧计数，窗口过程无开关按键（08.19 行 3）')
+    return steps
+
+
+def pasture_steps():
+    """Pasture's four-plane path: the pointer-only control plane, then the DATA screen.
+
+    Pasture's key table is the program's poll inventory (`input.rs` `POLL_SITES`, 15
+    rows: VK 0x01/0x02/0x04 and 0xa0–0xa5), not a Win32 translation: a key without a row
+    is never read by the game. So the control plane reads:
+
+      up/down/left/right — no poll site, `map_key` refuses every other VK → the host's
+                  direction bits never reach the engine. Named no-change gaps, each
+                  pressed once for the record.
+      enter       — the confirm key of this key table is VK 0x01 (LButton), delivered by
+                  touch (`MOUSE_LEFT`); the press is a tap on the script page and the
+                  measured one-line draw (0.0058 over 0.0000 ambient) is its assertion.
+      escape      — no ESC poll site → named no-change gap.
+      cancel      — BACK (keyevent 4) is the host's `MOUSE_RIGHT` pulse, and VK 0x02 is in
+                  the poll inventory, so the engine does receive RButton; the script page
+                  has no right-click consumer (08.19 rows 2/3), and the DATA/settings
+                  right-click close (`title.rs:960-967`, `settings.rs:481-487`) is already
+                  exercised by the `load` step's own close press. Named no-change gap.
+
+    Translation plane: `pic/title.tad` is a bitmap (D5) → the title point is the named
+    gap with 「标题后首屏」 as the substitute (the intro page's first line right after
+    `enter`); the menu point is the DATA screen's text rows after `save`; the scene point
+    is the script line `first_line` advanced. The log probe decides their state.
+
+    Play plane: `page` crosses the page boundary (`0x438f6f` -> `0x4315a0`), which is this
+    title's scene-segment switch, so that press is tagged `menu,play`.
+    """
+    poll = ('原生只轮询 VK 0x01/0x02/0x04 与 0xa0–0xa5（input.rs POLL_SITES 15 行，'
+            'map_key 之外一律 error），')
+    steps = insert_before(pasture_menu_steps(), 'enter', [
+        control_step('up', ('key', KEY_UP), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
+        control_step('down', ('key', KEY_DOWN), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
+        control_step('left', ('key', KEY_LEFT), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
+        control_step('right', ('key', KEY_RIGHT), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
+        control_step('escape', ('key', KEY_ESCAPE), f'{poll}无 ESC 键源 → 具名「无变化」缺口'),
+    ])
+    steps = insert_after(steps, 'enter', [
+        translation_step('translate-title', '标题后首屏',
+                         '标题是位图（pic/title.tad，五个条目 y=238+85i 无文本面；'
+                         'README「五引擎翻译面口径」D5）→ 标题译文不可达，替代观测点写'
+                         '「标题后首屏」：本步归档 enter 之后的首屏，不伪造标题译文'),
+    ])
+    steps = insert_after(steps, 'first_line', [
+        translation_step('translate-scene', '场景内文本',
+                         '场景内文本是剧本页的 TextRun（整行呈现），本步归档其帧；'
+                         '译文是否落位要 logcat 翻译状态，像素差只证明画面在动'),
+        control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=0.004,
+                     note='本台键位表的确认 = VK 0x01（LButton），触摸投递：'
+                          '一按推进一行（实测 0.0058 对 0.0000 ambient）'),
+        control_step('cancel', ('key', KEY_BACK), context='游戏内',
+                     reason='BACK 脉冲落 host bit17 = MOUSE_RIGHT，VK 0x02 在轮询表内、键到了'
+                            '引擎；剧本页无右键消费点（08.19 行 2/3），DATA/设置的右键关闭'
+                            '已由 load 步的关闭按压覆盖（title.rs:960-967、'
+                            'settings.rs:481-487）→ 具名「无变化」缺口'),
+    ])
+    steps = insert_after(steps, 'save', [
+        translation_step('translate-menu', '菜单文案',
+                         'DATA 屏的文案是适配器自己的 TextRun（title.rs 的文本行），'
+                         '归档其帧；译文是否落位要 logcat 翻译状态'),
+    ])
+    for step in steps:
+        if step.sid == 'page':
+            step.plane = 'menu,play'
+            step.note = ('场景切换（play 面）：0x438f6f 的边界测试调 0x4315a0 清当前页，'
+                         '即本台的场景段切换')
+    return steps
+
+
+def aoi_menu_steps():
+    """Aoi: the OP prompt strip, then the Office c-bar save/load windows (03.15b).
+
+    `enter` opens the OP prompt window (a bottom text strip) and `first_line`
+    advances it; the changed pixels land inside the MessageWnd model rectangle
+    (device x 516–988, y 764–1056 -> canvas 16–225 x 339–469), a real draw
+    under the generic 1% step threshold with measured ambient 0.0000. See
+    ``/tmp/p2a-delivery-aoi/02-enter-after.png`` and ``delivery-steps.tsv``.
+
+    The Office c bar exists from the ``GameStart`` dispatch
+    (``native.rs`` ``OfficeTask::start``): ``ofc_c00``/``ofc_c02``/``ofc_c03``
+    are created unconditionally or with ``ground+0x19e == 0`` (a boot without
+    an imported save starts zeroed), and each key is decoded and stacked from
+    canvas (0,0) in creation order — ``ofc_c00`` 64x128 at (0,0), ``ofc_c02``
+    81x62 at (0,128), ``ofc_c03`` 82x62 at (0,190) (sizes:
+    ``docs/native-api/aoi.md`` §Office button bar, ``0x41f330``). The
+    ``0x41fc80`` poll hit-tests those stacked extents with the ``0x1403``
+    trigger (``OfficeTask::poll``): ``+0x34`` (``ofc_c02``) opens
+    ``GameSave(1)`` (save), ``+0x38`` (``ofc_c03``) opens ``GameSave(0)``
+    (load). The 640x480 canvas sits in the 2400x1080 frame at 2.25x centred
+    (drawn content spans device x 480..1920, y 0..1080): device = canvas*2.25
+    + (480, 0), reverse-checked by the existing enter tap. Derived centres:
+      save key  canvas (40, 159) -> (570, 358)
+      load key  canvas (41, 221) -> (572, 497)
+
+    The ``GameSave`` window (``SaveTask``) places ten 30x96 slot sprites at
+    ``(0x142, i*0x2b + 0x2a)`` (``0x421f23``), slot 0 = canvas (322..352,
+    42..138), centre (337, 90) -> device (1238, 203); the first-hit slot rect
+    wins, so the overlap with slot 1 still selects slot 0. The confirm/cancel
+    key ids 0x14/0x15/0x16 are not decoded, so the adapter model is
+    select-then-confirm: one press selects the slot, the same press again
+    confirms it (``SaveTask::tick``). A save confirm writes the live ground
+    block to ``dragon.sav/dragon00.dat`` and keeps the window open
+    (``SaveTick::Saved`` -> ``WaitForInput``), so the load step must first
+    return it: only ``_AgsKeyTrg & 0x1002`` (right button or Esc) closes a
+    window. Touch delivers neither, but the player template's ``keyMask``
+    lands KEYCODE_CTRL_LEFT (113) on host bit ``1<<12`` and
+    ``vm.rs::ags_button_bits`` moves only MOUSE_LEFT (1<<16 -> bit0), so Ctrl
+    reaches the frozen AGS bit12 = Esc (``docs/native-api/aoi.md`` §Input bit
+    table) and the window returns; KEYCODE_SPACE (62, host bit1 -> AGS right
+    button) is the equivalent alternative.
+
+    save: c02 -> slot 0 -> slot 0 again; the full-screen sav_c00 swap is the
+    step's visible change and the generic 1% threshold stays.
+    load: return -> c03 -> slot 0 (now occupied) -> slot 0 again; the load
+    confirm (``0x4228af``) restores the ground block and re-runs
+    ``GameStart(0)``, so the window disappears (full-screen swap again).
+
+    Named gaps, read from the landed implementation (not observed on device):
+    - the retail ``chip.vfs`` spelling gap (``ofc_*.iph``/``sav_*.iph``/
+      ``sys_*.iph`` versus the bare gate text) was landed as the bounded
+      ``["", ".iph"]`` candidate lookup in 03.16 (``bf93edf5``) and 03.17
+      (``fe9c1ea5``): the bar, the GameSave window and the SystemWnd now
+      resolve the retail spellings, so a red here is the coordinates or the
+      model, not a missing entry;
+    - the slot confirm/cancel key ids 0x14/0x15/0x16 and the page keys are
+      not decoded: select-then-confirm, page 0 only;
+    - a touch-only host has no right button or Esc; the host BACK/Menu pulse
+      (1<<17) lands on AGS bit17, not the ``0x1002`` mask — only Ctrl/Space
+      reach the return.
+
+    Second batch (03.19/03.20), derived from the landed implementation:
+
+    backlog — the ``LogWnd`` has no global key: it opens from the MessageWnd
+    log key, ``MessageTask::log_requested`` (native.rs:2247), which hit-tests
+    the ``MESSAGE_LOG_BUTTON`` model rectangle (native.rs:1973: canvas
+    x 552..640, y 312..336, above the first text row) on a left press
+    (``trg & 0x1``). Centre (596, 324) -> device (1821, 729). The window
+    must be open when the tap lands. r7c measured change=0.0000 here: the
+    old adapter's save image zeroed the history struct (it sits at
+    ``ground+0x3f5ec`` — the ``0x408976``/``0x407fe2`` base — inside the
+    ``0x44450`` block at ``ground+0x33a0``), so the load left the table
+    empty and the tap opened no window. 643b962a frees the stale window on
+    the load (`_AgsTaskFreeChildAll(0)`); the block now carries the rows
+    (``0x4228ec``/``0x4228af`` restore the save-time set), and
+    ``office_second`` replays ``ev0000.box`` -> ``open00/open01``, whose
+    first ``0x31`` window is up on the next frame
+    (``aoi_retail_load_then_log_key_opens_the_history_window`` replays this
+    delivered tap on the retail archives), so one tap is enough. The
+    adapter's LogWnd
+    republishes only the visible text rows (``LogWnd::open``/``republish``,
+    native.rs:2359/2392) — the native ``log_a00`` panel sprites are not
+    modelled — so the step's change is text-sized; its min_delta is 0.003
+    (the measured ``first_line`` text draw was 0.0051 over 0.0000 ambient),
+    not the full-frame 1%.
+
+    config — ``ofc_c00`` (decoded 64x128; ``OfficeTask::start`` stacks the c
+    keys at ``(0, cursor)`` in creation order, native.rs:758-800) opens the
+    Office-mode ``SystemWnd`` on a ``0x1403`` press (``OfficeTask::poll``,
+    native.rs:925 -> ``OfficeHit::Key(OfficeKey::SystemWnd)`` ->
+    ``SystemWndTask::open``, vm.rs:914). Centre (32, 64) -> device
+    (552, 144) — the same point the ``enter`` tap uses in the Office, which
+    is why the OP window and ``ofc_c00`` share the coordinate. The window
+    paints the 640x480 ``sys_a00`` over the whole canvas: a full-frame swap,
+    the 1% threshold stays. The action first returns the LogWnd left open by
+    ``backlog`` (``_AgsKeyTrg & 0x1002`` -> ``LogWnd::tick`` Close,
+    native.rs:2434; the host Ctrl reaches bit12); the c00 press then also
+    confirms any open MessageWnd on the same frame (``trg & 0x1403``, vm.rs
+    message block — the point hits no option row and no log key), which is
+    the intended state: both windows yield to the SystemWnd frame.
+
+    return_title — Office-mode ``sys_c01`` is the 「要返回标题画面吗？」
+    exit (``SystemExit::TitleExit``, native.rs:1590). ``SystemWndTask::open``
+    stacks the three 222x135 ``sys_c*`` surfaces from (0, 0) in creation
+    order (native.rs:1693-1730; sizes measured from the ``chip.vfs`` bmp
+    chunks), so sys_c00 is y 0..135, sys_c01 y 135..270, sys_c02 y
+    270..405. Centre of sys_c01 (111, 202.5) -> device (730, 456). One
+    press is the confirmed question (the ``0x420630`` yes/no box is
+    collapsed to the button press), and ``SystemTick::ReturnTitle``
+    (vm.rs:880) frees the office and re-enters the same ``Title`` chain
+    (``Machine::return_to_title``, vm.rs:1015): a full-frame title paint.
+
+    choice — the only scripted ``0x33`` table in the delivered path is
+    pro00's OP window (options ``看`` 0x18e and ``不看`` 0x1a0, prompt 0x30 at
+    0x189, measured in the retail ``pro.box/pro00.txt``; the window opens
+    after pro03's three ``0x70`` rows). ``MessageTask::open`` stacks the
+    option rows under the text rows (native.rs:2085-2105: one 0x30 line ->
+    option 0 at canvas y 360..384, option 1 at 384..408, x 16..624), and
+    ``hit_option`` (native.rs:2186) needs a left press. Re-entering the game
+    needs the title item ``tit_a01`` (decoded 160x104 at (0, 0): the
+    ``enter`` tap (560, 170)); option 1's centre (320, 396) -> device
+    (1200, 891). Option 1 is chosen on purpose: option 0 opens
+    ``open.box/open01.txt``, whose heap carries the one ``0xe1`` opcode
+    (``_CTaskMoviePlay``, the Indeo-5 gap, vm.rs ``record_layout``) and
+    would stop the session by name; 0x1a0 ends pro00 at its ``0x06`` pair.
+    Named model risk: the 3639a382 option resume writes ``choice.address``
+    into the *top* frame (vm.rs:1160), but the Office second frame has
+    already pushed the ``ev0000`` slot above pro00 (``office_second``,
+    vm.rs:822) while pro00's window waits — at this tree the OP confirm
+    decodes ``ev0000`` at pro00's offset (0x40 with value tag 0x00 at
+    ev0000 0x191 for 看, opcode 0x00 at 0x1a0 for 不看). ``first_line``
+    (same window, default index 0) and this step are where that surfaces;
+    the coordinates themselves follow the landed rows.
+
+    page — ``None``. The ``LogWnd`` page keys (``log_a03`` hits -> ±0x14,
+    host PAGE_UP/PAGE_DOWN through the core button bits, ``LogWnd::tick``
+    native.rs:2434, clamp in ``scroll`` native.rs:2386) need the log window
+    open. ``backlog`` leaves 20+ rows (the restored save-time set plus the
+    replay's append), so a page key would scroll, but ``config`` closes the
+    window and no later delivered tap reopens it; the page keys have no
+    menu surface of their own.
+
+    transition — ``None``. ``_AgsTerritoryChangeEffect(0xb, 0xffff)`` is
+    installed by the title and office inits (``0x409d92``/``0x41f1ac``) and
+    rendered as the ``TitleTask`` scroll tint ramp (``Transition``,
+    native.rs:2469-2524); it has no input trigger of its own and is observed
+    inside ``return_title``'s re-entry, not as a step.
+
+    auto / skip are named absences, not untested menus (03.20): the
+    MessageWnd poll ``0x407dd0`` reads only the ground block and
+    ``_AgsKeyTrg``/``_AgsKeyCnt``/``_AgsKeyWheel`` — no frame clock or auto
+    field — and the ``0x408484``-``0x4084aa`` skip reading is a held Ctrl
+    (0x2000) / right button (0x2) closing each window as it opens: no skip
+    state, multiplier or timer exists, and the adapter unions those masks
+    into ``MessageTask::confirmed`` (native.rs:1899-1910) without a state
+    machine to exercise.
+    """
+    steps = menu_steps(
+        enter=('tap', 560, 170),
+        first_line=('tap', 1200, 540),
+        save=('taps', [(570, 358), (1238, 203), (1238, 203)]),
+        load=('seq', [('key', 113),
+                      ('taps', [(572, 497), (1238, 203), (1238, 203)])]),
+        backlog=('tap', 1821, 729),
+        config=('seq', [('key', 113), ('tap', 552, 144)]),
+        return_title=('tap', 730, 456),
+        choice=('seq', [('tap', 560, 170), ('tap', 1200, 891)]),
+    )
+    for step in steps:
+        if step.sid in ('enter', 'first_line', 'backlog'):
+            step.min_delta = 0.003
+        elif step.sid in ('quicksave', 'quickload'):
+            step.absent = (
+                '原生无快存/快读：0x421b10 分派点仅标题 +0x08 与 Office '
+                'work+0x34/38；352 脚本无存读引用（03.19 矩阵）')
+        elif step.sid == 'auto':
+            step.absent = (
+                '原生无自动模式：0x407dd0 消息轮询只读 ground 块与 '
+                '_AgsKeyTrg/_AgsKeyCnt/_AgsKeyWheel，无帧时钟/自动字段；'
+                'ground+7 是文本速度档（0x408816，帧模 1/2/5/8），352 脚本'
+                '无自动 UI 串（03.20「No auto-advance mode exists」）')
+        elif step.sid == 'skip':
+            step.absent = (
+                '原生无独立跳过状态：0x408484–0x4084aa 的跳过即按住 '
+                'Ctrl(0x2000)/右键(0x2) 逐窗关闭，无倍率/计时器/界面；'
+                '适配器把该掩码并入 MessageTask::confirmed，无状态机可观察'
+                '（03.20 skip）')
+    return steps
+
+
+def aoi_steps():
+    """Aoi's four-plane path: control keys, the OP window, the Office save/load steps.
+
+    Control plane, from the AGS bit table (`docs/native-api/aoi.md` §Input bit table:
+    bit0 VK_LBUTTON, bit1 VK_RBUTTON, bits4..7 UP/DOWN/LEFT/RIGHT, bit10 Enter,
+    bit12 Esc) and the host mapping (`MainActivity.keyMask`):
+
+      up/down   — DPAD_UP/DOWN land host bit4/bit5, which the AGS word keeps, so the key
+                  reaches AGS bits4/5 = VK_UP/VK_DOWN. The delivered title dispatch
+                  (`+0x08`/`+0x0c`) hit-tests the pointer and the message confirm mask
+                  `0x1403` is bits 0/1/10/12, so no delivered consumer reads a direction
+                  bit: a named no-change gap, pressed once for the record.
+      left/right— the host puts DPAD_LEFT/RIGHT on bits 2/3 and the AGS table only reads
+                  directions on bits4..7; `ags_button_bits` moves only MOUSE_LEFT
+                  (vm.rs:3097-3099), so these keys never become an AGS key at all.
+      escape    — ESCAPE lands host bit19, which is AGS F4 (bits16.. are F1...): no
+                  consumer. The AGS cancel is bit12 = Esc, pressed by `control-cancel`.
+      enter     — ENTER lands host bit0 = VK_LBUTTON, inside the `0x1403` confirm mask:
+                  run in-game with the message window open, it confirms and advances a
+                  line (the measured text-draw delta 0.0051 over 0.0000 ambient).
+      cancel    — CTRL lands host bit12 = AGS Esc, inside `0x1002` (window return): the
+                  same mask the existing `load`/`config` steps use.
+
+    Translation plane: the title and the Office/DATA art are bitmaps (`tit_a00.iph`,
+    `sav_c00`/`sys_a00`), so the title point is the named D5 gap with 「标题后首屏」 as
+    the substitute observation (the OP prompt strip right after `enter`), the menu point
+    is the bitmap gap at the `save` window, and the scene point is the MessageWnd line
+    `first_line` advanced. The log probe decides the state; see the module docstring.
+
+    Play plane: `choice` ends pro00 at its `0x06` pair and returns the Office scene, so
+    that press is tagged `menu,play` instead of pressing the same window twice.
+    """
+    steps = insert_before(aoi_menu_steps(), 'enter', [
+        control_step('up', ('key', KEY_UP),
+                     'DPAD_UP 落 host bit4 → AGS bit4 = VK_UP，键到了引擎；已交付的标题分派与'
+                     '确认掩码 0x1403（bit0/1/10/12）不含方向位，352 脚本未证方向消费点 → '
+                     '具名「无变化」缺口'),
+        control_step('down', ('key', KEY_DOWN),
+                     'DPAD_DOWN 落 host bit5 → AGS bit5 = VK_DOWN，键到了引擎；同上无消费方 → '
+                     '具名「无变化」缺口'),
+        control_step('left', ('key', KEY_LEFT),
+                     '键位表无 LEFT：DPAD_LEFT 落 host bit2，AGS 位表只在 bits4..7 认方向，'
+                     'bit2/3 无行，host→AGS 只搬 MOUSE_LEFT（vm.rs:3097-3099）→ 键到不了引擎'),
+        control_step('right', ('key', KEY_RIGHT),
+                     '键位表无 RIGHT：DPAD_RIGHT 落 host bit3，AGS 位表 bit2/3 无行 → '
+                     '键到不了引擎'),
+        control_step('escape', ('key', KEY_ESCAPE),
+                     'ESCAPE(111) 落 host bit19 → AGS bit19 = F4（bits16.. = F1...），'
+                     '0x1403/0x1002 都不含 bit19 → 无消费方；AGS 的取消是 bit12 = Esc，'
+                     '由 control-cancel（CTRL）覆盖'),
+    ])
+    steps = insert_after(steps, 'enter', [
+        translation_step('translate-title', '标题后首屏',
+                         '标题是位图（tit_a00.iph 顶段天空，720x1080 居中，屏上无菜单文本；'
+                         'README「五引擎翻译面口径」D5）→ 标题译文不可达，替代观测点写'
+                         '「标题后首屏」：本步归档 enter 之后的首屏，不伪造标题译文'),
+    ])
+    steps = insert_after(steps, 'first_line', [
+        control_step('enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
+                     note='ENTER 落 host bit0 → AGS bit0 = VK_LBUTTON ⊂ 确认掩码 0x1403，'
+                          '消息窗确认推进一行'),
+        translation_step('translate-scene', '场景内文本',
+                         '场景内文本是 MessageWnd 的 TextRun（OP 提示窗），本步归档其帧；'
+                         '译文是否落位要 logcat 翻译状态，像素差只证明画面在动'),
+        control_step('cancel', ('key', KEY_CTRL), context='游戏内',
+                     note='CTRL 落 host bit12 → AGS bit12 = Esc ⊂ 0x1002 窗口返回'),
+    ])
+    steps = insert_after(steps, 'save', [
+        translation_step('translate-menu', '菜单文案',
+                         '菜单面是位图（Office c_bar、GameSave 的 sav_c00 全屏替换；D5）→ '
+                         '菜单文案无文本面，具名缺口'),
+    ])
+    for step in steps:
+        if step.sid == 'choice':
+            step.plane = 'menu,play'
+            step.note = ('场景切换（play 面）：pro00 以 0x1a0 结束于其 0x06 对，'
+                         '_AgsTaskFreeChildAll 回 Office 场景')
+    return steps
+
+
+def bishop_steps():
+    """Bishop: the rewritten title menu's four planes, then the `prologue` handoff.
+
+    The retail path draws no title, but the rewrite landed one (02.10g/h):
+    `boot` → `boot_end` → `title` → the `0x37` entry-body handoff sets `Scene::Title`
+    (`entry.rs:111-124`, docs/native-api/bishop.md:378-379), and `TitleMenu` draws
+    `title_base.bsg` plus the six text items through the shared `TextRun` surface
+    (`title_scene.rs:1-36`, 121-158). 开始 leaves for the `Game` scene at `prologue`
+    (`entry.rs:144-155`). Every step here is a key, never a tap: pointer hit-testing is
+    not established (`title_scene.rs:23-25`), so no coordinate may be invented.
+
+    Control plane — the menu consumes exactly `buttons::{UP, DOWN, ENTER, ESCAPE}`
+    (`title_scene.rs:27-31`, 217-242) and the host maps DPAD_UP/DOWN to bits4/5, ENTER
+    to bit0, ESCAPE to bit19 (`MainActivity.keyMask`):
+
+      up      — cursor 0 → 5 (`title_scene.rs:218-220`). Asserted: the highlight colour
+                and the `▶ ` marker move one 320x40 canvas line; at the measured
+                2400x1080 frame and the 1.40625 Fit scale of the 1024x768 canvas that is
+                ~0.0025 of the frame at quarter glyph coverage, hence min_delta 0.0015
+                over the 0.0000 ambient.
+      down    — cursor 5 → 0, same assertion.
+      left    — no row in the title menu's key set → named no-change gap.
+      right   — same.
+      escape  — the menu's cancel (`title_scene.rs:239-242`): cursor resets to 0 and the
+                diagnostic clears. Asserted on the frame `load` leaves behind (cursor 1,
+                读取's `Disabled` diagnostic drawn), so the net change is that line
+                leaving the frame plus the highlight moving back to 开始.
+      enter   — 开始 confirmed: `start_game` calls `enter("prologue")` and the title
+                layers are removed (`entry.rs:144-155`, `title_scene.rs:249-270`).
+                Asserted as the frame change; the same press completes the menu item, so
+                the step carries `control,menu`.
+      cancel  — the menu's cancel is ESCAPE itself, so `control-cancel` records the gap
+                instead of pressing the same key twice; CTRL is not in the title menu's
+                key set.
+
+    Menu plane: the rewrite implements 开始 and marks the other five `ItemStatus::Disabled`
+    (`title_scene.rs:126-157`) — 读取/设置/博物馆/开场/退出 answer with a visible named
+    diagnostic instead of a screen. 读取 is pressed once as a gap (DOWN then ENTER) so the
+    diagnostic is on the frame the escape step clears; the rest are named gaps, not
+    defects: an undrawn surface is a defect (`menu_steps`' contract), a `Disabled` item is
+    the rewrite's declared limit.
+
+    Play plane: 开始 enters `prologue`, whose first unimplemented instruction stops the
+    machine, and the adapter turns a stop in `Game` into `Blocked { message }` drawn
+    through the shared text surface (`adapter.rs:127-158`, 181-220; `entry.rs:157-166`).
+    The scene changes Title → Game but no second scene is crossed, so the play step is a
+    named gap carrying that consequence — the honest verdict, not a scene-crossing pass.
+
+    Translation plane: the captions are the adapter's own string table
+    (`开始/读取/设置/博物馆/开场/退出`) which the `bsxx.dat` text pool has zero exact
+    matches for (`title_scene.rs:18-22`), so they are not script text and cannot carry an
+    l10n key; the only other text after the handoff is the `Blocked` refusal (adapter
+    text again). Both points are declared gaps, and the log probe still runs so a build
+    that grows an outlet is tested rather than assumed.
+    """
+
+    def title_gap(sid, label, reason, action=None, plane='menu'):
+        step = Step(sid, label, action, plane=plane)
+        step.gap = reason
+        return step
+
+    enter = control_step('enter', ('key', KEY_ENTER), min_delta=0.02,
+                         note='开始确认：enter("prologue")，标题层移除（entry.rs:144-155）')
+    enter.plane = 'control,menu'
+    cancel = title_gap('control-cancel', '控制面 cancel',
+                       '标题菜单的取消就是 ESCAPE（title_scene.rs:239-242），已在 '
+                       'control-escape 操作一次；CTRL 不在重写标题的键面（UP/DOWN/ENTER/'
+                       'ESCAPE）→ 不重复按压，具名缺口')
+    cancel.plane = 'control'
+    cancel.context = '标题'
+    play = title_gap('play-scene', '游玩面 跨场景',
+                     '标题→prologue 已进入 Game 场景，但 prologue 首条未实现指令即停：'
+                     '适配器把 Game 场景的停点转成 Blocked 并画在共享文本面'
+                     '（adapter.rs:127-158、181-220；entry.rs:157-166）→ 未跨过场景，'
+                     '更深的场景/地图推进不在本路径')
+    play.plane = 'play'
+    quick_save = Step('quicksave', '快存', None)
+    quick_save.absent = (
+        '原生无快存：存档由 OutputData 承载且按名拒绝（vm.rs:896-897、'
+        'adapter.rs:146-155），输入子集也未实现（docs/native-api/bishop.md:230）')
+    quick_load = Step('quickload', '快读', None)
+    quick_load.absent = (
+        '原生无快读：读档由 InputData 承载且按名拒绝（vm.rs:897、adapter.rs:157-162）')
+    return [
+        control_step('up', ('key', KEY_UP), min_delta=0.0015,
+                     note='光标 0→5（环形），高亮与 ▶ 标记移动一行（title_scene.rs:218-220）'),
+        control_step('down', ('key', KEY_DOWN), min_delta=0.0015,
+                     note='光标 5→0，高亮移回开始（title_scene.rs:221-223）'),
+        control_step('left', ('key', KEY_LEFT),
+                     '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE（title_scene.rs:27-31、'
+                     '217-242），左右没有消费行 → 具名「无变化」缺口'),
+        control_step('right', ('key', KEY_RIGHT),
+                     '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE → 左右没有消费行 → '
+                     '具名「无变化」缺口'),
+        translation_step('translate-title', '标题',
+                         '标题文案是适配器自有字符串表（title_scene.rs:18-22：bsxx.dat 文本池'
+                         '零命中，不冒充脚本文本）→ 不在 l10n 表内，标题翻译不可达'
+                         '（重写面，非原文翻译）'),
+        title_gap('translate-menu', '翻译面 菜单文案',
+                  '标题即菜单：重写标题菜单就是标题帧（title_scene.rs:121-158），'
+                  '菜单文案的观测并入 translate-title，不重复归档同一帧',
+                  plane='translation'),
+        title_gap('save', '存',
+                  '标题菜单没有存档项；存档由 OutputData 承载且无恢复契约'
+                  '（vm.rs:896-897、adapter.rs:146-155，SATD-bishop-save）→ 不可达'),
+        title_gap('load', '读（标题菜单 读取）',
+                  '重写标题菜单把 读取 记为 ItemStatus::Disabled（title_scene.rs:129-133）：'
+                  'InputData 无恢复契约（vm.rs:897、adapter.rs:157-162），确认即在诊断行'
+                  '画出具名原因，无存读窗口（本步 DOWN+ENTER 只按一次，为该诊断留下帧）',
+                  ('seq', [('key', KEY_DOWN), ('key', KEY_ENTER)])),
+        control_step('escape', ('key', KEY_ESCAPE), min_delta=0.002,
+                     note='取消：光标 1→0 且诊断行清除（title_scene.rs:239-242）'),
+        enter,
+        cancel,
+        play,
+        translation_step('translate-scene', '场景内文本',
+                         '交接后帧上唯一的文本是 Blocked 的适配器拒绝原文'
+                         '（adapter.rs:181-220），不是脚本文本、不在 l10n 表内 → 具名缺口'),
+        quick_save,
+        quick_load,
+        title_gap('backlog', '回溯',
+                  '无历史所有者：units 无 log/history 单元或入口（units/mod.rs:16-24），'
+                  '会拥有它的消息窗未实现（docs/native-api/bishop.md:229）→ 不可达'),
+        title_gap('auto', '自动',
+                  '无自动模式：无单元状态/计时器/开关掩码（units/mod.rs:16-24；'
+                  'ScrollBar 只吃拖拽，scroll_bar.rs:92-123）→ 不可达'),
+        title_gap('skip', '跳过',
+                  '无跳过状态：Enter/Space/Ctrl 掩码只到 Units::tick'
+                  '（MainActivity.java keyMask；vm.rs:463-467），该处无跳过消费者 → 不可达'),
+        title_gap('config', '设置',
+                  '重写标题菜单把 设置 记为 Disabled（title_scene.rs:134-139）：'
+                  '引擎配置 UI 不在可读镜像里，`system_config_ex.layout` 是配置/博物馆布局'
+                  '文本而非标题 → 不可达'),
+        title_gap('return_title', '回标题',
+                  '没有游戏画面可回：进入 Game 后即 Blocked，标题转换入口只到 0x37 标记'
+                  '（vm.rs 的 enter/take_entry_handoff）→ 不可达'),
+        title_gap('choice', '选项',
+                  '选项/结算模型未观察（`#select_value`/`#result`，'
+                  'docs/native-api/bishop.md:97），消息/选项载荷一律按名拒绝'
+                  '（vm.rs:561-563）→ 无选项行'),
+        title_gap('page', '翻页',
+                  'ScrollBar 分页需要可见且已放置的轨道与可翻的消息窗'
+                  '（scroll_bar.rs:92-123）；两者都不存在，消息记录被拒（vm.rs:561-563）'),
+        title_gap('transition', '转场',
+                  '`.layout`/`*_anim_sc.txt` 只解析不发布（layout.rs:285-354），'
+                  '且没有脚本记录执行到触发转场（vm.rs:561-563）'),
+    ]
+
+
+def parked_steps(key):
+    """SRPG Studio / Artemis: the four planes are named gaps before the menu steps.
+
+    Both titles map every control key the owner asks for and both are unreachable past
+    the boot: the mapping is not the gap, the surface is.
+
+    srpgstudio — `input_key_mask` maps 0..=5 to LEFT/UP/RIGHT/DOWN/ENTER/ESCAPE
+    (`adapter.rs:1534-1548`), but the boot hands over one boundary frame and parks at
+    `VmYield::WaitForInput` (`ENGINE_SPECS['srpgstudio']` note, the module's `present`);
+    a parked session neither draws nor consumes input, so the black frame is its honest
+    output and every press is a named no-change gap.
+    artemis — `KEY_BINDINGS` binds VK_LEFT/UP/RIGHT/DOWN/RETURN/ESCAPE
+    (`host_map.rs:887-916`), but the session stops at a named contract before any title
+    or menu (`docs/validation/artemis.md`; the `stop` marker in `ENGINE_SPECS`), so there
+    is no surface to press against either.
+
+    The presses and the observation frames are still recorded once per key and per
+    translation point: a gap is a verdict about this build, not an excuse to skip the
+    evidence. The menu steps keep their `action=None` → `failed` meaning below.
+    """
+    if key == 'srpgstudio':
+        reach = ('映射齐全（adapter.rs:1534-1548 把 0..=5 映到 LEFT/UP/RIGHT/DOWN/ENTER/'
+                 'ESCAPE），但 boot 交出一帧边界后停泊在 VmYield::WaitForInput'
+                 '（test_engine_onboarding 的 ENGINE_SPECS 注 + 适配器 present()）：'
+                 '停泊态不绘制也不消费输入')
+        surface = '无标题/菜单/文本面：停泊态零绘制，黑帧即其诚实输出（2026-12-06 实测 mean=0.00）'
+    else:
+        reach = ('映射齐全（host_map.rs:887-916 的 KEY_BINDINGS 绑定 VK_LEFT/UP/RIGHT/DOWN/'
+                 'RETURN/ESCAPE），但 session 停在具名契约（docs/validation/artemis.md；'
+                 'ENGINE_SPECS 的 stop 标记），从未画到标题或菜单')
+        surface = '无标题/菜单/文本面：boot 停在具名契约，没有可观测的绘制面'
+    steps = insert_before(menu_steps(), 'enter', [
+        control_step('up', ('key', KEY_UP), f'{reach} → 具名「无变化」缺口'),
+        control_step('down', ('key', KEY_DOWN), f'{reach} → 具名「无变化」缺口'),
+        control_step('left', ('key', KEY_LEFT), f'{reach} → 具名「无变化」缺口'),
+        control_step('right', ('key', KEY_RIGHT), f'{reach} → 具名「无变化」缺口'),
+        control_step('escape', ('key', KEY_ESCAPE), f'{reach} → 具名「无变化」缺口'),
+        control_step('enter', ('key', KEY_ENTER), context='游戏内',
+                     reason=f'{reach} → 具名「无变化」缺口'),
+        control_step('cancel', ('key', KEY_CTRL), context='游戏内',
+                     reason=(
+                         '取消没有已证的独立键位：SRPG 的取消是 `input_key_mask` 的 5 → '
+                         'ESCAPE（与 control-escape 同一按压），Artemis 的 KEY_BINDINGS 里 '
+                         'VK_ESCAPE/VK_CONTROL 只有绑定、没有已读的取消语义；'
+                         f'本步按 CTRL，{reach} → 具名「无变化」缺口')),
+        translation_step('translate-title', '标题', f'{surface} → 标题翻译不可达'),
+        translation_step('translate-menu', '菜单文案', f'{surface} → 菜单文案不可达'),
+        translation_step('translate-scene', '场景内文本', f'{surface} → 场景内文本不可达'),
+        play_scene_gap(f'{surface} → 没有可跨的场景'),
+    ])
+    return steps
+
+
+def play_scene_gap(reason):
+    """A named gap for the play plane where no scene can be crossed."""
+    step = Step('play-scene', '游玩面 跨场景', None, plane='play')
+    step.gap = reason
+    return step
+
+
+# 2026-12-06 实跑观察（证据 `menu.md`）：
+# aoi — 启动后是可观察的标题帧（`tit_a00.iph` 顶段天空，720x1080 居中，两侧黑边），
+#   屏上无任何菜单文本；中心点按 (1200,540) 前后帧 delta=0.0000（静态帧，ambient 0），
+#   `AoiVm::step` 在 `machine.halted()` 后只回 `WaitForInput`，不消费输入。故 `enter`
+#   是实测过的无效点击，后续步骤在它失败后 blocked。
+#   勘误（2026-12-07，03.11/03.15b）：标题任务与 MessageWnd 已落地，同一 (560,170)/
+#   (1200,540) 在当日 18:13 实跑 2/2 绿（`/tmp/p2a-delivery-aoi/delivery-steps.tsv`）；
+#   Office 存/读步的坐标与判定见 `aoi_menu_steps`。
+# pasture — 见 `menu.md`：只有 `DAY   %d` HUD，无标题/无菜单；点击同样不改变状态。
+#   勘误（2026-12-07，08.16/08.17）：旧观察只覆盖当日盲点坐标；标题项 1 与命令条
+#   槽 4（title.rs Frame/CommandBar 命中带）已具名通过，save/load 的 DATA 屏几何
+#   见 `pasture_menu_steps`（title.rs DataScreen 常量），旧「无菜单」不再适用。
+#   08.19：skip（Ctrl 键起）/config（命令条槽 5 + 滑条）/return_title（设置窗右臂确认
+#   →目的地 0）/page（0x438f6f 边界→0x4315a0）在 `pasture_menu_steps` 具名动作；
+#   choice（逐页动作表未恢复）与 transition（渲染 deferred）具名 None，
+#   backlog/auto 与快存/快读同为具名 absent。
+# srpgstudio / artemis — 启动即具名停点或无绘制停泊，交互面不存在（menu.md），
+#   四面按 `parked_steps` 的具名缺口记录。bishop 已不同：02.10g/h 的重写标题菜单
+#   （title_scene.rs）把标题与 开始 画到共享文本面，故 `bishop_steps` 的控制/菜单/
+#   游玩面有真按压，只有存/读与其余 Disabled 项是具名缺口。
+DELIVERY = {
+    'aoi': {
+        'name': 'Dragon',
+        'package': 'com.pc2android.dragon',
+        'game': AOI_GAME,
+        'adapter': 'crates/crysirror-aoi/src/adapter.rs',
+        'observe': 600,
+        # 标题帧 = `tit_a00.iph` 顶段天空（720x1080 居中，静态）。
+        'title': 'frame',
+        'steps': aoi_steps(),
+    },
+    'pasture': {
+        'name': 'Prison',
+        'package': 'com.pc2android.prison',
+        'game': ENGINE_SPECS['prison'].game,
+        'adapter': 'crates/crysirror-pasture/src/adapter.rs',
+        'observe': ENGINE_SPECS['prison'].observe,
+        # 08.14 draws the title (pic\title.tad, five items at y=238+85i, hit
+        # x in [902,1152]); the first item starts the campaign (begin_day).
+        'title': 'frame',
+        'steps': pasture_steps(),
+    },
+    'srpgstudio': {
+        'name': 'SRPGStudio',
+        'package': 'com.pc2android.srpgstudio',
+        'game': ENGINE_SPECS['srpgstudio'].game,
+        'adapter': 'crates/crysirror-srpgstudio/src/adapter.rs',
+        'observe': ENGINE_SPECS['srpgstudio'].observe,
+        'title': 'frame',
+        'steps': parked_steps('srpgstudio'),
+    },
+    'artemis': {
+        'name': 'Artemis',
+        'package': 'com.pc2android.artemis',
+        'game': ENGINE_SPECS['artemis'].game,
+        'adapter': 'crates/crysirror-artemis/src/adapter.rs',
+        'observe': ENGINE_SPECS['artemis'].observe,
+        'title': 'frame',
+        'steps': parked_steps('artemis'),
+    },
+    'bishop': {
+        'name': 'Bishop',
+        'package': 'com.pc2android.bishop',
+        'game': ENGINE_SPECS['bishop'].game,
+        'adapter': 'crates/crysirror-bishop/src/adapter.rs',
+        'observe': ENGINE_SPECS['bishop'].observe,
+        'title': 'frame',
+        'steps': bishop_steps(),
+    },
+}
+
+
+def delivery_evidence(engine):
+    """Evidence directory per engine; the default is the one the run reports.
+
+    `/tmp` (not `tempfile.gettempdir()`, which is the per-user TMPDIR on macOS) so the
+    archived path in the completion report and the path a fix leaf reopens agree.
+    """
+    path = Path(os.environ.get('PC2A_DELIVERY_DIR') or f'/tmp/p2a-delivery-{engine}')
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def translation_status(device):
+    """The translation counters as the device can report them, or `None`.
+
+    `crysirror-runtime/src/translation.rs:204-208` logs `translation: matched {key}` once
+    per distinct key (budget 1024). `Status.translation` itself is only reachable through
+    `{"op":"status"}`, which `MainActivity` polls but never prints (it reads `phase` and
+    `message` only), and nothing in the mobile path installs an Android logger, so on the
+    delivered APKs this probe returns `None`; the caller then records the named gap
+    instead of a pass. Parsing only what the log can carry keeps the assertion honest
+    when a build does grow an outlet: misses and glyph counts are optional lines, and the
+    absence of a line is not read as a zero.
+    """
+    output = device.run('logcat', '-d', '-v', 'brief', check=False, timeout=180).stdout
+    matched = re.findall(r'translation: matched (\S+)', output)
+    missed = re.findall(r'translation: missed (\S+)', output)
+    glyphs = [int(value) for value in re.findall(r'translation: missing_glyphs=(\d+)', output)]
+    if not matched and not missed and not glyphs:
+        return None
+    return {'matched': matched, 'missed': missed, 'missing_glyphs': glyphs}
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for block in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def frame_delta(before, after, budget=20000):
+    """Fraction of sampled pixels whose RGB moved more than 24 in total.
+
+    Sampling keeps a 2400x1080 pair cheap; the threshold ignores codec-level noise and
+    the sampled fraction is the number the tsv records, not a yes/no.
+    """
+    width_a, height_a, bpp_a, data_a = frames.read_png(str(before))
+    width_b, height_b, bpp_b, data_b = frames.read_png(str(after))
+    if (width_a, height_a) != (width_b, height_b):
+        return 1.0
+    step = max(1, (width_a * height_a) // budget)
+    moved = 0
+    total = 0
+    for index in range(0, width_a * height_a, step):
+        offset = index * bpp_a
+        total += 1
+        other = index * bpp_b
+        if (abs(data_a[offset] - data_b[other])
+                + abs(data_a[offset + 1] - data_b[other + 1])
+                + abs(data_a[offset + 2] - data_b[other + 2])) > 24:
+            moved += 1
+    return moved / max(1, total)
+
+
+def rendered(image):
+    """A drawn frame: not black, or a small real drawn area over black (a HUD line).
+
+    Same criterion as the smoke anchors (`test_engine_onboarding._assert_rendered`), reused
+    here because delivery still requires something visible; the extra menu steps are what
+    a smoke run never proves.
+    """
+    width, height, bpp, data = image
+    mean = frames.frame_mean(image)
+    seen = set()
+    step = max(1, (width * height) // 4000)
+    lit = 0
+    total = 0
+    for index in range(0, width * height, step):
+        offset = index * bpp
+        total += 1
+        seen.add(data[offset:offset + 3])
+        if sum(data[offset:offset + 3]) > 30:
+            lit += 1
+    lit_fraction = lit / max(1, total)
+    return mean, len(seen), lit_fraction, (mean > frames.BLACK_MEAN
+                                           or (len(seen) >= 2 and lit_fraction >= 0.0002))
+
+
+def text_bounds(device, label):
+    """Centre of an accessibility node whose text contains `label`, or None.
+
+    The game canvas is a SurfaceView (no accessibility nodes); this path exists for host
+    layers (status/pause UI) and must not be used to "find" a game menu. `None` keeps the
+    step honest: the caller fails by name instead of substituting a coordinate.
+    """
+    hierarchy = device.ui_hierarchy()
+    try:
+        root = ElementTree.fromstring(hierarchy.encode('utf-8'))
+    except ElementTree.ParseError:
+        return None
+    for node in root.iter('node'):
+        if node.get('package') != device.package:
+            continue
+        text = (node.get('text') or '').strip()
+        if label not in text:
+            continue
+        match = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+        if match:
+            left, top, right, bottom = (int(value) for value in match.groups())
+            return (left + right) // 2, (top + bottom) // 2
+    return None
+
+
+class TestDeliveryPath(unittest.TestCase):
+    """One test per engine; the five are run one after another (one device, one APK)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='p2a-delivery-')).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def _online_adb(self):
+        if not os.environ.get('PC2A_DEVICE_TEST'):
+            self.skipTest('PC2A_DEVICE_TEST 未设置：交付路径验收跳过')
+        adb = shutil.which('adb')
+        if adb is None:
+            self.fail('PC2A_DEVICE_TEST=1 但找不到 adb：有门缺设备是 Fatal，不是 Skip')
+        devices = subprocess.run([adb, 'devices'], capture_output=True, text=True, check=True).stdout
+        if '\tdevice' not in devices:
+            self.fail('PC2A_DEVICE_TEST=1 但 adb devices 无在线设备：有门缺设备是 Fatal')
+        return adb
+
+    def _await_foreground(self, device, evidence, deadline_seconds=180):
+        deadline = time.time() + deadline_seconds
+        focus = ''
+        while time.time() < deadline:
+            focus = device.focus()
+            if device.package in focus:
+                return
+            time.sleep(2)
+        device.screenshot(evidence / 'screen-foreground-failure.png')
+        self.fail(f'等待 {device.package} 成为前台 Activity 超时，当前焦点：{focus or "无"}')
+
+    def _pull_installed(self, device, evidence):
+        paths = device.shell('pm', 'path', device.package).stdout
+        candidates = [line.split(':', 1)[1].strip() for line in paths.splitlines()
+                      if line.startswith('package:')]
+        base = next((path for path in candidates if path.endswith('base.apk')), None)
+        self.assertIsNotNone(base, f'pm path 未返回 base.apk：{paths}')
+        target = evidence / 'installed-base.apk'
+        device.run('pull', base, str(target), timeout=1800)
+        self.assertTrue(target.is_file(), '未取回设备上的 base.apk')
+        return target
+
+    def _capture_crash(self, device, evidence, started):
+        pid = device.pid()
+        excerpt = ''
+        if pid:
+            excerpt = device.run('logcat', '-d', f'--pid={pid}', check=False, timeout=180).stdout
+            (evidence / 'logcat.txt').write_text(excerpt[-200000:], encoding='utf-8')
+        crash = device.run('logcat', '-d', '-b', 'crash', '-T', f'{started:.0f}.000',
+                           check=False, timeout=120).stdout
+        (evidence / 'logcat-crash.txt').write_text(crash[-100000:], encoding='utf-8')
+        self.assertNotIn('FATAL EXCEPTION', excerpt, '本进程 logcat 出现 FATAL EXCEPTION')
+        self.assertNotIn(f'Process: {device.package}', crash, '崩溃缓冲区有本应用记录')
+
+    def _act(self, device, action):
+        """Perform one observed action; returns the human-readable action text."""
+        kind = action[0]
+        if kind == 'tap':
+            x, y = action[1], action[2]
+            device.shell('input', 'tap', str(x), str(y))
+            return f'tap {x},{y}'
+        if kind == 'taps':
+            points = action[1]
+            texts = []
+            for index, (x, y) in enumerate(points):
+                if index:
+                    time.sleep(TAP_GAP)
+                device.shell('input', 'tap', str(x), str(y))
+                texts.append(f'{x},{y}')
+            return 'taps ' + ' '.join(texts)
+        if kind == 'seq':
+            texts = []
+            for index, sub in enumerate(action[1]):
+                if index:
+                    time.sleep(TAP_GAP)
+                texts.append(self._act(device, sub))
+            return 'seq ' + ' + '.join(texts)
+        if kind == 'key':
+            device.shell('input', 'keyevent', str(action[1]))
+            return f'keyevent {action[1]}'
+        if kind == 'text':
+            bounds = text_bounds(device, action[1])
+            if bounds is None:
+                raise LookupError(f'uiautomator 中找不到文本 {action[1]!r} 的可点击节点')
+            device.shell('input', 'tap', str(bounds[0]), str(bounds[1]))
+            return f'tap-text {action[1]} {bounds[0]},{bounds[1]}'
+        raise ValueError(f'未知动作 {action!r}')
+
+    def _title_step(self, device, evidence, boot, spec_title, spec_title_note=''):
+        """Title = a running session with a drawn frame that differs from pre-launch.
+
+        Not a pass for "we got somewhere": the menu steps below are the acceptance. A
+        documented parked/black frame (SRPGStudio) or a named stop (Artemis/Bishop) fails
+        here with its own text, which is the honest delivery verdict.
+        """
+        path = evidence / 'title.png'
+        device.screenshot(path)
+        if boot[0] != 'running':
+            return 'failed', f'启动未进入运行态：{boot[0]}：{boot[1]}', ''
+        if spec_title == 'none':
+            # A boot frame is not a title screen: the observed HUD-only screen means the
+            # player cannot reach any menu, which is the delivery verdict, not a soft pass.
+            return 'failed', spec_title_note, ''
+        before = (evidence / 'screen-before.png').read_bytes()
+        if hashlib.sha256(before).hexdigest() == hashlib.sha256(path.read_bytes()).hexdigest():
+            return 'failed', '启动后截图与启动前完全相同：没有切到播放器画面', ''
+        image = frames.read_png(str(path))
+        mean, colours, lit, drawn = rendered(image)
+        detail = f'{image[0]}x{image[1]} mean={mean:.1f} colours={colours} lit={lit:.5f}'
+        if not drawn:
+            return 'failed', f'标题帧为纯黑无绘制（{detail}）', ''
+        return 'passed', '标题帧已绘制且无失败文本', detail
+
+    def _ensure_foreground(self, device, package):
+        """Re-assert our activity when another app stole the focus mid-run.
+
+        A foreign session's app replacing our package made the 2026-12-08 Pasture
+        r5 enter step read frames that were never ours. One `am start` re-asserts
+        focus; a second miss is reported so the caller can mark the step as
+        environment interference instead of a product failure.
+        """
+        for attempt in (1, 2):
+            top = device.shell('dumpsys', 'activity', 'activities', check=False).stdout
+            if f'{package}/' in top and 'topResumedActivity' in top:
+                resumed = next((line for line in top.splitlines()
+                                if 'topResumedActivity' in line), '')
+                if package in resumed:
+                    return True
+            device.shell('am', 'start', '-W', '-n', ACTIVITY.format(package=package), check=False, timeout=120)
+            time.sleep(2.0)
+        return False
+
+    def _press(self, device, spec, step, evidence, name):
+        """Bracket one step's action with the before/after screenshots.
+
+        Returns the raw numbers the tsv records (change/ambient as formatted strings plus
+        their floats), the post-action failure text and whether the session survived. The
+        verdict is `_judge`'s; a gap step keeps these numbers without being judged.
+        """
+        before1 = evidence / f'{name}-before1.png'
+        before2 = evidence / f'{name}-before2.png'
+        after = evidence / f'{name}-after.png'
+        device.screenshot(before1)
+        time.sleep(1.0)
+        device.screenshot(before2)
+        action = self._act(device, step.action)
+        time.sleep(step.settle)
+        device.screenshot(after)
+        ambient_value = frame_delta(before1, before2)
+        change_value = frame_delta(before2, after)
+        return {
+            'action': action,
+            'ambient_value': ambient_value,
+            'change_value': change_value,
+            'ambient': f'{ambient_value:.4f}',
+            'change': f'{change_value:.4f}',
+            'failure': status_failure(device.ui_texts()),
+            'alive': device.pid() != 0 and spec['package'] in device.focus(),
+        }
+
+    def _judge(self, step, numbers):
+        """The pass/fail verdict for one pressed step (never for a gap)."""
+        threshold = max(step.min_delta, 3 * numbers['ambient_value'])
+        if numbers['failure']:
+            return 'failed', f'适配器具名停点：{numbers["failure"]}'
+        if numbers['change_value'] < threshold:
+            return 'failed', (f'可见状态未按预期变化：change={numbers["change_value"]:.4f} '
+                              f'threshold={threshold:.4f}')
+        if not numbers['alive']:
+            return 'failed', '操作后进程退出/失去前台'
+        detail = '可见状态已按预期变化且无失败文本'
+        if step.note:
+            detail = f'{detail}；{step.note}'
+        return 'passed', detail
+
+    def _translation_point(self, device, key, step, evidence, name):
+        """One translation observation point: archived frames plus the log probe.
+
+        A pass needs the log to carry the engine's own key (prefix `<engine>:`) with no
+        miss and an empty glyph count. Anything the log cannot prove stays a named gap:
+        the archived before/after pair and its delta are evidence that the frame is live,
+        never evidence that the translation landed.
+        """
+        before = evidence / f'{name}-before.png'
+        after = evidence / f'{name}-after.png'
+        device.screenshot(before)
+        time.sleep(1.0)
+        device.screenshot(after)
+        moved = frame_delta(before, after)
+        shots = f'{before.name}/{after.name}'
+        probe = translation_status(device)
+        if probe is None:
+            reason = step.gap or (
+                'logcat 无翻译状态行：`log::info!("translation: matched …")` 在移动端没有 '
+                'Android logger，`Status.translation` 只走 {"op":"status"} 而 MainActivity '
+                '不打印 → matched/missed/missing_glyphs 不可观测')
+            return ('gap',
+                    f'{reason}；观测点「{step.translate}」的 before/after 已归档'
+                    f'（{shots}，live-delta={moved:.4f}），像素差只证明画面在动，'
+                    '不冒充译文落位',
+                    'observe', f'{moved:.4f}', '-')
+        hits = [value for value in probe['matched'] if value.startswith(f'{key}:')]
+        misses = [value for value in probe['missed'] if value.startswith(f'{key}:')]
+        glyphs = probe['missing_glyphs']
+        detail = (f'logcat 翻译状态：命中 {len(hits)} 个引擎前缀键'
+                  f'（{", ".join(hits[:3]) or "无"}）、missed={len(misses)}、'
+                  f'missing_glyphs={sum(glyphs)}（{shots}，live-delta={moved:.4f}）')
+        if step.gap:
+            return 'gap', f'{step.gap}；{detail}', 'observe', f'{moved:.4f}', '-'
+        if not glyphs:
+            return ('gap', f'{detail}；missing_glyphs 没有日志行，缺字面不可观测，'
+                           '不以「未报告」当零', 'observe', f'{moved:.4f}', '-')
+        if not hits or misses or sum(glyphs):
+            return ('failed', f'{detail}；观测点「{step.translate}」要求引擎前缀键命中、'
+                              'missed 不含、missing_glyphs 为空', 'observe',
+                    f'{moved:.4f}', '-')
+        return ('passed', f'{detail}；观测点「{step.translate}」译文落位且无缺字',
+                'observe', f'{moved:.4f}', '-')
+
+    def _run_delivery(self, key):
+        spec = DELIVERY[key]
+        adb = self._online_adb()
+        game = spec['game']
+        if not game.is_dir():
+            self.fail(f'{key} 交付验收需要真实游戏目录：{game}')
+        self.assertEqual('crysirror', pc2android.detect_engine(game),
+                         f'生产 detect_engine 没有把 {key} 路由到 crysirror')
+        evidence = delivery_evidence(key)
+        before_tree = tree_stamp(game)
+        source, archive, listing = snapshot_source(evidence)
+        self.assertIn(spec['adapter'], listing,
+                      f'源码归档 {archive} 不含 {spec["adapter"]}：CRYSIRROR_SOURCE={source} 不是本次构建的树')
+        result, out = build_apk(spec['name'], spec['package'], game, evidence, evidence / 'build.log')
+        self.assertEqual(0, result.returncode,
+                         f'APK 构建失败（完整日志 {evidence / "build.log"}）：\n'
+                         f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
+        apk = locate_apk(result, out, spec['name'])
+        self.assertIsNotNone(apk, f'构建日志没有 APK= 行，且 {out} 下没有 {spec["name"]}-CrySirror.apk')
+        self.assertTrue(apk.is_file(), f'构建产物不存在：{apk}')
+        device = Device(self, adb, spec['package'])
+        # One device, one run: uninstall on the way out (owner budget: the emulator is 31G).
+        self.addCleanup(device.shell, 'pm', 'uninstall', spec['package'], check=False)
+        install = device.run('install', '-r', str(apk), timeout=5400)
+        self.assertIn('Success', install.stdout, f'adb install 未返回 Success：{install.stdout}')
+        device.shell('pm', 'clear', spec['package'], check=False)
+        device.shell('am', 'force-stop', spec['package'], check=False)
+        siblings = device.shell('pm', 'list', 'packages', 'com.pc2android.', check=False).stdout
+        for line in siblings.splitlines():
+            name = line.strip().removeprefix('package:')
+            if name and name != spec['package']:
+                device.shell('am', 'force-stop', name, check=False)
+        device.screenshot(evidence / 'screen-before.png')
+        started = time.time()
+        device.shell('am', 'start', '-W', '-n', ACTIVITY.format(package=spec['package']), timeout=300)
+        self._await_foreground(device, evidence)
+        boot = observe_state(device, evidence, deadline_seconds=spec['observe'])
+
+        rows = ['step\taction\tchange\tambient\tstate\tdetail']
+        first_failure = ''
+        blocked_by = ''
+        passed = 0
+        states = {}
+        steps = [Step('title', '标题帧', None, settle=0.0, plane='title')] + spec['steps']
+        for index, step in enumerate(steps, 1):
+            name = f'{index:02d}-{step.sid}'
+            change = ambient = '-'
+            if not self._ensure_foreground(device, spec['package']):
+                state = 'interference'
+                action = 'interference'
+                detail = ('环境干扰：另一应用抢走焦点，重拉前台失败'
+                          f'（证据 {evidence}/logcat.txt）')
+            elif step.sid == 'title':
+                state, detail, extra = self._title_step(device, evidence, boot, spec['title'], spec.get('title_note', ''))
+                action = 'observe'
+                if extra:
+                    detail = f'{detail} ({extra})'
+            elif step.absent:
+                state, detail, action = 'absent', step.absent, 'absent'
+            elif step.translate:
+                state, detail, action, change, ambient = self._translation_point(
+                    device, key, step, evidence, name)
+            elif step.gap:
+                # A named gap is a verdict about this build, not a reason to skip the
+                # evidence: the press is still made once, its numbers are still recorded,
+                # and the step is never counted as passed.
+                state, detail = 'gap', step.gap
+                if step.action is None:
+                    action = 'none'
+                elif blocked_by:
+                    action = 'skipped'
+                    detail = f'{detail}（前序 {blocked_by} 失败后不再按压）'
+                else:
+                    try:
+                        numbers = self._press(device, spec, step, evidence, name)
+                    except LookupError as error:
+                        state, detail, action = 'failed', str(error), repr(step.action)
+                    else:
+                        action = numbers['action']
+                        change, ambient = numbers['change'], numbers['ambient']
+            elif blocked_by:
+                state, detail, action = 'blocked', f'{blocked_by} 失败后不可达', 'blocked'
+            elif step.action is None:
+                state, detail, action = 'failed', '该台未呈现此界面（menu.md：无菜单），不盲点坐标凑绿', 'none'
+            else:
+                try:
+                    numbers = self._press(device, spec, step, evidence, name)
+                except LookupError as error:
+                    state, detail, action = 'failed', str(error), repr(step.action)
+                else:
+                    action = numbers['action']
+                    change, ambient = numbers['change'], numbers['ambient']
+                    state, detail = self._judge(step, numbers)
+            states[step.sid] = state
+            rows.append('\t'.join((step.sid, action, change, ambient, state,
+                                   f'[{step.plane}] {detail}')))
+            if state == 'passed':
+                passed += 1
+            elif state == 'failed' and not first_failure:
+                first_failure = f'{step.sid}: {detail}'
+                blocked_by = step.sid
+            print(f'  [{key}] {step.plane}/{step.sid}: {state} — {detail}', flush=True)
+
+        (evidence / 'delivery-steps.tsv').write_text('\n'.join(rows) + '\n', encoding='utf-8')
+        device.screenshot(evidence / 'final.png')
+        self._capture_crash(device, evidence, started)
+        installed = self._pull_installed(device, evidence)
+        manifest = evidence / 'runtime-evidence.tsv'
+        self.assertEqual(0, runtime_evidence.build_manifest(
+            str(archive), str(apk), str(installed), str(manifest)), 'runtime-evidence 绑定失败')
+        validation = subprocess.run(['bash', str(VALIDATE), 'runtime-evidence', str(manifest)],
+                                    capture_output=True, text=True)
+        self.assertEqual(0, validation.returncode,
+                         f'validate.sh runtime-evidence 失败：\n{validation.stdout[-800:]}')
+        digests = {'source': sha256(archive), 'artifact': sha256(apk), 'installed': sha256(installed)}
+        (evidence / 'delivery-evidence.tsv').write_text(
+            'kind\tpath\tsha256\tdate\n'
+            + ''.join(f'{kind}\t{path}\t{digests[kind]}\t{DATE}\n'
+                      for kind, path in (('source', archive), ('artifact', apk),
+                                         ('installed', installed))),
+            encoding='utf-8')
+        self.assertEqual(before_tree, tree_stamp(game), '构建改写了游戏目录（只允许写 --out）')
+        applicable = [step for step in spec['steps'] if not step.absent]
+        absent = [step.sid for step in spec['steps'] if step.absent]
+        gaps = [step.sid for step in applicable if states.get(step.sid) == 'gap']
+        total = len(applicable) + 1  # the title frame is a step of its own
+        planes = {}
+        for step in applicable:
+            for plane in step.plane.split(','):
+                covered = planes.setdefault(plane, [0, 0])
+                covered[1] += 1
+                if states.get(step.sid) == 'passed':
+                    covered[0] += 1
+        tally = ','.join(f'{plane}:{covered[0]}/{covered[1]}'
+                         for plane, covered in planes.items())
+        line = (f'delivery_path={key}:{passed}/{total}:'
+                f'{first_failure or "none"}'
+                + (f' absent={",".join(absent)}' if absent else '')
+                + f' planes={tally}'
+                + (f' gaps={",".join(gaps)}' if gaps else ''))
+        print(f'\n{line}\n  evidence={evidence}', flush=True)
+        # 证据只留 tsv/log/截图：绑定 sha 之后删掉多 GB 的 APK 与源码 tar（sha 已入 tsv）。
+        for artifact in (apk, installed, archive):
+            artifact.unlink(missing_ok=True)
+        if first_failure:
+            self.fail(f'{key} 交付路径未过：{passed}/{total}；首个失败 {first_failure}；证据 {evidence}')
+
+    def test_aoi_delivery_path(self):
+        self._run_delivery('aoi')
+
+    def test_pasture_delivery_path(self):
+        self._run_delivery('pasture')
+
+    def test_srpgstudio_delivery_path(self):
+        self._run_delivery('srpgstudio')
+
+    def test_artemis_delivery_path(self):
+        self._run_delivery('artemis')
+
+    def test_bishop_delivery_path(self):
+        self._run_delivery('bishop')
+
+
+class TestDeliveryPlanes(unittest.TestCase):
+    """Host-side checks for the four-plane shape: no device, no build, no adb.
+
+    These do not stand in for the device run; they pin the owner's four-plane contract on
+    the step tables, so a later edit cannot quietly drop a plane, a control key, a
+    translation point or the reason behind a named gap.
+    """
+
+    CONTROL = ('control-up', 'control-down', 'control-left', 'control-right',
+               'control-escape', 'control-enter', 'control-cancel')
+
+    class _FakeDevice:
+        def __init__(self, logcat=''):
+            self.logcat = logcat
+
+        def run(self, *arguments, **options):
+            return type('Result', (), {'stdout': self.logcat, 'returncode': 0})()
+
+    def test_every_engine_covers_the_four_planes(self):
+        for key, spec in DELIVERY.items():
+            with self.subTest(engine=key):
+                steps = spec['steps']
+                planes = {plane for step in steps for plane in step.plane.split(',')}
+                self.assertEqual({'control', 'menu', 'translation', 'play'}, planes,
+                                 f'{key} 缺面：{sorted(planes)}')
+                control = {step.sid for step in steps if 'control' in step.plane}
+                self.assertEqual(set(self.CONTROL), control, f'{key} 控制面键位不全')
+                translation = [step for step in steps if 'translation' in step.plane]
+                self.assertEqual(3, len(translation), f'{key} 翻译面观测点不是三处')
+                text = ' '.join(step.label + step.gap + step.translate for step in translation)
+                for point in ('菜单文案', '场景内文本'):
+                    self.assertIn(point, text, f'{key} 翻译面缺「{point}」')
+                self.assertTrue('标题后首屏' in text or '标题' in text,
+                                f'{key} 翻译面缺标题观测点')
+                play = [step for step in steps if 'play' in step.plane]
+                self.assertEqual(1, len(play), f'{key} 游玩面不是一次场景切换')
+
+    def test_gaps_carry_a_named_reason(self):
+        for key, spec in DELIVERY.items():
+            for step in spec['steps']:
+                if not step.gap:
+                    continue
+                with self.subTest(engine=key, step=step.sid):
+                    self.assertGreaterEqual(len(step.gap.strip()), 20,
+                                            f'{key}/{step.sid} 的缺口没有具名原因')
+
+    def test_step_ids_are_unique(self):
+        for key, spec in DELIVERY.items():
+            with self.subTest(engine=key):
+                ids = [step.sid for step in spec['steps']]
+                self.assertEqual(len(ids), len(set(ids)), f'{key} 步 id 重复：{ids}')
+
+    def test_absent_steps_are_never_counted_as_gaps(self):
+        for key, spec in DELIVERY.items():
+            for step in spec['steps']:
+                if step.absent:
+                    with self.subTest(engine=key, step=step.sid):
+                        self.assertEqual('', step.gap, 'absent 与 gap 不能同置')
+
+    def test_translation_status_reads_only_what_the_log_carries(self):
+        self.assertIsNone(translation_status(self._FakeDevice('01-01 00:00:00.000 I/x: boot\n')))
+        parsed = translation_status(self._FakeDevice(
+            'I/crysirror_runtime::tran: translation: matched aoi:title:1\n'
+            'I/crysirror_runtime::tran: translation: missing_glyphs=0\n'))
+        self.assertEqual(['aoi:title:1'], parsed['matched'])
+        self.assertEqual([0], parsed['missing_glyphs'])
+        missed = translation_status(self._FakeDevice('translation: missed 生のテキスト\n'))
+        self.assertEqual([], missed['matched'])
+        self.assertEqual(['生のテキスト'], missed['missed'])
+
+    def test_translation_point_never_passes_without_the_log(self):
+        from unittest import mock
+
+        class _Shots:
+            def screenshot(self, path):
+                Path(path).write_bytes(b'stub')
+
+        work = Path(tempfile.mkdtemp(prefix='p2a-planes-'))
+        self.addCleanup(shutil.rmtree, work, True)
+
+        def point(step, probe, name='01-translate-title'):
+            with mock.patch(f'{__name__}.frame_delta', return_value=0.0042), \
+                    mock.patch(f'{__name__}.translation_status', return_value=probe):
+                return TestDeliveryPath._translation_point(
+                    None, _Shots(), 'aoi', step, work, name)
+
+        bitmap = translation_step('translate-title', '标题后首屏', '位图标题：以「标题后首屏」替代')
+        state, detail, action, change, ambient = point(bitmap, None)
+        self.assertEqual('gap', state, '无 logcat 出口时翻译面必须是缺口，不能是 passed')
+        self.assertIn('像素差只证明画面在动', detail)
+        self.assertEqual('observe', action)
+        self.assertEqual('0.0042', change)
+        self.assertEqual('-', ambient)
+        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'], 'missed': [],
+                                               'missing_glyphs': [0]})[0],
+                         '位图观测点即使 logcat 有行也不能算通过')
+        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'],
+                                               'missed': ['aoi:x'],
+                                               'missing_glyphs': [0]})[0],
+                         '位图观测点保持缺口，missed 只入证据，不算通过也不改判')
+        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'], 'missed': [],
+                                               'missing_glyphs': []})[0],
+                         '没有 missing_glyphs 行时不能把「未报告」当零')
+        scene = translation_step('translate-scene', '场景内文本')
+        self.assertEqual('failed', point(scene, {'matched': [], 'missed': [],
+                                                 'missing_glyphs': [0]})[0],
+                         '引擎前缀键未命中必须是 failed')
+        self.assertEqual('passed', point(scene, {'matched': ['aoi:line:1'], 'missed': [],
+                                                  'missing_glyphs': [0]},
+                                          '02-translate-scene')[0])
+
+    def test_judge_uses_the_ambient_rule(self):
+        step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)
+        quiet = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                 'change_value': 0.02, 'change': '0.0200', 'ambient': '0.0000'}
+        self.assertEqual('passed', TestDeliveryPath._judge(None, step, quiet)[0])
+        below = dict(quiet, change_value=0.004, change='0.0040')
+        self.assertEqual('failed', TestDeliveryPath._judge(None, step, below)[0])
+        noisy = dict(quiet, ambient_value=0.02)
+        self.assertEqual('failed', TestDeliveryPath._judge(None, step, noisy)[0])
+        stopped = dict(quiet, failure='VM game: I/O: refused')
+        self.assertEqual('failed', TestDeliveryPath._judge(None, step, stopped)[0])
+        dead = dict(quiet, alive=False)
+        self.assertEqual('failed', TestDeliveryPath._judge(None, step, dead)[0])
+
+
+if __name__ == '__main__':
+    unittest.main()
