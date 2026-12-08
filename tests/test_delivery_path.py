@@ -160,12 +160,15 @@ class Step:
     comma-joined when one press serves two), `context` says whether the press lands on
     the title or in-game, `gap` turns the step into a named gap (unreachable or no
     consumer: recorded, never counted as passed), `note` is appended to a passing step's
-    detail, and `translate` names a translation observation point (no input; the log
-    probe decides the state).
+    detail, `translate` names a translation observation point (no input; the log probe
+    decides the state), and `expect` names that point's own pool record (`#seg:<offset>`):
+    a matched key is `<engine>:<fingerprint>#seg:<offset>`, where the fingerprint is the
+    extraction digest (it moves with the build) and the offset is the game's own text
+    record, so the suffix is the part that identifies the face.
     """
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
-                 plane='menu', context='', gap='', note='', translate=''):
+                 plane='menu', context='', gap='', note='', translate='', expect=''):
         self.sid = sid
         self.label = label
         self.action = action
@@ -177,6 +180,7 @@ class Step:
         self.gap = gap
         self.note = note
         self.translate = translate
+        self.expect = expect
 
 
 def menu_steps(**actions):
@@ -246,15 +250,17 @@ def control_step(name, action, reason='', context='标题', min_delta=0.01, note
     return step
 
 
-def translation_step(sid, point, reason=''):
+def translation_step(sid, point, reason='', expect=''):
     """One translation observation point: screenshots plus the logcat status probe.
 
     No input. `reason` marks a point the log cannot prove (a bitmap title, or a declared
     substitute observation point); the probe still runs, so a build that grows a log
-    outlet is tested rather than assumed.
+    outlet is tested rather than assumed. `expect` is the face's own pool record
+    (`#seg:<offset>`): the probe names whether that record matched, so a miss is
+    attributed to the face it belongs to instead of hiding behind another face's hit.
     """
     step = Step(sid, f'翻译面 {point}', ('probe',), settle=0.0, min_delta=0.0,
-                plane='translation')
+                plane='translation', expect=expect)
     step.translate = point
     step.gap = reason
     return step
@@ -276,8 +282,8 @@ def pasture_menu_steps():
     """Pasture: intro page, DATA save/load, skip, settings, return title and the page boundary.
 
     A single text line is a real visible change but smaller than the generic
-    1% step threshold; `first_line` gets 0.4% (still above the measured 0.0000
-    ambient noise). See ``/tmp/p2a-delivery-pasture/03-first_line-after.png``.
+    1% step threshold; `first_line` gets `LINE_DELTA` (still above the measured
+    0.0000 ambient noise). See ``/tmp/p2a-delivery-pasture/03-first_line-after.png``.
     The save/load DATA swaps keep the generic 1% (the measured bar-strip and
     list swap is 0.0112/0.0163 over 0.0000 ambient).
 
@@ -346,8 +352,8 @@ def pasture_menu_steps():
     keyMask lands it on host bit 12 (``buttons::CTRL``), the same mapping
     Aoi's steps use. The port presents whole lines, so one release advances
     one line: line 1 -> line 2 of the same box `first_line` measured (0.0058
-    change over 0.0000 ambient, delivery-steps.tsv), so the step takes the
-    0.4% line threshold. Named host dependency: Pasture confirms on the
+    change over 0.0000 ambient, delivery-steps.tsv), so the step takes
+    `LINE_DELTA`. Named host dependency: Pasture confirms on the
     release edge, which ``InputMap`` derives as ``previous_down & !down``
     (input.rs:175-182) — the host's pressed mask alone is not the confirm, so
     a tick must sample the Ctrl hold between the Android onKeyDown/onKeyUp
@@ -467,9 +473,14 @@ def pasture_steps():
       enter       — the confirm key of this key table is VK 0x01 (LButton), delivered by
                   touch (`MOUSE_LEFT`); the press is a tap on the script page and the
                   measured one-line draw is its assertion.
-      escape      — delivered through `input::back_pressed` (the right-press cancel byte
-                  `0x4a3ff2`), but the title has no cancel consumer (the facing screens
-                  are DATA, settings and the item box) → named no-change gap.
+      escape      — pressed in-game on the item box, never on the title: the title has no
+                  cancel consumer (the facing screens are DATA, settings and the item
+                  box), while the box takes the delivery frame's ESC bit as its back flag
+                  (`game::ItemScreen::update`'s `back`, `input::escape_pressed`) and leaves
+                  unconditionally (`0x4154db`'s right press is the native fallback, the ESC
+                  bit is the port's own). The press is an asserted visible change: the
+                  908x533 panel (game.rs PANEL, 186,90..1094,623 client) leaves the frame
+                  and the game frame with its command bar returns.
       cancel      — BACK (keyevent 4) now pulses `MOUSE_RIGHT` through the host's
                   `OnBackInvokedCallback` (8246b8f); the 2026-12-08 predecessor run had
                   the platform's predictive back finish the Activity instead
@@ -479,13 +490,14 @@ def pasture_steps():
 
     Translation plane: `pic/title.tad` is a bitmap (D5) → the title point is the named
     gap with 「标题后首屏」 as the substitute (the intro page's first line right after
-    `enter`); the menu point is the DATA screen's text rows after `save`; the scene point
-    is the script line `first_line` advanced. All three are named gaps by contract (the
-    bitmap title, and the substituted observation points); the log probe's per-key hits
-    are what proves the mounted table landed, and the attempt4 round recorded 2 of the 3
-    faces' keys. The DATA point's own row (`#seg:75178`, 物品箱) belongs to the item box,
-    which this path does not open — its observation point and its table row name
-    different screens, a dispatch of its own.
+    `enter`, `#seg:56e48`); the menu point is the item box's title (`#seg:75178`,
+    `game::TITLE_POOL_ID` = 0x75178, a pool record the table replaces), observed on the
+    box that `item_box` opens; the scene point is the script line `first_line` advanced
+    (`#seg:56e80`). Each point names its own record (`expect`), so a miss lands on its
+    own face: the attempt4 round hit two of the three (`56e48`/`56e80`,
+    missing_glyphs=0) and missed the menu record because this path never opened the box.
+    The three points stay named gaps by contract (the bitmap title, and the substituted
+    observation points); the per-face key line is what proves the mounted table landed.
 
     Play plane: `page` crosses the page boundary (`0x438f6f` -> `0x4315a0`), which is this
     title's scene-segment switch, so that press is tagged `menu,play`.
@@ -499,30 +511,42 @@ def pasture_steps():
         control_step('down', ('key', KEY_DOWN), f'{delivered}'),
         control_step('left', ('key', KEY_LEFT), f'{delivered}'),
         control_step('right', ('key', KEY_RIGHT), f'{delivered}'),
-        control_step('escape', ('key', KEY_ESCAPE),
-                     'ESC 已达引擎（input::back_pressed → 右键取消边 0x4a3ff2），但标题没有'
-                     '取消消费方（取消面在 DATA、设置、物品箱）；实机实测 0 像素变化 → '
-                     '具名「本台标题无消费方」缺口'),
     ])
     steps = insert_after(steps, 'enter', [
         translation_step('translate-title', '标题后首屏',
                          '标题是位图（pic/title.tad，五个条目 y=238+85i 无文本面；'
                          'README「五引擎翻译面口径」D5）→ 标题译文不可达，替代观测点写'
-                         '「标题后首屏」：本步归档 enter 之后的首屏，不伪造标题译文'),
+                         '「标题后首屏」：本步归档 enter 之后的首屏，不伪造标题译文',
+                         expect='#seg:56e48'),
     ])
+    # 物品箱（命令条槽 1）：客户区 (1207, 217) 在 2400x1080 帧上按 Viewport::fit（1.5
+    # 倍、x 偏 240）落设备像素 (2050, 326)。09.4 run4 的 navigate 就是这条 tap：
+    # run4-a2 开箱后 `#seg:75178` 进 matched（matched=7019 missed=7629
+    # missing_glyphs=0），而用客户区坐标的 run4 点空、该键未命中。
+    item_box = Step('item-box', '菜单面 物品箱（开箱）', ('tap', 2050, 326),
+                    context='游戏内',
+                    note='命令条槽 1 的点击分派 0x42a1d1 存屏幕态 5 → 物品箱体 0x415280；'
+                         '面板 908x533 客户区（game.rs PANEL）整块换掉游戏帧')
     steps = insert_after(steps, 'first_line', [
         translation_step('translate-scene', '场景内文本',
                          '场景内文本是剧本页的 TextRun（整行呈现），本步归档其帧；'
-                         '译文是否落位要 logcat 翻译状态，像素差只证明画面在动'),
+                         '译文是否落位要 logcat 翻译状态，像素差只证明画面在动',
+                         expect='#seg:56e80'),
         control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=LINE_DELTA,
                      note='本台键位表的确认 = VK 0x01（LButton），触摸投递：'
                           '一按推进一行（未译行实测 0.0058、挂表后的中文行 0.0019，'
                           'ambient 均 0.0000）'),
-    ])
-    steps = insert_after(steps, 'save', [
+        item_box,
         translation_step('translate-menu', '菜单文案',
-                         'DATA 屏的文案是适配器自己的 TextRun（title.rs 的文本行），'
-                         '归档其帧；译文是否落位要 logcat 翻译状态'),
+                         '菜单面是物品箱标题（TITLE_POOL_ID = 0x75178 的池记录，'
+                         '由 pool_text 走共享文本面、可被表替换）→ 观测点在 item_box '
+                         '开箱之后、control-escape 关箱之前；archive 其帧待 logcat 判定',
+                         expect='#seg:75178'),
+        control_step('escape', ('key', KEY_ESCAPE), context='游戏内',
+                     note='ESC 在物品箱上：ItemScreen::update 的 back 旗标走 '
+                          'input::escape_pressed（ESC 位）即关箱（game.rs：back 无条件'
+                          ' close；0x4154db 的右键是原生回退，ESC 位由端口自绑）→ '
+                          '面板离帧、游戏帧与命令条回来'),
     ])
     for step in steps:
         if step.sid == 'page':
@@ -1502,7 +1526,9 @@ class TestDeliveryPath(unittest.TestCase):
         """One translation observation point: archived frames plus the log probe.
 
         A pass needs the log to carry the engine's own key (prefix `<engine>:`) with no
-        miss and an empty glyph count. The read is bounded to this run's window
+        miss and an empty glyph count; when the step names `expect`, the key that must be
+        present is that face's own record, so another face's hit cannot stand in for it.
+        The read is bounded to this run's window
         (`translation_status`), never the whole tag buffer. Anything the log cannot
         prove stays a named gap: the archived before/after pair and its delta are
         evidence that the frame is live, never evidence that the translation landed.
@@ -1527,19 +1553,24 @@ class TestDeliveryPath(unittest.TestCase):
                     '不冒充译文落位',
                     'observe', f'{moved:.4f}', '-')
         hits = [value for value in probe['matched'] if value.startswith(f'{key}:')]
+        own = [value for value in hits if step.expect and value.endswith(step.expect)]
         counts = probe['counts']
         shown = (f"matched={counts['matched']} missed={counts['missed']} "
                  f"missing_glyphs={counts['missing_glyphs']}" if counts else
                  'matched=? missed=? missing_glyphs=?（计数行缺失）')
+        face = ''
+        if step.expect:
+            face = f'，本面 key {step.expect} ' + ('已命中' if own else '未命中')
         detail = (f'logcat 翻译计数：{shown}，其中引擎前缀命中 {len(hits)} 个'
-                  f'（{", ".join(hits[:3]) or "无"}）（{shots}，live-delta={moved:.4f}）')
+                  f'（{", ".join(hits[:3]) or "无"}）{face}（{shots}，live-delta={moved:.4f}）')
         if step.gap:
             return 'gap', f'{step.gap}；{detail}', 'observe', f'{moved:.4f}', '-'
         if counts is None:
             return ('gap', f'{detail}；计数行缺失，missed/missing_glyphs 不可观测，'
                            '不以「未报告」当零', 'observe', f'{moved:.4f}', '-')
-        if not hits or counts['missed'] or counts['missing_glyphs']:
-            return ('failed', f'{detail}；观测点「{step.translate}」要求引擎前缀键命中、'
+        requirement = f'本面 key {step.expect} 命中' if step.expect else '引擎前缀键命中'
+        if not hits or counts['missed'] or counts['missing_glyphs'] or (step.expect and not own):
+            return ('failed', f'{detail}；观测点「{step.translate}」要求{requirement}、'
                               'missed=0、missing_glyphs=0', 'observe',
                     f'{moved:.4f}', '-')
         return ('passed', f'{detail}；观测点「{step.translate}」译文落位且无缺字',
@@ -1917,6 +1948,59 @@ class TestDeliveryPlanes(unittest.TestCase):
                          TestDeliveryPath._act(None, device, skip.action))
         device.shell.assert_called_once_with('input', 'keyevent', '--longpress', '113')
 
+    def test_pasture_line_steps_share_one_tiered_threshold(self):
+        """`LINE_DELTA` 是行级阈值的唯一来源，并按挂表分档（92b4469）。
+
+        `first_line`、`skip`、`control-enter` 画的是同一行文本，三者必须拿同一个对象：
+        `==` 分不出同值字面量，`is` 才是「消费这一来源」。分档在干净解释器里按环境变量
+        复算，不拿本进程的 import 结果自证（module 的常量在 import 时就定了）。
+        """
+        line = [step for step in pasture_steps() if step.min_delta and step.min_delta < 0.01]
+        self.assertEqual({'control-enter', 'first_line', 'skip'}, {step.sid for step in line},
+                         '行级阈值只属于这三步（翻译观测点是 0.0，不算行级）')
+        for step in line:
+            self.assertIs(LINE_DELTA, step.min_delta,
+                          f'{step.sid} 必须消费 LINE_DELTA 这单一来源，不是同值字面量')
+        for mounted, expected in ((None, '0.004'), ('/tmp/p2a-faces.json', '0.0015')):
+            env = dict(os.environ)
+            if mounted is None:
+                env.pop(FACES_ENV, None)
+            else:
+                env[FACES_ENV] = mounted
+            tier = subprocess.run(
+                [sys.executable, '-c',
+                 'from tests.test_delivery_path import LINE_DELTA; print(LINE_DELTA)'],
+                cwd=str(ROOT), env=env, capture_output=True, text=True)
+            self.assertEqual(0, tier.returncode, tier.stderr[-500:])
+            self.assertEqual(expected, tier.stdout.strip(),
+                             f'{FACES_ENV}={mounted} 的阈值分档不是 {expected}')
+
+    def test_pasture_opens_the_item_box_before_the_menu_point(self):
+        """菜单面的池记录 75178 属物品箱：先开箱、再观测、ESC 关箱。
+
+        attempt4 的菜单观测点落在 DATA 屏（适配器自有 TextRun，不在表内），`#seg:75178`
+        因此未命中；开箱一步用 09.4 run4 实测的设备像素 (2050,326)，观测帧因此是物品箱
+        标题帧。ESC 随后关箱，控制面的取消键才有真消费方（标题上没有取消面）。
+        """
+        steps = pasture_steps()
+        order = [step.sid for step in steps]
+        box = steps[order.index('item-box')]
+        self.assertEqual(('tap', 2050, 326), box.action, '开箱坐标是 09.4 run4 的设备像素')
+        self.assertEqual('游戏内', box.context, '开箱发生在游戏内，不是标题')
+        self.assertLess(order.index('item-box'), order.index('translate-menu'),
+                        '观测点必须在开箱之后')
+        self.assertLess(order.index('translate-menu'), order.index('control-escape'),
+                        '关箱在观测之后，否则观测帧是游戏帧')
+        self.assertLess(order.index('control-escape'), order.index('save'),
+                        '关箱后 DATA 步才从游戏屏打开')
+        escape = steps[order.index('control-escape')]
+        self.assertEqual(('key', KEY_ESCAPE), escape.action)
+        self.assertEqual('', escape.gap, 'ESC 在物品箱上有消费方：是可见变化断言，不是缺口')
+        self.assertEqual('游戏内', escape.context, '按压落点写清是游戏内')
+        points = {step.sid: step.expect for step in steps if 'translation' in step.plane}
+        self.assertEqual({'translate-title': '#seg:56e48', 'translate-scene': '#seg:56e80',
+                          'translate-menu': '#seg:75178'}, points, '三处观测点各认自己的池记录')
+
     def test_translation_point_never_passes_without_the_log(self):
         from unittest import mock
 
@@ -1962,6 +2046,14 @@ class TestDeliveryPlanes(unittest.TestCase):
                          'missing_glyphs 非零必须是 failed')
         self.assertEqual('passed', point(scene, {'matched': ['aoi:line:1'], 'counts': counts},
                                           '02-translate-scene')[0])
+        # 带本面 key 的观测点：别的面命中不能顶替，本面记录命中才算（`expect` 的尾段是
+        # 游戏自己的池记录，前缀是抽取指纹）。
+        pinned = translation_step('translate-menu', '菜单文案', expect='#seg:75178')
+        self.assertEqual('failed', point(pinned, {'matched': ['aoi:x#seg:56e80'],
+                                                 'counts': counts})[0],
+                         '本面 key 未命中必须 failed：别面命中不能顶替本面')
+        self.assertEqual('passed', point(pinned, {'matched': ['aoi:x#seg:75178'],
+                                                 'counts': counts})[0])
 
     def test_judge_uses_the_ambient_rule(self):
         step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)
