@@ -15,20 +15,19 @@
 运行期映射取（抽取器 key 只带定位，把「哪个 key 是标题」写进仓库等于复制抽取器内部知识
 并把零售文本入仓）。
 
-翻译面可观测性实证（只读复核集成树与 pc2android 宿主模板）：
-- `crates/crysirror-runtime/src/translation.rs` 的 `Status` 只有 matched/missed/missing_glyphs
+翻译面可观测性（宿主已定稿，`skills/pc2android/README.md`「设备可读翻译通道」）：
+- `crates/crysirror-runtime/src/translation.rs` 的 `Status` 有 matched/missed/missing_glyphs
   三个计数，逐 key 证据只有 `log::info!("translation: matched <key>")` 一行；
-- Android 构建走 `crates/crysirror-mobile` → `crysirror-desktop::embedded`，这条路径没有
-  Android log sink（`crates/crysirror-mobile/Cargo.toml` 无 android_logger；桌面 env_logger
-  只在桌面 CLI 的 `run()` 里初始化），故该日志不进 logcat；
-- `skills/pc2android/templates/crysirror-host/.../MainActivity.java` 的 `Native.start` 只传
-  game/state_dir/nls，不传 `translation`；`status` 轮询只读 phase/message，`Status.translation`
-  既不进 UI 也不进 logcat。
-所以设备侧今天不存在挂载 `Options.translation` 的入口，也不存在 matched/missed/missing_glyphs
-的可读通道。本文件把硬门拆两层：构建期可证项（导出/填表/构建产物/覆盖产物解析/语言门/集成树
-接口面/APK 内的产物条目）先跑完并把证据落盘；设备侧由 `device_translation_channel()` 逐项探测，
-探不到就按具名缺口红（不 skip、不拿标题或首句截图冒充命中），通道出现后同一断言转为真断言
-（`translation_face_failure` 已由负锚钉住）。未过项一律红并具名。
+- `crates/crysirror-mobile` 在 `Native.initialize` 安装 android_logger（tag `P2ATranslation`，
+  只放行 `crysirror_runtime::translation`），该行因此逐 key 进 logcat；
+- `skills/pc2android/templates/crysirror-host/.../MainActivity.java` 在暂存根存在
+  `pc2android-l10n.tsv` 时把其绝对路径作为 `translation` 传给 `Native.start`；status 轮询读
+  `Status.translation`，计数变化时写同 tag 一行 `matched=<n> missed=<n> missing_glyphs=<n>`，
+  未挂载表的会话不写行。
+本文件把硬门拆两层：构建期可证项（导出/填表/构建产物/覆盖产物解析/语言门/集成树
+接口面/APK 内的产物条目）先跑完并把证据落盘；设备侧由 `device_translation_channel()` 逐项
+核对宿主接线，并按上述两类行解析（计数行取最后一条为当前总数、首命中行逐 key），缺行即
+按具名缺口红（不 skip、不拿标题或首句截图冒充命中）。未过项一律红并具名。
 """
 import datetime
 import hashlib
@@ -182,14 +181,21 @@ def apply_faces(table, faces):
 
 # --- 设备侧翻译面通道探测 --------------------------------------------------
 
+# 宿主源码里那一行写法（`Log.i("P2ATranslation", "matched=" + … + " missing_glyphs=" + …)`）。
+COUNTERS_LOG = re.compile(r'Log\.[dviwe]\(\s*"P2ATranslation"\s*,\s*"matched="')
+# logcat 里的定稿形状：tag P2ATranslation，正文 matched=<n> missed=<n> missing_glyphs=<n>。
+COUNTERS_LINE = re.compile(
+    r'P2ATranslation[^\n]*?matched=(\d+) missed=(\d+) missing_glyphs=(\d+)')
+
+
 def device_translation_channel(integration=INTEGRATION, activity=HOST_ACTIVITY):
     """Report which device-readable channels exist; ``None`` means present.
 
     ``mount``   — the Android host passes ``Options.translation`` at all;
     ``matched`` — the runtime's per-key ``translation: matched <key>`` line
-                  reaches logcat (needs an Android log sink);
-    ``counters``— the host publishes ``Status.translation`` somewhere a device
-                  run can read (today only ``Native_command`` returns it).
+                  reaches logcat (needs the Android log sink);
+    ``counters``— the host writes the one ``P2ATranslation`` count line
+                  ``matched=<n> missed=<n> missing_glyphs=<n>``.
     Everything else is a named gap, never an assumed capability.
     """
     activity = Path(activity)
@@ -205,30 +211,39 @@ def device_translation_channel(integration=INTEGRATION, activity=HOST_ACTIVITY):
         matched = ('Rust 侧没有 Android log sink（crysirror-mobile 未声明 android_logger），'
                    '`translation: matched <key>` 不进 logcat')
     counters = None
-    if not re.search(r'Log\.[dviwe]\([^;]*toString\(\)', host):
-        counters = ('宿主 status 轮询只读 phase/message，不把 Status.translation 写进 logcat '
-                    '或状态层')
+    if not COUNTERS_LOG.search(host):
+        counters = ('宿主 status 轮询没有写 tag P2ATranslation 的计数行 '
+                    '（`Log.i("P2ATranslation", "matched=" … "missing_glyphs=")`）：'
+                    'Status.translation 不进 logcat 或状态层')
     return {'mount': mount, 'matched': matched, 'counters': counters}
 
 
 def matched_keys_from_logcat(text):
-    """Keys the runtime logged as matched, one line each (09.2a, bounded at 1024)."""
-    return {match.strip() for match in re.findall(r'translation: matched (.+)', text or '')}
+    """Keys the runtime logged as matched, one line each (09.2a, bounded at 1024).
+
+    The sink is the `P2ATranslation` android_logger tag, so the body is the
+    runtime's own `translation: matched <key>` line; untagged lines are other
+    processes' noise and never count as evidence.
+    """
+    return {match.strip() for match in
+            re.findall(r'P2ATranslation[^\n]*translation: matched (\S+)', text or '')}
 
 
 def counters_from_logcat(text):
-    """``Status.translation`` counters as the host renders the status JSON.
+    """``Status.translation`` counters as the host's one logcat line renders them.
 
-    Field order is not assumed: a Java ``JSONObject.toString()`` reorders the
-    serde output, so each name is looked up inside the translation object.
+    `MainActivity` writes tag `P2ATranslation` body `matched=<n> missed=<n>
+    missing_glyphs=<n>` on every counter change, so the last line is the
+    current total (a Java `JSONObject.toString()` never enters this path).
+    No line means the table was not mounted: `None`, never a zero.
     """
-    for match in re.finditer(r'"translation"\s*:\s*\{[^}]*\}', text or ''):
-        block = match.group(0)
-        values = {name: re.search(rf'"{name}"\s*:\s*(\d+)', block)
-                  for name in ('matched', 'missed', 'missing_glyphs')}
-        if all(values.values()):
-            return {name: int(found.group(1)) for name, found in values.items()}
-    return None
+    found = None
+    for match in COUNTERS_LINE.finditer(text or ''):
+        found = match
+    if found is None:
+        return None
+    return {name: int(value) for name, value in
+            zip(('matched', 'missed', 'missing_glyphs'), found.groups())}
 
 
 def translation_face_failure(matched_keys, missing_glyphs, keys):
@@ -780,7 +795,8 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
             path.write_bytes(b'same-bytes' if kind in ('apk', 'installed') else name.encode('utf-8'))
             artifacts[kind] = path
         rows = artifact_rows('aoi', artifacts, date='2026-12-08')
-        rows.append(gap_row('aoi', 'counters: 设备侧无 Status.translation 通道', date='2026-12-08'))
+        rows.append(gap_row('aoi', 'counters: logcat 无 P2ATranslation 计数行（未挂载表）',
+                            date='2026-12-08'))
         tsv = write_evidence(self.tmp / 'localization-evidence.tsv', rows)
         loaded = read_evidence(tsv)
         self.assertEqual('2026-12-08', loaded[0]['date'])
@@ -816,6 +832,37 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
         absent = sorted(item for item, present in integration_surfaces(INTEGRATION).items()
                         if not present)
         self.assertEqual([], absent, f'{INTEGRATION} 缺翻译面接口 {absent}')
+
+    def test_device_log_lines_parse_to_the_counts_and_the_matched_key(self):
+        logcat = (
+            '12-08 13:53:05.100  4242  4242 I P2ATranslation: matched=3 missed=0 missing_glyphs=0\n'
+            '12-08 13:53:05.200  4242  4242 I P2ATranslation: translation: matched aoi:pro00.txt#12\n'
+            '12-08 13:53:07.100  4242  4242 I P2ATranslation: matched=4 missed=0 missing_glyphs=1\n'
+            '12-08 13:53:07.300   111   111 I ActivityManager: matched=9 missed=9 missing_glyphs=9\n')
+        self.assertEqual({'matched': 4, 'missed': 0, 'missing_glyphs': 1},
+                         counters_from_logcat(logcat), '计数行取最后一条：宿主只在计数变化时写行')
+        self.assertEqual({'aoi:pro00.txt#12'}, matched_keys_from_logcat(logcat))
+        self.assertIsNone(counters_from_logcat('I/x: boot\n'), '没有计数行不能当零')
+        self.assertEqual(set(), matched_keys_from_logcat('I/x: boot\n'))
+        self.assertIsNone(counters_from_logcat(None))
+
+    def test_device_translation_channel_detects_the_landed_wiring(self):
+        activity = self.tmp / 'MainActivity.java'
+        activity.write_text(
+            'object("translation", path);\n'
+            'Log.i("P2ATranslation", "matched=" + matched + " missed=" + missed\n'
+            '        + " missing_glyphs=" + glyphs);\n', encoding='utf-8')
+        mobile = self.tmp / 'tree' / 'crates' / 'crysirror-mobile'
+        mobile.mkdir(parents=True)
+        (mobile / 'Cargo.toml').write_text('android_logger = { version = "0.15" }\n',
+                                           encoding='utf-8')
+        self.assertEqual({'mount': None, 'matched': None, 'counters': None},
+                         device_translation_channel(self.tmp / 'tree', activity))
+        stale = self.tmp / 'stale.java'
+        stale.write_text('object("game", game);\n', encoding='utf-8')
+        gaps = device_translation_channel(self.tmp / 'tree', stale)
+        self.assertIn('translation', gaps['mount'])
+        self.assertIn('P2ATranslation', gaps['counters'])
 
     def test_device_gate_without_adb_is_fatal(self):
         env = {DEVICE_GATE: '1', 'PATH': '/nonexistent'}

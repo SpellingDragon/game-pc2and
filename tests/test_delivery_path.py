@@ -47,17 +47,16 @@ DOWN=bit5、TAB=bit6、SHIFT=bit11、CTRL=bit12、ESCAPE=bit19），触摸落
 SRPG 的 `input_key_mask`、Artemis 的 `KEY_BINDINGS`、Bishop 的 `title_scene`）决定
 「断言可见变化」还是「具名无变化缺口」；键到不了引擎与键到了但无消费方分开写清。
 
-翻译面静态结论（2026-12-08，未上机，代码实证）：`crysirror-runtime/src/translation.rs`
-的 `Override::note_match` 用 `log::info!("translation: matched {key}")`（key 首命中、
-`LOG_BUDGET` 1024 键上限），但移动端交付路径**没有安装 Android logger**——整个工作区只有
-`siglus-integrated`/`softpal` 调 `android_logger::init_once`，`env_logger` 只在桌面 CLI
-的 `run()` 里；`MainActivity` 读 `{"op":"status"}` 只用 `phase`/`message`（第 46-51 行），
-也不打印 `Status.translation`。所以 `{matched,missed,missing_glyphs}` 和那行 log 都不在
-设备可观察面上（与 `tests/test_engine_onboarding.py:7-8` 的既有结论一致）。翻译面因此
-先探 logcat：有 `translation: matched` 行才做「引擎前缀键命中、missed 不含、
-missing_glyphs 空」断言；探不到就记具名缺口并归档观测点 before/after 截图与像素差，
-**不以像素差冒充译文落位**（`⊘ 以像素差冒充翻译通过`）。Aoi/Pasture 的标题是位图
-（README「五引擎翻译面口径」D5），替代观测点写「标题后首屏」。
+翻译面 logcat 通道（宿主已定稿，`skills/pc2android/README.md`「设备可读翻译通道」）：
+`crysirror-mobile` 在 `Native.initialize` 安装 android_logger（tag `P2ATranslation`，只放行
+`crysirror_runtime::translation`），`crysirror-runtime/src/translation.rs` 的
+`Override::note_match` 把逐 key 首命中写成 `translation: matched {key}`（`LOG_BUDGET` 1024
+键上限）并经该 tag 进 logcat；`MainActivity` 的 status 轮询读 `Status.translation`，计数
+变化时写同 tag 一行 `matched=<n> missed=<n> missing_glyphs=<n>`（未挂载表的会话不写行）。
+翻译面因此按这两类行断言「引擎前缀键命中、missed=0、missing_glyphs=0」；两类行都探不到
+就记具名缺口并归档观测点 before/after 截图与像素差，**不以像素差冒充译文落位**
+（`⊘ 以像素差冒充翻译通过`）。Aoi/Pasture 的标题是位图（README「五引擎翻译面口径」
+D5），替代观测点写「标题后首屏」。
 """
 import hashlib
 import os
@@ -1009,25 +1008,41 @@ def delivery_evidence(engine):
     return path
 
 
-def translation_status(device):
-    """The translation counters as the device can report them, or `None`.
+TRANSLATION_TAG = 'P2ATranslation'
+# `MainActivity` 的 status 轮询在计数变化时写这一行（tag `P2ATranslation`，未挂载表不写）。
+TRANSLATION_COUNTS = re.compile(r'matched=(\d+) missed=(\d+) missing_glyphs=(\d+)')
+# 运行时逐 key 首命中行，经 `crysirror-mobile` 的 android_logger 落同一 tag。
+TRANSLATION_KEY = re.compile(r'translation: matched (\S+)')
 
-    `crysirror-runtime/src/translation.rs:204-208` logs `translation: matched {key}` once
-    per distinct key (budget 1024). `Status.translation` itself is only reachable through
-    `{"op":"status"}`, which `MainActivity` polls but never prints (it reads `phase` and
-    `message` only), and nothing in the mobile path installs an Android logger, so on the
-    delivered APKs this probe returns `None`; the caller then records the named gap
-    instead of a pass. Parsing only what the log can carry keeps the assertion honest
-    when a build does grow an outlet: misses and glyph counts are optional lines, and the
-    absence of a line is not read as a zero.
+
+def translation_status(device):
+    """Translation counters and matched keys as the device log carries them, or `None`.
+
+    Two `P2ATranslation` line kinds carry the whole surface: `MainActivity` polls
+    `{"op":"status"}` and, when the counters move, writes `matched=<n> missed=<n>
+    missing_glyphs=<n>` (the last such line is the current total); `crysirror-mobile`
+    installs an Android logger on the same tag, so the runtime's
+    `translation: matched <key>` first-hit lines (`crysirror-runtime/src/translation.rs`,
+    budget 1024) arrive as well. No line means no table was mounted (or the host predates
+    the wiring): counts stay `None`, never a zero, and keys stay empty, never assumed.
     """
-    output = device.run('logcat', '-d', '-v', 'brief', check=False, timeout=180).stdout
-    matched = re.findall(r'translation: matched (\S+)', output)
-    missed = re.findall(r'translation: missed (\S+)', output)
-    glyphs = [int(value) for value in re.findall(r'translation: missing_glyphs=(\d+)', output)]
-    if not matched and not missed and not glyphs:
+    output = device.run('logcat', '-d', '-s', TRANSLATION_TAG, check=False, timeout=180).stdout
+    matched = []
+    counts = None
+    for line in output.splitlines():
+        if TRANSLATION_TAG not in line:
+            continue
+        key = TRANSLATION_KEY.search(line)
+        if key is not None:
+            matched.append(key.group(1))
+            continue
+        found = TRANSLATION_COUNTS.search(line)
+        if found is not None:
+            counts = dict(zip(('matched', 'missed', 'missing_glyphs'),
+                              (int(value) for value in found.groups())))
+    if counts is None and not matched:
         return None
-    return {'matched': matched, 'missed': missed, 'missing_glyphs': glyphs}
+    return {'matched': matched, 'counts': counts}
 
 
 def sha256(path):
@@ -1302,28 +1317,28 @@ class TestDeliveryPath(unittest.TestCase):
         probe = translation_status(device)
         if probe is None:
             reason = step.gap or (
-                'logcat 无翻译状态行：`log::info!("translation: matched …")` 在移动端没有 '
-                'Android logger，`Status.translation` 只走 {"op":"status"} 而 MainActivity '
-                '不打印 → matched/missed/missing_glyphs 不可观测')
+                'logcat 无 P2ATranslation 行：宿主的计数行（matched/missed/missing_glyphs）'
+                '与运行时逐 key 首命中行都不可读 → 翻译面不可观测')
             return ('gap',
                     f'{reason}；观测点「{step.translate}」的 before/after 已归档'
                     f'（{shots}，live-delta={moved:.4f}），像素差只证明画面在动，'
                     '不冒充译文落位',
                     'observe', f'{moved:.4f}', '-')
         hits = [value for value in probe['matched'] if value.startswith(f'{key}:')]
-        misses = [value for value in probe['missed'] if value.startswith(f'{key}:')]
-        glyphs = probe['missing_glyphs']
-        detail = (f'logcat 翻译状态：命中 {len(hits)} 个引擎前缀键'
-                  f'（{", ".join(hits[:3]) or "无"}）、missed={len(misses)}、'
-                  f'missing_glyphs={sum(glyphs)}（{shots}，live-delta={moved:.4f}）')
+        counts = probe['counts']
+        shown = (f"matched={counts['matched']} missed={counts['missed']} "
+                 f"missing_glyphs={counts['missing_glyphs']}" if counts else
+                 'matched=? missed=? missing_glyphs=?（计数行缺失）')
+        detail = (f'logcat 翻译计数：{shown}，其中引擎前缀命中 {len(hits)} 个'
+                  f'（{", ".join(hits[:3]) or "无"}）（{shots}，live-delta={moved:.4f}）')
         if step.gap:
             return 'gap', f'{step.gap}；{detail}', 'observe', f'{moved:.4f}', '-'
-        if not glyphs:
-            return ('gap', f'{detail}；missing_glyphs 没有日志行，缺字面不可观测，'
+        if counts is None:
+            return ('gap', f'{detail}；计数行缺失，missed/missing_glyphs 不可观测，'
                            '不以「未报告」当零', 'observe', f'{moved:.4f}', '-')
-        if not hits or misses or sum(glyphs):
+        if not hits or counts['missed'] or counts['missing_glyphs']:
             return ('failed', f'{detail}；观测点「{step.translate}」要求引擎前缀键命中、'
-                              'missed 不含、missing_glyphs 为空', 'observe',
+                              'missed=0、missing_glyphs=0', 'observe',
                     f'{moved:.4f}', '-')
         return ('passed', f'{detail}；观测点「{step.translate}」译文落位且无缺字',
                 'observe', f'{moved:.4f}', '-')
@@ -1553,13 +1568,23 @@ class TestDeliveryPlanes(unittest.TestCase):
     def test_translation_status_reads_only_what_the_log_carries(self):
         self.assertIsNone(translation_status(self._FakeDevice('01-01 00:00:00.000 I/x: boot\n')))
         parsed = translation_status(self._FakeDevice(
-            'I/crysirror_runtime::tran: translation: matched aoi:title:1\n'
-            'I/crysirror_runtime::tran: translation: missing_glyphs=0\n'))
-        self.assertEqual(['aoi:title:1'], parsed['matched'])
-        self.assertEqual([0], parsed['missing_glyphs'])
-        missed = translation_status(self._FakeDevice('translation: missed 生のテキスト\n'))
-        self.assertEqual([], missed['matched'])
-        self.assertEqual(['生のテキスト'], missed['missed'])
+            '12-08 13:53:05.100 I/P2ATranslation( 4242): matched=3 missed=0 missing_glyphs=0\n'
+            '12-08 13:53:05.200 I/P2ATranslation( 4242): translation: matched aoi:title:1\n'
+            '12-08 13:53:05.300 I/P2ATranslation( 4242): translation: matched aoi:line:2\n'))
+        self.assertEqual(['aoi:title:1', 'aoi:line:2'], parsed['matched'])
+        self.assertEqual({'matched': 3, 'missed': 0, 'missing_glyphs': 0}, parsed['counts'])
+        latest = translation_status(self._FakeDevice(
+            'I/P2ATranslation( 1): matched=3 missed=0 missing_glyphs=0\n'
+            'I/P2ATranslation( 1): matched=4 missed=1 missing_glyphs=2\n'))
+        self.assertEqual({'matched': 4, 'missed': 1, 'missing_glyphs': 2}, latest['counts'],
+                         '计数行取最后一条：宿主只在计数变化时写行')
+        keys_only = translation_status(self._FakeDevice(
+            'I/P2ATranslation( 1): translation: matched aoi:x:1\n'))
+        self.assertEqual(['aoi:x:1'], keys_only['matched'])
+        self.assertIsNone(keys_only['counts'], '没有计数行时不能把「未报告」当零')
+        self.assertIsNone(translation_status(self._FakeDevice(
+            'I/othertag( 1): matched=9 missed=9 missing_glyphs=9\n')),
+            '别的 tag 的计数行不算翻译计数')
 
     def test_translation_point_never_passes_without_the_log(self):
         from unittest import mock
@@ -1584,22 +1609,27 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('observe', action)
         self.assertEqual('0.0042', change)
         self.assertEqual('-', ambient)
-        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'], 'missed': [],
-                                               'missing_glyphs': [0]})[0],
+        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'],
+                                               'counts': {'matched': 1, 'missed': 0,
+                                                          'missing_glyphs': 0}})[0],
                          '位图观测点即使 logcat 有行也不能算通过')
         self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'],
-                                               'missed': ['aoi:x'],
-                                               'missing_glyphs': [0]})[0],
+                                               'counts': {'matched': 1, 'missed': 1,
+                                                          'missing_glyphs': 0}})[0],
                          '位图观测点保持缺口，missed 只入证据，不算通过也不改判')
-        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'], 'missed': [],
-                                               'missing_glyphs': []})[0],
-                         '没有 missing_glyphs 行时不能把「未报告」当零')
+        self.assertEqual('gap', point(bitmap, {'matched': ['aoi:sav:1'], 'counts': None})[0],
+                         '没有计数行时不能把「未报告」当零')
         scene = translation_step('translate-scene', '场景内文本')
-        self.assertEqual('failed', point(scene, {'matched': [], 'missed': [],
-                                                 'missing_glyphs': [0]})[0],
+        counts = {'matched': 1, 'missed': 0, 'missing_glyphs': 0}
+        self.assertEqual('failed', point(scene, {'matched': [], 'counts': counts})[0],
                          '引擎前缀键未命中必须是 failed')
-        self.assertEqual('passed', point(scene, {'matched': ['aoi:line:1'], 'missed': [],
-                                                  'missing_glyphs': [0]},
+        self.assertEqual('failed', point(scene, {'matched': ['aoi:line:1'],
+                                                 'counts': dict(counts, missed=1)})[0],
+                         'missed 非零必须是 failed')
+        self.assertEqual('failed', point(scene, {'matched': ['aoi:line:1'],
+                                                 'counts': dict(counts, missing_glyphs=1)})[0],
+                         'missing_glyphs 非零必须是 failed')
+        self.assertEqual('passed', point(scene, {'matched': ['aoi:line:1'], 'counts': counts},
                                           '02-translate-scene')[0])
 
     def test_judge_uses_the_ambient_rule(self):
