@@ -826,6 +826,18 @@ def detect_crysirror_engine(source):
     return 'crysirror' if crysirror_signature(game_root(source)) else None
 
 
+# ``crysirror_signature`` labels of the engines that take the runtime-override
+# localization route. The label is the signature table's own name for the
+# layout; the value is the adapter name ``--localization-engine`` takes.
+TEXT_ENGINE_SIGNATURES = {
+    'Aoi/AGS': 'aoi',
+    'Prison': 'pasture',
+    'SRPG Studio': 'srpgstudio',
+    'Artemis': 'artemis',
+    'Bishop/BSX': 'bishop',
+}
+
+
 def willplus_layout(root):
     """AdvHD scripts sit inside Pulltop ARC files, so a root-level ``*.ws2`` is
     usually absent; the executable plus ARC catalogue is the same signature the
@@ -10555,15 +10567,18 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
 WEBVIEW_RPGM_ENGINES = ('rmmv', 'rmmz')
 
 
-def ensure_hymt3_engine_supported(engine, qlie=False, willplus=False, krkr=False):
+def ensure_hymt3_engine_supported(engine, qlie=False, willplus=False, krkr=False,
+                                  localization_engine=None):
     """Return the adapter a local-model run may target, or raise by name."""
     adapter = localization_adapters.adapter_for(
-        engine, qlie=qlie, willplus=willplus, krkr=krkr)
+        engine, qlie=qlie, willplus=willplus, krkr=krkr,
+        localization_engine=localization_engine)
     if adapter is not None and adapter.can_extract:
         return adapter.name
     raise LocalizationEngineError(
         f'--localization-source hymt3 不支持引擎 {engine}：'
-        '本地模型翻译仅适用于 QLIE / WillPlus / KiriKiri（CrySirror）与 RPG Maker MV/MZ。'
+        '本地模型翻译仅适用于 QLIE / WillPlus / KiriKiri、CrySirror 文本引擎'
+        '（Aoi / Pasture / SRPG Studio / Artemis / Bishop）与 RPG Maker MV/MZ。'
     )
 
 
@@ -10626,7 +10641,9 @@ def plan_localization(source, args, executable=None):
         terms.extend(pair for pair in found_table[1].all_terms() if pair[0] not in known)
     has_source = found is not None or found_table is not None
     if requested == 'hymt3':
-        ensure_hymt3_engine_supported(engine, qlie, willplus, krkr)
+        ensure_hymt3_engine_supported(
+            engine, qlie, willplus, krkr,
+            localization_engine=getattr(args, 'localization_engine', None))
         route = 'hymt3'
     elif requested == 'workbook' and not has_source:
         raise RuntimeError(
@@ -10960,20 +10977,28 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
                 f'{localization["archives"]} XP3 archive(s)'
             )
         else:
-            translations = localization['matched']
+            translations = localization.get('matched_sources')
+            if translations is None:
+                translations = localization['matched']
             override_name = Path(localization['override_path']).name
             if adapter.name == 'reallive':
                 installed = install_reallive_override(destination, localization['override_path'])
                 record_remediation(
                     f'prepared reallive override pack {override_name} '
-                    f'({localization["matched"]} translated catalog sources) and installed '
+                    f'({translations} translated catalog sources) and installed '
                     f'{len(installed)} loose scenes into the staged game root '
                     f'(boot scans SEENnnnn.TXT there)'
+                )
+            elif adapter.name in localization_adapters.CRYSIRROR_TEXT_ENGINES:
+                record_remediation(
+                    f'wrote {localization["rows"]} translated row(s) into {override_name} '
+                    f'(build {localization["build"]}); runtime mount is a separate step '
+                    f'(see acceptance/device-checklist.md)'
                 )
             else:
                 record_remediation(
                     f'prepared {adapter.name} override pack {override_name} '
-                    f'({localization["matched"]} translated catalog sources); '
+                    f'({translations} translated catalog sources); '
                     f'runtime mount pending (see acceptance/device-checklist.md)'
                 )
         if hymt3_report is not None and args is not None:
@@ -12094,7 +12119,7 @@ def parse_args(argv=None):
     parser.add_argument('--export-workbook', type=Path, help='Write an empty translation workbook template and exit')
     parser.add_argument('--export-table', type=Path,
                         help='Write the standard localization table (TSV, empty targets) and exit')
-    parser.add_argument('--localization-engine', choices=['krkr', 'reallive', 'malie', 'siglus'], default=None, help='Localization adapter for non-QLIE games: writes a translation override artifact (runtime mounting is a separate step; see acceptance/device-checklist.md)')
+    parser.add_argument('--localization-engine', choices=['krkr', 'reallive', 'malie', 'siglus', *localization_adapters.CRYSIRROR_TEXT_ENGINES], default=None, help='Localization adapter for non-QLIE games: writes a translation override artifact (runtime mounting is a separate step; see acceptance/device-checklist.md)')
     parser.add_argument('--hymt3-model', type=Path, default=None, help='Local Hy-MT3 GGUF model path (default: ~/.pc2android/hymt3)')
     parser.add_argument('--hymt3-server', help='Existing OpenAI-compatible Hy-MT3 server URL')
     parser.add_argument('--hymt3-workers', type=int, default=None, help='Concurrent Hy-MT3 requests (default: measured automatically)')
@@ -12147,7 +12172,12 @@ def parse_args(argv=None):
     args.localization_source = args.hymt3_settings['localization_source']
     args.target_language = args.hymt3_settings['target_language']
     if args.localization_engine and args.localization_source == 'hymt3':
-        parser.error('--localization-engine cannot be combined with --localization-source hymt3')
+        # The pack adapters have no extractor, so a model run cannot target
+        # them; the CrySirror text engines extract and stay allowed.
+        adapter = localization_adapters.adapter_for(
+            'crysirror', localization_engine=args.localization_engine)
+        if adapter is None or not adapter.can_extract:
+            parser.error('--localization-engine cannot be combined with --localization-source hymt3')
     # A template export reads the game and exits; it needs no toolchain.
     if not args.dry_run and not args.export_workbook and not args.export_table:
         requested = detect_engine(args.source) if args.engine == 'auto' else args.engine
@@ -12366,7 +12396,8 @@ def run_pipeline(args):
                 f'--export-table 目标位于游戏目录内（{root}），会被标准表发现器选中；请导出到游戏目录之外。')
         qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
         adapter = localization_adapters.adapter_for(
-            engine, qlie=qlie, willplus=willplus_layout(root), krkr=krkr_layout(root))
+            engine, qlie=qlie, willplus=willplus_layout(root), krkr=krkr_layout(root),
+            localization_engine=getattr(args, 'localization_engine', None))
         if adapter is None or not adapter.can_extract:
             raise LocalizationEngineError(
                 f'--export-table 仅适用于支持文本抽取的引擎，当前引擎为 {engine}。')
@@ -12852,9 +12883,11 @@ def studio_inspect(source):
     qlie = (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack'))
     willplus = willplus_layout(root)
     krkr = krkr_layout(root)
+    localization_engine = (
+        TEXT_ENGINE_SIGNATURES.get(crysirror_signature(root)) if engine == 'crysirror' else None)
     workbook = studio_workbook_info(path)
     info = {'engine': engine, 'qlie': qlie, 'willplus': willplus, 'krkr': krkr,
-            'workbook': workbook}
+            'localization_engine': localization_engine, 'workbook': workbook}
     return {
         'contract': STUDIO_CONTRACT_VERSION,
         'source': str(path),
@@ -12869,6 +12902,7 @@ def studio_inspect(source):
         'qlie': qlie,
         'willplus': willplus,
         'krkr': krkr,
+        'localization_engine': localization_engine,
     }
 
 
