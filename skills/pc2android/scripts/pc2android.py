@@ -11223,7 +11223,7 @@ def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     game_assets.mkdir(parents=True, exist_ok=True)
     stage_crysirror_game(args.source, game_assets, args, plan=plan)
     preprocessed = resource_preprocess.preprocess_assets(
-        game_assets, report_path=Path(workdir) / 'assets.preprocess.tsv')
+        game_assets, report_path=Path(args.out) / 'assets.preprocess.tsv')
     record_remediation(resource_preprocess.describe(preprocessed))
     packed = pack_crysirror_assets(game_assets, assets / CRYSIRROR_ASSET_PAK)
     if packed['packed']:
