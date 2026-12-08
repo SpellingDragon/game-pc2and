@@ -75,11 +75,13 @@ skip 的 `input keyevent 113` 在同一时刻注入 down/up，引擎的释放边
 `('longkey', 113)`（`input keyevent --longpress 113`，多注入一个带 `FLAG_LONG_PRESS` 的
 down）。引擎侧释放边沿锁存是另一单修复，两侧同时到位才算修好（双保险）。
 """
+import base64
 import hashlib
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -119,6 +121,9 @@ from tests.test_localization_delivery import (  # noqa: E402
     three_faces,
 )
 import localization_table  # noqa: E402
+# 09.1e 的 bsxx.dat 只读解析（首个 0x1d 站点、描述符 6/7）：Bishop 存档夹具的 pc 与
+# 变量数必须来自被测游戏的同一份容器，harness 不写死 0x37b35/168。
+import bishop_localization  # noqa: E402
 VALIDATE = Path.home() / '.qoder/skills/openspec-multilevel-planning/scripts/validate.sh'
 ACTIVITY = '{package}/org.crysirror.player.MainActivity'
 DATE = time.strftime('%Y-%m-%d')
@@ -844,153 +849,371 @@ def aoi_steps():
     return steps
 
 
+# ---- Bishop 重写存档夹具（设备轮前置；主机侧只读构造） -----------------------
+
+# 夹具是适配器自己的 schema-1 SessionSnapshot，不是原生存档容器
+# （`save.rs:158-167`、295-358）：`magic | schema | payload_len | FNV-1a | JSON`，
+# 信封字段依次 8/4/4/4 字节。
+BISHOP_SAVE_MAGIC = b'BSXSAVE1'
+BISHOP_SAVE_SCHEMA = 1
+BISHOP_SAVE_HEADER = 20
+# 恢复把变量表与程序自己的描述符 6/7 表对齐（`vm.rs:922-928`，script.rs:88-103）。
+BISHOP_VARIABLE_DESCRIPTOR = 6
+# 参数寄存器数（`vm.rs:424` 的 SCRIPT_ARGUMENT_REGISTERS）。
+BISHOP_ARGUMENT_REGISTERS = 4
+# 标题「读取」列首个存在的槽（`save.rs:272-281`、400-411）。
+BISHOP_SAVE_SLOT = 1
+# 设备侧路径：state_dir = files/saves/<游戏目录名>（模板 MainActivity.java:436），
+# 打包游戏解到 games/bundled（:191），DiskVfs 把 Save 挂载根在
+# <state_dir>/<adapter>/<game>/save（vfs.rs:258-291），客户端 game 名是计划里
+# 的固定值 local-installed（detect.rs:410-421）。
+BISHOP_SAVE_PATH = ('files/saves/bundled/bishop/local-installed/save/'
+                    f'bishop/rewrite/no{BISHOP_SAVE_SLOT:03}')
+
+
+def bishop_fnv1a(payload):
+    """FNV-1a 32 over the payload, the checksum `save::decode_session` verifies."""
+    value = 0x811C9DC5
+    for byte in payload:
+        value ^= byte
+        value = (value * 0x01000193) & 0xFFFFFFFF
+    return value
+
+
+def bishop_save_bytes(game):
+    """One schema-1 rewritten save built from the game's own script container.
+
+    The four machine facts come from the shipped `data/bsxx.dat`, read-only:
+
+    - `pc` = the program's first `0x1d` site as a code-block offset
+      (`script.rs:516-521`; retail pc 0x37b35 inside `L00_001_replay_begin`,
+      `docs/native-api/bishop.md:577`, 595) — the same declared-text anchor
+      `Machine::begin_declared_game_text` uses (`vm.rs:1180-1224`), so the tick
+      after the load executes that `0x1d` and draws `#msg:0` (`vm.rs:1989-2046`);
+    - `variables` = the descriptor 6/7 entry count (168 on the reference copy,
+      `script.rs:88-103`), every cell unset — the restore requires the count to
+      equal the freshly booted program's table (`vm.rs:922-928`);
+    - `registers` = the four argument registers (`vm.rs:424`, 929-934);
+    - `label`/`label_name` = null together, the one case the restore accepts
+      without a label (`vm.rs:949-972`); `game_execution` must be true for a
+      Game-scene save (`entry.rs:228-232`).
+
+    A game tree without the container or without a `0x1d` site fails by name
+    instead of shipping a guessed pc. Returns the envelope bytes and the facts
+    the evidence line records.
+    """
+    script = Path(game) / 'data' / 'bsxx.dat'
+    if not script.is_file():
+        raise RuntimeError(f'Bishop 存档夹具需要 {script}（只读解析首个 0x1d 站点与变量表）')
+    blob = script.read_bytes()
+    sites = bishop_localization.message_site_offsets(blob)
+    if not sites:
+        raise RuntimeError('Bishop bsxx.dat 没有 0x1d 站点：存档夹具无 pc 可放')
+    code_offset = struct.unpack_from('<I', blob, bishop_localization.CODE_OFFSET_FIELD)[0]
+    index = bishop_localization.DESCRIPTOR_BASE + 8 * BISHOP_VARIABLE_DESCRIPTOR
+    variables = struct.unpack_from('<I', blob, index + 4)[0] // 4
+    pc = sites[0] - code_offset
+    snapshot = {
+        'schema': BISHOP_SAVE_SCHEMA,
+        'saved_at_ms': 0,
+        'scene': 'game',
+        'title_cursor': 0,
+        'machine': {
+            'pc': pc,
+            'label': None,
+            'label_name': None,
+            'variables': [None] * variables,
+            'registers': [None] * BISHOP_ARGUMENT_REGISTERS,
+            'engine': None,
+            'return_stack': [],
+            'condition': None,
+            'game_execution': True,
+            'text_started': True,
+            'message': None,
+            'message_wait': False,
+        },
+    }
+    payload = json.dumps(snapshot, separators=(',', ':')).encode('utf-8')
+    envelope = (BISHOP_SAVE_MAGIC
+                + struct.pack('<III', BISHOP_SAVE_SCHEMA, len(payload), bishop_fnv1a(payload))
+                + payload)
+    return envelope, {'pc': pc, 'variables': variables}
+
+
+def bishop_decode_save(blob):
+    """`save::decode_session` 的校验面，逐条在主机侧复算（信封先于载荷）。
+
+    载荷字段集按 serde 的 `deny_unknown_fields` 契约写死：缺一个字段就是本夹具
+    不合法，不得交给设备再按具名诊断兜底。
+    """
+    if len(blob) < BISHOP_SAVE_HEADER:
+        raise ValueError(f'Bishop 存档 {len(blob)} B，短于 {BISHOP_SAVE_HEADER} B 信封')
+    if blob[:8] != BISHOP_SAVE_MAGIC:
+        raise ValueError(f'Bishop 存档 magic {blob[:8]!r} 不是 {BISHOP_SAVE_MAGIC!r}')
+    schema, length, checksum = struct.unpack_from('<III', blob, 8)
+    if schema != BISHOP_SAVE_SCHEMA:
+        raise ValueError(f'Bishop 存档 schema {schema} != {BISHOP_SAVE_SCHEMA}')
+    payload = blob[BISHOP_SAVE_HEADER:]
+    if length != len(payload):
+        raise ValueError(f'Bishop 存档 payload 长度 {length} != {len(payload)}')
+    if checksum != bishop_fnv1a(payload):
+        raise ValueError(f'Bishop 存档校验和 0x{checksum:08x} != 0x{bishop_fnv1a(payload):08x}')
+    snapshot = json.loads(payload.decode('utf-8'))
+    if not isinstance(snapshot, dict) or snapshot.get('schema') != BISHOP_SAVE_SCHEMA:
+        raise ValueError('Bishop 存档载荷不是 schema-1 快照')
+    machine = snapshot.get('machine')
+    if not isinstance(machine, dict):
+        raise ValueError('Bishop 存档 machine 段缺失')
+    fields = {'pc', 'label', 'label_name', 'variables', 'registers', 'engine',
+              'return_stack', 'condition', 'game_execution', 'text_started',
+              'message', 'message_wait'}
+    missing = fields - set(machine)
+    if missing:
+        raise ValueError(f'Bishop 存档 machine 缺字段 {sorted(missing)}')
+    return snapshot
+
+
+def bishop_write_fixture(device, spec, evidence):
+    """Write the rewritten save into the installed app's Save mount and verify it.
+
+    `run-as` works because the delivery build is `assembleDebug` (debuggable). The
+    bytes are read back through `sha256sum`, so a truncated base64 pipeline or a
+    missing parent directory fails here by name instead of surfacing later as the
+    title's named "no rewritten save" diagnostic.
+    """
+    payload, info = bishop_save_bytes(spec['game'])
+    (evidence / 'bishop-rewrite-no001.bin').write_bytes(payload)
+    package = spec['package']
+    device.shell('run-as', package, 'mkdir', '-p', BISHOP_SAVE_PATH.rsplit('/', 1)[0],
+                 check=False)
+    encoded = base64.b64encode(payload).decode('ascii')
+    device.shell(f'run-as {package} sh -c "echo {encoded} | base64 -d > {BISHOP_SAVE_PATH}"',
+                 check=False)
+    digest = hashlib.sha256(payload).hexdigest()
+    listed = device.shell('run-as', package, 'sha256sum', BISHOP_SAVE_PATH, check=False).stdout
+    if digest not in listed:
+        raise RuntimeError(f'存档夹具写入 {BISHOP_SAVE_PATH} 后校验失败（期望 {digest}）：'
+                           f'{listed.strip() or "sha256sum 无输出"}')
+    return (f'{BISHOP_SAVE_PATH} {len(payload)}B sha256={digest} pc=0x{info["pc"]:x} '
+            f'variables={info["variables"]}')
+
+
 def bishop_steps():
-    """Bishop: the rewritten title menu's four planes, then the `prologue` handoff.
+    """Bishop: the rewritten title's four planes, the rewritten save and the scene crossing.
 
-    The retail path draws no title, but the rewrite landed one (02.10g/h):
-    `boot` → `boot_end` → `title` → the `0x37` entry-body handoff sets `Scene::Title`
-    (`entry.rs:111-124`, docs/native-api/bishop.md:378-379), and `TitleMenu` draws
-    `title_base.bsg` plus the six text items through the shared `TextRun` surface
-    (`title_scene.rs:1-36`, 121-158). 开始 leaves for the `Game` scene at `prologue`
-    (`entry.rs:144-155`). Every step here is a key, never a tap: pointer hit-testing is
-    not established (`title_scene.rs:23-25`), so no coordinate may be invented.
+    The shipped tree is the rewrite (02.10g/h, 02.10.9, 02.10.10), so nothing here
+    claims a retail title: the boot chain reaches the `0x37` entry-body handoff and
+    `Scene::Title` (`entry.rs:111-124`), `TitleMenu` draws `title_base.bsg` plus the
+    six captions through the shared `TextRun` surface (`title_scene.rs:121-158`,
+    453-511), 开始 enters `Game` at `prologue` (`entry.rs:149-160`), 读取 lists and
+    loads the first rewritten save (`title_scene.rs:300-328`, `adapter.rs:188-204`),
+    and a stop in `Game` becomes a visible `Blocked` diagnostic (`adapter.rs:307-323`).
+    Every step is a key, never a tap: pointer hit-testing is not established
+    (`title_scene.rs:23-25`), so no coordinate may be invented.
 
-    Control plane — the menu consumes exactly `buttons::{UP, DOWN, ENTER, ESCAPE}`
-    (`title_scene.rs:27-31`, 217-242) and the host maps DPAD_UP/DOWN to bits4/5, ENTER
-    to bit0, ESCAPE to bit19 (`MainActivity.keyMask`):
+    Control plane — the title menu consumes exactly `buttons::{UP, DOWN, ENTER,
+    ESCAPE}` (`title_scene.rs:27-31`, 242-290), and the host template maps
+    DPAD_UP/DOWN, ENTER and ESCAPE to those bits (`skills/pc2android/templates/
+    crysirror-host/app/src/main/java/org/crysirror/player/MainActivity.java:504`):
 
-      up      — cursor 0 → 5 (`title_scene.rs:218-220`). Asserted: the highlight colour
-                and the `▶ ` marker move one 320x40 canvas line; at the measured
-                2400x1080 frame and the 1.40625 Fit scale of the 1024x768 canvas that is
-                ~0.0025 of the frame at quarter glyph coverage, hence min_delta 0.0015
-                over the 0.0000 ambient.
-      down    — cursor 5 → 0, same assertion.
-      left    — no row in the title menu's key set → named no-change gap.
-      right   — same.
-      escape  — the menu's cancel (`title_scene.rs:239-242`): cursor resets to 0 and the
-                diagnostic clears. Asserted on the frame `load` leaves behind (cursor 1,
-                读取's `Disabled` diagnostic drawn), so the net change is that line
-                leaving the frame plus the highlight moving back to 开始.
-      enter   — 开始 confirmed: `start_game` calls `enter("prologue")` and the title
-                layers are removed (`entry.rs:144-155`, `title_scene.rs:249-270`).
-                Asserted as the frame change; the same press completes the menu item, so
-                the step carries `control,menu`.
-      cancel  — the menu's cancel is ESCAPE itself, so `control-cancel` records the gap
-                instead of pressing the same key twice; CTRL is not in the title menu's
-                key set.
+      up      — cursor 0 → 5 (cyclic, `title_scene.rs:257-259`). Asserted: the
+                highlight colour and the `▶ ` prefix move between two 320x40 canvas
+                rows drawn at 32 px. Static size: two rows' glyph ink plus the one
+                marker move ≈ 3.8k canvas px × 1.98 (the 1.40625 canvas→2400x1080
+                scale squared) ≈ 7.5k of 2.592M device px ≈ 0.0029, so the step
+                takes the 0.003 floor over the 0.0000 ambient; the device round
+                records the measured value.
+      down    — cursor 5 → 0, the same row move and the same floor.
+      left/right — no row in the title key set → named no-change gaps, pressed once.
+      cancel  — the menu's cancel is ESCAPE itself (`title_scene.rs:283-287`);
+                CTRL reaches the InputFrame (host bit12) but has no title row, so
+                this is a named no-change gap pressed once instead of repeating ESCAPE.
+      escape  — ESCAPE resets the cursor, clears the diagnostic and drops a listed
+                slot (`title_scene.rs:283-287`). Asserted on the frame `load-list`
+                leaves behind (cursor 1, the listed-slot diagnostic drawn): the net
+                change is that line leaving plus the highlight back on 开始.
+      enter   — 开始 confirmed: `start_game` enters `prologue` and the title layers
+                are removed (`entry.rs:149-160`, `title_scene.rs:332-354`). The
+                press completes the 开始 item, so it carries `control,menu`; the
+                first Game tick then draws L07_001's first line.
 
-    Menu plane: the rewrite implements 开始 and marks the other five `ItemStatus::Disabled`
-    (`title_scene.rs:126-157`) — 读取/设置/博物馆/开场/退出 answer with a visible named
-    diagnostic instead of a screen. 读取 is pressed once as a gap (DOWN then ENTER) so the
-    diagnostic is on the frame the escape step clears; the rest are named gaps, not
-    defects: an undrawn surface is a defect (`menu_steps`' contract), a `Disabled` item is
-    the rewrite's declared limit.
+    Menu plane — 读取 is the one implemented item besides 开始 (`title_scene.rs:
+    121-158`): the first confirm lists the first rewritten slot and draws its
+    diagnostic (`title_scene.rs:300-328`), the second loads it through boot.lua's
+    own `RestoreCommonData` helper (`adapter.rs:188-204`), removes the title
+    layers and hands the scene to `Game` (`entry.rs:212-255`); the restored
+    machine's next tick executes the `0x1d` at the saved pc (`vm.rs:1989-2046`).
+    `load-list` is the listing that gives `control-escape` a diagnostic to clear;
+    `load` is the completed item (title frame → Game frame). Both are key-only.
 
-    Play plane: 开始 enters `prologue`, whose first unimplemented instruction stops the
-    machine, and the adapter turns a stop in `Game` into `Blocked { message }` drawn
-    through the shared text surface (`adapter.rs:127-158`, 181-220; `entry.rs:157-166`).
-    The scene changes Title → Game but no second scene is crossed, so the play step is a
-    named gap carrying that consequence — the honest verdict, not a scene-crossing pass.
+    The fixture. The title has no save item and the Game scene has no save caller
+    (`adapter.rs:158-180` is the script binding; only 读取 reaches the store), so
+    the harness writes one schema-1 `SessionSnapshot` itself (`save.rs:158-167`,
+    295-358) into the client Save mount with `run-as`, built from the game's own
+    `data/bsxx.dat` (see `bishop_save_bytes`). That reuses the declared-text anchor
+    the engine itself starts from, and the one the 09.4 device run proved: four
+    ENTERs from the title displayed `#msg:0/1/2` (run2b, 2026-12-08, matched=3
+    missed=7 missing_glyphs=0). Corrupt-fixture behaviour is the crate's own
+    anchors (`bishop_rewritten_save_corrupt_is_refused_by_name`), not a device
+    step: a corrupt slot only draws a named title diagnostic.
 
-    Translation plane: the captions are the adapter's own string table
-    (`开始/读取/设置/博物馆/开场/退出`) which the `bsxx.dat` text pool has zero exact
-    matches for (`title_scene.rs:18-22`), so they are not script text and cannot carry an
-    l10n key; the only other text after the handoff is the `Blocked` refusal (adapter
-    text again). Both points are declared gaps, and the log probe still runs so a build
-    that grows an outlet is tested rather than assumed.
+    Play plane — 开始 runs `prologue` under the Game-scene execution policy
+    (`entry.rs:149-160`, `vm.rs:1152-1168`): the retail flow crosses `main` →
+    `morning` → `L07_001`'s seven pool lines (36939–36945) → `L02_000`'s first line
+    (pool 8808) — one scene crossing, the read-only census gate's own record
+    (`tests/vm.rs:6101-6253`; `docs/validation/bishop.md:140-165`). The tick after
+    开始 draws L07_001's first line and waits; six confirms advance lines 2–7 and the
+    seventh crosses into L02_000, so the play step is one `seq` of seven ENTERs
+    (one press per line, `TAP_GAP` apart) bracketed as one visible change of one
+    text line (the 896x140 band at 28 px: ≈0.005–0.009 when the whole line changes,
+    hence the 0.003 floor). The device has no per-line outlet — logcat carries only
+    the `P2ATranslation` tag and the mounted table fills three keys, the canvas is a
+    SurfaceView with no accessibility nodes and the engine writes no logcat — so the
+    crossing's identity is pinned by the crate gate and this step asserts the live
+    line change (the same shape as Pasture's `page`).
+
+    Why a second title. 开始 and 读取 are both title items and both leave `Title`,
+    and the scene manager has no return-to-title route (`entry.rs:78-87`), so one
+    session cannot carry control+play and the save face. `session-restart` is one
+    `am force-stop` + `am start`; the Save mount lives under `files/`, so the
+    fixture survives. 09.4 run2b measured 102 s end to end with 48 s of fixed
+    navigation sleeps (`boot+navigate+assert=102s`), so boot+assert is ≈54 s — the
+    settle takes 120 s and the device round trims it to the measured value.
+
+    Translation plane — the captions are the adapter's own string table and the
+    `bsxx.dat` pool has zero exact matches for them (`title_scene.rs:18-22`), so
+    标题 and 菜单文案 cannot carry an l10n key. 09.4's W5-L10N14 gap rule lets each
+    stand on a substitute record from the same screen: 标题 → `#msg:1`, 菜单文案 →
+    `#msg:2`, 场景内文本 → `#msg:0` (the bishop face map of 09.4 run2b, matched=3).
+    Each point names its own record, so a miss lands on its own face and the gap
+    face never drops a third of the gate (`skills/pc2android/README.md:69-71`).
+
+    The remaining menu items are the rewrite's declared limits, not undrawn
+    surfaces (`menu_steps`' contract): 设置/博物馆/开场/退出 are `ItemStatus::Disabled`
+    and answer with a visible named diagnostic (`title_scene.rs:126-157`, 273-281);
+    every step below names why its surface is unreachable on this path.
     """
 
-    def title_gap(sid, label, reason, action=None, plane='menu'):
-        step = Step(sid, label, action, plane=plane)
+    def named_gap(sid, label, reason, plane='menu'):
+        step = Step(sid, label, None, plane=plane)
         step.gap = reason
         return step
 
-    enter = control_step('enter', ('key', KEY_ENTER), min_delta=0.02,
-                         note='开始确认：enter("prologue")，标题层移除（entry.rs:144-155）')
+    enter = control_step('enter', ('key', KEY_ENTER), min_delta=0.01,
+                         note='开始确认：start_game 进 prologue（entry.rs:149-160），标题层移除'
+                              '（title_scene.rs:332-354）；首个 Game tick 画出 L07_001 首行。'
+                              '标题→Game 是整帧替换（背景层离帧），取通行 1%')
     enter.plane = 'control,menu'
-    cancel = title_gap('control-cancel', '控制面 cancel',
-                       '标题菜单的取消就是 ESCAPE（title_scene.rs:239-242），已在 '
-                       'control-escape 操作一次；CTRL 不在重写标题的键面（UP/DOWN/ENTER/'
-                       'ESCAPE）→ 不重复按压，具名缺口')
-    cancel.plane = 'control'
-    cancel.context = '标题'
-    play = title_gap('play-scene', '游玩面 跨场景',
-                     '标题→prologue 已进入 Game 场景，但 prologue 首条未实现指令即停：'
-                     '适配器把 Game 场景的停点转成 Blocked 并画在共享文本面'
-                     '（adapter.rs:127-158、181-220；entry.rs:157-166）→ 未跨过场景，'
-                     '更深的场景/地图推进不在本路径')
+    play = Step(
+        'play-scene', '游玩面 跨场景（L07_001 → L02_000）',
+        ('seq', [('key', KEY_ENTER)] * 7), min_delta=0.003,
+        note='开始 的下一 tick 画 L07_001 池 36939；六次确认推进到 36945，第七次跨入 '
+             'L02_000 池 8808（crate 只读门控 tests/vm.rs:6101-6253、'
+             'docs/validation/bishop.md:158-165）→ 一次场景切换。设备无逐行出口（logcat 只有 '
+             'P2ATranslation 且本次表只填三键；画面是 SurfaceView 无无障碍节点；引擎不写 '
+             'logcat）→ 本步断言一行的可见变化（896x140、28 px 文本带，整行更换约 '
+             '0.005–0.009，取 0.003 下限），跨段身份由 crate 门控钉住')
     play.plane = 'play'
-    quick_save = Step('quicksave', '快存', None)
-    quick_save.absent = (
-        '原生无快存：存档由 OutputData 承载且按名拒绝（vm.rs:896-897、'
-        'adapter.rs:146-155），输入子集也未实现（docs/native-api/bishop.md:230）')
-    quick_load = Step('quickload', '快读', None)
-    quick_load.absent = (
-        '原生无快读：读档由 InputData 承载且按名拒绝（vm.rs:897、adapter.rs:157-162）')
-    return [
-        control_step('up', ('key', KEY_UP), min_delta=0.0015,
-                     note='光标 0→5（环形），高亮与 ▶ 标记移动一行（title_scene.rs:218-220）'),
-        control_step('down', ('key', KEY_DOWN), min_delta=0.0015,
-                     note='光标 5→0，高亮移回开始（title_scene.rs:221-223）'),
+    restart = Step(
+        'session-restart', '菜单面 重启会话（第二趟标题）', ('restart',),
+        settle=120.0, min_delta=0.01,
+        note='一台一次标题：开始 与 读取 都是标题项且都离开 Title，场景管理器没有回标题路由'
+             '（entry.rs:78-87）→ force-stop + am start 取第二趟标题；存档挂载在 files/ 下，'
+             '夹具保留。09.4 run2b 实测 boot≈54 s（102 s 总减 48 s 固定等待），取 120 s 余量，'
+             '设备轮按实测收敛')
+    load = Step(
+        'load', '菜单面 读取（载入 no001）',
+        ('seq', [('key', KEY_DOWN), ('key', KEY_ENTER), ('key', KEY_ENTER)]),
+        min_delta=0.01,
+        note='读取 首确认列首个槽（save.rs:400-411，诊断行），次确认经 boot.lua 的 '
+             'RestoreCommonData 载入（adapter.rs:188-204）→ 标题层撤除、scene=Game'
+             '（entry.rs:212-255），下一 tick 在恢复的 pc 执行 0x1d → msg:0'
+             '（vm.rs:1989-2046）。夹具由 harness 用 run-as 写入（bishop_save_bytes）；'
+             '标题→Game 整帧替换，取通行 1%')
+    advance_one = Step('advance-msg-1', '读档后消息推进（msg:0 → msg:1）',
+                       ('key', KEY_ENTER), min_delta=0.003,
+                       note='确认推进一行：message_wait 分支消费确认键（vm.rs:1356-1363），'
+                            '下一个 0x1d 画出 msg:1（vm.rs:1989-2046）；一行文本带取 0.003')
+    advance_two = Step('advance-msg-2', '读档后消息推进（msg:1 → msg:2）',
+                       ('key', KEY_ENTER), min_delta=0.003,
+                       note='同上：msg:1 → msg:2 的可见变化，一行文本带取 0.003')
+    steps = [
+        control_step('up', ('key', KEY_UP), min_delta=0.003,
+                     note='光标 0→5（环形）：高亮与 ▶ 标记换行（title_scene.rs:257-259）。'
+                          '静态估算 ≈0.0029（两行 32 px 墨迹 + 标记 ≈3.8k 画布 px ×1.98 '
+                          '÷2.592M），取 0.003 下限；设备轮记录实测'),
+        control_step('down', ('key', KEY_DOWN), min_delta=0.003,
+                     note='光标 5→0：同一行移动（title_scene.rs:260-262），阈值同 up'),
         control_step('left', ('key', KEY_LEFT),
                      '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE（title_scene.rs:27-31、'
-                     '217-242），左右没有消费行 → 具名「无变化」缺口'),
+                     '251-287），左右没有消费行 → 具名「无变化」缺口'),
         control_step('right', ('key', KEY_RIGHT),
-                     '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE → 左右没有消费行 → '
+                     '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE（title_scene.rs:27-31、'
+                     '251-287），左右没有消费行 → 具名「无变化」缺口'),
+        control_step('cancel', ('key', KEY_CTRL),
+                     '标题菜单的取消就是 ESCAPE（title_scene.rs:283-287），已在 '
+                     'control-escape 操作一次；CTRL 到得了 InputFrame（宿主 bit12，'
+                     'MainActivity.java:504）但标题菜单没有 CTRL 行 → 不重复按压，'
                      '具名「无变化」缺口'),
-        translation_step('translate-title', '标题',
-                         '标题文案是适配器自有字符串表（title_scene.rs:18-22：bsxx.dat 文本池'
-                         '零命中，不冒充脚本文本）→ 不在 l10n 表内，标题翻译不可达'
-                         '（重写面，非原文翻译）'),
-        title_gap('translate-menu', '翻译面 菜单文案',
-                  '标题即菜单：重写标题菜单就是标题帧（title_scene.rs:121-158），'
-                  '菜单文案的观测并入 translate-title，不重复归档同一帧',
-                  plane='translation'),
-        title_gap('save', '存',
-                  '标题菜单没有存档项；存档由 OutputData 承载且无恢复契约'
-                  '（vm.rs:896-897、adapter.rs:146-155，SATD-bishop-save）→ 不可达'),
-        title_gap('load', '读（标题菜单 读取）',
-                  '重写标题菜单把 读取 记为 ItemStatus::Disabled（title_scene.rs:129-133）：'
-                  'InputData 无恢复契约（vm.rs:897、adapter.rs:157-162），确认即在诊断行'
-                  '画出具名原因，无存读窗口（本步 DOWN+ENTER 只按一次，为该诊断留下帧）',
-                  ('seq', [('key', KEY_DOWN), ('key', KEY_ENTER)])),
-        control_step('escape', ('key', KEY_ESCAPE), min_delta=0.002,
-                     note='取消：光标 1→0 且诊断行清除（title_scene.rs:239-242）'),
+        Step('load-list', '菜单面 读取（列首个槽）',
+             ('seq', [('key', KEY_DOWN), ('key', KEY_ENTER)]), min_delta=0.003,
+             note='读取 首确认列首个槽：first_session_slot 扫 no000..no026'
+                  '（save.rs:400-411），本跑预置 no001 → 诊断行列出槽位；光标 0→1 与'
+                  '诊断行同帧出现（title_scene.rs:300-328）'),
+        control_step('escape', ('key', KEY_ESCAPE), min_delta=0.003,
+                     note='取消：光标 1→0、诊断行清除、所列槽丢弃（title_scene.rs:283-287）；'
+                          '观测帧是 load-list 留下的列表态，净变化 = 诊断行离帧 + 高亮回开始'),
         enter,
-        cancel,
         play,
-        translation_step('translate-scene', '场景内文本',
-                         '交接后帧上唯一的文本是 Blocked 的适配器拒绝原文'
-                         '（adapter.rs:181-220），不是脚本文本、不在 l10n 表内 → 具名缺口'),
-        quick_save,
-        quick_load,
-        title_gap('backlog', '回溯',
-                  '无历史所有者：units 无 log/history 单元或入口（units/mod.rs:16-24），'
-                  '会拥有它的消息窗未实现（docs/native-api/bishop.md:229）→ 不可达'),
-        title_gap('auto', '自动',
-                  '无自动模式：无单元状态/计时器/开关掩码（units/mod.rs:16-24；'
-                  'ScrollBar 只吃拖拽，scroll_bar.rs:92-123）→ 不可达'),
-        title_gap('skip', '跳过',
+        restart,
+        load,
+        translation_step('translate-scene', '场景内文本', expect='#msg:0'),
+        advance_one,
+        translation_step('translate-title', '标题', expect='#msg:1'),
+        advance_two,
+        translation_step('translate-menu', '菜单文案', expect='#msg:2'),
+        named_gap('save', '存',
+                  '标题菜单没有存档项（六项：开始/读取/设置/博物馆/开场/退出，'
+                  'title_scene.rs:121-158）；游戏内 StoreCommonData 无调用方'
+                  '（adapter.rs:158-180 只由脚本绑定/外部调用触发）→ 本路径不可达'),
+        Step('quicksave', '快存', None),
+        Step('quickload', '快读', None),
+        named_gap('backlog', '回溯',
+                  '无历史所有者：六个改写单元没有 log/history 单元或入口'
+                  '（units/mod.rs:16-24），会拥有它的消息窗未实现 → 不可达'),
+        named_gap('auto', '自动',
+                  '无自动模式：单元状态/计时器/开关掩码都不存在（units/mod.rs:16-24）；'
+                  '消息推进只认确认键（vm.rs:1356-1363）→ 不可达'),
+        named_gap('skip', '跳过',
                   '无跳过状态：Enter/Space/Ctrl 掩码只到 Units::tick'
-                  '（MainActivity.java keyMask；vm.rs:463-467），该处无跳过消费者 → 不可达'),
-        title_gap('config', '设置',
-                  '重写标题菜单把 设置 记为 Disabled（title_scene.rs:134-139）：'
-                  '引擎配置 UI 不在可读镜像里，`system_config_ex.layout` 是配置/博物馆布局'
-                  '文本而非标题 → 不可达'),
-        title_gap('return_title', '回标题',
-                  '没有游戏画面可回：进入 Game 后即 Blocked，标题转换入口只到 0x37 标记'
-                  '（vm.rs 的 enter/take_entry_handoff）→ 不可达'),
-        title_gap('choice', '选项',
-                  '选项/结算模型未观察（`#select_value`/`#result`，'
-                  'docs/native-api/bishop.md:97），消息/选项载荷一律按名拒绝'
-                  '（vm.rs:561-563）→ 无选项行'),
-        title_gap('page', '翻页',
-                  'ScrollBar 分页需要可见且已放置的轨道与可翻的消息窗'
-                  '（scroll_bar.rs:92-123）；两者都不存在，消息记录被拒（vm.rs:561-563）'),
-        title_gap('transition', '转场',
-                  '`.layout`/`*_anim_sc.txt` 只解析不发布（layout.rs:285-354），'
-                  '且没有脚本记录执行到触发转场（vm.rs:561-563）'),
+                  '（vm.rs:1364-1368），该处无跳过消费者 → 不可达'),
+        named_gap('config', '设置',
+                  '重写标题菜单把 设置 记为 Disabled（title_scene.rs:134-139）：引擎配置 UI '
+                  '不在可读镜像里，system_config_ex.layout 是配置/博物馆布局文本而非标题 '
+                  '→ 不可达'),
+        named_gap('return_title', '回标题',
+                  '没有回标题入口：SceneManager 只有 Boot→Title→Game→Blocked'
+                  '（entry.rs:78-87），Game/Blocked 没有回 Title 的路由 → 不可达'),
+        named_gap('choice', '选项',
+                  '选项/结算模型未观察（#select_value/#result，'
+                  'docs/native-api/bishop.md:97）；消息指令只画文本行、没有选项行'
+                  '（vm.rs:1989-2046）→ 无选项界面'),
+        named_gap('page', '翻页',
+                  'ScrollBar 分页需要可见且已放置的轨道（units/scroll_bar.rs:92-123 的 '
+                  'visible/bounds 守卫）与消费该事件的翻页窗口；两者都不存在（消息行只走'
+                  '共享文本面）→ 不可达'),
+        named_gap('transition', '转场',
+                  '.layout/*_anim_sc.txt 只解析不发布（layout.rs:285-354）；Game 场景在首个'
+                  '表外指令停为 Blocked（adapter.rs:243-254），到不了转场触发点 → 不可达'),
     ]
+    for step in steps:
+        if step.sid == 'quicksave':
+            step.absent = ('无快存：重写存档只经标题 读取 载入（adapter.rs:188-204），没有'
+                           '快存键位或入口；原生 OutputData 契约未回收（SATD-bishop-save-body）')
+        elif step.sid == 'quickload':
+            step.absent = ('无快读：读档只有标题 读取（首确认列首个槽、次确认载入，'
+                           'title_scene.rs:300-328）；游戏内 RestoreCommonData 无调用方')
+    return steps
 
 
 def parked_steps(key):
@@ -1071,8 +1294,9 @@ def play_scene_gap(reason):
 #   backlog/auto 与快存/快读同为具名 absent。
 # srpgstudio / artemis — 启动即具名停点或无绘制停泊，交互面不存在（menu.md），
 #   四面按 `parked_steps` 的具名缺口记录。bishop 已不同：02.10g/h 的重写标题菜单
-#   （title_scene.rs）把标题与 开始 画到共享文本面，故 `bishop_steps` 的控制/菜单/
-#   游玩面有真按压，只有存/读与其余 Disabled 项是具名缺口。
+#   （title_scene.rs）把标题与 开始 画到共享文本面，读取 列槽并载入重写存档
+#   （02.10.10，`bishop_steps` 的 load 步），开始 后的执行策略把 L07_001 七行推入
+#   L02_000（play 步）；其余菜单项与快存/回溯/自动/跳过/设置等仍是具名缺口。
 DELIVERY = {
     'aoi': {
         'name': 'Dragon',
@@ -1120,6 +1344,9 @@ DELIVERY = {
         'adapter': 'crates/crysirror-bishop/src/adapter.rs',
         'observe': ENGINE_SPECS['bishop'].observe,
         'title': 'frame',
+        # 标题 读取 列首个槽：设备上先由 harness 用 run-as 写入 schema-1 夹具
+        # （`bishop_save_bytes`），不新增游戏数据、不改被测包。
+        'fixture': bishop_write_fixture,
         'steps': bishop_steps(),
     },
 }
@@ -1432,6 +1659,15 @@ class TestDeliveryPath(unittest.TestCase):
                 raise LookupError(f'uiautomator 中找不到文本 {action[1]!r} 的可点击节点')
             device.shell('input', 'tap', str(bounds[0]), str(bounds[1]))
             return f'tap-text {action[1]} {bounds[0]},{bounds[1]}'
+        if kind == 'restart':
+            # 一台一次标题：Bishop 的 开始 与 读取 都在标题上、都会离开标题，场景管理器
+            # 没有回标题入口（entry.rs:78-87），同一会话做不完两趟。force-stop + am start
+            # 起第二趟；存档挂载在 files/ 下，夹具（bishop_write_fixture 写入）保留。
+            device.shell('am', 'force-stop', device.package, check=False)
+            time.sleep(1.0)
+            device.shell('am', 'start', '-W', '-n',
+                         ACTIVITY.format(package=device.package), check=False, timeout=300)
+            return 'restart (force-stop + am start)'
         raise ValueError(f'未知动作 {action!r}')
 
     def _title_step(self, device, evidence, boot, spec_title, spec_title_note=''):
@@ -1635,6 +1871,16 @@ class TestDeliveryPath(unittest.TestCase):
             name = line.strip().removeprefix('package:')
             if name and name != spec['package']:
                 device.shell('am', 'force-stop', name, check=False)
+        fixture = spec.get('fixture')
+        if fixture is not None:
+            # 夹具必须先于第一次 am start 落盘（pm clear 已清过 files/），标题 读取 才能
+            # 列出槽位；写入失败按名上抛，不让后面的 load 步把「没有存档」当环境噪声。
+            try:
+                fixture_note = fixture(device, spec, evidence)
+            except (OSError, RuntimeError, ValueError) as error:
+                self.fail(f'{key} 存档夹具写入失败：{error}')
+            (evidence / 'fixture.txt').write_text(fixture_note + '\n', encoding='utf-8')
+            print(f'  [{key}] fixture: {fixture_note}', flush=True)
         device.screenshot(evidence / 'screen-before.png')
         started = time.time()
         device.shell('am', 'start', '-W', '-n', ACTIVITY.format(package=spec['package']), timeout=300)
@@ -2195,6 +2441,144 @@ class TestDeliveryPlanes(unittest.TestCase):
         state, detail = TestDeliveryPath._judge(None, cancel, numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
         self.assertIn('0.0010', detail)
+
+    # ---- Bishop：重写标题的键面、存档夹具与跨段步（主机侧钉住设备步法） ----
+
+    def _bishop_game(self, directory):
+        """A synthetic game tree carrying the two facts the save fixture reads.
+
+        The container comes from the 09.1e fixture builder (one `0x1d` site at code
+        offset 1); descriptor 6/7 is patched to a five-name variable table so the
+        fixture's count derivation is exercised instead of reading a zero.
+        """
+        from tests.test_bishop_localization import build_bsxx, message_site_code
+
+        first, _, _ = message_site_code()
+        blob = bytearray(build_bsxx(['「一行目」'], first))
+        struct.pack_into('<I', blob,
+                         bishop_localization.DESCRIPTOR_BASE + 8 * 6 + 4, 4 * 5)
+        game = Path(directory) / 'game'
+        (game / 'data').mkdir(parents=True)
+        (game / 'data' / 'bsxx.dat').write_bytes(bytes(blob))
+        return game
+
+    def test_bishop_title_presses_are_the_menu_key_set(self):
+        """控制面：四键断言、三键缺口，全部按压是键，不猜未证的指针坐标。
+
+        反例：把任一断言键改成 gap 或换成 tap，本用例即红；左右与 CTRL 必须是
+        具名缺口（标题菜单只读 UP/DOWN/ENTER/ESCAPE，ESCAPE 自己就是取消）。
+        """
+        steps = {step.sid: step for step in bishop_steps()}
+        for sid, code, floor in (('control-up', KEY_UP, 0.003),
+                                 ('control-down', KEY_DOWN, 0.003),
+                                 ('control-escape', KEY_ESCAPE, 0.003),
+                                 ('control-enter', KEY_ENTER, 0.01)):
+            with self.subTest(step=sid):
+                step = steps[sid]
+                self.assertEqual(('key', code), step.action)
+                self.assertEqual('', step.gap, f'{sid} 是断言步，不是缺口')
+                self.assertEqual(floor, step.min_delta)
+                self.assertIn('title_scene.rs', step.note, '断言理由须引重写标题的键面')
+        self.assertIn('menu', steps['control-enter'].plane.split(','),
+                      '开始 同一次按压完成菜单项')
+        for sid in ('control-left', 'control-right', 'control-cancel'):
+            with self.subTest(step=sid):
+                self.assertTrue(steps[sid].gap, f'{sid} 必须是具名缺口')
+                self.assertGreaterEqual(len(steps[sid].gap.strip()), 20)
+        for step in bishop_steps():
+            if not step.action:
+                continue
+            with self.subTest(step=step.sid):
+                self.assertIn(step.action[0], ('key', 'seq', 'restart', 'probe'))
+                self.assertNotIn("'tap'", repr(step.action),
+                                 f'{step.sid} 用了未证实的指针坐标')
+
+    def test_bishop_save_fixture_carries_the_envelope_and_the_machine_facts(self):
+        """夹具合法：信封四段 + schema-1 快照；机器事实取自游戏自己的 bsxx.dat。
+
+        反例（逐条按名失败，等价 save.rs 的 decode 校验）：截断、改 magic、改
+        schema、改载荷一字节（校验和）都必须 raise，不得把坏夹具交给设备。
+        """
+        work = Path(tempfile.mkdtemp(prefix='p2a-bishop-save-'))
+        self.addCleanup(shutil.rmtree, work, True)
+        game = self._bishop_game(work)
+        payload, info = bishop_save_bytes(game)
+        self.assertEqual(b'BSXSAVE1', payload[:8])
+        schema, length, checksum = struct.unpack_from('<III', payload, 8)
+        self.assertEqual(1, schema)
+        self.assertEqual(len(payload) - 20, length)
+        body = payload[20:]
+        self.assertEqual(bishop_fnv1a(body), checksum, 'FNV-1a 32 覆盖载荷')
+        snapshot = bishop_decode_save(payload)
+        machine = snapshot['machine']
+        self.assertEqual('game', snapshot['scene'])
+        self.assertTrue(machine['game_execution'], 'Game 场景存档必须带执行策略')
+        self.assertEqual([None] * 5, machine['variables'], '变量数取描述符 6/7 表')
+        self.assertEqual([None] * 4, machine['registers'], '参数寄存器恒为 4')
+        self.assertEqual(1, machine['pc'], 'pc = 首个 0x1d 站点 - 代码块偏移')
+        self.assertEqual(info['pc'], machine['pc'])
+        self.assertIsNone(machine['label'])
+        self.assertIsNone(machine['label_name'])
+        self.assertIsNone(machine['message'])
+        self.assertFalse(machine['message_wait'])
+        broken = bytearray(payload)
+        struct.pack_into('<I', broken, 8, 2)
+        for mutant, word in ((payload[:-4], '长度'), (b'BSXSAVE2' + payload[8:], 'magic'),
+                             (bytes(broken), 'schema'),
+                             (payload[:25] + bytes([payload[25] ^ 0xFF]) + payload[26:],
+                              '校验和')):
+            with self.subTest(word=word):
+                with self.assertRaisesRegex(ValueError, word):
+                    bishop_decode_save(mutant)
+
+    def test_bishop_title_load_is_a_wired_key_sequence(self):
+        """菜单面完成项 = 标题 读取 载入，且是键序列 + run-as 夹具，不是 None。
+
+        反例：把 load 的动作改回 None（旧版 13 步全 None 的形态）本用例即红。
+        """
+        steps = {step.sid: step for step in bishop_steps()}
+        load = steps['load']
+        self.assertIsNotNone(load.action, '读档步承载菜单面完成项，不能是 None')
+        self.assertEqual('seq', load.action[0])
+        self.assertEqual(['key', 'key', 'key'], [sub[0] for sub in load.action[1]],
+                         '标题没有已证指针：列槽与载入必须全靠键位')
+        self.assertEqual([KEY_DOWN, KEY_ENTER, KEY_ENTER],
+                         [sub[1] for sub in load.action[1]],
+                         '下移光标到 读取、首确认列槽、次确认载入')
+        self.assertEqual('', load.gap)
+        self.assertIn('save.rs', load.note)
+        order = [step.sid for step in bishop_steps()]
+        self.assertLess(order.index('load-list'), order.index('control-escape'),
+                        '列槽态要被 escape 的清诊断步观测')
+        self.assertLess(order.index('session-restart'), order.index('load'),
+                        '第二趟标题才做载入：开始 与 读取 不能同会话')
+        self.assertIs(bishop_write_fixture, DELIVERY['bishop']['fixture'],
+                      '夹具写入必须挂在 DELIVERY 上，由 _run_delivery 在 am start 前调用')
+        self.assertTrue(BISHOP_SAVE_PATH.endswith('bishop/rewrite/no001'),
+                        '槽位路径必须指向适配器自己的 rewrite 目录')
+
+    def test_bishop_play_step_walks_the_seven_lines_to_the_crossing(self):
+        """游玩面：开始 后七次确认把 L07_001 的七行推到 L02_000 首行（一次跨段）。
+
+        反例：低于阈值必须红（带实测数），不得退化为 gap；步序必须在 开始 之后。
+        """
+        steps = bishop_steps()
+        order = [step.sid for step in steps]
+        play = [step for step in steps if 'play' in step.plane]
+        self.assertEqual(1, len(play), '游玩面是一次场景切换')
+        step = play[0]
+        self.assertEqual(('seq', [('key', KEY_ENTER)] * 7), step.action,
+                         'L07_001 七行之后第七次确认跨入 L02_000 首行')
+        self.assertLess(order.index('control-enter'), order.index(step.sid),
+                        '跨段在 开始 进入 Game 之后')
+        self.assertIn('36939', step.note, '理由引 L07_001 首个池记录')
+        self.assertIn('8808', step.note, '理由引 L02_000 首个池记录')
+        self.assertEqual(0.003, step.min_delta)
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
+        self.assertIn('0.0020', detail, '失败带实测数')
 
     def test_judge_uses_the_ambient_rule(self):
         step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)
