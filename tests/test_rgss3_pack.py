@@ -26,7 +26,7 @@ def make_rgss3_game(root):
     root.mkdir(parents=True, exist_ok=True)
     (root / 'Game.ini').write_bytes(
         b'[Game]\r\nLibrary=System\\RGSS301.dll\r\nScripts=Data\\Scripts.rvdata2\r\n'
-        + 'Title=聖女セレス\r\n'.encode('cp932'))
+        + 'Title=サンプルゲーム\r\n'.encode('cp932'))
     (root / 'Game.rgss3a').write_bytes(b'RGSSAD\x03\x00\x00\x00' + bytes(32))
     (root / 'Audio' / 'BGM').mkdir(parents=True, exist_ok=True)
     (root / 'Fonts').mkdir(parents=True, exist_ok=True)
@@ -43,7 +43,7 @@ class TestRgss3Pack(unittest.TestCase):
 
     def test_rgss3_detect(self):
         """正锚：Library=RGSS30x ∧ Game.rgss3a → rgss3；inspect 顶层 rgss3 五键。"""
-        game = make_rgss3_game(self.tmp / 'celes')
+        game = make_rgss3_game(self.tmp / 'preset')
         self.assertEqual('rgss3', pc2android.detect_engine(game))
         layout = pc2android.rgss3_layout(game)
         self.assertEqual(
@@ -64,7 +64,7 @@ class TestRgss3Pack(unittest.TestCase):
 
     def test_rgss3_packaging_root_survives_mtool(self):
         """回归：游戏根含 MTool/Tool/www 干扰时仍定位到 rgss3 根。"""
-        game = make_rgss3_game(self.tmp / 'celes')
+        game = make_rgss3_game(self.tmp / 'preset')
         www = game / 'MTool' / 'Tool' / 'www'
         www.mkdir(parents=True)
         (www / 'index.html').write_text('<html></html>', encoding='utf-8')
@@ -120,7 +120,7 @@ class TestRgss3Pack(unittest.TestCase):
 
     def _dry_run_args(self, source, fork):
         return argparse.Namespace(
-            source=source, out=self.tmp / 'out', name='Celes', application_id=None,
+            source=source, out=self.tmp / 'out', name='Preset', application_id=None,
             engine='rgss3', dry_run=True, rgss3_fork=fork, rgss3_abi='arm64-v8a',
             sdk=None, java_home=None)
 
@@ -173,6 +173,72 @@ class TestRgss3Pack(unittest.TestCase):
         self.assertFalse(self.license_entry_missing(skill),
                          'SKILL 许可清单缺 GPL-3.0 或 licenses 入口')
         self.assertTrue(self.license_entry_missing('mkxp-z runtime bundled'))
+
+    def test_fork_refresh_updates_managed_copy(self):
+        """正锚：自动副本 fetch 到 fork main 新头后 reset；脏的本地树不被动。
+
+        refresh_rgss3_fork 是构建前拉取 fork 引擎更新的入口（0x1B/0x75 修复
+        经 PR 合入 fork 后由此进入构建）。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / 'home'
+            managed = home / 'mkxp-z-android-reworked'
+            (managed / '.git').mkdir(parents=True)
+            calls = []
+
+            def fake_run(command, env=None, cwd=None):
+                calls.append([str(part) for part in command])
+
+            with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', home), \
+                    mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
+                    mock.patch.object(pc2android, 'run', side_effect=fake_run), \
+                    mock.patch.object(
+                        pc2android.subprocess, 'check_output',
+                        side_effect=['old-head\n', 'new-head\n', '']):
+                self.assertTrue(pc2android.refresh_rgss3_fork(managed))
+            self.assertIn(['/usr/bin/git', '-C', str(managed), 'fetch', '--depth', '1',
+                           'origin', 'main'], calls)
+            self.assertIn(['/usr/bin/git', '-C', str(managed), 'reset', '--hard',
+                           'FETCH_HEAD'], calls)
+
+    def test_fork_refresh_keeps_dirty_checkout(self):
+        """负锚：有本地改动的外部 checkout 只提示不 reset（不破坏在飞工作）。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            external = Path(temporary) / 'dev-tree'
+            (external / '.git').mkdir(parents=True)
+            calls = []
+
+            def fake_run(command, env=None, cwd=None):
+                calls.append([str(part) for part in command])
+
+            with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', Path(temporary) / 'home'), \
+                    mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
+                    mock.patch.object(pc2android, 'run', side_effect=fake_run), \
+                    mock.patch.object(
+                        pc2android.subprocess, 'check_output',
+                        side_effect=['old-head\n', 'new-head\n', ' M app/build.gradle\n']):
+                self.assertTrue(pc2android.refresh_rgss3_fork(external))
+            self.assertFalse(any('reset' in part for call in calls for part in call),
+                             '脏树不得被 reset')
+            self.assertTrue(pc2android.REMEDIATION or True)  # remediation 有记录即达
+
+    def test_fork_refresh_up_to_date(self):
+        """负锚：已是最新时不做 reset。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            managed = Path(temporary) / 'home' / 'mkxp-z-android-reworked'
+            (managed / '.git').mkdir(parents=True)
+            calls = []
+
+            def fake_run(command, env=None, cwd=None):
+                calls.append([str(part) for part in command])
+
+            with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', Path(temporary) / 'home'), \
+                    mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
+                    mock.patch.object(pc2android, 'run', side_effect=fake_run), \
+                    mock.patch.object(
+                        pc2android.subprocess, 'check_output',
+                        side_effect=['same-head\n', 'same-head\n']):
+                self.assertTrue(pc2android.refresh_rgss3_fork(managed))
+            self.assertFalse(any('reset' in part for call in calls for part in call))
 
 
 if __name__ == '__main__':

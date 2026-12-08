@@ -127,7 +127,7 @@ class CrySirrorPreparationTests(unittest.TestCase):
                     mock.patch.object(
                         pc2android.subprocess, 'check_output',
                         side_effect=['https://github.com/xmoezzz/CrySirror.git\n',
-                                     'fork-head\n']):
+                                     'old-head\n', 'fork-head\n']):
                 self.assertTrue(pc2android.refresh_crysirror_source(managed))
             self.assertIn(['/usr/bin/git', '-C', str(managed.resolve()), 'remote', 'set-url',
                            'origin', pc2android.CRYSIRROR_REPOSITORY], calls)

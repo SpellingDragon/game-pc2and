@@ -8387,10 +8387,12 @@ def refresh_crysirror_source(source):
         if 'xmoezzz/CrySirror' in origin:
             run([git, '-C', str(source), 'remote', 'set-url', 'origin', CRYSIRROR_REPOSITORY])
             origin = CRYSIRROR_REPOSITORY
+        before = output('rev-parse', '--short=9', 'HEAD')
         run([git, '-C', str(source), 'fetch', '--depth', '1', 'origin'])
+        after = output('rev-parse', '--short=9', 'FETCH_HEAD')
         run([git, '-C', str(source), 'reset', '--hard', 'FETCH_HEAD'])
-        head = output('rev-parse', '--short=9', 'HEAD')
-        print(f'[crysirror] source {head} from {origin}', flush=True)
+        state = 'up to date' if before == after else f'updated {before} -> {after}'
+        print(f'[crysirror] source {after} from {origin} ({state})', flush=True)
         return True
     except (OSError, subprocess.SubprocessError) as error:
         record_remediation(
@@ -12273,6 +12275,49 @@ def rgss3_fork_root(explicit=None):
         f'--rgss3-fork (clone {RGSS3_FORK_REPO})')
 
 
+def refresh_rgss3_fork(fork):
+    """Pull the fork engine's latest main before a preset build.
+
+    The auto-managed copy under TOOLCHAIN_HOME is reset to the fetched head;
+    a caller-owned checkout is only fast-forwarded when clean, and a dirty
+    tree (in-progress work) is reported without being touched. Network
+    failures keep the existing checkout, like refresh_crysirror_source.
+    """
+    fork = Path(fork)
+    if not (fork / '.git').exists():
+        return False
+    git = shutil.which('git')
+    if not git:
+        return False
+
+    def output(*arguments):
+        return subprocess.check_output(
+            [git, '-C', str(fork), *arguments],
+            text=True, stderr=subprocess.STDOUT, timeout=60).strip()
+
+    try:
+        before = output('rev-parse', '--short=9', 'HEAD')
+        run([git, '-C', str(fork), 'fetch', '--depth', '1', 'origin', 'main'])
+        after = output('rev-parse', '--short=9', 'FETCH_HEAD')
+        if before == after:
+            print(f'[rgss3] fork {before} up to date', flush=True)
+            return True
+        auto = fork.resolve() == (TOOLCHAIN_HOME / 'mkxp-z-android-reworked').resolve()
+        if auto or not output('status', '--porcelain'):
+            run([git, '-C', str(fork), 'reset', '--hard', 'FETCH_HEAD'])
+            print(f'[rgss3] fork updated {before} -> {after}', flush=True)
+        else:
+            record_remediation(
+                f'rgss3 fork has local changes ({fork}); kept {before}, '
+                f'{after} available on origin/main')
+            print(f'[rgss3] fork keeps local changes ({before} -> {after} available)', flush=True)
+        return True
+    except (OSError, subprocess.SubprocessError) as error:
+        record_remediation(
+            f'rgss3 fork refresh failed ({error}); using the existing checkout')
+        return False
+
+
 def rgss3_ini_title(root):
     text, _ = rgss3_ini_text(root)
     match = re.search(r'^Title\s*=\s*(.+)$', text, re.M)
@@ -12478,6 +12523,7 @@ def run_rgss3_pipeline(args):
 
 def rgss3_build_apk(args, assets, name, application_id, out):
     fork = rgss3_fork_root(getattr(args, 'rgss3_fork', None))
+    refresh_rgss3_fork(fork)
     sdk = getattr(args, 'sdk', None)
     java_home = getattr(args, 'java_home', None)
     if not sdk or not java_home:
