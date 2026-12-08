@@ -905,7 +905,7 @@ PY
 |---|---|---|
 | 游玩深度 | ✅ 标题→开始→`prologue`→`main`→`morning`→`L07_001`（7 行原文）→返回→下一剧情段 `L01_022` 首行；每站定义动作有诊断 | 门控锚 `bishop_retail_game_flow_crosses_a_scene`（只读零售副本）+ 合成锚 `bishop_game_execution_advances_the_main_loop`、`bishop_game_execution_defines_unread_operators` |
 | 负锚 | ✅ 语义表外的算子仍具名拒绝（会话转 Blocked） | `bishop_game_execution_unknown_operator_fails_by_name`；既有 `bishop_bsx_unproven_operator_fails_by_name`（strict 面不变） |
-| 最远停点 | ⚠️ 定义语义跑到 `#idea` 未写比较（night 后段）具名停；`map` 分支经 `#time > 7` 不进入（地图面仍是 §02.10.8 的 `map_main` Open） | 门控输出原文 |
+| 最远停点 | ⚠️ 定义语义跑到 `pc 0x11c3: comparison 0x11 reads script variable 10 '#w', which holds True, not an integer` 具名停（值型拒绝：bool 不当整数）；`map` 分支经 `#time > 7` 不进入（地图面仍是 §02.10.8 的 `map_main` Open） | 门控输出原文（`retail_game_flow=lines:8 notes:72`；勘误 2026-12-09：§02.10.9.4 原预言 `#idea` 未写比较与实测不符，冻结语义表不变） |
 
 **不改锚名**：`bishop_title_start_enters_game_scene`、`bishop_message_line_reaches_shared_text`、
 `bishop_game_scene_first_line_reaches_shared_text` 的断言从「0x1B 具名停」重冻结为
