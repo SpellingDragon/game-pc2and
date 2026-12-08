@@ -22,12 +22,13 @@
   `localization_engine` 字段与 `studio_options.translation_capable` 同源。
 - 五引擎翻译面口径（D5）。标题、菜单、场景内文本各抽一处；Aoi 与 Pasture 的
   标题菜单是位图（无文本面），记具名缺口并以「标题后首屏」替代观测，不伪造
-  标题译文；三处 key 均须 `matched`、`missed` 不含、`missing_glyphs` 空。
-  缺口适用于任一面（faces JSON 里写 `gap`+`observation`+`substitute`；标题位
-  仍只认 Aoi/Pasture，菜单/场景任一引擎带 reason 即可），缺口面以 substitute
-  的 key 占位参与断言并落一条具名缺口证据。跨位图面的交互由 faces JSON 的可选
-  `navigate` 承载（`keyevent`/`tap`/`sleep_ms`，启动后经 `adb shell input` 执行，
-  缺省无导航），三面断言以导航后的观测帧为准。
+  标题译文；非 gap 面的 key 均须 `matched`、`missed` 不含、`missing_glyphs` 空。
+  缺口适用于任一面（faces JSON 里写 `gap`+`observation`+`substitute`；界面为
+  位图、文案为适配器自有、或引擎态不可达即可记，reason 随面走），同一
+  substitute 键可跨多个 gap 面复用（各面 `observation` 须不同），缺口面以
+  substitute 的 key 占位参与断言并落一条具名缺口证据。跨位图面的交互由 faces
+  JSON 的可选 `navigate` 承载（`keyevent`/`tap`/`sleep_ms`，启动后经
+  `adb shell input` 执行，缺省无导航），三面断言以导航后的观测帧为准。
 - 设备可读翻译通道（09.2 宿主接线）。`MainActivity.startIfReady` 仅在暂存根
   存在 `pc2android-l10n.tsv` 时把其绝对路径作为 `translation` 传给
   `Native.start`（不存在则请求逐字不变）；status 轮询读
@@ -59,7 +60,8 @@
     验收点位可达者覆盖。被剧情锁定的菜单项记「不可达」并写明原因，不为
     解锁推进游玩。
   - 翻译：标题、菜单文案与场景内文本各抽一处，中文渲染完整（无豆腐/缺字）
-    且译文落位（不是原文残留或乱码）。
+    且译文落位（不是原文残留或乱码）。重写/适配器自有文案（如 Bishop 重写
+    标题）属运行时覆盖不可命面，以具名 gap+替代观测计入证据，不计入 matched。
   - 游玩深度：从标题进入后跨过一个场景（一次场景/地图切换或等价的剧情段
     切换）即视为游玩通过；更深的战斗、经济与多章节推进不在验收路径内。
   路径内可达项全部通过即判验收通过；不可达项具名记入缺口，不计为通过。

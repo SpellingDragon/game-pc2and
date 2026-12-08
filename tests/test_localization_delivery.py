@@ -3,9 +3,10 @@
 五台各一条具名用例（`aoi_/pasture_/srpgstudio_/artemis_/bishop_localization_face_renders_chinese_and_lands`），
 负锚 `localization_unit_miss_is_fatal`；unittest 的发现要求方法名以 `test_` 开头，锚名逐字留在
 方法名内（`-k` 子串命中）。每台的判定面（09-localization design D5、tasks 09.4）：
-`--export-table` 只读导出 → /tmp 填标题/菜单/场景三处译文（位图面无文本面：faces JSON
-里该面写 `gap`+`observation`+`substitute`，记具名缺口并以替代 face 观测；标题位仅
-Aoi/Pasture，菜单/场景任一引擎可记）→ `--localization-source workbook` 构建
+`--export-table` 只读导出 → /tmp 填标题/菜单/场景三处译文（面无可覆盖文本：界面为位图、
+文案为适配器自有、或引擎态不可达，faces JSON 里该面写 `gap`+`observation`+`substitute`，
+记具名缺口并以替代 face 观测，同一 substitute 键可跨多个 gap 面复用）→
+`--localization-source workbook` 构建
 （`CRYSIRROR_SOURCE` = 集成树）→ 安装启动 → 按 faces JSON 的可选 `navigate` 动作序列
 （`keyevent`/`tap`/`sleep_ms`，经 `adb shell input`）跨过位图标题 → 断言导航后观测面的
 key 命中、`missing_glyphs` 空、语言门绿 → before/after 截图与
@@ -68,9 +69,6 @@ ACTIVITY = 'org.crysirror.player.MainActivity'
 OBSERVE_SECONDS = 30
 
 ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop')
-# design D5：Aoi/Pasture 的标题是位图、没有文本面 → 具名缺口 + 「标题后首屏」替代观测。
-# 位图标题只有这两个引擎有证据；菜单/场景的位图缺口由 faces JSON 自带的 reason 承担。
-TITLE_BITMAP = ('aoi', 'pasture')
 GAME_ENV = {
     'aoi': 'PC2A_AOI_GAME',
     'pasture': 'PC2A_PASTURE_GAME',
@@ -119,21 +117,20 @@ def _face(engine, name, face):
 
 
 def _gap_face(engine, name, face, spec):
-    """Resolve one bitmap face into its slot and the substitute face observed instead.
+    """Resolve one missing face into its slot and the substitute face observed instead.
 
-    The gap names why the surface has no text (``gap``), where the operator
-    observes instead (``observation``) and which text face stands in
-    (``substitute``). The substitute's key becomes the slot's key, so the
+    The gap names why the surface carries no overridable text (``gap``), where
+    the operator observes instead (``observation``) and which text face stands
+    in (``substitute``). The substitute's key becomes the slot's key, so the
     substitute's translation is still asserted on the navigated screen: a gap
-    records a missing surface, it never drops a third of the gate. Design D5
-    backs the title gap for Aoi and Pasture only; a bitmap menu or scene is
-    accepted for any engine because the reason travels with it.
+    records a missing surface, it never drops a third of the gate. W5-L10N14
+    lifts the face restriction: any face of any engine may be a gap when the
+    UI is a bitmap or adapter-owned copy (a runtime override cannot reach it)
+    or the engine state is unreachable, and the reason travels with the face.
     """
     reason = str(face.get('gap') or '').strip()
     if not reason:
         raise ValueError(f'{engine}: the {name} gap needs a reason')
-    if name == 'title' and engine not in TITLE_BITMAP:
-        raise ValueError(f'{engine}: only Aoi/Pasture carry the bitmap-title gap')
     observation = str(face.get('observation') or '').strip()
     substitute = face.get('substitute')
     if name == 'title' and not (observation and isinstance(substitute, dict)):
@@ -156,11 +153,14 @@ def three_faces(engine, spec):
     """Resolve the D5 triple for one engine: title, menu, scene.
 
     A face is either a text face ``{'key', 'target'}`` or a named gap
-    ``{'gap', 'observation', 'substitute'}``: the surface is a bitmap, so the
-    substitute face is observed instead and the gap is recorded by name. Both
-    forms contribute one key per slot, so all three slots keep one key in the
-    matched assertion. Anything else fails by name; a fabricated translation
-    is never accepted.
+    ``{'gap', 'observation', 'substitute'}``: the surface carries no
+    overridable text, so the substitute face is observed instead and the gap
+    is recorded by name. Both forms contribute one key per slot, so all three
+    slots keep one key in the matched assertion. Non-gap faces keep their own
+    keys (two surfaces cannot be observed through one key), while two gaps may
+    reuse one substitute key as long as each names its own observation point
+    (W5-L10N14). Anything else fails by name; a fabricated translation is
+    never accepted.
     """
     if engine not in ENGINES:
         raise ValueError(f'unknown engine {engine!r}')
@@ -175,9 +175,22 @@ def three_faces(engine, spec):
                 'or a gap with observation and substitute')
         faces.append(_gap_face(engine, name, face, spec) if 'gap' in face
                      else _face(engine, name, face))
-    keys = [face['key'] for face in faces]
-    if len(set(keys)) != 3:
-        raise ValueError(f'{engine}: the three faces must name three distinct keys, got {keys}')
+    text_keys = [face['key'] for face in faces if not face['gap']]
+    gap_keys = [face['key'] for face in faces if face['gap']]
+    if len(set(text_keys)) != len(text_keys) or set(text_keys) & set(gap_keys):
+        raise ValueError(
+            f'{engine}: the non-gap faces must name distinct keys and may not sit on a gap '
+            f'substitute key, got {[face["key"] for face in faces]}')
+    reused = {}
+    for face in faces:
+        if not face['gap']:
+            continue
+        notes = reused.setdefault(face['key'], set())
+        if face['observation'] in notes:
+            raise ValueError(
+                f'{engine}: two gaps reuse the substitute key {face["key"]!r} with one '
+                'observation note; each gap names its own observation point')
+        notes.add(face['observation'])
     return faces
 
 
@@ -238,9 +251,11 @@ def apply_faces(table, faces):
     """Fill the three targets by key and return the sources behind them.
 
     Fails by name when a key is not in the extracted table, when a target
-    still carries source-language kana (the 09.2b gate), or when two faces
-    share one source: the runtime table is keyed by source, so a shared source
-    cannot carry two targets (design R12).
+    still carries source-language kana (the 09.2b gate), or when two non-gap
+    faces share one source: the runtime table is keyed by source, so a shared
+    source cannot carry two targets (design R12). Two gaps may stand on one
+    substitute source (W5-L10N14) as long as they name one target: the slot
+    holds a single row, so a second target would never render.
     """
     by_key = {entry.key: entry for entry in table.entries}
     missing = [face['key'] for face in faces if face['key'] not in by_key]
@@ -253,11 +268,19 @@ def apply_faces(table, faces):
             raise ValueError(
                 f'{table.engine}: {face["face"]} target for {face["key"]!r} still carries '
                 'source-language kana: the language gate would reject it')
-        if entry.source in seen:
-            raise ValueError(
-                f'{table.engine}: faces {seen[entry.source]} and {face["face"]} share one source; '
-                'the runtime table is keyed by source, so the two faces cannot differ (design R12)')
-        seen[entry.source] = face['face']
+        previous = seen.get(entry.source)
+        if previous is not None:
+            if not (previous.get('gap') and face.get('gap')):
+                raise ValueError(
+                    f'{table.engine}: faces {previous["face"]} and {face["face"]} share one '
+                    'source; the runtime table is keyed by source, so the two faces cannot '
+                    'differ (design R12)')
+            if previous['target'] != face['target']:
+                raise ValueError(
+                    f'{table.engine}: gaps {previous["face"]} and {face["face"]} reuse the '
+                    f'substitute source of {face["key"]!r} with different targets; one source '
+                    'carries one translation')
+        seen[entry.source] = face
         entry.target = face['target']
     return list(seen)
 
@@ -932,11 +955,80 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
                                     'substitute': {'key': keys[0], 'target': '看'},
                                     'menu': {'key': keys[1], 'target': '读'},
                                     'scene': {'key': keys[1], 'target': '正文'}})
-        with self.assertRaisesRegex(ValueError, 'only Aoi/Pasture'):
-            three_faces('artemis', {'title': {'gap': '位图'}, 'observation': '首屏',
-                                    'substitute': {'key': 'artemis:root.pfs/x#1:0', 'target': '看'},
-                                    'menu': {'key': 'artemis:root.pfs/x#2:0', 'target': '读'},
-                                    'scene': {'key': 'artemis:root.pfs/x#3:0', 'target': '正文'}})
+
+    def test_face_map_takes_a_gap_on_any_engine_and_face_with_a_reused_substitute(self):
+        """①任一引擎任一 face 可 gap（含 substitute 复用），W5-L10N14。"""
+        for engine in ENGINES:
+            table = self._table(engine, count=4)
+            keys = [entry.key for entry in table.entries]
+            for gap_name in ('title', 'menu', 'scene'):
+                spec = {name: {'key': keys[index], 'target': f'译文{index}'}
+                        for index, name in enumerate(('title', 'menu', 'scene'))}
+                spec[gap_name] = {
+                    'gap': f'{gap_name} 是位图/适配器自有文案，运行时覆盖命不中',
+                    'observation': f'{gap_name} 后的首屏',
+                    'substitute': {'key': keys[3], 'target': '替代观测'},
+                }
+                faces = three_faces(engine, spec)
+                slots = {face['face']: face for face in faces}
+                self.assertEqual(f'{gap_name} 是位图/适配器自有文案，运行时覆盖命不中',
+                                 slots[gap_name]['gap'])
+                self.assertEqual(keys[3], slots[gap_name]['key'],
+                                 f'{engine} 的 {gap_name} 缺口以 substitute 键占位')
+                self.assertEqual(f'{gap_name} 后的首屏', slots[gap_name]['observation'])
+                self.assertEqual(3, len(apply_faces(table, faces)))
+        table = self._table('bishop', count=4)
+        keys = [entry.key for entry in table.entries]
+        reused = {'gap': '标题是适配器重写的自有文案',
+                  'observation': '标题后首屏对话行',
+                  'substitute': {'key': keys[0], 'target': '欢迎回来'}}
+        spec = {'title': dict(reused),
+                'menu': dict(reused, observation='菜单打开后的说明行'),
+                'scene': {'key': keys[1], 'target': '正文'}}
+        faces = three_faces('bishop', spec)
+        self.assertEqual([keys[0], keys[0], keys[1]], [face['key'] for face in faces],
+                         '同一 substitute 键跨两个 gap 面复用')
+        self.assertEqual(2, len(apply_faces(table, faces)), '两个缺口面共用一条 substitute 源')
+        self.assertEqual(2, table.filled_count())
+        with self.assertRaisesRegex(ValueError, 'own observation point'):
+            three_faces('bishop', dict(spec, menu=dict(reused)))
+        different = three_faces('bishop', dict(spec, menu=dict(
+            reused, observation='菜单打开后的说明行',
+            substitute={'key': keys[0], 'target': '请看'})))
+        with self.assertRaisesRegex(ValueError, 'one source carries one translation'):
+            apply_faces(table, different)
+
+    def test_face_map_and_fill_still_reject_a_shared_source_between_text_faces(self):
+        """②非 gap 面同源仍拒（R12）：放宽只针对 gap 面。"""
+        table = self._table('srpgstudio', sources=['テスト', 'テスト', '本文'])
+        keys = [entry.key for entry in table.entries]
+        with self.assertRaisesRegex(ValueError, 'distinct keys'):
+            three_faces('srpgstudio', {'title': {'key': keys[0], 'target': '标题'},
+                                       'menu': {'key': keys[0], 'target': '读档'},
+                                       'scene': {'key': keys[2], 'target': '正文'}})
+        with self.assertRaisesRegex(ValueError, 'may not sit on a gap'):
+            three_faces('srpgstudio', {'title': {'gap': '位图', 'observation': '首屏',
+                                                 'substitute': {'key': keys[0], 'target': '读档'}},
+                                       'menu': {'key': keys[0], 'target': '读档'},
+                                       'scene': {'key': keys[2], 'target': '正文'}})
+        with self.assertRaisesRegex(ValueError, 'share one source'):
+            apply_faces(table, [{'face': 'title', 'key': keys[0], 'target': '标题'},
+                                {'face': 'scene', 'key': keys[1], 'target': '正文'}])
+
+    def test_face_map_keeps_the_gap_reason_and_observation_required(self):
+        """③gap 缺 observation/reason（或 substitute）仍拒，错误具名。"""
+        for engine in ENGINES:
+            keys = [entry.key for entry in self._table(engine).entries]
+            base = {'title': {'key': keys[3], 'target': '标题'},
+                    'scene': {'key': keys[2], 'target': '正文'}}
+            for broken, pattern in (
+                    ({'gap': '   ', 'observation': '首屏',
+                      'substitute': {'key': keys[0], 'target': '看'}}, 'needs a reason'),
+                    ({'gap': '位图', 'substitute': {'key': keys[0], 'target': '看'}},
+                     'observation'),
+                    ({'gap': '位图', 'observation': '首屏'}, 'substitute')):
+                with self.assertRaisesRegex(ValueError, pattern):
+                    three_faces(engine, dict(base, menu=broken))
 
     def test_face_fill_rejects_kana_a_foreign_key_and_a_shared_source(self):
         table = self._table('bishop')
