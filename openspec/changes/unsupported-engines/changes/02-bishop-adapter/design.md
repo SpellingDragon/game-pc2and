@@ -920,6 +920,83 @@ PY
   `adapter.rs` 诊断、`SATD.md` 新键 `SATD-bishop-game-execution`、README 声明）、
   `docs/native-api/bishop.md`、`docs/validation/bishop.md`、测试；共享 crate 零改动。
 
+## 02.10.10 存档面重写（owner 裁定 2026-12-09）
+
+**裁定与依据**：`SATD-bishop-save` 记录 `OutputData`/`InputData` 无原生契约、会话无存储面，
+§02.10.8 的标题「读取」因此是具名禁用项。02.10.9 的执行层跨段实证
+（`bishop_retail_game_flow_crosses_a_scene`，`retail_game_flow=lines:8 notes:72`）之后，owner
+2026-12-09 裁定 **Bishop 迁移必须完成，存档不再以「不可达」豁免**；存档面按执行层重写的同一
+原则落地：**适配器定义会话存档**。本节三处文档（crate README、`docs/native-api/bishop.md`、
+`docs/validation/bishop.md`）写死同一句 `rewritten save — not a restoration`。原生容器
+（`save/common.dat`、`save/no000`…`no026`）的字段布局仍不在可读数据中
+（`SATD-bishop-save-body`），本节不声称还原它，也不改动 `save.rs` 既有原生信封的读取/回写
+策略。
+
+### 02.10.10.1 范围与存储
+
+- **会话状态（快照 schema v1）**：VM 脚本变量表（样本 168 项，按当前程序的实际项数校验）＋
+  实参寄存器 1–4、引擎寄存器、返回栈、待决条件、Game 执行开关、已开始文本标志、当前显示行
+  （index/variant/说话人/文本/pc）与等待标志 ＋ 当前 `pc` 与当前标签（id＋名）＋ 标题选择
+  （标题菜单光标）。字段与 `Machine::session_state`/`restore_session_state` 一一对应。
+- **存储**：应用私有存储 = 宿主 `state_dir` 的 `Mount::Save` 根；适配器目录
+  `bishop/rewrite/no000`…`no026`。原生 `save/no###` 不写、不改、不覆盖；游戏目录只读。
+- **写入**：共享 `ClientStorage::write_atomic`（临时文件＋fsync＋rename 的事务提交，见
+  `crysirror-runtime` 实现），失败不改旧档；不新增私有文件写路径。
+- **可保存场景**：仅 Game（含定义语义执行中的停点）。Boot/Title/Blocked 的保存具名拒绝
+  （标题选择随快照携带，标题场景本身不含游戏进度）；标题「读取」只列/载入 Game 快照。
+
+### 02.10.10.2 格式（适配器定义，版本化，fail-closed）
+
+```
+magic 8 B "BSXSAVE1" | schema u32 LE (=1) | payload_len u32 LE | checksum u32 LE | payload
+```
+
+- `payload` 为 `serde_json` 的 `SessionSnapshot`（`deny_unknown_fields`）；`checksum` 为
+  payload 的 FNV-1a 32。
+- **fail-closed**：magic 不符、schema 不等于 1、长度不符、校验和不符、payload 非本快照、
+  变量项数与当前程序不符、`pc`/返回地址不是指令边界、标签 id 与名不符、字段集合越界——
+  一律具名拒绝（含 `Bishop rewritten save` 与 `SATD-bishop-save`），且**先校验后落状态**，
+  失败不改会话。损坏档不静默跳过（列出首槽后载入时可见失败）；无档具名诊断，不静默。
+- `SNAPSHOT_SCHEMA`（=1，原为预留标识）自本节起即该格式的 schema；`VmAdapter::snapshot`/
+  `restore` 的拒绝不变（共享 Lua 无状态序列化，`SATD-bishop-snapshot`）——**存档面不是 VM
+  快照**。
+
+### 02.10.10.3 菜单与脚本面接入
+
+- **标题「读取」**：`MENU[1].status = Implemented`。确认后有档则列出首槽（诊断行给出槽位，
+  再次确认载入、取消返回）；无档则可见具名诊断。载入 = 变量表/pc/标签/显示行恢复到快照点，
+  场景切 Game 并撤除标题层；失败（损坏/无档）留在 Title 并绘制具名诊断，会话存活。
+- **脚本面**：`boot.lua` 的 `StoreCommonData`/`RestoreCommonData` 经 `OutputData`/`InputData`
+  绑定映射到同一存储：首参 = 槽位（整数或十进制串，0–26；helper 的 `_out`/`_in` 由适配器
+  定义为槽位），次参须为脚本数据表（内容不解释、不落盘）。调用经共享 Lua 执行
+  `boot.lua` 自己的 helper；绑定只记录请求，适配器在机器 tick 边界消费并做写/读与场景应用。
+  启动脚本顶层直接调用（会话未 boot）或槽位/参数形态不符 → 具名拒绝。⊘ 以原生流格式冒充、
+  ⊘ 静默忽略。
+- **不新增游戏内菜单**：最小面 = 标题「读取」＋脚本面映射（owner 最小口径）。
+
+### 02.10.10.4 真格式优先规则
+
+若将来取得原生存档语义（授权运行，或 PlayDRM 解包恢复字段布局），**原生容器优先**：
+`SATD-bishop-save-body` 的关闭路径改为实现原生字段读写，标题「读取」改列原生槽，本节
+`BSXSAVE1` 让位（保留只读迁移或退役）。本节历史不改写，只增勘误行。
+
+### 02.10.10.5 验收与写面
+
+| 锚 | 内容 |
+|---|---|
+| `bishop_rewritten_save_round_trip_restores_variables_and_position` | 保存 → 新 `Machine`/新 `BishopVm` → 载入 → 变量表、pc、标签、场景一致 |
+| `bishop_title_load_item_lists_and_loads_the_first_slot` | 标题「读取」可达：列首槽 → 确认 → Game＋恢复＋标题层撤除 |
+| `bishop_rewritten_save_absent_is_named` | 无档：具名诊断/错误，场景与状态不变 |
+| `bishop_rewritten_save_corrupt_is_refused_by_name` | 截断/坏 magic/坏校验/坏 schema/变量数不符：具名拒绝，状态不变 |
+| `bishop_rewritten_save_script_binding_maps_to_store` | helper→`OutputData`/`InputData`→存储；启动顶层调用具名拒绝 |
+
+- 验证命令：`BISHOP_CENSUS_GAME=~/Downloads/黑教室/解压/黒の教室 cargo test -p crysirror-bishop --release`
+  （整 crate 绿；新测 10×）。
+- 写面：`crates/crysirror-bishop/`（`save.rs` 格式与存储、`vm.rs` 会话快照与脚本绑定、
+  `entry.rs` 场景恢复、`title_scene.rs` 读取项、`adapter.rs` 存/读入口与诊断、`SATD.md` 键
+  修订）、`docs/native-api/bishop.md`、`docs/validation/bishop.md`、crate README；共享 crate
+  零改动；主仓只加本节。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
