@@ -136,6 +136,27 @@ class CrySirrorPreparationTests(unittest.TestCase):
             self.assertIn(['/usr/bin/git', '-C', str(managed.resolve()), 'reset', '--hard',
                            'FETCH_HEAD'], calls)
 
+    def test_local_origin_copy_is_repointed_at_the_fork(self):
+        """自动副本的 origin 为本地树路径时也重指向 fork（否则拉不到 fork main）。"""
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / 'home'
+            managed = home / 'crysirror'
+            (managed / '.git').mkdir(parents=True)
+            calls = []
+
+            def fake_run(command, env=None, cwd=None):
+                calls.append([str(part) for part in command])
+
+            with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', home), \
+                    mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
+                    mock.patch.object(pc2android, 'run', side_effect=fake_run), \
+                    mock.patch.object(
+                        pc2android.subprocess, 'check_output',
+                        side_effect=['/Users/dev/crysirror\n', 'old-head\n', 'fork-head\n']):
+                self.assertTrue(pc2android.refresh_crysirror_source(managed))
+            self.assertIn(['/usr/bin/git', '-C', str(managed.resolve()), 'remote', 'set-url',
+                           'origin', pc2android.CRYSIRROR_REPOSITORY], calls)
+
     def test_explicit_source_checkout_is_not_refreshed(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / 'home'

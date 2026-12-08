@@ -8384,7 +8384,10 @@ def refresh_crysirror_source(source):
 
     try:
         origin = output('remote', 'get-url', 'origin')
-        if 'xmoezzz/CrySirror' in origin:
+        if origin != CRYSIRROR_REPOSITORY:
+            # The managed copy must track the fork: a cache cloned from the
+            # upstream repo or from a local dev tree would otherwise refresh
+            # to work the fork has not integrated (or to nothing at all).
             run([git, '-C', str(source), 'remote', 'set-url', 'origin', CRYSIRROR_REPOSITORY])
             origin = CRYSIRROR_REPOSITORY
         before = output('rev-parse', '--short=9', 'HEAD')
