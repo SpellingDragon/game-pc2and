@@ -1,7 +1,7 @@
 """02-android-app 锚测试（预置模式/触摸键位/存档路径/字体占位）。
 
 静态锚读 fork 源码；设备锚以 PC2A_DEVICE_TEST 三态门控（未设→具名 skip；
-设而无 adb/设备/预置包→Fatal fail，不假绿）。预置包 com.p2a.rgss3.celes
+设而无 adb/设备/预置包→Fatal fail，不假绿）。预置包（PC2A_RGSS3_PKG 指定）
 由 03 域装配产出，设备锚在装配后执行。
 """
 import os
@@ -15,7 +15,7 @@ from pathlib import Path
 
 ANDROID_FORK = Path(os.environ.get(
     "RGSS3_FORK_ROOT", Path.home() / "Documents/codes/mkxp-z-android-reworked"))
-PRESET_PKG = "com.p2a.rgss3.celes"
+PRESET_PKG = os.environ.get("PC2A_RGSS3_PKG", "com.p2a.rgss3.preset")
 
 
 def read_text(path):
@@ -149,7 +149,7 @@ class TestRgss3Device(unittest.TestCase):
 
     WIN32API_PATCH = "app/src/main/assets/patches/win32api.rb"
     CP932_INI = (b"[Game]\r\nLibrary=System\\RGSS301.dll\r\nTitle="
-                 + "聖女セレス－白濁の国と渇きの大地－v1.2".encode("cp932")
+                 + "サンプル－テストゲーム－v1.2".encode("cp932")
                  + b"\r\n[AudioVol]\r\nBGM=85\r\nBGS=100\r\n")
     INI_INT = "Win32API.new('kernel32', 'GetPrivateProfileInt', %w(p p i p), 'i')"
 

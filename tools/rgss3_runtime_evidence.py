@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 
 SOURCE_FILES = ("Game.rgss3a", "Game.ini")
-DEFAULT_PKG = "com.p2a.rgss3.celes"
+DEFAULT_PKG = os.environ.get("PC2A_RGSS3_PKG", "com.p2a.rgss3.preset")
 
 
 def sha256_file(path):

@@ -350,7 +350,7 @@ class TestRgss3Localization(unittest.TestCase):
         self.assertFalse(L.target_leaks_source_language('[name]こんにちは', '[name]你好'))
         self.assertFalse(L.target_leaks_source_language('（…………。）', '（…………。）'))
         # 间隔号「・」(U+30FB) 是中文合法标点，不是假名残留；假名本体仍须被拦。
-        self.assertFalse(L.target_leaks_source_language('魔力石・炎会心+2%', '魔力石・炎会心+2%'))
+        self.assertFalse(L.target_leaks_source_language('魔石・火耐性+2%', '魔石・火耐性+2%'))
         self.assertTrue(L.target_leaks_source_language('ああ・いおう', '啊啊・いおう'))
 
     # ---------------------------------------------------------------- cheat

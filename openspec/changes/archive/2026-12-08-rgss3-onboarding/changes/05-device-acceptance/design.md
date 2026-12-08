@@ -27,5 +27,5 @@
 - `skills/pc2android/README.md` 质量契约同步（rgss3 互动路径门）。
 - `openspec/changes/rgss3-onboarding/acceptance/validation-<日期>-<构建>.md`：设备记录
   （构建 sha 绑定；manifest 入库副本 `runtime-evidence-<日期>-<构建>.json` 同目录）。
-  （原定 `docs/validation/rgss3-celes-<date>.md` 与 `test_acceptance_docs` 的检索目录
+  （原定 `docs/validation/rgss3-<title>-<date>.md` 与 `test_acceptance_docs` 的检索目录
   不一致，2026-12-08 对齐为验收目录单一真相。）

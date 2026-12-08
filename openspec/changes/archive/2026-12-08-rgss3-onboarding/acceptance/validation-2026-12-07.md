@@ -20,8 +20,8 @@
 | 安装 universal APK | Success（com.hatkid.mkxpz） |
 | 启动 → 库界面 | ✓ "No games yet"（首启） |
 | `adb push` 游戏（Game.rgss3a/Audio/Fonts/ini/PublicData，546MB） | ✓ |
-| 重启库扫描 | ✓ **Celes — RPG Maker VX Ace · mkxp-z folder**（图标正确） |
-| 点击 Celes → 标题 | ✓ 「聖女セレス 白濁の国と渇きの大地」+ 内建触摸控件（L/R/SHIFT/ALT/CTRL/十字/A/B/C/X/Y/Z） |
+| 重启库扫描 | ✓ **目标作 — RPG Maker VX Ace · mkxp-z folder**（图标正确） |
+| 点击 目标作 → 标题 | ✓ 「目标作 （副标题略）」+ 内建触摸控件（L/R/SHIFT/ALT/CTRL/十字/A/B/C/X/Y/Z） |
 | 菜单文字 | ✗ 方框（VL Gothic 缺字形）→ **修复验证 ✓**：游戏自带 `VL-PGothic-Regular.ttf`（family "VL PGothic"）；游戏目录 `mkxp.json` 写 `{"fontSub": ["VL Gothic>VL PGothic"]}` 后菜单完整显示（はじめから/つづきから/音量設定/終わる） |
 | 触摸输入 | 初测无响应 → **2026-12-08 定位并修复**（见下节）：输入链路完好，缺损在默认触摸布局的键位映射（C 字母键在 RGSS2+ 无绑定）；库界面、DPAD、BACK/F12 均正常 |
 | 音量 | 初测不可达 → **2026-12-08 修复验证**（见下节）：`win32api.rb` 补 GetPrivateProfileInt / WritePrivateProfileString，菜单 100 默认值、调值落盘与读回全通过 |
@@ -70,19 +70,19 @@
 ## 03 域真实预置构建与设备验证 — 2026-12-08
 
 管线：`python3 skills/pc2android/scripts/pc2android.py --engine rgss3 --source
-"/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-" --out /tmp/rgss3-out --name Celes`
+"/tmp/rgss3-src/<game-root>" --out /tmp/rgss3-out --name Preset`
 （fork = 本地 reworked；宿主 JDK 23/SDK/NDK 25.2；Gradle BUILD SUCCESSFUL 1m12s）。
 
 | 项 | 结果 |
 |---|---|
-| 产物 | `/tmp/rgss3-out/Celes-Rgss3.apk` 576,924,449 B，sha256 `fca52f22…8427` |
-| 包名/标签 | `aapt2 badging`：`package: com.p2a.rgss3.celes`（versionCode 30） |
+| 产物 | `/tmp/rgss3-out/Preset-Rgss3.apk` 576,924,449 B，sha256 `fca52f22…8427` |
+| 包名/标签 | `aapt2 badging`：`package: com.p2a.rgss3.preset`（versionCode 30） |
 | assets | `game.preset.json`、`game.manifest.sha256`、`game/Game.rgss3a`(340,204,987 B)、`licenses/GPL-3.0.txt`、`licenses/SOURCE.txt`（pin `88d16d3f…`、Worktree dirty 标注） |
 | 字节保真 | 暂存 `Game.rgss3a` sha256 == 源 `cb01be8a…f04a` |
 | fontSub | 暂存 `mkxp.json` = `{"fontSub":["VL Gothic>VL PGothic"]}`；占位 `VL-Gothic-Regular.ttf` 由游戏自带 TTF 生成 |
-| preset title | cp932 解码：`聖女セレス－白濁の国と渇きの大地－v1.2` |
+| preset title | cp932 解码：`サンプル－テストゲーム－v1.2` |
 | 安装 | `adb install -r` Success（与旧 com.hatkid.mkxpz 并存） |
-| 首启 | 展开 550MB 到 `Android/data/com.p2a.rgss3.celes/files/game/`（Audio/Fonts/Game.ini/Game.rgss3a/PublicData/mkxp.json），mCurrentFocus=MainActivity（**跳过库界面直入标题**） |
+| 首启 | 展开 550MB 到 `Android/data/com.p2a.rgss3.preset/files/game/`（Audio/Fonts/Game.ini/Game.rgss3a/PublicData/mkxp.json），mCurrentFocus=MainActivity（**跳过库界面直入标题**） |
 | 标题 | 字体完整（fontSub 生效）、触摸控件齐全；截图 `/tmp/preset-title.png` |
 | 音量 | 菜单调 BGM→85，写外部 `Game.ini [AudioVol]`（02.3 存档根闭环） |
 | 回归 | 02 域静态 6 + 设备 2 全过（leaf 02.1–02.4 勾选）；03 域 10 用例全过（03.1–03.4 勾选） |

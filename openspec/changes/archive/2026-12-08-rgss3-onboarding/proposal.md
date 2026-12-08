@@ -4,7 +4,7 @@
 
 RPG Maker VX Ace（RGSS3）游戏当前没有任何接入路径：pc2android 的 RPG Maker 支持只覆盖
 MV/MZ 的 WebView 路线（探测仅认 `js/rpg_core.js` 与 `js/rmmz_core.js`），CrySirror 没有
-RGSS 适配器。附件游戏（聖女セレス-白濁の国と渇きの大地-，`Game.ini` 声明
+RGSS 适配器。附件游戏（<game-root>，`Game.ini` 声明
 `Library=System\RGSS301.dll`，资源与脚本在 340 MB 的 `Game.rgss3a` 内，Audio/Fonts/
 PublicData.rvdata2 在档案外的物理目录）证明该引擎存在真实需求。
 

@@ -116,7 +116,7 @@ class HyMt3TranslationTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertFalse(negative)
         target, ok, negative = pc2android.hymt3_acceptable(
-            '「だってセレス様、俺の珍棒は見たくもないと仰いますし……',
+            '「だってサンプル様、俺の話は聞きたくもないと仰いますし……',
             '“因为塞雷斯大人也说了，根本不想看我这个……',
             glossary,
         )

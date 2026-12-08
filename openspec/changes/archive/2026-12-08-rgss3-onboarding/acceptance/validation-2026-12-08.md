@@ -10,10 +10,10 @@
 
 ## 构建与来源
 
-- 预置 APK：`/tmp/rgss3-out/Celes-Rgss3.apk`（576,924,449 B），
-  包名 `com.p2a.rgss3.celes`；assets 含 `game.preset.json`、`game.manifest.sha256`、
+- 预置 APK：`/tmp/rgss3-out/Preset-Rgss3.apk`（576,924,449 B），
+  包名 `com.p2a.rgss3.preset`；assets 含 `game.preset.json`、`game.manifest.sha256`、
   `licenses/GPL-3.0.txt`、`licenses/SOURCE.txt`（fork pin `88d16d3f`）。
-- 源游戏：`/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-/`。
+- 源游戏：`/tmp/rgss3-src/<game-root>/`。
 
 ## 三层 SHA-256 绑定（runtime-evidence）
 
@@ -21,16 +21,16 @@
 |---|---|---|
 | source | `Game.rgss3a`（340,204,987 B） | `cb01be8ab06a240009829599346235dcef5c1ff572cf1c5ae73500098880f04a` |
 | source | `Game.ini`（112 B） | `6060e748e69051430713b4acefd88e7d34d56d16b056c1addb3019d64dcf5c58` |
-| artifact | `Celes-Rgss3.apk` | `fca52f222afdfcfbd84e777b1f752ac029ca8cb62e7a4c580adcaaeb923d8427` |
-| installed | emulator-5554 `base.apk`（`/data/app/~~P6bnVicEe5h82hhsLlu0BA==/com.p2a.rgss3.celes-bs-mIpPG6D-nxii_BZU0Fg==/base.apk`） | `fca52f222afdfcfbd84e777b1f752ac029ca8cb62e7a4c580adcaaeb923d8427`（本次实测填；04 翻译版重装后重测重填） |
+| artifact | `Preset-Rgss3.apk` | `fca52f222afdfcfbd84e777b1f752ac029ca8cb62e7a4c580adcaaeb923d8427` |
+| installed | emulator-5554 `base.apk`（`/data/app/~~P6bnVicEe5h82hhsLlu0BA==/com.p2a.rgss3.preset-bs-mIpPG6D-nxii_BZU0Fg==/base.apk`） | `fca52f222afdfcfbd84e777b1f752ac029ca8cb62e7a4c580adcaaeb923d8427`（本次实测填；04 翻译版重装后重测重填） |
 
 `matched = true`（artifact == installed）；manifest：`/tmp/rgss3-evidence.json`
 （生成于 2026-12-08T00:53:23+0800）。复跑：
 
 ```
 python3 tools/rgss3_runtime_evidence.py \
-  --source "/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-" \
-  --artifact /tmp/rgss3-out/Celes-Rgss3.apk \
+  --source "/tmp/rgss3-src/<game-root>" \
+  --artifact /tmp/rgss3-out/Preset-Rgss3.apk \
   --serial emulator-5554 --json /tmp/rgss3-evidence.json
 ```
 
@@ -41,7 +41,7 @@ python3 tools/rgss3_runtime_evidence.py \
 | V1 安装 | `adb install -r` Success；`pm path` 有 `package:` |
 | V2 启动 | 预置直入 `MainActivity`（跳过库界面），mCurrentFocus 实测 |
 | V3 标题 | 标题画面截图 `/tmp/preset-title.png`（视觉判定属 05 手验） |
-| V4 外部目录 | `/sdcard/Android/data/com.p2a.rgss3.celes/files/game/` 展开（Game.ini/Game.rgss3a/Audio/Fonts/PublicData/mkxp.json） |
+| V4 外部目录 | `/sdcard/Android/data/com.p2a.rgss3.preset/files/game/` 展开（Game.ini/Game.rgss3a/Audio/Fonts/PublicData/mkxp.json） |
 | V5 触摸 | 触摸确认键可达「オープニングを見ますか？」（visual 手验，2026-12-07 记录）；骨架仅断言触摸后进程存活 |
 | V6 音量 | 音量菜单写外部 `Game.ini`：`[AudioVol] BGM=85`（其余 100） |
 | V7 GPL | APK `assets/licenses/GPL-3.0.txt` 与 `SOURCE.txt` 随包 |

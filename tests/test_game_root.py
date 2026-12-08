@@ -29,12 +29,12 @@ class GameRootTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def test_wrapped_willplus_root_is_found(self):
-        # 九人-jp/Data/{AdvHD.exe, *.arc}
-        root = self.tmp / '九人-jp' / 'Data'
+        # SampleCN/Data/{AdvHD.exe, *.arc}
+        root = self.tmp / 'SampleCN' / 'Data'
         touch(root / 'AdvHD.exe')
         touch(root / 'Bgm.arc')
-        self.assertEqual(root, pc2android.game_root(self.tmp / '九人-jp'))
-        self.assertEqual('crysirror', pc2android.detect_engine(self.tmp / '九人-jp'))
+        self.assertEqual(root, pc2android.game_root(self.tmp / 'SampleCN'))
+        self.assertEqual('crysirror', pc2android.detect_engine(self.tmp / 'SampleCN'))
 
     def test_wrapped_kirikiri_root_is_found(self):
         # 膣内の異物-解压/app/data.xp3

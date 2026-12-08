@@ -1,4 +1,4 @@
-# 设备验证记录 — Celes W5 构建（翻译版）— 2026-12-08
+# 设备验证记录 — 目标作 W5 构建（翻译版）— 2026-12-08
 
 ## 目的与边界
 
@@ -13,16 +13,16 @@
 |---|---|---|
 | source | `Game.rgss3a`（340,204,987 B） | `cb01be8ab06a240009829599346235dcef5c1ff572cf1c5ae73500098880f04a` |
 | source | `Game.ini`（112 B） | `6060e748e69051430713b4acefd88e7d34d56d16b056c1addb3019d64dcf5c58` |
-| artifact | `/tmp/rgss3-out-w5/Celes-Rgss3.apk`（581,656,262 B） | `3ad9e40f83bebeab636376524fcc78d0cbdcf6f420d2e9649ee29a2d054b8767` |
-| installed | emulator-5554 `base.apk`（`com.p2a.rgss3.celes`） | `3ad9e40f83bebeab636376524fcc78d0cbdcf6f420d2e9649ee29a2d054b8767` |
+| artifact | `/tmp/rgss3-out-w5/Preset-Rgss3.apk`（581,656,262 B） | `3ad9e40f83bebeab636376524fcc78d0cbdcf6f420d2e9649ee29a2d054b8767` |
+| installed | emulator-5554 `base.apk`（`com.p2a.rgss3.preset`） | `3ad9e40f83bebeab636376524fcc78d0cbdcf6f420d2e9649ee29a2d054b8767` |
 
 - manifest：`acceptance/runtime-evidence-2026-12-08-w5.json`（mode=full，`matched=true`，
   生成于 2026-12-08T12:58:01+0800）。复跑：
 
 ```
 python3 tools/rgss3_runtime_evidence.py \
-  --source "/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-" \
-  --artifact /tmp/rgss3-out-w5/Celes-Rgss3.apk \
+  --source "/tmp/rgss3-src/<game-root>" \
+  --artifact /tmp/rgss3-out-w5/Preset-Rgss3.apk \
   --serial emulator-5554 --json /tmp/rgss3-w5-evidence.json
 ```
 
@@ -30,7 +30,7 @@ python3 tools/rgss3_runtime_evidence.py \
   `rgss3 fontSub: VL Gothic>Noto Sans SC`；`Cheat: rgss3 prices negated 248, exp boosted 109`（未验）。
 - fork pin `88d16d3f`（脏树：`PresetInstaller.java`、`LauncherActivity` 预置分支、
   `win32api.rb` INI 读写、`font.cpp` fontSub、`TouchLayout` 等未提交改动）。
-- 前序构建 W4：`/tmp/rgss3-out-w4/Celes-Rgss3.apk` sha256
+- 前序构建 W4：`/tmp/rgss3-out-w4/Preset-Rgss3.apk` sha256
   `9c568b43608ca33fd20ba70ff242576cec93569c6f36b57053416728cf6324b5`（已被 W5 覆盖安装；
   W4 与 W5 仅差 `win32api.rb` 的 INI 读取修复，译文/字体/语言门配置相同）。
 - 截图证据：`/tmp/rgss3-out-w5/evidence/`（21 张，`SHASUMS.txt`；游戏画面不入仓库）。
@@ -74,7 +74,7 @@ python3 tools/rgss3_runtime_evidence.py \
 | 菜单文案 | 未落位：System.rvdata2 0/43（アイテム/スキル/セーブ 等） | 表统计 |
 | 场景文本落位 | 未落位（覆盖缺口）：实机所遇日文句在表内均为空译文——Map003#373–375（……まずは門を確認しに行きましょう）、Map022#14/#19（ご要望は、治安維持部隊の詰め所までどうぞ）、Map023#3/#98（簡報劇情）、六芒星踩踏文本 | `w4-cutscene-jp-untranslated.png`、`w4-hexagram-touch-message.png`、`w5-opening-jp-narration.png` |
 
-译文覆盖（构建用表 `Celes.table.tsv`，41,757 单元 / 去重原文 20,514）：
+译文覆盖（构建用表 `Preset.table.tsv`，41,757 单元 / 去重原文 20,514）：
 
 | 范围 | 单元 | 已译 |
 |---|---|---|
@@ -86,8 +86,8 @@ python3 tools/rgss3_runtime_evidence.py \
 
 ## 游玩深度
 
-跨场景通过：标题 → 开场（Map034）→ 国境（Map001/021）→ ナタジア大壁前の町（Map003）→
-ナタジア大壁前（Map022，与守卫对话）→ 驻所内简报剧情（Map023）。
+跨场景通过：标题 → 开场（Map034）→ 国境（Map001/021）→ 某王国大壁前の町（Map003）→
+某王国大壁前（Map022，与守卫对话）→ 驻所内简报剧情（Map023）。
 
 ## 新发现的问题
 
@@ -108,7 +108,7 @@ python3 tools/rgss3_runtime_evidence.py \
 2. **译文覆盖缺口（未决，待 owner 决策）**：workbook 仅覆盖 1.35%，标题/菜单与绝大多数
    场景文本仍为日文；按「标题、菜单文案与场景内文本各抽一处，译文落位」的口径，
    本构建翻译面不通过，不满足交付门槛，只作内部验证件。
-3. **地名横幅不在抽取范围**：地图名（`RPG::Map @display_name`，如「ナタジア大壁前の町」）
+3. **地名横幅不在抽取范围**：地图名（`RPG::Map @display_name`，如「某王国大壁前の町」）
    未被 `rgss3_localization.extract_units` 抽取（design D1 只列事件命令 401/405/402/102），
    补全 workbook 后横幅仍为日文。建议：在地图单元末尾追加 `display_name`（保持既有
    `#<序号>` 键稳定），属契约变更，待裁定。
@@ -136,6 +136,6 @@ python3 tools/rgss3_runtime_evidence.py \
 
 ```
 python3 -m unittest tests.test_rgss3_device -k win32api_ini -v
-PC2A_DEVICE_TEST=1 PC2A_RGSS3_APK=/tmp/rgss3-out-w5/Celes-Rgss3.apk \
+PC2A_DEVICE_TEST=1 PC2A_RGSS3_APK=/tmp/rgss3-out-w5/Preset-Rgss3.apk \
   python3 -m unittest tests.test_rgss3_acceptance -v
 ```

@@ -1,7 +1,7 @@
 """S5 直译锚（r1）：用户原话直译——安装预置包→启动→标题→新游戏→地图对话→存档→读档→继续。
 
 红线：rgss3 预置包尚未产出/安装，本测试在垂直切片前必须红。
-转绿条件（S6 W1+）：设备（emulator-5554）上 com.p2a.rgss3.celes 可安装并走完整路径；
+转绿条件（S6 W1+）：设备（emulator-5554）上预置包可安装并走完整路径；
 同时 05 域 runtime-evidence manifest 建立后，负锚 desktop_only_evidence 转为"桌面证据被拒"的通过态。
 
 05 准备骨架（V1-V8）：
@@ -11,7 +11,7 @@
 - V5「オープニングを見ますか？」的视觉判定属 05 手验（manual-required）：
   test_touch_polish 只自动断言触摸确认键后进程存活、画面持续渲染。
 - V7/V8（licenses 随包与 fork pin、验收记录绑定构建 sha）纯本地读交付 APK，
-  默认 /tmp/rgss3-out/Celes-Rgss3.apk，可用 PC2A_RGSS3_APK 指向。
+  默认 /tmp/rgss3-out/Preset-Rgss3.apk，可用 PC2A_RGSS3_APK 指向。
 - 05 域已归档（a28f0ac）：acceptance/ 随变更整体移入
   openspec/changes/archive/2026-12-08-rgss3-onboarding/，本测试按该入库副本读取。
 """
@@ -26,9 +26,9 @@ import unittest
 import zipfile
 from pathlib import Path
 
-PKG = "com.p2a.rgss3.celes"
+PKG = os.environ.get("PC2A_RGSS3_PKG", "com.p2a.rgss3.preset")
 APP_GAME_DIR = f"/sdcard/Android/data/{PKG}/files/game"
-ARTIFACT_APK = Path(os.environ.get("PC2A_RGSS3_APK", "/tmp/rgss3-out/Celes-Rgss3.apk"))
+ARTIFACT_APK = Path(os.environ.get("PC2A_RGSS3_APK", "/tmp/rgss3-out/Preset-Rgss3.apk"))
 ACCEPT_DIR = (Path(__file__).resolve().parent.parent /
               "openspec/changes/archive/2026-12-08-rgss3-onboarding/acceptance")
 FORK_PIN = "88d16d3f"
@@ -284,7 +284,7 @@ class TestDeviceAcceptance(unittest.TestCase):
 
     def test_silent_volume_zero(self):
         """负锚（V6）：缺段/缺键/BGM=0 的静音陷阱必须被检出。"""
-        self.assertTrue(volume_trap("[Game]\nTitle=Celes\n"),
+        self.assertTrue(volume_trap("[Game]\nTitle=Sample\n"),
                         "负例失守：缺 [AudioVol] 段未被判静音陷阱")
         self.assertTrue(volume_trap("[AudioVol]\nBGM=0\nSE=100\n"),
                         "负例失守：BGM=0 未被判静音陷阱")

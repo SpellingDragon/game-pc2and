@@ -12,8 +12,8 @@
 
 ## 构建与来源
 
-- APK：`/Users/pengweiye/.pc2android/rgss3-out-w7/Celes-Rgss3.apk`（581,404,311 B）
-- 包名 `com.p2a.rgss3.celes`；fork pin 同 W5（`88d16d3f`，内容指纹 `7c5c3c79…`）
+- APK：`/Users/pengweiye/.pc2android/rgss3-out-w7/Preset-Rgss3.apk`（581,404,311 B）
+- 包名 `com.p2a.rgss3.preset`；fork pin 同 W5（`88d16d3f`，内容指纹 `7c5c3c79…`）
 - `applied=41487 drift=0`；字体注入成功（APK 内 `Fonts/VL-Gothic-Regular.ttf`
   8,331,336 B，对表内 2,609 码位 0 缺）；fontSub `VL Gothic>Noto Sans SC`
 - 作弊（数据层）：价格取负 248、经验高位 109
@@ -24,7 +24,7 @@
 |---|---|---|
 | source | `Game.rgss3a`（340,204,987 B） | `cb01be8ab06a240009829599346235dcef5c1ff572cf1c5ae73500098880f04a` |
 | source | `Game.ini`（112 B） | `6060e748e69051430713b4acefd88e7d34d56d16b056c1addb3019d64dcf5c58` |
-| artifact | `Celes-Rgss3.apk` | `54553ec069ed3ed5b951dfa5fd2f431e1127f426bee76f582e339cdd4be0208c` |
+| artifact | `Preset-Rgss3.apk` | `54553ec069ed3ed5b951dfa5fd2f431e1127f426bee76f582e339cdd4be0208c` |
 | installed | emulator-5554 `base.apk` | `54553ec069ed3ed5b951dfa5fd2f431e1127f426bee76f582e339cdd4be0208c` |
 
 `matched = true`；manifest：`runtime-evidence-2026-12-08-w7.json`（同目录）。
@@ -61,9 +61,9 @@
 
 ## 事故与恢复
 
-- 2026-12-08 17:0x `/tmp/celes-src`、`/tmp/rgss3-out-w6` 被外部进程清理
+- 2026-12-08 17:0x `/tmp/rgss3-src`、`/tmp/rgss3-out-w6` 被外部进程清理
   （磁盘空闲 37→100 GB，非我方动作）：W6 APK 与全量译文表丢失。已从
-  `~/Downloads/聖女セレス-白濁の国と渇きの大地-.7z` 重新解包、以 1.8B cache
+  `~/Downloads/<game-root>.7z` 重新解包、以 1.8B cache
   （`~/.pc2android/hymt3/cache/…7cf749810680.json`）恢复主体译文；W7 产物
   与 checkpoint 改放 `~/.pc2android/`。
 - 两次并发构建交错写同一 out 目录导致一次废弃构建（字体未注入），已废弃
@@ -73,9 +73,9 @@
 
 ```
 python3 tools/rgss3_runtime_evidence.py \
-  --source "/tmp/celes-src/聖女セレス-白濁の国と渇きの大地-" \
-  --artifact /Users/pengweiye/.pc2android/rgss3-out-w7/Celes-Rgss3.apk \
+  --source "/tmp/rgss3-src/<game-root>" \
+  --artifact /Users/pengweiye/.pc2android/rgss3-out-w7/Preset-Rgss3.apk \
   --serial emulator-5554 \
   --json openspec/changes/rgss3-onboarding/acceptance/runtime-evidence-2026-12-08-w7.json
-adb install -r /Users/pengweiye/.pc2android/rgss3-out-w7/Celes-Rgss3.apk
+adb install -r /Users/pengweiye/.pc2android/rgss3-out-w7/Preset-Rgss3.apk
 ```
