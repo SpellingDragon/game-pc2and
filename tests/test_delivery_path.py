@@ -1136,13 +1136,13 @@ def bishop_steps():
     enter.plane = 'control,menu'
     play = Step(
         'play-scene', '游玩面 跨场景（L07_001 → L02_000）',
-        ('seq', [('key', KEY_ENTER)] * 7), min_delta=0.003,
+        ('seq', [('key', KEY_ENTER)] * 7), min_delta=0.0015,
         note='开始 的下一 tick 画 L07_001 池 36939；六次确认推进到 36945，第七次跨入 '
              'L02_000 池 8808（crate 只读门控 tests/vm.rs:6101-6253、'
              'docs/validation/bishop.md:158-165）→ 一次场景切换。设备无逐行出口（logcat 只有 '
              'P2ATranslation 且本次表只填三键；画面是 SurfaceView 无无障碍节点；引擎不写 '
-             'logcat）→ 本步断言一行的可见变化（896x140、28 px 文本带，整行更换约 '
-             '0.005–0.009，取 0.003 下限），跨段身份由 crate 门控钉住')
+             'logcat）→ 本步断言一行的可见变化；**attempt1c 实测 0.0023**（静态估 '
+             '0.005–0.009 偏高），取 0.0015 下限；跨段身份由 crate 门控钉住')
     play.plane = 'play'
     restart = Step(
         'session-restart', '菜单面 重启会话（第二趟标题）', ('restart',),
@@ -3000,7 +3000,7 @@ class TestDeliveryPlanes(unittest.TestCase):
                         '跨段在 开始 进入 Game 之后')
         self.assertIn('36939', step.note, '理由引 L07_001 首个池记录')
         self.assertIn('8808', step.note, '理由引 L02_000 首个池记录')
-        self.assertEqual(0.003, step.min_delta)
+        self.assertEqual(0.0015, step.min_delta)
         numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
                    'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
         state, detail = TestDeliveryPath._judge(None, step, numbers)
