@@ -580,177 +580,146 @@ def pasture_steps():
 
 
 def aoi_menu_steps():
-    """Aoi: the OP prompt strip, then the Office c-bar save/load windows (03.15b).
+    """Aoi's menu session: the Office c-bar save/load round trip and the re-entry.
 
-    `enter` opens the OP prompt window (a bottom text strip) and `first_line`
-    advances it; the changed pixels land inside the MessageWnd model rectangle
-    (device x 516–988, y 764–1056 -> canvas 16–225 x 339–469), a real draw
-    under the generic 1% step threshold with measured ambient 0.0000. See
-    ``/tmp/p2a-delivery-aoi/02-enter-after.png`` and ``delivery-steps.tsv``.
+    The menu plane runs in a second session (``aoi_steps`` restarts the app after
+    the control/translation/play session). The first session hands the scene to
+    ``open01`` (1390 units, closing with the movie the adapter stops on), and the
+    adapter only runs the Office poll once the script machine is halted
+    (``adapter.rs:389-410``); the prologue script does not end on this path, so
+    the c-bar keys cannot be reached there. ``choice`` takes the one exit the
+    delivered path offers: the OP window's second option ``0x1a0`` is its
+    ``0x06`` pair, ``_AgsTaskFreeChildAll`` returns the Office scene
+    (``docs/native-api/aoi.md:774-780``) and the window leaves the frame. That
+    pro00 OP scene -> Office segment switch is also the play plane's one
+    crossing, so the press is tagged ``menu,play``.
 
-    The Office c bar exists from the ``GameStart`` dispatch
-    (``native.rs`` ``OfficeTask::start``): ``ofc_c00``/``ofc_c02``/``ofc_c03``
-    are created unconditionally or with ``ground+0x19e == 0`` (a boot without
-    an imported save starts zeroed), and each key is decoded and stacked from
-    canvas (0,0) in creation order — ``ofc_c00`` 64x128 at (0,0), ``ofc_c02``
-    81x62 at (0,128), ``ofc_c03`` 82x62 at (0,190) (sizes:
-    ``docs/native-api/aoi.md`` §Office button bar, ``0x41f330``). The
-    ``0x41fc80`` poll hit-tests those stacked extents with the ``0x1403``
-    trigger (``OfficeTask::poll``): ``+0x34`` (``ofc_c02``) opens
-    ``GameSave(1)`` (save), ``+0x38`` (``ofc_c03``) opens ``GameSave(0)``
-    (load). The 640x480 canvas sits in the 2400x1080 frame at 2.25x centred
+    Geometry. The 640x480 canvas sits in the 2400x1080 frame at 2.25x centred
     (drawn content spans device x 480..1920, y 0..1080): device = canvas*2.25
-    + (480, 0), reverse-checked by the existing enter tap. Derived centres:
-      save key  canvas (40, 159) -> (570, 358)
-      load key  canvas (41, 221) -> (572, 497)
+    + (480, 0), reverse-checked by the existing title/OP taps; every tap below
+    is in device pixels. The Office c bar is created by ``0x41f1ac``:
+    ``ofc_c00`` 64x128 at (0,0), ``ofc_c02`` 81x62 at (0,128), ``ofc_c03``
+    82x62 at (0,190) (``native.rs`` ``OfficeTask::start``; sizes
+    ``docs/native-api/aoi.md`` §Office button bar). ``0x41fc80`` hit-tests the
+    stacked extents with the ``0x1403`` trigger (``OfficeTask::poll``):
+      c02 save key  canvas (40, 159) -> (570, 358)   (GameSave(1))
+      c03 load key  canvas (41, 221) -> (572, 497)   (GameSave(0))
+      c00 system    canvas (32,  64) -> (552, 144)   (SystemWnd)
 
-    The ``GameSave`` window (``SaveTask``) places ten 30x96 slot sprites at
-    ``(0x142, i*0x2b + 0x2a)`` (``0x421f23``), slot 0 = canvas (322..352,
-    42..138), centre (337, 90) -> device (1238, 203); the first-hit slot rect
-    wins, so the overlap with slot 1 still selects slot 0. The confirm/cancel
-    key ids 0x14/0x15/0x16 are not decoded, so the adapter model is
-    select-then-confirm: one press selects the slot, the same press again
-    confirms it (``SaveTask::tick``). A save confirm writes the live ground
-    block to ``dragon.sav/dragon00.dat`` and keeps the window open
-    (``SaveTick::Saved`` -> ``WaitForInput``), so the load step must first
-    return it: only ``_AgsKeyTrg & 0x1002`` (right button or Esc) closes a
-    window. Touch delivers neither, but the player template's ``keyMask``
-    lands KEYCODE_CTRL_LEFT (113) on host bit ``1<<12`` and
-    ``vm.rs::ags_button_bits`` moves only MOUSE_LEFT (1<<16 -> bit0), so Ctrl
-    reaches the frozen AGS bit12 = Esc (``docs/native-api/aoi.md`` §Input bit
-    table) and the window returns; KEYCODE_SPACE (62, host bit1 -> AGS right
-    button) is the equivalent alternative.
+    Save. ``GameSave(1)`` places ten 30x96 slot sprites at
+    ``(0x142, 0x2a + i*0x2b)`` (``0x421f23``); slot 0 is canvas
+    (322..352, 42..138), centre (337, 90) -> device (1238, 203). The key ids
+    0x14/0x15/0x16 are not decoded, so the adapter model is
+    select-then-confirm: the first press selects slot 0, the second confirms it
+    (``SaveTask::tick``), writes the live ground block to
+    ``dragon.sav/dragon00.dat`` and keeps the window open
+    (``SaveTick::Saved`` -> ``WaitForInput``). The full-screen ``sav_c00`` swap
+    is the step's visible change (generic 1%).
 
-    save: c02 -> slot 0 -> slot 0 again; the full-screen sav_c00 swap is the
-    step's visible change and the generic 1% threshold stays.
-    load: return -> c03 -> slot 0 (now occupied) -> slot 0 again; the load
-    confirm (``0x4228af``) restores the ground block and re-runs
-    ``GameStart(0)``, so the window disappears (full-screen swap again).
+    Window return. Only ``_AgsKeyTrg & 0x1002`` (right button or Esc) closes
+    the window (``SaveTask::tick``; ``SAVE_RETURN_MASK``), so ``window-return``
+    presses the player template's Ctrl (key 113, host bit12 -> AGS bit12 = Esc)
+    once as its own step: ``save`` opens the window and ``window-return`` closes
+    it, open/close each exactly once.
 
-    Named gaps, read from the landed implementation (not observed on device):
-    - the retail ``chip.vfs`` spelling gap (``ofc_*.iph``/``sav_*.iph``/
-      ``sys_*.iph`` versus the bare gate text) was landed as the bounded
-      ``["", ".iph"]`` candidate lookup in 03.16 (``bf93edf5``) and 03.17
-      (``fe9c1ea5``): the bar, the GameSave window and the SystemWnd now
-      resolve the retail spellings, so a red here is the coordinates or the
-      model, not a missing entry;
-    - the slot confirm/cancel key ids 0x14/0x15/0x16 and the page keys are
-      not decoded: select-then-confirm, page 0 only;
-    - a touch-only host has no right button or Esc; the host BACK/Menu pulse
-      (1<<17) lands on AGS bit17, not the ``0x1002`` mask — only Ctrl/Space
-      reach the return.
+    Load. ``ofc_c03`` opens ``GameSave(0)``; slot 0 is now occupied, the first
+    press selects it and stages its block, the second press confirms; the load
+    (``0x4228af``, ``apply_save_load``) copies the ``0x44450`` block back, frees
+    the child tree, re-runs ``GameStart(0)`` and allocates a fresh Office
+    (``vm.rs:1077-1130``), so the window disappears (full-screen swap again,
+    generic 1%). The load is the last pressing step: with a loaded ground the
+    Office second frame may open its own first line, and the path has no
+    decoded exit from that window back to the c bar.
 
-    Second batch (03.19/03.20), derived from the landed implementation:
+    Settings and return title. ``ofc_c00`` opens the Office-mode ``SystemWnd``
+    (``OfficeHit::Key(SystemWnd)``, ``vm.rs:999-1010``); the window paints the
+    640x480 ``sys_a00`` over the whole canvas (full-frame swap, 1%).
+    ``sys_c01`` is the 「要返回标题画面吗？」 exit (``SystemExit::TitleExit``,
+    ``native.rs:1622``). ``SystemWndTask::open`` stacks the three 222x135
+    ``sys_c*`` surfaces from (0, 0) in creation order, so sys_c00 is y 0..135,
+    sys_c01 y 135..270, sys_c02 y 270..405; centre of sys_c01 (111, 202.5) ->
+    device (730, 456). One press is the confirmed question (the ``0x420630``
+    yes/no box is collapsed to the button press), and ``SystemTick::ReturnTitle``
+    (``vm.rs:965``) frees the office and re-enters the title chain
+    (``Machine::return_to_title``, ``vm.rs:1132``): a full-frame title paint.
 
-    backlog — the ``LogWnd`` has no global key: it opens from the MessageWnd
-    log key, ``MessageTask::log_requested`` (native.rs:2247), which hit-tests
-    the ``MESSAGE_LOG_BUTTON`` model rectangle (native.rs:1973: canvas
-    x 552..640, y 312..336, above the first text row) on a left press
-    (``trg & 0x1``). Centre (596, 324) -> device (1821, 729). The window
-    must be open when the tap lands. r7c measured change=0.0000 here: the
-    old adapter's save image zeroed the history struct (it sits at
-    ``ground+0x3f5ec`` — the ``0x408976``/``0x407fe2`` base — inside the
-    ``0x44450`` block at ``ground+0x33a0``), so the load left the table
-    empty and the tap opened no window. 643b962a frees the stale window on
-    the load (`_AgsTaskFreeChildAll(0)`); the block now carries the rows
-    (``0x4228ec``/``0x4228af`` restore the save-time set), and
-    ``office_second`` replays ``ev0000.box`` -> ``open00/open01``, whose
-    first ``0x31`` window is up on the next frame
-    (``aoi_retail_load_then_log_key_opens_the_history_window`` replays this
-    delivered tap on the retail archives), so one tap is enough. The
-    adapter's LogWnd
-    republishes only the visible text rows (``LogWnd::open``/``republish``,
-    native.rs:2359/2392) — the native ``log_a00`` panel sprites are not
-    modelled — so the step's change is text-sized; its min_delta is 0.003
-    (the measured ``first_line`` text draw was 0.0051 over 0.0000 ambient),
-    not the full-frame 1%.
+    Re-entry. ``menu-reentry`` is the old verified ``choice`` sequence: the
+    title item ``tit_a01`` (560, 170) starts a new game (``GameStart(-1)``
+    resets the ground block), then the OP window's ``不看`` row (1200, 891) ends
+    pro00 and returns the Office, so the net frame is title -> Office
+    (full-frame, 1%). The saved slot still lives on disk, so the load after the
+    re-entry is the round trip's read half.
 
-    config — ``ofc_c00`` (decoded 64x128; ``OfficeTask::start`` stacks the c
-    keys at ``(0, cursor)`` in creation order, native.rs:758-800) opens the
-    Office-mode ``SystemWnd`` on a ``0x1403`` press (``OfficeTask::poll``,
-    native.rs:925 -> ``OfficeHit::Key(OfficeKey::SystemWnd)`` ->
-    ``SystemWndTask::open``, vm.rs:914). Centre (32, 64) -> device
-    (552, 144) — the same point the ``enter`` tap uses in the Office, which
-    is why the OP window and ``ofc_c00`` share the coordinate. The window
-    paints the 640x480 ``sys_a00`` over the whole canvas: a full-frame swap,
-    the 1% threshold stays. The action first returns the LogWnd left open by
-    ``backlog`` (``_AgsKeyTrg & 0x1002`` -> ``LogWnd::tick`` Close,
-    native.rs:2434; the host Ctrl reaches bit12); the c00 press then also
-    confirms any open MessageWnd on the same frame (``trg & 0x1403``, vm.rs
-    message block — the point hits no option row and no log key), which is
-    the intended state: both windows yield to the SystemWnd frame.
-
-    return_title — Office-mode ``sys_c01`` is the 「要返回标题画面吗？」
-    exit (``SystemExit::TitleExit``, native.rs:1590). ``SystemWndTask::open``
-    stacks the three 222x135 ``sys_c*`` surfaces from (0, 0) in creation
-    order (native.rs:1693-1730; sizes measured from the ``chip.vfs`` bmp
-    chunks), so sys_c00 is y 0..135, sys_c01 y 135..270, sys_c02 y
-    270..405. Centre of sys_c01 (111, 202.5) -> device (730, 456). One
-    press is the confirmed question (the ``0x420630`` yes/no box is
-    collapsed to the button press), and ``SystemTick::ReturnTitle``
-    (vm.rs:880) frees the office and re-enters the same ``Title`` chain
-    (``Machine::return_to_title``, vm.rs:1015): a full-frame title paint.
-
-    choice — the only scripted ``0x33`` table in the delivered path is
-    pro00's OP window (options ``看`` 0x18e and ``不看`` 0x1a0, prompt 0x30 at
-    0x189, measured in the retail ``pro.box/pro00.txt``; the window opens
-    after pro03's three ``0x70`` rows). ``MessageTask::open`` stacks the
-    option rows under the text rows (native.rs:2085-2105: one 0x30 line ->
-    option 0 at canvas y 360..384, option 1 at 384..408, x 16..624), and
-    ``hit_option`` (native.rs:2186) needs a left press. Re-entering the game
-    needs the title item ``tit_a01`` (decoded 160x104 at (0, 0): the
-    ``enter`` tap (560, 170)); option 1's centre (320, 396) -> device
-    (1200, 891). Option 1 is chosen on purpose: option 0 opens
-    ``open.box/open01.txt``, whose heap carries the one ``0xe1`` opcode
-    (``_CTaskMoviePlay``, the Indeo-5 gap, vm.rs ``record_layout``) and
-    would stop the session by name; 0x1a0 ends pro00 at its ``0x06`` pair.
-    Named model risk: the 3639a382 option resume writes ``choice.address``
-    into the *top* frame (vm.rs:1160), but the Office second frame has
-    already pushed the ``ev0000`` slot above pro00 (``office_second``,
-    vm.rs:822) while pro00's window waits — at this tree the OP confirm
-    decodes ``ev0000`` at pro00's offset (0x40 with value tag 0x00 at
-    ev0000 0x191 for 看, opcode 0x00 at 0x1a0 for 不看). ``first_line``
-    (same window, default index 0) and this step are where that surfaces;
-    the coordinates themselves follow the landed rows.
-
-    page — ``None``. The ``LogWnd`` page keys (``log_a03`` hits -> ±0x14,
-    host PAGE_UP/PAGE_DOWN through the core button bits, ``LogWnd::tick``
-    native.rs:2434, clamp in ``scroll`` native.rs:2386) need the log window
-    open. ``backlog`` leaves 20+ rows (the restored save-time set plus the
-    replay's append), so a page key would scroll, but ``config`` closes the
-    window and no later delivered tap reopens it; the page keys have no
-    menu surface of their own.
-
-    transition — ``None``. ``_AgsTerritoryChangeEffect(0xb, 0xffff)`` is
-    installed by the title and office inits (``0x409d92``/``0x41f1ac``) and
-    rendered as the ``TitleTask`` scroll tint ramp (``Transition``,
-    native.rs:2469-2524); it has no input trigger of its own and is observed
-    inside ``return_title``'s re-entry, not as a step.
-
-    auto / skip are named absences, not untested menus (03.20): the
-    MessageWnd poll ``0x407dd0`` reads only the ground block and
-    ``_AgsKeyTrg``/``_AgsKeyCnt``/``_AgsKeyWheel`` — no frame clock or auto
-    field — and the ``0x408484``-``0x4084aa`` skip reading is a held Ctrl
-    (0x2000) / right button (0x2) closing each window as it opens: no skip
-    state, multiplier or timer exists, and the adapter unions those masks
-    into ``MessageTask::confirmed`` (native.rs:1899-1910) without a state
-    machine to exercise.
+    The remaining menu items are this path's named limits: ``page`` needs an
+    open LogWnd (the log window is opened and closed in the first session and no
+    later verified tap reopens it), ``transition`` has no input trigger of its
+    own (the title/office init's ``0xb`` effect is the title scroll tint ramp),
+    and quicksave/quickload/auto/skip are the 03.19/03.20 source-level absences.
     """
-    steps = menu_steps(
-        enter=('tap', 560, 170),
-        first_line=('tap', 1200, 540),
-        save=('taps', [(570, 358), (1238, 203), (1238, 203)]),
-        load=('seq', [('key', 113),
-                      ('taps', [(572, 497), (1238, 203), (1238, 203)])]),
-        backlog=('tap', 1821, 729),
-        config=('seq', [('key', 113), ('tap', 552, 144)]),
-        return_title=('tap', 730, 456),
-        choice=('seq', [('tap', 560, 170), ('tap', 1200, 891)]),
-    )
+    steps = [
+        Step('menu-enter', '菜单面 重入（标题 tit_a01）', ('tap', 560, 170),
+             min_delta=0.01, plane='menu', context='标题',
+             note='第二趟标题的 tit_a01 左按（160x104 于画布 (0,0)）：指针在命中带内且 '
+                  '0x1403 触发 → GameStart(-1) 重置 ground 块并开 pro00/Office；'
+                  '标题层撤除、Office 帧与 OP 窗进入画面（整帧换段，取通行 1%）'),
+        Step('choice', '菜单面 选项（不看：回 Office）', ('tap', 1200, 891),
+             min_delta=0.003, plane='menu,play', context='游戏内',
+             note='OP 窗的「不看」选项行（canvas 320,396；MessageTask::hit_option 的模型行 '
+                  'x 16..624、y 384..408）：0x1a0 的 0x06 对结束 pro00，'
+                  '_AgsTaskFreeChildAll 回 Office 场景，OP 窗离帧（文本带，取 0.003；'
+                  'first_line 实测 0.0051 / ambient 0.0000）。游玩面的一次场景段切换：'
+                  'pro00 OP 场景 → Office 场景段'),
+        Step('save', '菜单面 存（Office c02 → slot 0）',
+             ('taps', [(570, 358), (1238, 203), (1238, 203)]),
+             min_delta=0.01, plane='menu', context='游戏内',
+             note='ofc_c02 的 0x1403 命中 → GameSave(1)；slot 0 首按选中、次按确认 '
+                  '（SaveTask::tick 的 select-then-confirm），写 dragon.sav/dragon00.dat '
+                  '并保持窗口（SaveTick::Saved -> WaitForInput）→ 满屏 sav_c00 换帧（取 1%）'),
+        Step('window-return', '菜单面 关存窗（Ctrl = AGS Esc）', ('longkey', KEY_CTRL),
+             min_delta=0.01, plane='menu', context='游戏内',
+             note='SaveTask 只在 _AgsKeyTrg & 0x1002（右键/Esc）返回；CTRL 落 host bit12 → '
+                  'AGS bit12 = Esc → 窗口精灵离帧、Office 帧回来（整帧，取 1%）。'
+                  '长按形态让 down 跨帧（2026-12-08 实测零时长对同帧 down/up）'),
+        Step('config', '菜单面 设置（Office c00 → SystemWnd）', ('tap', 552, 144),
+             min_delta=0.01, plane='menu', context='游戏内',
+             note='ofc_c00（canvas (32,64)，64x128 于 (0,0)）的 0x1403 命中 → Office 模式的 '
+                  'SystemWnd（vm.rs:999-1010）；sys_a00 满 640x480 画布（整帧，取 1%）'),
+        Step('return_title', '菜单面 回标题（sys_c01）', ('tap', 730, 456),
+             min_delta=0.01, plane='menu', context='游戏内',
+             note='sys_c01 的中心 canvas (111,202.5) → device (730,456)；Office 模式的 '
+                  'SystemTick::ReturnTitle（vm.rs:965）→ Machine::return_to_title '
+                  '（vm.rs:1132）重入标题链，整帧标题绘制'),
+        Step('menu-reentry', '菜单面 重入（回标题后：tit_a01 + 不看）',
+             ('seq', [('tap', 560, 170), ('tap', 1200, 891)]),
+             min_delta=0.01, plane='menu', context='标题',
+             note='回标题后的重入：tit_a01 起新局（GameStart(-1) 重置 ground），'
+                  '0.8 s 后 OP 窗的「不看」行结束 pro00 → Office；净帧是标题 → Office '
+                  '（整帧，取 1%）。存档仍在磁盘，随后的 load 是往返的读半'),
+        Step('load', '菜单面 读（Office c03 → slot 0）',
+             ('taps', [(572, 497), (1238, 203), (1238, 203)]),
+             min_delta=0.01, plane='menu', context='游戏内',
+             note='ofc_c03 → GameSave(0)；slot 0 已占用，首按选中并 stage 文件块、次按确认 → '
+                  '0x4228af（apply_save_load）复制 0x44450 块、释放子任务树、重跑 '
+                  'GameStart(0) 并新建 Office（vm.rs:1077-1130）→ 窗口离帧（整帧，取 1%）。'
+                  'load 是本路径最后一个按压步：载入后的首条消息窗没有已证的回 c-bar 出口'),
+    ]
+    page = Step('page', '翻页', None, plane='menu')
+    page.gap = (
+        'LogWnd 的分页键（PAGE_UP/PAGE_DOWN 经共享位到 LogWnd::tick 的 ±0x14）需要打开的'
+        '日志窗；本路径的日志窗在 backlog-close 后关闭，后续步骤不再重开日志窗，page 键'
+        '自身无菜单面 → 本路径不可达')
+    transition = Step('transition', '转场', None, plane='menu')
+    transition.gap = (
+        '_AgsTerritoryChangeEffect(0xb,0xffff) 由标题/Office 的 init 安装'
+        '（0x409d92/0x41f1ac），渲染为标题滚动段的 tint ramp（Transition）；它没有输入'
+        '触发点，随 return_title 重入的标题链呈现，不单列步骤')
+    quicksave = Step('quicksave', '快存', None, plane='menu')
+    quickload = Step('quickload', '快读', None, plane='menu')
+    auto = Step('auto', '自动', None, plane='menu')
+    skip = Step('skip', '跳过', None, plane='menu')
+    steps += [quicksave, quickload, auto, skip, page, transition]
     for step in steps:
-        if step.sid in ('enter', 'first_line', 'backlog'):
-            step.min_delta = 0.003
-        elif step.sid in ('quicksave', 'quickload'):
+        if step.sid in ('quicksave', 'quickload'):
             step.absent = (
                 '原生无快存/快读：0x421b10 分派点仅标题 +0x08 与 Office '
                 'work+0x34/38；352 脚本无存读引用（03.19 矩阵）')
@@ -770,82 +739,143 @@ def aoi_menu_steps():
 
 
 def aoi_steps():
-    """Aoi's four-plane path: control keys, the OP window, the Office save/load steps.
+    """Aoi's four-plane path: title keys, the OP window, one scene crossing, the c bar.
 
-    Control plane, from the AGS bit table (`docs/native-api/aoi.md` §Input bit table:
-    bit0 VK_LBUTTON, bit1 VK_RBUTTON, bits4..7 UP/DOWN/LEFT/RIGHT, bit10 Enter,
-    bit12 Esc) and the host mapping (`MainActivity.keyMask`):
+    Control plane, from the AGS bit table (``docs/native-api/aoi.md`` §Input bit
+    table: bit0 LButton, bit1 RButton, bits4..7 UP/DOWN/LEFT/RIGHT, bit10 Enter,
+    bit12 Esc, bit16.. F1...) and the host mapping (``MainActivity.keyMask``:
+    ENTER=1, DPAD_LEFT/RIGHT=1<<2/1<<3, DPAD_UP/DOWN=1<<4/1<<5, CTRL=1<<12,
+    ESCAPE=1<<19):
 
-      up/down   — DPAD_UP/DOWN land host bit4/bit5, which the AGS word keeps, so the key
-                  reaches AGS bits4/5 = VK_UP/VK_DOWN. The delivered title dispatch
-                  (`+0x08`/`+0x0c`) hit-tests the pointer and the message confirm mask
-                  `0x1403` is bits 0/1/10/12, so no delivered consumer reads a direction
-                  bit: a named no-change gap, pressed once for the record.
-      left/right— the host puts DPAD_LEFT/RIGHT on bits 2/3 and the AGS table only reads
-                  directions on bits4..7; `ags_button_bits` moves only MOUSE_LEFT
-                  (vm.rs:3097-3099), so these keys never become an AGS key at all.
-      escape    — ESCAPE lands host bit19, which is AGS F4 (bits16.. are F1...): no
-                  consumer. The AGS cancel is bit12 = Esc, pressed by `control-cancel`.
-      enter     — ENTER lands host bit0 = VK_LBUTTON, inside the `0x1403` confirm mask:
-                  run in-game with the message window open, it confirms and advances a
-                  line (the measured text-draw delta 0.0051 over 0.0000 ambient).
-      cancel    — CTRL lands host bit12 = AGS Esc, inside `0x1002` (window return): the
-                  same mask the existing `load`/`config` steps use.
+      up/down   — DPAD_UP/DOWN land host bits 4/5 = AGS bits4/5 = VK_UP/DOWN; the
+                  title poll (``native.rs`` ``TitleTask::tick`` Poll branch)
+                  hit-tests the pointer over the decoded panel extents and reads
+                  the ``0x1403`` trigger mask (bits 0/1/10/12), so no direction
+                  bit has a consumer and the bitmap title has no movable
+                  highlight: pressed once as a named no-change gap.
+      left/right— DPAD_LEFT/RIGHT land host bits2/3; the AGS table reads
+                  directions only on bits4..7 and ``ags_button_bits`` moves only
+                  MOUSE_LEFT (``vm.rs:3135-3137``), so the key never becomes an
+                  AGS direction: named gap, pressed once.
+      escape    — ESCAPE (111) lands host bit19 = AGS bit19 = F4, outside both
+                  ``0x1403`` and ``0x1002``: pressed in-game with the OP window
+                  open, no consumer, named gap. The AGS cancel is bit12 = Esc,
+                  pressed by ``control-cancel``.
+      enter     — ENTER lands host bit0 = VK_LBUTTON, inside the ``0x1403``
+                  confirm mask. With the OP window open and the pointer off its
+                  option rows (the backlog tap leaves it at canvas (596,324),
+                  above the y 360..408 rows), the window closes with the default
+                  index 0 (``0x402ff1`` clamps ``_AgsTaskCchildMsg``), which
+                  resumes pro00 at 0x18e (看), and ``0x38`` opens
+                  ``open.box/open01.txt``: open01's first MessageWnd is one
+                  scene-segment switch (pro00 OP scene -> open01 scene). The
+                  device has no scene log (logcat carries only
+                  ``P2ATranslation``), so the step's criterion is the live
+                  text-strip swap; min_delta 0.003 (the measured first-line draw
+                  was 0.0051 over 0.0000 ambient).
+      cancel    — CTRL lands host bit12 = AGS bit12 = Esc; the MessageWnd's
+                  confirm reads ``cnt & 0x1002`` (the held mask,
+                  ``native.rs:2310-2314``), so the press is the held form
+                  ``('longkey', 113)``: open01's first window leaves the frame.
 
-    Translation plane: the title and the Office/DATA art are bitmaps (`tit_a00.iph`,
-    `sav_c00`/`sys_a00`), so the title point is the named D5 gap with 「标题后首屏」 as
-    the substitute observation (the OP prompt strip right after `enter`), the menu point
-    is the bitmap gap at the `save` window, and the scene point is the MessageWnd line
-    `first_line` advanced. The log probe decides the state; see the module docstring.
+    Translation plane, from the 09.4 face map (``/tmp/p2a-l10n-faces-aoi.json``,
+    ``PC2A_L10N_FACES``): the title and the Office/DATA art are bitmaps
+    (``tit_a00.iph``, ``sav_*``/``sys_*``), so W5-L10N14 lets the title and menu
+    faces stand on substitute records of the same OP screen — title
+    ``aoi:pro00.txt#48`` (「要看这段ＯＰ吗？」), menu ``aoi:pro00.txt#47``
+    (「不观看」) — while the scene face is the text record
+    ``aoi:pro00.txt#46``. The delivery steps carry the same ``expect`` records
+    (the suffix is the game's own text record), so each point is judged on its
+    own record; with a table mounted a match plus ``missing_glyphs=0`` passes,
+    and without one the point stays the named ``PC2A_L10N_FACES`` gap.
 
-    Play plane: `choice` ends pro00 at its `0x06` pair and returns the Office scene, so
-    that press is tagged `menu,play` instead of pressing the same window twice.
+    Play plane: ``choice`` in the menu session is the one scene crossing, tagged
+    ``menu,play`` — the OP window's 不看 row ends pro00 (0x1a0 -> its 0x06 pair)
+    and returns the Office scene. The control plane's ENTER confirm is a visible
+    assertion, not the play step: it opens open01, and the session restarts
+    before that story continues. Why a second session: the first session ends in
+    open01's MessageWnd, and the Office c-bar save/load the menu plane needs
+    cannot be reached while a script window owns the frame (the adapter only
+    polls the Office once the script machine is halted), so ``session-restart``
+    (force-stop + am start) takes a second title; the save mount lives under
+    ``files/`` and survives. 09.4's navigate waits 75 s for the title
+    (``navigate`` in the face map), so the restart settle is 90 s.
     """
-    steps = insert_before(aoi_menu_steps(), 'enter', [
-        control_step('up', ('key', KEY_UP),
-                     'DPAD_UP 落 host bit4 → AGS bit4 = VK_UP，键到了引擎；已交付的标题分派与'
-                     '确认掩码 0x1403（bit0/1/10/12）不含方向位，352 脚本未证方向消费点 → '
-                     '具名「无变化」缺口'),
-        control_step('down', ('key', KEY_DOWN),
-                     'DPAD_DOWN 落 host bit5 → AGS bit5 = VK_DOWN，键到了引擎；同上无消费方 → '
-                     '具名「无变化」缺口'),
+    title_key = (
+        '标题菜单是位图面板（tit_a01..a05.iph 的 UiPanel 命中带），轮询段 '
+        '0x40a1a9 只读指针 + 0x1403 触发掩码（native.rs TitleTask::tick 的 Poll '
+        '分支），没有光标字或高亮行：方向键到得了 AGS 位表，但没有消费方')
+    enter = Step('enter', '菜单面 进入（标题 tit_a01）', ('tap', 560, 170),
+                 min_delta=0.01, plane='menu', context='标题',
+                 note='标题面板 tit_a01（160x104 于画布 (0,0)）的左按：指针在命中带内且 '
+                      '0x1403 触发 → GameStart 三帧链（begin_new_game → pro00 → Office）；'
+                      '标题层撤除、Office 640x480 帧与 pro00 的 OP 提示窗进入画面'
+                      '（整帧换段，取通行 1%）')
+    title_point = translation_step('translate-title', '标题后首屏', expect='#48')
+    title_point.note = (
+        '标题是位图（tit_a00.iph 天空 + tit_a01..a05.iph 菜单项），09.4 面表按 '
+        'W5-L10N14 以 OP 提示窗首条正文行 aoi:pro00.txt#48 替代；本点按该记录的命中判定')
+    scene_point = translation_step('translate-scene', '场景内文本', expect='#46')
+    scene_point.note = (
+        '场景内文本 = OP 窗的文本面记录 aoi:pro00.txt#46；本面是文本面，不是替代观测')
+    menu_point = translation_step('translate-menu', '菜单文案', expect='#47')
+    menu_point.note = (
+        'Office c-bar/GameSave 是位图（ofc_c*/sav_* 无池串），09.4 面表按 W5-L10N14 以 '
+        'OP 窗第二条选项行 aoi:pro00.txt#47（「不观看」）替代')
+    backlog = Step('backlog', '菜单面 回溯（LogWnd 开）', ('tap', 1821, 729),
+                   min_delta=0.003, plane='menu', context='游戏内',
+                   note='MessageWnd 的日志键命中带 canvas (552..640, 312..336) → device '
+                        '(1821,729)；LogWnd 重发布会话历史行（native.rs LogWnd::open/'
+                        'republish），一行文本带取 0.003（first_line 实测 0.0051 / '
+                        'ambient 0.0000）')
+    backlog_close = Step('backlog-close', '菜单面 回溯（LogWnd 关）', ('longkey', KEY_CTRL),
+                         min_delta=0.003, plane='menu', context='游戏内',
+                         note='LogWnd 的 0x1002 返回掩码（native.rs LogWnd::tick）← CTRL '
+                              'host bit12 = AGS bit12 Esc；行离帧，取 0.003；长按形态让 '
+                              'down 跨帧（2026-12-08 实测零时长对同帧 down/up）')
+    enter_key = control_step('enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
+                             note='ENTER 落 host bit0 → AGS bit0 = VK_LBUTTON ⊂ 0x1403：确认 OP '
+                                  '提示窗；指针停在日志键画布 (596,324)，高于选项行 y 360..408，'
+                                  '0x402ff1 的默认索引 0 把 pro00 恢复到 0x18e（看），0x38 打开 '
+                                  'open.box/open01.txt，首个 open01 MessageWnd 是可见变化'
+                                  '（文本带换段）；play 面的一次跨段由第二趟会话的 choice 承担')
+    cancel = control_step('cancel', ('longkey', KEY_CTRL), context='游戏内', min_delta=0.003,
+                          note='CTRL 落 host bit12 → AGS bit12 = Esc；MessageWnd::confirmed 读 '
+                               'cnt & 0x1002（按住掩码，native.rs:2310-2314）→ 关 open01 的'
+                               '首窗。用 --longpress 让 down 跨帧（2026-12-08 实测零时长对'
+                               '同帧 down/up）')
+    restart = Step('session-restart', '菜单面 重启会话（第二趟标题）', ('restart',),
+                   settle=90.0, min_delta=0.01,
+                   note='本会话做控制面与翻译面（OP 窗确认进 open01）；存/读窗口要求 Office '
+                        '轮询在跑（open01 的 script 未 halt，adapter.rs:389-410 不进 '
+                        'office_step），故 force-stop + am start 取第二趟标题；存档挂载在 '
+                        'files/ 下。09.4 面表的 navigate 以 75 s 等标题，取 90 s 余量')
+    steps = [
+        control_step('up', ('key', KEY_UP), f'{title_key} → 具名「无变化」缺口'),
+        control_step('down', ('key', KEY_DOWN), f'{title_key} → 具名「无变化」缺口'),
         control_step('left', ('key', KEY_LEFT),
-                     '键位表无 LEFT：DPAD_LEFT 落 host bit2，AGS 位表只在 bits4..7 认方向，'
-                     'bit2/3 无行，host→AGS 只搬 MOUSE_LEFT（vm.rs:3097-3099）→ 键到不了引擎'),
+                     '键位表无 LEFT：DPAD_LEFT 落 host bit2，AGS 位表只在 bits4..7 认方向'
+                     '（docs/native-api/aoi.md §Input bit table），bit2/3 无行，'
+                     'host→AGS 只搬 MOUSE_LEFT（vm.rs:3135-3137）→ 键到不了引擎'),
         control_step('right', ('key', KEY_RIGHT),
                      '键位表无 RIGHT：DPAD_RIGHT 落 host bit3，AGS 位表 bit2/3 无行 → '
                      '键到不了引擎'),
+        enter,
+        title_point,
+        scene_point,
+        menu_point,
+        backlog,
+        backlog_close,
         control_step('escape', ('key', KEY_ESCAPE),
                      'ESCAPE(111) 落 host bit19 → AGS bit19 = F4（bits16.. = F1...），'
                      '0x1403/0x1002 都不含 bit19 → 无消费方；AGS 的取消是 bit12 = Esc，'
-                     '由 control-cancel（CTRL）覆盖'),
-    ])
-    steps = insert_after(steps, 'enter', [
-        translation_step('translate-title', '标题后首屏',
-                         '标题是位图（tit_a00.iph 顶段天空，720x1080 居中，屏上无菜单文本；'
-                         'README「五引擎翻译面口径」D5）→ 标题译文不可达，替代观测点写'
-                         '「标题后首屏」：本步归档 enter 之后的首屏，不伪造标题译文'),
-    ])
-    steps = insert_after(steps, 'first_line', [
-        control_step('enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
-                     note='ENTER 落 host bit0 → AGS bit0 = VK_LBUTTON ⊂ 确认掩码 0x1403，'
-                          '消息窗确认推进一行'),
-        translation_step('translate-scene', '场景内文本',
-                         '场景内文本是 MessageWnd 的 TextRun（OP 提示窗），本步归档其帧；'
-                         '译文是否落位要 logcat 翻译状态，像素差只证明画面在动'),
-        control_step('cancel', ('key', KEY_CTRL), context='游戏内',
-                     note='CTRL 落 host bit12 → AGS bit12 = Esc ⊂ 0x1002 窗口返回'),
-    ])
-    steps = insert_after(steps, 'save', [
-        translation_step('translate-menu', '菜单文案',
-                         '菜单面是位图（Office c_bar、GameSave 的 sav_c00 全屏替换；D5）→ '
-                         '菜单文案无文本面，具名缺口'),
-    ])
-    for step in steps:
-        if step.sid == 'choice':
-            step.plane = 'menu,play'
-            step.note = ('场景切换（play 面）：pro00 以 0x1a0 结束于其 0x06 对，'
-                         '_AgsTaskFreeChildAll 回 Office 场景')
+                     '由 control-cancel（CTRL）覆盖',
+                     context='游戏内'),
+        enter_key,
+        cancel,
+        restart,
+    ]
+    steps += aoi_menu_steps()
     return steps
 
 
@@ -2441,6 +2471,161 @@ class TestDeliveryPlanes(unittest.TestCase):
         state, detail = TestDeliveryPath._judge(None, cancel, numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
         self.assertIn('0.0010', detail)
+
+    # ---- Aoi：AGS 键面、Office c-bar 存读往返、pro00 跨段与三面译文 ----
+
+    def test_aoi_control_presses_are_the_ags_key_table(self):
+        """控制面：四方向/ESC 是具名缺口，ENTER 是 OP 窗的可见变化，cancel 是按住 Ctrl。
+
+        反例：把 up 改成断言步、把 control-enter 改成缺口、把 cancel 换回零时长对，本用例
+        即红。标题是位图面板且轮询只读指针 + 0x1403（native.rs TitleTask::tick 的 Poll
+        分支），没有可移动的高亮行。
+        """
+        steps = {step.sid: step for step in aoi_steps()}
+        for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
+                          ('control-left', KEY_LEFT), ('control-right', KEY_RIGHT)):
+            with self.subTest(step=sid):
+                step = steps[sid]
+                self.assertEqual(('key', code), step.action)
+                self.assertTrue(step.gap, f'{sid} 必须是具名缺口')
+                self.assertGreaterEqual(len(step.gap.strip()), 20)
+                self.assertEqual('标题', step.context)
+        for sid in ('control-up', 'control-down'):
+            self.assertIn('指针', steps[sid].gap, '方向键缺口须点名标题轮询的指针命中断言')
+            self.assertIn('0x1403', steps[sid].gap)
+        for sid in ('control-left', 'control-right'):
+            self.assertIn('bit2', steps[sid].gap)
+        escape = steps['control-escape']
+        self.assertEqual(('key', KEY_ESCAPE), escape.action)
+        self.assertTrue(escape.gap)
+        self.assertEqual('游戏内', escape.context)
+        self.assertIn('F4', escape.gap)
+        enter = steps['control-enter']
+        self.assertEqual(('key', KEY_ENTER), enter.action)
+        self.assertEqual('control', enter.plane, 'play 面由第二趟会话的 choice 承担')
+        self.assertEqual('', enter.gap)
+        self.assertEqual(0.003, enter.min_delta)
+        self.assertIn('0x1403', enter.note)
+        self.assertIn('0x18e', enter.note)
+        cancel = steps['control-cancel']
+        self.assertEqual(('longkey', KEY_CTRL), cancel.action,
+                         '取消读 MessageWnd 的按住掩码 cnt，必须用长按形态')
+        self.assertEqual('', cancel.gap)
+        self.assertEqual('游戏内', cancel.context)
+        self.assertIn('0x1002', cancel.note)
+
+    def test_aoi_save_load_round_trip_stays_wired(self):
+        """菜单面完成项 = Office c-bar 存 → 关窗 → 设置/回标题 → 重入 → 读，动作不是 None。
+
+        反例：把 save/load 的动作改回 None（旧版 menu_steps 的形态）本用例即红；设备像素
+        坐标锁在 2.25x + (480,0) 的换算上。
+        """
+        steps = aoi_steps()
+        by = {step.sid: step for step in steps}
+        order = [step.sid for step in steps]
+        save = by['save']
+        self.assertEqual(('taps', [(570, 358), (1238, 203), (1238, 203)]), save.action,
+                         'c02 = 画布 (40,159)，slot 0 = (337,90)，按 2.25x + (480,0) 落设备像素')
+        self.assertEqual('', save.gap)
+        self.assertEqual(0.01, save.min_delta)
+        self.assertIn('ofc_c02', save.note)
+        self.assertEqual(('longkey', KEY_CTRL), by['window-return'].action,
+                         '存窗的 0x1002 返回由独立关窗步承担（长按让 down 跨帧），开/关各一次')
+        load = by['load']
+        self.assertEqual(('taps', [(572, 497), (1238, 203), (1238, 203)]), load.action)
+        self.assertEqual('', load.gap)
+        self.assertIn('0x4228af', load.note)
+        self.assertLess(order.index('save'), order.index('window-return'))
+        self.assertLess(order.index('window-return'), order.index('config'))
+        self.assertLess(order.index('config'), order.index('return_title'))
+        self.assertLess(order.index('return_title'), order.index('menu-reentry'))
+        self.assertLess(order.index('menu-reentry'), order.index('load'))
+        pressing = [step.sid for step in steps if step.action is not None and not step.absent]
+        self.assertEqual('load', pressing[-1],
+                         'load 必须是最后一个按压步：载入后的消息窗无已证的回 c-bar 出口')
+        self.assertNotIn('save', [step.sid for step in steps if step.absent])
+        self.assertNotIn('load', [step.sid for step in steps if step.absent])
+
+    def test_aoi_play_crossing_is_the_prologue_exit(self):
+        """游玩面：OP 窗的「不看」以 0x1a0 的 0x06 对结束 pro00，回 Office 场景段。
+
+        反例：低于阈值必须红（带实测数），不得退化为 gap；choice 必须带 menu,play 两个
+        平面，并在第二趟标题进入之后、存窗之前。
+        """
+        steps = aoi_steps()
+        order = [step.sid for step in steps]
+        play = [step for step in steps if 'play' in step.plane]
+        self.assertEqual(['choice'], [step.sid for step in play],
+                         '游玩面是一次场景切换：pro00 OP 场景 → Office 场景段')
+        choice = play[0]
+        self.assertEqual(('tap', 1200, 891), choice.action, '不看 选项行的设备像素')
+        self.assertEqual('menu,play', choice.plane, '同一次按压覆盖菜单与游玩两面')
+        self.assertEqual('', choice.gap)
+        self.assertEqual(0.003, choice.min_delta)
+        self.assertLess(order.index('menu-enter'), order.index('choice'),
+                        '第二趟标题进入后才有 OP 窗')
+        self.assertLess(order.index('choice'), order.index('save'),
+                        '跨段回 Office 后才开 c-bar 存窗')
+        self.assertIn('0x1a0', choice.note)
+        self.assertIn('0x06', choice.note)
+        self.assertIn('_AgsTaskFreeChildAll', choice.note)
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
+        state, detail = TestDeliveryPath._judge(None, choice, numbers)
+        self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
+        self.assertIn('0.0020', detail)
+
+    def test_aoi_translation_points_are_judged_on_their_own_records(self):
+        """挂表构建上三处翻译点是判定步：本面记录命中 + 零缺字即通过。
+
+        09.4 面表（W5-L10N14）把位图标题/菜单面按替代记录 #48/#47 占位，场景面是文本记录
+        #46；反例：未挂表 → 具名 gap（绝不 passed）；别面记录命中不能顶替本面 → failed；
+        missing_glyphs 非零 → failed。
+        """
+        work = Path(tempfile.mkdtemp(prefix='p2a-aoi-faces-'))
+        self.addCleanup(shutil.rmtree, work, True)
+        faces_path = Path(work) / 'faces.json'
+        faces_path.write_text(json.dumps({'aoi': {
+            'title': {'gap': '标题是位图：tit_a00.iph 天空帧 + tit_a01..a04.iph 菜单项',
+                      'observation': '标题后首屏第一条文本行（OP 提示窗的正文行）',
+                      'substitute': {'key': 'aoi:pro00.txt#48',
+                                     'target': '　要看这段ＯＰ吗？'}},
+            'menu': {'gap': '存档/设置界面为位图（sav_c00/sys_a00 满屏精灵）',
+                     'observation': '同一首屏第二条选项行（OP 提示窗的「不看」）',
+                     'substitute': {'key': 'aoi:pro00.txt#47', 'target': '不观看'}},
+            'scene': {'key': 'aoi:pro00.txt#46', 'target': '观看'},
+        }}, ensure_ascii=False), encoding='utf-8')
+        faces = l10n_faces(faces_path, 'aoi')
+        self.assertEqual(['title', 'menu', 'scene'], [face['face'] for face in faces])
+        self.assertEqual(['aoi:pro00.txt#48', 'aoi:pro00.txt#47', 'aoi:pro00.txt#46'],
+                         [face['key'] for face in faces], '缺口面以 substitute 的 key 占位')
+        self.assertTrue(faces[0]['gap'] and faces[1]['gap'])
+        self.assertFalse(faces[2]['gap'])
+        points = {step.sid: step for step in aoi_steps() if 'translation' in step.plane}
+        expected = {'translate-title': '#48', 'translate-scene': '#46',
+                    'translate-menu': '#47'}
+        self.assertEqual(set(expected), set(points), '翻译面仍是三处')
+        counts = {'matched': 3, 'missed': 5481, 'missing_glyphs': 0}
+        for sid, expect in expected.items():
+            with self.subTest(step=sid):
+                step = points[sid]
+                self.assertEqual('', step.gap, '挂表时翻译点是判定步，不是缺口')
+                self.assertEqual(expect, step.expect, '每面认自己的记录')
+                state, detail, *_ = self.translation_point(
+                    step, {'matched': [f'aoi:x{expect}'], 'counts': counts})
+                self.assertEqual('passed', state, f'{sid} 本面记录命中应通过')
+                self.assertIn('missing_glyphs=0', detail)
+        self.assertEqual('failed', self.translation_point(
+            points['translate-title'], {'matched': ['aoi:x#46'], 'counts': counts})[0],
+            '别面记录命中不能顶替标题面的 #48')
+        self.assertEqual('failed', self.translation_point(
+            points['translate-scene'], {'matched': ['aoi:x#46'],
+                                        'counts': dict(counts, missing_glyphs=1)})[0],
+            '缺字必须 failed')
+        state, detail, *_ = self.translation_point(
+            points['translate-scene'], None, mount=NO_MOUNT)
+        self.assertEqual('gap', state, '无译文构建记具名缺口，不把「没挂表」当通过')
+        self.assertIn(FACES_ENV, detail)
 
     # ---- Bishop：重写标题的键面、存档夹具与跨段步（主机侧钉住设备步法） ----
 
