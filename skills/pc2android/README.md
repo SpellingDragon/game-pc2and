@@ -65,6 +65,12 @@
   - 游玩深度：从标题进入后跨过一个场景（一次场景/地图切换或等价的剧情段
     切换）即视为游玩通过；更深的战斗、经济与多章节推进不在验收路径内。
   路径内可达项全部通过即判验收通过；不可达项具名记入缺口，不计为通过。
+- 控制面取消键（宿主接线）。BACK（keyevent 4）没有 `InputFrame` 位，`MainActivity`
+  在 API 33+ 注册 `OnBackInvokedCallback`（targetSdk 36 默认开 predictive back），
+  每次 BACK 投递一个 `MOUSE_RIGHT`（1<<17）脉冲，脉冲后还原按住掩码，不丢按住
+  的键与触摸；会话未起（未启动或 `Native.start` 失败）时仍交回平台退出。缺这条
+  注册时平台直接结束 Activity，键到不了引擎（2026-12-08 Pasture 四平面实跑：
+  BACK 后 top=launcher、`12-control-cancel-after.png` 为 launcher）。
 - 标题与首句截图不构成验收；证据绑定构建 sha 与日期；未过项与不可达项
   显式记录（2026-12 交付教训）。五引擎的 Aoi/Pasture 标题位图缺口同样按
   具名缺口处理，替代观测点须在证据里写明「标题后首屏」，不得以位图替换

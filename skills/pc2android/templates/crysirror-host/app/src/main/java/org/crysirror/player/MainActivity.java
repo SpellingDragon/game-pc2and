@@ -55,6 +55,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean resumed;
     private long down;
     private float px, py;
+    private android.window.OnBackInvokedCallback backCallback;
     // Last translation counters printed to logcat; -1 so the first mounted
     // report is always emitted. The tag P2ATranslation is the device harness
     // contract (skills/pc2android/README.md, 「验收与证据」).
@@ -126,6 +127,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         FrameLayout root = new FrameLayout(this);
         setContentView(root);
         hideSystemBars();
+        registerBackHandler();
         SurfaceView view = new SurfaceView(this);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         activeSurface = view.getHolder();
@@ -568,12 +570,42 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onDestroy();
     }
 
+    // targetSdk 36 turns predictive back on by default: without this registration the
+    // platform finishes the Activity on BACK and the key never reaches the engine
+    // (2026-12-08 Pasture four-plane run: BACK put the launcher on top).
+    void registerBackHandler() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        backCallback = this::onBackInvoked;
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+    }
+
+    // BACK carries no InputFrame bit, so it is the shared cancel pulse: MOUSE_RIGHT
+    // (1<<17) for one input call, then the held mask back, so BACK never drops a key
+    // or touch that is still down.
+    void pulseBack() {
+        long held = down;
+        command(object("op", "input", "x", px, "y", py, "down", held | (1L << 17)));
+        command(object("op", "input", "x", px, "y", py, "down", held));
+    }
+
+    // Predictive back (API 33+, default at targetSdk 36) routes BACK to the dispatcher
+    // and stops calling onBackPressed, so this callback is the delivered path; the
+    // override below stays for pre-33 and for a platform that ignores the flag. A
+    // session keeps BACK as game input; with no session it stays the platform's exit.
+    void onBackInvoked() {
+        if (session == 0) {
+            finish();
+            return;
+        }
+        pulseBack();
+    }
+
     @Override public void onBackPressed() {
         if (session != 0) {
-            command(object("op", "input", "x", px, "y", py, "down", 1L << 17));
-            command(object("op", "input", "x", px, "y", py, "down", 0));
-        } else {
-            super.onBackPressed();
+            pulseBack();
+            return;
         }
+        super.onBackPressed();
     }
 }
