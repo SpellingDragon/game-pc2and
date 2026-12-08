@@ -89,10 +89,13 @@ Record an existing WebView package on a connected device with `bash docs/device-
 ## Related projects
 
 - [CrySirror](https://github.com/SpellingDragon/CrySirror) ([upstream](https://github.com/xmoezzz/CrySirror)) — native visual-novel runtime used by the CrySirror backend; this project stages, patches and builds on the fork. MPL-2.0.
+- [mkxp-z](https://github.com/mkxp-z/mkxp-z) (Android fork: [mkxp-z-android-reworked](https://github.com/BookerRues9/mkxp-z-android-reworked)) — RGSS1/2/3 runtime bundled as the `rgss3` preset APK; GPL-3.0, with the licence text and a fork source entry shipped inside every preset build.
 - [TiMiHOKGameTranslator](https://github.com/Tencent/TiMiHOKGameTranslator) — reference for table-driven translation, terminology, pivot translation, stage checkpoints and LQA. It is not vendored and is not a runtime dependency. Apache-2.0.
 - [Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3) — local translation model used by the `hymt3` route; weights are downloaded separately, never bundled with game data.
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) — provides the local `llama-server` inference endpoint.
+- [Source Han Sans / Noto Sans CJK](https://github.com/notofonts/noto-cjk) — font injected into translated RPG Maker packages whose shipped fonts lack glyphs; SIL Open Font License 1.1.
+- [fontTools](https://github.com/fonttools/fonttools) — glyph coverage checks and font inspection during packaging. MIT.
 
 ## License and scope
 
-The CLI is MIT-licensed; CrySirror is MPL-2.0, while gore, GDRE Tools and Godot are MIT. Notices ship with each package. Convert only games you own or are authorized to use; game assets, APKs and saves do not belong in this repository.
+The CLI is MIT-licensed; CrySirror is MPL-2.0, the mkxp-z runtime is GPL-3.0, and gore, GDRE Tools and Godot are MIT. Notices ship with each package. Convert only games you own or are authorized to use; game assets, APKs and saves do not belong in this repository.

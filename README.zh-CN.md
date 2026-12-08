@@ -89,10 +89,13 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 ## 关联项目
 
 - [CrySirror](https://github.com/SpellingDragon/CrySirror)（[上游](https://github.com/xmoezzz/CrySirror)）—— CrySirror 后端使用的原生视觉小说运行时；本项目在其 fork 上暂存、打补丁和构建。MPL-2.0。
+- [mkxp-z](https://github.com/mkxp-z/mkxp-z)（Android fork：[mkxp-z-android-reworked](https://github.com/BookerRues9/mkxp-z-android-reworked)）—— `rgss3` 预置包随包的 RGSS1/2/3 运行时；GPL-3.0，每个预置构建均附带许可全文与 fork 源码入口。
 - [TiMiHOKGameTranslator](https://github.com/Tencent/TiMiHOKGameTranslator) —— 表驱动翻译、术语列、枢纽翻译、阶段断点与 LQA 的参考实现；本项目不包含其代码，也不是运行时依赖。Apache-2.0。
 - [Hy-MT3](https://github.com/Tencent-Hunyuan/Hy-MT3) —— `hymt3` 路线使用的本地翻译模型；权重单独下载，不随仓库或游戏数据分发。
 - [llama.cpp](https://github.com/ggml-org/llama.cpp) —— 提供本地 `llama-server` 推理服务。
+- [Source Han Sans / Noto Sans CJK](https://github.com/notofonts/noto-cjk) —— 随译注入 RPG Maker 包的字体（游戏自带字体缺字时）；SIL Open Font License 1.1。
+- [fontTools](https://github.com/fonttools/fonttools) —— 打包期字形覆盖检查与字体检查。MIT。
 
 ## 许可证与范围
 
-命令行工具采用 MIT；CrySirror 为 MPL-2.0，gore、GDRE Tools 与 Godot 为 MIT。每个安装包附带声明。只转换你拥有或获授权使用的游戏；资源、APK 与存档不要提交到本仓库。
+命令行工具采用 MIT；CrySirror 为 MPL-2.0，mkxp-z 运行时为 GPL-3.0，gore、GDRE Tools 与 Godot 为 MIT。每个安装包附带声明。只转换你拥有或获授权使用的游戏；资源、APK 与存档不要提交到本仓库。
