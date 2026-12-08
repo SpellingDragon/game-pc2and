@@ -131,6 +131,12 @@ WORKBOOK_NAME = 'pc2android-l10n-workbook.tsv'
 NO_MOUNT = (f'{FACES_ENV} 未设置：本次构建按普通路径构建，没有挂载 '
             f'{localization_table.OVERRIDE_NAME}（09.4 的 --localization-engine + '
             '--localization-source workbook 构建），翻译面不可观测')
+# 一行文本自身的墨量就是「推进一行」这一步的全部可见变化，所以下限跟着这次构建真正
+# 渲染的那一行走：未译日文行实测 0.0058（/tmp/p2a-delivery-pasture/03-first_line-after.png），
+# 挂 09.4 workbook 后同一动作画的是更短的中文行，实测 0.0022（attempt4：5628 px，
+# 文本带 x 420–681、y 821–850，ambient 0.0000）。0.0015 在实测值下留抗锯齿余量、
+# 又远高于实测 ambient；未挂表构建仍用 0.004，旧断言不因此减弱。
+LINE_DELTA = 0.0015 if os.environ.get(FACES_ENV) else 0.004
 
 
 class Step:
@@ -426,7 +432,7 @@ def pasture_menu_steps():
     )
     for step in steps:
         if step.sid in ('first_line', 'skip'):
-            step.min_delta = 0.004
+            step.min_delta = LINE_DELTA
         elif step.sid in ('quicksave', 'quickload'):
             step.absent = (
                 '原生无快存/快读：窗口过程仅轮询三修饰键与三鼠标键，无 F5/F9 '
@@ -449,43 +455,54 @@ def pasture_steps():
 
     Pasture's key table is the program's poll inventory (`input.rs` `POLL_SITES`, 15
     rows: VK 0x01/0x02/0x04 and 0xa0–0xa5), not a Win32 translation: a key without a row
-    is never read by the game. So the control plane reads:
+    is never read by the game. The port then declares the delivery frame's own five bits
+    (`input::DELIVERY_KEYS`, 52646dc5) so the phone's D-pad and ESC reach a named
+    consumer instead of being refused. The control plane therefore reads:
 
-      up/down/left/right — no poll site, `map_key` refuses every other VK → the host's
-                  direction bits never reach the engine. Named no-change gaps, each
-                  pressed once for the record.
+      up/down/left/right — delivered to the title's selection word (`0xc4cf5a0` through
+                  `TitleScreen::navigate`), but the 26-px selected strip (y 241–267) is
+                  drawn under the 60-px bar (y 208–268), so the 2026-12-08 attempt4 round
+                  measured 0 changed pixels. Named「无可观测变化」gaps, each pressed once
+                  for the record; the strip's occlusion is a render-side dispatch.
       enter       — the confirm key of this key table is VK 0x01 (LButton), delivered by
                   touch (`MOUSE_LEFT`); the press is a tap on the script page and the
-                  measured one-line draw (0.0058 over 0.0000 ambient) is its assertion.
-      escape      — no ESC poll site → named no-change gap.
-      cancel      — BACK (keyevent 4) is meant to be the host's `MOUSE_RIGHT` pulse, but
-                  the 2026-12-08 four-plane run measured it ending the Activity instead:
-                  `12-control-cancel-after.png` is the launcher and `change=1.0000`, the
-                  next step's before-shot is the re-launched title (`title.png`), and the
-                  save press that followed moved 0.0000. This targetSdk-36 host does not
-                  register an `OnBackInvokedCallback`, so the platform's predictive back
-                  finishes the Activity and the key never reaches the engine (host gap,
-                  not an engine consumer). The press is made once, after `page`: a host
-                  exit there cannot poison the menu/play path, and the step stays a named
-                  gap carrying the consequence. The host registration fix is a separate
-                  dispatch.
+                  measured one-line draw is its assertion.
+      escape      — delivered through `input::back_pressed` (the right-press cancel byte
+                  `0x4a3ff2`), but the title has no cancel consumer (the facing screens
+                  are DATA, settings and the item box) → named no-change gap.
+      cancel      — BACK (keyevent 4) now pulses `MOUSE_RIGHT` through the host's
+                  `OnBackInvokedCallback` (8246b8f); the 2026-12-08 predecessor run had
+                  the platform's predictive back finish the Activity instead
+                  (`12-control-cancel-after.png` was the launcher, `change=1.0000`). The
+                  host gap is closed, but the script page has no right-press consumer, so
+                  the press is made once after `page` and recorded as that step's gap.
 
     Translation plane: `pic/title.tad` is a bitmap (D5) → the title point is the named
     gap with 「标题后首屏」 as the substitute (the intro page's first line right after
     `enter`); the menu point is the DATA screen's text rows after `save`; the scene point
-    is the script line `first_line` advanced. The log probe decides their state.
+    is the script line `first_line` advanced. All three are named gaps by contract (the
+    bitmap title, and the substituted observation points); the log probe's per-key hits
+    are what proves the mounted table landed, and the attempt4 round recorded 2 of the 3
+    faces' keys. The DATA point's own row (`#seg:75178`, 物品箱) belongs to the item box,
+    which this path does not open — its observation point and its table row name
+    different screens, a dispatch of its own.
 
     Play plane: `page` crosses the page boundary (`0x438f6f` -> `0x4315a0`), which is this
     title's scene-segment switch, so that press is tagged `menu,play`.
     """
-    poll = ('原生只轮询 VK 0x01/0x02/0x04 与 0xa0–0xa5（input.rs POLL_SITES 15 行，'
-            'map_key 之外一律 error），')
+    delivered = ('方向键已进采样（input::DELIVERY_KEYS，52646dc5：POLL_SITES 15 行之外由端口'
+                 '自绑），标题的消费方是选择字 0xc4cf5a0 → TitleScreen::navigate；但选中条 '
+                 '26px（y 241–267）整条绘在菜单条 60px（y 208–268）之下（title.rs draw 先 '
+                 'strip 后 bar），实机实测 0 像素变化 → 具名「无可观测变化」缺口（渲染面另派）')
     steps = insert_before(pasture_menu_steps(), 'enter', [
-        control_step('up', ('key', KEY_UP), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
-        control_step('down', ('key', KEY_DOWN), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
-        control_step('left', ('key', KEY_LEFT), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
-        control_step('right', ('key', KEY_RIGHT), f'{poll}方向键无轮询点 → 具名「无变化」缺口'),
-        control_step('escape', ('key', KEY_ESCAPE), f'{poll}无 ESC 键源 → 具名「无变化」缺口'),
+        control_step('up', ('key', KEY_UP), f'{delivered}'),
+        control_step('down', ('key', KEY_DOWN), f'{delivered}'),
+        control_step('left', ('key', KEY_LEFT), f'{delivered}'),
+        control_step('right', ('key', KEY_RIGHT), f'{delivered}'),
+        control_step('escape', ('key', KEY_ESCAPE),
+                     'ESC 已达引擎（input::back_pressed → 右键取消边 0x4a3ff2），但标题没有'
+                     '取消消费方（取消面在 DATA、设置、物品箱）；实机实测 0 像素变化 → '
+                     '具名「本台标题无消费方」缺口'),
     ])
     steps = insert_after(steps, 'enter', [
         translation_step('translate-title', '标题后首屏',
@@ -497,9 +514,10 @@ def pasture_steps():
         translation_step('translate-scene', '场景内文本',
                          '场景内文本是剧本页的 TextRun（整行呈现），本步归档其帧；'
                          '译文是否落位要 logcat 翻译状态，像素差只证明画面在动'),
-        control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=0.004,
+        control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=LINE_DELTA,
                      note='本台键位表的确认 = VK 0x01（LButton），触摸投递：'
-                          '一按推进一行（实测 0.0058 对 0.0000 ambient）'),
+                          '一按推进一行（未译行实测 0.0058、挂表后的中文行 0.0019，'
+                          'ambient 均 0.0000）'),
     ])
     steps = insert_after(steps, 'save', [
         translation_step('translate-menu', '菜单文案',
@@ -511,15 +529,15 @@ def pasture_steps():
             step.plane = 'menu,play'
             step.note = ('场景切换（play 面）：0x438f6f 的边界测试调 0x4315a0 清当前页，'
                          '即本台的场景段切换')
-    # The BACK pulse ends this host's Activity (see the cancel bullet above): a gap press
-    # before the menu path would invalidate every later step, so it runs once after the
-    # play step and its exit is recorded as that step's gap consequence.
+    # The old host gap is closed but the script page still has no right-press consumer,
+    # so the press runs once after `page` and its numbers are recorded as that step's
+    # named gap instead of a host exit.
     cancel = control_step(
         'cancel', ('key', KEY_BACK), context='游戏内',
-        reason='BACK 脉冲被宿主的 predictive back 结束 Activity 而非投递 MOUSE_RIGHT'
-               '（2026-12-08 四平面实跑：12-control-cancel-after.png 为 launcher、'
-               'change=1.0000；targetSdk 36 宿主未注册 OnBackInvokedCallback）→ 键未到引擎；'
-               '本步放在 page 之后按压，记具名主机缺口（宿主修复另派）')
+        reason='宿主已注册 OnBackInvokedCallback（8246b8f）：BACK 投递 MOUSE_RIGHT（1<<17）'
+               '脉冲，Activity 不再被 predictive back 结束（2026-12-08 旧跑：BACK 后为 '
+               'launcher、change=1.0000）→ 宿主缺口已闭；但剧本页没有右键消费方（取消面在 '
+               'DATA、设置、物品箱），本步记「键已达、该面无消费方」的具名缺口')
     index = 1 + next(index for index, step in enumerate(steps) if step.sid == 'page')
     steps = steps[:index] + [cancel] + steps[index:]
     # `choice` has no delivered action (the per-page action table is the named Open), and
