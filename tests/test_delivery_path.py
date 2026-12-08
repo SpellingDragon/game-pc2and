@@ -3002,10 +3002,10 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('8808', step.note, '理由引 L02_000 首个池记录')
         self.assertEqual(0.0015, step.min_delta)
         numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
-                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
+                   'change_value': 0.001, 'change': '0.0010', 'ambient': '0.0000'}
         state, detail = TestDeliveryPath._judge(None, step, numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
-        self.assertIn('0.0020', detail, '失败带实测数')
+        self.assertIn('0.0010', detail, '失败带实测数')
 
     # ---- Artemis：标题按钮=菜单、click2 三行译文面与 bg17a 跨段（主机侧钉住设备步法） ----
 
