@@ -75,7 +75,7 @@ class TestResourcePreprocess(unittest.TestCase):
         self.assertEqual(0, report['ignored'])
         self.assertEqual('', self.report.read_text(encoding='utf-8'))
 
-    def test_audio_conversion_replaces_content_in_place(self):
+    def test_audio_conversion_keeps_name_and_replaces_content(self):
         source = self.write('audio/track.wma', b'WMA-BYTES')
         calls, run = self.fake_converter(b'fLaC\x00converted-audio')
         with mock.patch.dict(os.environ, {'PC2A_FFMPEG': '/fake/ffmpeg'}), \
@@ -133,7 +133,7 @@ class TestResourcePreprocess(unittest.TestCase):
             'image\timg/bg2.jxl\tconverted\t/fake/ffmpeg\tpng\n',
             self.report.read_text(encoding='utf-8'))
 
-    def test_video_is_kept_without_a_whitelist_target(self):
+    def test_video_is_kept_without_invoking_a_tool(self):
         movie = self.write('movie/op.mpg', b'MPEGDATA')
         with mock.patch.object(self.module.subprocess, 'run') as run:
             report = self.module.preprocess_assets(self.game, report_path=self.report)
@@ -158,7 +158,7 @@ class TestResourcePreprocess(unittest.TestCase):
         self.assertEqual(b'BSADATA', archive.read_bytes())
         self.assertEqual('', self.report.read_text(encoding='utf-8'))
 
-    def test_missing_ffmpeg_fails_closed_before_touching_the_asset(self):
+    def test_missing_ffmpeg_fails_closed_by_name(self):
         source = self.write('audio/track.m4a', b'M4ADATA')
         with mock.patch.dict(os.environ, {'PC2A_FFMPEG': ''}), \
                 mock.patch.object(self.module.shutil, 'which', return_value=None), \
@@ -191,7 +191,7 @@ class TestResourcePreprocess(unittest.TestCase):
         self.assertEqual(['track.ape'], self.names(self.game / 'audio'))
         self.assertFalse(self.report.exists())
 
-    def test_report_is_deterministic_across_runs(self):
+    def test_report_tsv_is_deterministic(self):
         self.write('video/z.mpg', b'MPEG')
         self.write('audio/b.wma', b'WMA')
         self.write('img/a.avif', b'AVIF')
