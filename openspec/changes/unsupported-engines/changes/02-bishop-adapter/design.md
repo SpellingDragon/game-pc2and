@@ -708,9 +708,148 @@ print('jmp sites', sites, 'validated tables>=5', tables)
 PY
 ```
 
+## 02.10.8 引擎入口与标题场景重写（owner 裁定 2026-12-08）
+
+**裁定与依据**：02.10.7 已冻结 `0x37` 的命令表与名字注册表一并不可读（≈2.9 MB 全零暗区、210 份转储零命中；title/opening 的引擎启动函数在可读代码节不可定位），视觉验收无法以还原语义达成。owner 2026-12-08（ORCHESTRATION W5-D28J 取向回执 / W5-EV13 排期）在「(a) 按现状收」与「(b) 再扩引擎入口/标题场景重写」间选 **(b) 扩重写：自写引擎入口与标题场景**。**重写不是还原**：零售标题 UI 的布局、顺序、文案、输入与全部行为都在不可读引擎侧，任何「还原」声明不成立；重写后的 UI 由本移植定义，crate README、`docs/native-api/bishop.md`、`docs/validation/bishop.md` 三处须写明 `rewritten title scene — not a restoration`。已落能力（bsxx 字节码全解 128,338 指令/46 值、`0x1E`/`0x27`/`0x35` 声明映射、六单元注册表、锚 `bishop_bsx_boot_reaches=title:0xf47:0x37`）不变；本门不新增共享 crate 依赖（沿用 `HostServices::publish_image_resource`、`InputFrame`、`Command::PutVisual`、`TextRun` 既有公面，共享 crate 零改动）。
+
+### 02.10.8.1 重写范围（0x37 入口体 → 适配器自有场景管理器）
+
+`0x37` 语义按站点分域：**入口体 4 站**（`title`@0xf47、`opening`@0x118f、`staffroll`@0x2555、`map_main`@0x514a，§02.10.7 站点表）在重写语义下落到适配器自有的场景管理器；其余 22 站（eyecatch 表达式名）维持 02.10f 的具名停止。交接键 = **当前标签名**（机器执行中的 `current_label`），操作数（name id + 文本）照抄进交接记录但 ⊘ 驱动入口——02.10.7「入口按标签名 seam」原样延续；`0x37` 的引擎效果仍不可读，交接是声明映射（`SATD-bishop-entry-rewrite`），不是观察结果。本节即 02.10.7 对入口体 4 站的替代冻结；§02.10.7 节文不改（历史）。
+
+| 入口体站 | 站点形态（✅ §02.10.7） | 场景管理器动作 | 依据 |
+|---|---|---|---|
+| `title` | 体以 `0x37` 收尾，站后即下一标签 `opening` 的 `0x38` marker | 挂起机器（pc 不前进）→ Title 场景 | 终站形态：续行会落入异体 |
+| `opening` | 站后 `0x03 goto prologue(17)` | 记录具名跳过 → `advance_past_handoff`（pc+1）→ 续行；当前执行层先在 `0x10cf` 的 `0x11` 算子具名停止，跳过规则待到达 | 续行形态 |
+| `staffroll` | 体以 `0x37` 收尾 | 具名 `Open`（片尾场景不在最小重写；不续行） | 终站形态 |
+| `map_main` | 站后 18 字节算子 + 条件跳 | 具名 `Open` | 续行形态且效果未知 |
+
+**进入游戏的最小切换**：「开始」→ `Machine::enter("prologue")`。依据：`opening` 终条 `0x03 goto prologue`；`prologue` 体先 `0x09 init_variable(0)`/`0x09 init_position(1)`（两体各为 160/32 条 `0x12` + `0x0A`，全部已实现 ✅）再 `0x03 goto main(18)`（「新游戏初始化」按调用序与标签名推断 ⚠️）。`opening` 不作开始路径：其体在 `0x10cf` 的 `0x11` 算子（未解码）先于 `0x37` 具名停止 ✅。`main` 首条 `0x1B`@0x121c（12 字节一元/赋值族，未解码）是 Game 场景的第一个具名停点。
+
+**与六单元 `LoadExScript` 注册表的关系**：标题交接发生在 boot 链之后（六次 `LoadExScript` 全部成功才到 title 体）；场景管理器不计入 `Units`、不加注册表项、不改 `boot_chain`/`units()`——注册表是脚本侧 API 面，场景管理器是引擎入口侧控制器，两者只在「boot 成功后」相遇；boot 失败则无标题场景（失败链不变）。
+
+### 02.10.8.2 实现设计
+
+模块与冻结签名（接口常数，实现须逐字一致）：
+
+```rust
+// entry.rs —— 入口交接与场景状态机
+pub enum EntryKind { Title, Opening, Staffroll, MapMain }
+pub struct EntryHandoff { pub label: String, pub kind: EntryKind, pub name_id: u32, pub name: String, pub pc: usize }
+pub enum Scene { Boot, Title, Game, Blocked { message: String } }
+pub struct SceneManager { /* scene, menu, handoff 日志, diagnostics */ }
+impl SceneManager {
+    pub fn on_handoff(&mut self, machine: &mut Machine, handoff: EntryHandoff) -> Result<()>;
+    pub fn start_game(&mut self, machine: &mut Machine) -> Result<()>;          // machine.enter("prologue")
+    pub fn note_game_stop(&mut self, message: String) -> Result<()>;            // Game → Blocked，绘制诊断
+    pub fn scene(&self) -> &Scene;
+}
+// vm.rs —— 交接 seam（0x37 入口体）
+impl Machine {
+    pub fn take_entry_handoff(&mut self) -> Option<EntryHandoff>;
+    pub fn suspended(&self) -> bool;
+    pub fn advance_past_handoff(&mut self) -> Result<()>;   // opening 跳过：清挂起、pc = handoff.pc + 1
+}
+// title_scene.rs —— 标题菜单
+pub const MENU: [MenuItem; 6];
+pub struct MenuItem { pub asset: &'static str, pub caption: &'static str, pub action: MenuAction, pub status: ItemStatus }
+pub enum MenuAction { Start, Load, Config, Museum, Opening, Quit }
+impl TitleMenu { pub fn tick(&mut self, client: ClientId, input: InputFrame, host: &mut dyn HostServices) -> Result<TitleEvent>; }
+```
+
+**菜单模型与数据来源**（以可读资产/名字能支撑者为限，✅ 本门只读实测）：
+
+| # | 资产条目（`Graphics.bsa`） | 文案（适配器定义） | 行为 | 状态 |
+|---|---|---|---|---|
+| 1 | `system/title/title_menu_start.bsg` | 开始 | `start_game` → Game 场景（`prologue`） | 实现 |
+| 2 | `system/title/title_menu_load.bsg` | 读取 | 可见具名诊断（`SATD-bishop-save`：`OutputData`/`InputData` 无契约、无存储面） | 禁用（不可达） |
+| 3 | `system/title/title_menu_config.bsg` | 设置 | 具名诊断（引擎配置 UI 不可读；`system_config_ex.layout` 是配置/博物馆布局文本，非标题） | 禁用 |
+| 4 | `system/title/title_menu_museum.bsg` | 博物馆 | 具名诊断（博物馆引擎未解码；`bgv_layout`/`museum_buex_layout` 仅布局文本） | 禁用 |
+| 5 | `system/title/title_menu_opening.bsg` | 开场 | 具名诊断（`data/movie/op.mpg` 存在 ✅，影片播放映射未立；⊘ 以 0x37 跳过规则冒充观影） | 禁用 |
+| 6 | `system/title/title_menu_quit.bsg` | 退出 | 具名诊断（窗口/会话关闭归宿主；`VmAdapter::request_close` 是宿主→VM 方向） | 禁用 |
+
+- **项集证据**：六件 `title_menu_*.bsg` 均在 `Graphics.bsa` 索引中（10,894–14,923 B，`BSS-Graphics` 头 ✅）；顺序按归档索引出现序（可复算）。`define.bsa` 37 条目全为 layout/anim/eyecatch 文本、**无图像** ✅——标题背景不以 define.bsa 为源（修正任务前提）。`bsxx.dat` 文本池 37,086 串对「开始/读取/设置/退出/开场/标题/博物馆/开始游戏」精确匹配 0 ✅——菜单文案不以脚本文本冒充，属适配器字符串表（09 覆盖层 seam）。
+- **绘制**：背景 `system/title/title_base.bsg`（1,597,080 B）经 `decode_bsg`(+`composition_parts`) → `HostServices::publish_image_resource` → 共享 `Visual::Sprite`（画布 `CANVAS`）；菜单六项 = 共享 `Visual::Text`（`TextRun` + `SIMPLE_TEXT_LAYOUT`，字体交宿主解析）；选中态 = 高亮色 + 前置游标字符（两态可见差值）。`title_hit.bsg` 命中面语义未证 ⚠️，指针不消费；按钮图不绘制——09 域翻译面判据是三处**可达文本面（不是位图）**，菜单文案必须走文本面，按钮图仅作项集证据（SATD 注记）。
+- **输入**：共享 `buttons::{UP,DOWN,ENTER,ESCAPE}`：方向循环移动光标、确认激活、取消复位光标并清除诊断行。boot.lua 仅存 `KEY_A=0x41`/`KEY_B=0x42`/`KEY_WU=0x3c`/`KEY_WD=0x3e`（原文 ✅），原生键位表其余不可读 ⇒ 映射为适配器定义（`SATD-bishop-title-scene`）。
+- **场景状态机**：Boot →（title 交接）Title →（确认开始）Game →（VM 错误）Blocked{message}（诊断文本经共享 text 绘制 + `diagnostics` 字段；会话存活，⊘ 杀会话亦 ⊘ 静默）。Title 场景吃输入、机器挂起不步进；Game 场景全输入交给 `machine.step`。
+- **失败可见**：资产/条目缺失 = 装饰性诊断（文字菜单继续，README 引擎行为基准「缺失/不可解码的装饰性资源记一次诊断」）；BSG 解码失败同；禁用项选择 = 可见具名诊断（含 SATD 键），场景不变；未知场景/未知项 = 具名错误；⊘ 静默空面板、⊘ 返回 nil。
+
+### 02.10.8.3 验收映射（README 2026-12-08「验收与证据」新口径）
+
+`skills/pc2android/README.md` 2026-12-08 三面 + 游玩深度替代旧 15 项（ORCHESTRATION S14/E12）。本门支撑面：
+
+| 面 | 支撑 | 证据/依赖 |
+|---|---|---|
+| 控制面 | ✅ 标题菜单内：方向（光标移动/高亮）、确认（开始→场景切换；禁用项→可见具名诊断）、取消（光标复位+诊断清除）；键面 = 共享 `InputFrame` | 行为锚（crate 公面）；设备轮截图归 05/交付流程（C8） |
+| 菜单面 | ◐ 载体 = 重写标题菜单；完成一项 = 「开始」。存/读具名不可达（`SATD-bishop-save`）；设置/博物馆/开场/退出具名不可达（引擎侧 UI/影片未入最小）；游戏内菜单（快存/快读/回溯/自动/跳过/设置/回标题/选项/翻页）在最小重写中不存在——逐项「不可达+原因」记 `menu.md`/`delivery-steps.tsv` | 行为锚 + 验收记录 |
+| 翻译面 | ⛔ 不单独支撑：标题/菜单文案 = 适配器字符串表（中文直书）；正式三处抽样待 09 域覆盖层（workbook→override→运行时挂载）到位后复验；场景内文本呈现依赖执行层（`0x1D` 消息显示未达）；缺字属共享字体面 | 09 域产出 |
+| 游玩深度 | ◐ 标题→游戏场景切换实现（标题视觉撤除、`prologue`→`main` 执行）；「跨一个场景」正向证据被 `main` `0x1B`@0x121c 阻断（`L00_001` 于 `0x2C`、`opening` 于 `0x10cf` 同样具名停止）——登记下一执行层叶，⊘ 冒充 | 场景切换锚 + 具名停点 |
+
+**依赖 09 域的产出**：①共享覆盖契约（workbook→override→运行时挂载）与覆盖层 seam；②Bishop 抽取/回写面（文本池 37,086 串 UTF-16LE 偏移表已解，§02.10.6；标题/菜单字符串表经同一 seam 纳入覆盖）；③字体覆盖与缺字诊断（三处抽样的中文渲染完整判据）；④三处抽样点定位与证据格式（与 README 翻译面一致）。
+
+### 02.10.8.4 风险与 02.10c 重冻结
+
+- **还原边界**：项集来自可读资产名 ✅，但布局/顺序/文案/交互/行为均移植定义；文档三处写死 `not a restoration`；评审按「重写」口径核，⊘ 以原版截图对比判还原度。
+- **猜测 UI**（owner 已知风险，W5-D28J 选项 (b) 明示）：若后续取得 PlayDRM 授权运行/原厂追踪（选项②），重写场景让位原体（§02.10.4 优先级不变）；`SATD-bishop-entry-rewrite`/`SATD-bishop-title-scene` 记全部定义项。
+- **02.10f 收窄**：入口体 4 站改交接、非入口 22 站保持具名停止；02.10f 负锚 `bishop_bsx_scene_command_stops_by_name` 改钉非入口站（锚名不变）；两处历史证据测试（`bishop_bsx_boot_reaches_title`、`bishop_bsx_title_reaches_the_single_byte_stop`）断言从「0x37 拒绝」重冻结为「0x37 交接」，证据串 `title:0xf47:0x37` 不变——显式记录，⊘ 悄悄改绿（✗R29 不改锚名）。
+- **游玩深度未达**：`main` 0x1B / `L00_001` 0x2C 具名停点；⊘ 以标题→游戏切换冒充「跨一个场景」；D11 保持红、05.12 不勾。
+- **资产成本/字体**：`title_base` 1.6 MB 解码一次（共享图片资源；首帧成本与显存按共享预算）；字体缺字、文案覆盖属 09/字体面。
+- **与 02.10c 的关系（勘误，不改写历史）**：§02.10.3 的 title/enter/first_line（3/15）以还原语义度量，本门起由三面口径取代；02.10c 叶维持未勾、行文不改；其正锚 `bishop_rewritten_units_reach_title_frame` 按其 fixture 语义继续有效（不代表零售标题帧）；05.12 与 `tests/test_delivery_path.py` 15 项旧口径由 05 域 Ω 回填（S14），本域不代改。
+
+### 02.10.8.5 叶与写面
+
+- **02.10g**：`entry.rs` + `vm.rs` 交接 seam + `adapter.rs` 路由；重冻结两处证据测试；`SATD-bishop-entry-rewrite`；测试 `bishop_entry_bodies_hand_off_by_label`/`bishop_map_main_entry_is_open`。
+- **02.10h**：`title_scene.rs` 六项菜单/绘制/输入 + Game 场景（`prologue`→`main` 停点诊断）+ 三处 `not a restoration` 声明；`SATD-bishop-title-scene`；测试 `bishop_title_menu_maps_readable_items_to_scenes`/`bishop_title_start_enters_game_scene`/`bishop_title_menu_unreachable_item_is_named`。
+
+### 复跑（只读；游戏目录零写入）
+
+```
+python3 - <<'PY'
+# 标题资产名、入口体指令序列、文本池文案精确匹配
+import struct, os
+root = os.path.expanduser('~/Downloads/黑教室/解压/黒の教室/data')
+def entries(p):
+    d = open(p,'rb').read(); cnt = struct.unpack_from('<h', d, 10)[0]; io = struct.unpack_from('<I', d, 12)[0]; base = io + cnt*12
+    dirs=[]; out=[]
+    for i in range(cnt):
+        noff = struct.unpack_from('<i', d, io+i*12)[0]; off = struct.unpack_from('<I', d, io+i*12+4)[0]; size = struct.unpack_from('<I', d, io+i*12+8)[0]
+        q = base+noff; e = d.index(b'\x00', q); name = d[q:e].decode('cp932','replace')
+        if name.startswith('>'): dirs.append(name[1:])
+        elif name.startswith('<'): dirs and dirs.pop()
+        else: out.append(('/'.join(dirs+[name]), off, size))
+    return out
+print('define.bsa images:', [n for n,_,_ in entries(os.path.join(root,'define.bsa')) if n.lower().endswith(('.bsg','.gsa'))])
+print('Graphics title:', [n for n,_,_ in entries(os.path.join(root,'Graphics.bsa')) if '/title/' in n])
+d = open(os.path.join(root,'bsxx.dat'),'rb').read(); B=0x100
+u = lambda p: struct.unpack_from('<I', d, p)[0]
+step = {op:1 for op in (0,1,2,0x0A,0x0B,0x1E,0x1F,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x2A,0x2B,0x2C,0x2D,0x2E,0x2F,0x30,0x31,0x32,0x35,0x37,0x39,0x3F,0x40,0x41)}
+step.update({op:5 for op in (3,4,5,6,7,8,9,0x34,0x36,0x38)})
+step.update({op:12 for op in (0x1A,0x1B,0x1C,0x3D)})
+step.update({op:18 for op in list(range(0x0C,0x1A))+[0x3A,0x3B,0x3C]}); step[0x33]=13
+def ops(off, want):
+    a=B+off; out=[]
+    for _ in range(want):
+        op=d[a]
+        if op==0x1D: s=4*d[a+1]+(4*u(a+10) if d[a+1]>1 else 0)+6
+        elif 0x1E<=op<=0x32 or 0x3F<=op<=0x41: s=1
+        elif op==0x3E: s=5+4*u(a+1)
+        else: s=step[op]
+        out.append(f'0x{a:06x}:{op:02x}'); a+=s
+    return out
+for lid, name in ((5,'opening'),(17,'prologue'),(18,'main'),(6,'L00_001')):
+    print(name, ops(u(0x169470+8*lid), 14))
+nb=0x205AC0; base=0x229E40
+def s(off):
+    q=base+off; e=q
+    while d[e:e+2]!=b'\x00\x00': e+=2
+    return d[q:e].decode('utf-16le','replace')
+texts=[s(u(nb+4*i)) for i in range(37086)]
+print('text pool exact', {w: sum(t==w for t in texts) for w in ['开始','读取','设置','退出','开场','标题','博物馆','开始游戏']})
+PY
+```
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
-- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame`、`bishop_bsx_program_maps_labels_to_marker_entries`、`bishop_bsx_boot_path_reaches_title_entries`、`bishop_bsx_scene_command_operands_are_measured` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
-- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name`、`bishop_bsx_unlisted_opcode_fails_by_name`、`bishop_bsx_unproven_operator_fails_by_name`、`bishop_bsx_scene_command_stops_by_name` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁺（正锚）：`bishop_boot_lua_runs_on_shared_lua_vm`、`bishop_bsa_entry_identity_is_path_scoped`、`bishop_bsa_reopen_is_consistent`、`bishop_bsa_v3_index_reads_tail_entry`、`bishop_bsg_decode_is_deterministic`、`bishop_bsg_decodes_all_color_and_compression_modes`、`bishop_bss_composition_splits_into_layer_spans`、`bishop_dialect_comes_from_profile_constant`、`bishop_factory_create_is_repeatable`、`bishop_factory_registers_bishop_engine`、`bishop_gsa_decodes_bgr24_and_bgra32`、`bishop_machine_reboot_reaches_same_boot_state`、`bishop_native_call_dispatches_listed_api`、`bishop_native_inventory_has_unique_ids`、`bishop_open_api_is_registered_in_satd`、`bishop_platform_matrix_uses_four_states`、`bishop_readme_records_adopt_mode_and_profile`、`bishop_opcode_map_covers_basics`、`bishop_arithmetic_flags_follow_x86`、`bishop_call_and_misc_forms_are_frozen`、`bishop_record_decode_is_stable`、`bishop_slot_resolution_is_stable`、`bishop_dispatch_table_is_stable`、`bishop_opcode_catalog_grades_all_dispatch_ranges`、`bishop_native_subset_maps_to_shared_capabilities`、`bishop_rewritten_units_reach_title_frame`、`bishop_bsx_program_maps_labels_to_marker_entries`、`bishop_bsx_boot_path_reaches_title_entries`、`bishop_bsx_scene_command_operands_are_measured`、`bishop_entry_bodies_hand_off_by_label`、`bishop_title_menu_maps_readable_items_to_scenes`、`bishop_title_start_enters_game_scene` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
+- α⁻（负锚）：`bishop_bsa_index_read_is_bounded`、`bishop_bsa_rejects_truncated_index`、`bishop_budget_exhaustion_yields`、`bishop_invalid_config_is_rejected`、`bishop_inventory_has_no_partial_rows`、`bishop_unknown_archive_profile_rejected`、`bishop_unknown_bsg_mode_fails_visibly`、`bishop_unlisted_native_call_fails_with_name`、`bishop_unsupported_bsx_profile_fails`、`bishop_unknown_opcode_is_refused`、`bishop_flag_mask_selects_updates`、`bishop_undispatched_opcode_is_refused`、`bishop_opcode_undecoded_effect_fails_by_name`、`bishop_native_subset_gap_fails_by_name`、`bishop_rewritten_units_unknown_entry_fails_by_name`、`bishop_bsx_unlisted_opcode_fails_by_name`、`bishop_bsx_unproven_operator_fails_by_name`、`bishop_bsx_scene_command_stops_by_name`、`bishop_map_main_entry_is_open`、`bishop_title_menu_unreachable_item_is_named` —— 验证：各叶行命令（逐名核对 `test NAME ... ok`）
 - αᶜ（消费者锚）：`vm.rs`/`bootstrap.rs` 经 FormatRegistry/DecoderRegistry/crysirror_lua::Lua 消费 BsaArchive、decode_bsg、Machine；本域 PR 自含宿主注册（`crysirror-launch/src/core.rs` 调 `crysirror_bishop::adapter::register`）；共享 crate 零改动 —— 验证：cd /tmp/crysirror-bishop && grep -n "FormatRegistry\|DecoderRegistry\|crysirror_lua::" crates/crysirror-bishop/src/vm.rs crates/crysirror-bishop/src/bootstrap.rs && grep -n "crysirror_bishop::adapter::register" crates/crysirror-launch/src/core.rs && git -C /tmp/crysirror-bishop rev-parse --verify -q upstream/main && test -z "$(git -C /tmp/crysirror-bishop diff --name-only upstream/main..HEAD -- crates/crysirror-core crates/crysirror-runtime crates/crysirror-text crates/crysirror-lua crates/crysirror-resource crates/crysirror-image crates/crysirror-audio crates/crysirror-video crates/crysirror-formats-arc)"
