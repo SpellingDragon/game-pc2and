@@ -114,7 +114,7 @@ python3 <skill-dir>/scripts/pc2android.py /path/to/game
 
 **对照表来源、位置与格式。** 打包器在游戏树内递归发现对照表（`.xlsx`）：跳过隐藏目录与 `skills/`、`openspec/`、`.git`、`.android-port-work`；文件名需含 `文本对照`、`对照`、`translation`、`translate`、`汉化`、`中文`、`chs`、`cht` 之一；根目录候选直接采用，子目录候选首行必须是源/目标表头（`原文`/`译文` 等）才被采纳；多张候选取非空译文最多者，并列取目录较浅者；译文列全空的表（导出模板的形态）不作候选。空白译文单元格表示"尚未翻译"，按原文保留，不会把游戏文本抹空。可选的 `术语原文`/`术语译文` 两列（或 `term source`/`term target`）会作为显式术语注入本地模型翻译，并计入翻译缓存身份（改术语即换缓存）。
 
-**标准表（表驱动）。** 可抽取引擎（RPG Maker MV/MZ、QLIE、WillPlus/AdvHD、KiriKiri）构建时生成统一标准表（TSV：`key  source  target  context  terms`）。键为定位符+序号（`rpgm:<数据文件>#<序号>`、`qlie:<剧本>#<行号>`、`willplus:<ARC>#<剧本>#<序号>`、`krkr:<剧本>#<行号>`），同一原文的多行可有独立译文；回写按 key 定位并逐条校验原文，漂移即拒绝该条并记修复。XLSX 对照表按原文填 target，标准表按 key 覆盖填；显式 `hymt3` 全量重译并覆盖。游戏树内已填的 TSV 会被自动发现并按已译条数排序（空白模板不参与候选）；`--export-table PATH` 导出空 target 模板（目标不得位于游戏目录内）。构建结束会把已译标准表写到 `<输出目录>/<name>.table.tsv`，用于追踪；若上游自动化把它放回游戏树，下一次运行会按 key 覆盖回填（流程无人工步骤）。
+**标准表（表驱动）。** 可抽取引擎（RPG Maker MV/MZ、QLIE、WillPlus/AdvHD、KiriKiri 与 Aoi/Pasture/SRPG Studio/Artemis/Bishop）构建时生成统一标准表（TSV：`key  source  target  context  terms`）。键为定位符+序号（`rpgm:<数据文件>#<序号>`、`qlie:<剧本>#<行号>`、`willplus:<ARC>#<剧本>#<序号>`、`krkr:<剧本>#<行号>`），同一原文的多行可有独立译文；回写按 key 定位并逐条校验原文，漂移即拒绝该条并记修复。XLSX 对照表按原文填 target，标准表按 key 覆盖填；显式 `hymt3` 全量重译并覆盖。游戏树内已填的 TSV 会被自动发现并按已译条数排序（空白模板不参与候选）；`--export-table PATH` 导出空 target 模板（目标不得位于游戏目录内）。构建结束会把已译标准表写到 `<输出目录>/<name>.table.tsv`，用于追踪；若上游自动化把它放回游戏树，下一次运行会按 key 覆盖回填（流程无人工步骤）。
 
 **术语与零启动。** 无对照表/标准表时术语统一走 hybrid 自举：规则层（说话人标签逐条翻译 + 人名/亲族/固定词）始终运行，叠加文档频次候选与一次批处理模型清洗（每 40 条一个结构化请求）；清洗失败自动回退规则层与显式术语。术语进入主批提示（每批只注入相关专名，≤40 条；结构化提示词采用本地化角色+风格约束的优化版）；单个标签失败回退原标签，整轮自举失败降级为显式术语并继续；翻译缓存身份包含模型、目标语言、枢纽语言与术语策略。策略评估方法与聚合指标见 `docs/glossary-strategy.md`。
 
@@ -125,6 +125,8 @@ python3 <skill-dir>/scripts/pc2android.py /path/to/game
 **WillPlus/AdvHD 同样支持无表翻译。** 打包器读取 Pulltop 布局 ARC 内的 WS2 V3 剧本（ror-2 解码），抽取消息（0x14）、人名（0x15）与选项（0x0F）文本，保留 `%LC`/`%LF`/`%LR` 与尾随 `%` 控制码语义。译文回写按 VNTextPatch（MIT）兼容的 SJIS 隧道编码：CP932 不可表示的字符写成低字节小于 0x40 的双字节码，映射表写入游戏根目录的 `sjis_ext.bin`；字符串长度变化后所有跳转地址按差值重映射，ARC 以 Pulltop 表格式原子重建。CrySirror 的 WillPlus 运行时读取同一映射解码，字形使用宿主系统 CJK 字体。源目录必须使用未汉化的原版脚本（隧道编码的源会被具名拒绝）；其他 ARC 布局与 WSC 脚本按名拒绝。
 
 **KiriKiri 同样支持无表翻译。** 打包器读取 XP3 归档内的 KAG `.ks` 剧本，抽取消息行文本与 `name`/`hint` 标签属性（跳过 TJS 代码与注释；一行内被内联标签分隔的多段文本保持原样）。译文按 UTF-8 写回（CrySirror 的文本读取器优先识别 UTF-8/UTF-16 BOM，再回退 Shift-JIS），未修改剧本保留原编码；XP3 以版本 2 表头原位原子重建，未修改条目逐字节保留，不依赖运行时影子挂载。字形使用宿主系统 CJK 字体；`--localization-engine krkr` 仍保留旧的覆盖包路线。
+
+**五引擎（Aoi / Pasture / SRPG Studio / Artemis / Bishop）走运行时覆盖。** 用 `--localization-engine aoi|pasture|srpgstudio|artemis|bishop` 选中对应只读抽取器（VFS 内的 Aoi 脚本、Pasture `game.exe` 文本池、SRPG `data.dts` 记录、Artemis `pf8` 源、Bishop `bsxx.dat` 消息表）；`--export-table PATH` 导出空 target 标准表（目标不得位于游戏目录内），`--localization-source workbook|hymt3` 构建时把译文写成暂存游戏根下的 `pc2android-l10n.tsv`（标准表同列 + `build` 抽取指纹，原始档案零改写）。运行时挂载是单独步骤：宿主 `Options.translation` 指向该文件，按 `Status.translation{matched,missed,missing_glyphs}` 计数，未命中保留原文。翻译面口径：标题、菜单、场景内文本各抽一处；Aoi 与 Pasture 的标题菜单是位图（无文本面），记具名缺口并以「标题后首屏」替代观测，不伪造标题译文。
 
 **配置文件。** `~/.pc2android/config.json`（`PC2ANDROID_HOME` 可改位置）：`hymt3` 节接受 `model`、`server`、`cache`、`workers`、`limit`、`model_url`、`target_language`、`localization_source`、`pivot_language`（枢纽语言，实验性两趟翻译）；`toolchain` 节接受 `sdk`、`java_home`、`gradle`。优先级：命令行旗标 > 配置文件 > 自动默认；未知键与类型不符的值被丢弃并打印 `[remediation]` 行。模型下载链 ModelScope → HuggingFace 并逐源校验文件大小；`workers` 未显式指定时以真实样本测速自动调优；`--name` 与 `--application-id` 省略时从游戏目录推导（stderr 打印 `[identity]` 行）。
 
@@ -231,6 +233,7 @@ python3 <skill-dir>/scripts/pc2android.py \
 - `--target-language zh-Hans`：本地模型翻译目标语言
 - `--export-workbook PATH`：导出 RPG Maker 对照表模板后退出（不构建）
 - `--export-table PATH`：导出标准表模板（TSV，空译文，可抽取引擎）后退出（不构建）
+- `--localization-engine aoi|pasture|srpgstudio|artemis|bishop`：选中五引擎之一只读抽取并写 `pc2android-l10n.tsv` 运行时覆盖产物（挂载为单独步骤，见「本地翻译」）
 
 **阶段断点。** 真实构建在输出目录记录 `.pc2android-state.json`：同一游戏（文件树未变）与选项再次运行时跳过已完成的暂存/翻译/构建阶段，失败后从第一处缺失继续；`verify` 每次必跑。`--fresh` 丢弃记录；未用 `--keep-work` 时成功后会清理工作目录与记录。判定细节见 `docs/build-checkpoints.md`。
 
