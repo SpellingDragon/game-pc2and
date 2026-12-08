@@ -3,10 +3,13 @@
 五台各一条具名用例（`aoi_/pasture_/srpgstudio_/artemis_/bishop_localization_face_renders_chinese_and_lands`），
 负锚 `localization_unit_miss_is_fatal`；unittest 的发现要求方法名以 `test_` 开头，锚名逐字留在
 方法名内（`-k` 子串命中）。每台的判定面（09-localization design D5、tasks 09.4）：
-`--export-table` 只读导出 → /tmp 填标题/菜单/场景三处译文（Aoi/Pasture 标题菜单是位图，
-记具名缺口并以「标题后首屏」替代观测）→ `--localization-source workbook` 构建
-（`CRYSIRROR_SOURCE` = 集成树）→ 安装启动 → 断言三 key 命中且 `missing_glyphs` 空、
-语言门绿 → before/after 截图与 `localization-evidence.tsv` 绑 APK/installed sha256 与日期。
+`--export-table` 只读导出 → /tmp 填标题/菜单/场景三处译文（位图面无文本面：faces JSON
+里该面写 `gap`+`observation`+`substitute`，记具名缺口并以替代 face 观测；标题位仅
+Aoi/Pasture，菜单/场景任一引擎可记）→ `--localization-source workbook` 构建
+（`CRYSIRROR_SOURCE` = 集成树）→ 安装启动 → 按 faces JSON 的可选 `navigate` 动作序列
+（`keyevent`/`tap`/`sleep_ms`，经 `adb shell input`）跨过位图标题 → 断言导航后观测面的
+key 命中、`missing_glyphs` 空、语言门绿 → before/after 截图与
+`localization-evidence.tsv` 绑 APK/installed sha256 与日期。
 
 三态门（沿用 05 口径）：`PC2A_DEVICE_TEST` 未设 → 具名 skip（计缺口）；设置但找不到 adb
 或无在线设备 → Fatal（不是 skip）；门开且设备在线 → 实跑。游戏目录与三处面由运行者提供
@@ -65,7 +68,8 @@ ACTIVITY = 'org.crysirror.player.MainActivity'
 OBSERVE_SECONDS = 30
 
 ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop')
-# design D5：标题菜单是位图、没有文本面 → 具名缺口 + 「标题后首屏」替代观测。
+# design D5：Aoi/Pasture 的标题是位图、没有文本面 → 具名缺口 + 「标题后首屏」替代观测。
+# 位图标题只有这两个引擎有证据；菜单/场景的位图缺口由 faces JSON 自带的 reason 承担。
 TITLE_BITMAP = ('aoi', 'pasture')
 GAME_ENV = {
     'aoi': 'PC2A_AOI_GAME',
@@ -83,7 +87,8 @@ BUILDS = {
     'bishop': ('BishopL10n', 'com.pc2android.l10n.bishop'),
 }
 EVIDENCE_COLUMNS = ('engine', 'kind', 'path', 'sha256', 'date', 'detail')
-EVIDENCE_KINDS = ('apk', 'installed', 'override', 'screenshot-before', 'screenshot-after')
+EVIDENCE_KINDS = ('apk', 'installed', 'override', 'screenshot-boot', 'screenshot-before',
+                  'screenshot-after')
 # 覆盖产物被放进 game.pak 时散文件已删除，APK 成员名仍证明它随包出厂（行内容以构建日志为准）。
 REQUIRED_EVIDENCE = ('apk', 'installed', 'screenshot-before', 'screenshot-after')
 
@@ -110,45 +115,123 @@ def _face(engine, name, face):
         raise ValueError(f'{engine}: {name} face key {key!r} does not carry the engine prefix')
     if not target.strip():
         raise ValueError(f'{engine}: {name} face has no target')
-    return {'face': name, 'key': key, 'target': target}
+    return {'face': name, 'key': key, 'target': target, 'gap': '', 'observation': ''}
+
+
+def _gap_face(engine, name, face, spec):
+    """Resolve one bitmap face into its slot and the substitute face observed instead.
+
+    The gap names why the surface has no text (``gap``), where the operator
+    observes instead (``observation``) and which text face stands in
+    (``substitute``). The substitute's key becomes the slot's key, so the
+    substitute's translation is still asserted on the navigated screen: a gap
+    records a missing surface, it never drops a third of the gate. Design D5
+    backs the title gap for Aoi and Pasture only; a bitmap menu or scene is
+    accepted for any engine because the reason travels with it.
+    """
+    reason = str(face.get('gap') or '').strip()
+    if not reason:
+        raise ValueError(f'{engine}: the {name} gap needs a reason')
+    if name == 'title' and engine not in TITLE_BITMAP:
+        raise ValueError(f'{engine}: only Aoi/Pasture carry the bitmap-title gap')
+    observation = str(face.get('observation') or '').strip()
+    substitute = face.get('substitute')
+    if name == 'title' and not (observation and isinstance(substitute, dict)):
+        # 09.4 之前的形状把标题的替代观测放在条目顶层；Aoi/Pasture 现存的 faces
+        # JSON 就是这个形状，仍然解析。
+        observation = observation or str(spec.get('observation') or '').strip()
+        substitute = substitute if isinstance(substitute, dict) else spec.get('substitute')
+    if not observation:
+        raise ValueError(
+            f'{engine}: the {name} gap needs the substitute observation note '
+            '（「标题后首屏」等），否则无从核对替代观测点')
+    if not isinstance(substitute, dict):
+        raise ValueError(f'{engine}: the {name} gap needs a substitute face')
+    observed = _face(engine, f'{name} substitute', substitute)
+    return {'face': name, 'key': observed['key'], 'target': observed['target'],
+            'gap': reason, 'observation': observation}
 
 
 def three_faces(engine, spec):
-    """Resolve the D5 triple for one engine: title (or its substitute), menu, scene.
+    """Resolve the D5 triple for one engine: title, menu, scene.
 
-    A text title is ``{'key', 'target'}``. A bitmap title is ``{'gap': reason}``
-    plus a ``substitute`` face and an ``observation`` note, which is the only
-    form Aoi and Pasture may use (design D5: the title menu has no text face,
-    so the first screen after the title is observed instead). Anything else
-    fails by name; a fabricated title translation is never accepted.
+    A face is either a text face ``{'key', 'target'}`` or a named gap
+    ``{'gap', 'observation', 'substitute'}``: the surface is a bitmap, so the
+    substitute face is observed instead and the gap is recorded by name. Both
+    forms contribute one key per slot, so all three slots keep one key in the
+    matched assertion. Anything else fails by name; a fabricated translation
+    is never accepted.
     """
     if engine not in ENGINES:
         raise ValueError(f'unknown engine {engine!r}')
     if not isinstance(spec, dict):
         raise ValueError(f'{engine}: face map entry must be an object')
-    title = spec.get('title')
     faces = []
-    if isinstance(title, dict) and 'gap' in title:
-        if engine not in TITLE_BITMAP:
-            raise ValueError(f'{engine}: only Aoi/Pasture carry the bitmap-title gap')
-        if not str(title.get('gap') or '').strip():
-            raise ValueError(f'{engine}: the bitmap-title gap needs a reason')
-        if not str(spec.get('observation') or '').strip():
+    for name in ('title', 'menu', 'scene'):
+        face = spec.get(name)
+        if not isinstance(face, dict):
             raise ValueError(
-                f'{engine}: a bitmap-title gap needs the substitute observation note '
-                '（"标题后首屏…"），否则无从核对替代观测点')
-        substitute = spec.get('substitute')
-        if not isinstance(substitute, dict):
-            raise ValueError(f'{engine}: a bitmap-title gap needs a substitute face')
-        faces.append(_face(engine, 'substitute', substitute))
-    else:
-        faces.append(_face(engine, 'title', title))
-    for name in ('menu', 'scene'):
-        faces.append(_face(engine, name, spec.get(name)))
+                f'{engine}: {name} face must be an object with key and target, '
+                'or a gap with observation and substitute')
+        faces.append(_gap_face(engine, name, face, spec) if 'gap' in face
+                     else _face(engine, name, face))
     keys = [face['key'] for face in faces]
     if len(set(keys)) != 3:
         raise ValueError(f'{engine}: the three faces must name three distinct keys, got {keys}')
     return faces
+
+
+def navigate_steps(engine, spec):
+    """Ordered navigation between launch and the observed frame.
+
+    ``navigate`` is optional: a title that already shows text faces needs no
+    actions, so an absent key keeps the older face maps working. Each step is
+    ``[verb, …]`` — ``keyevent <code>``, ``tap [x, y]``, ``sleep_ms <ms>`` —
+    and anything else fails by name rather than inventing an adb command.
+    """
+    raw = spec.get('navigate')
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError(f'{engine}: navigate must be a list of [verb, …] steps')
+    steps = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, list) or not item:
+            raise ValueError(f'{engine}: navigate step {index} must be a non-empty list')
+        verb, arguments = str(item[0]), list(item[1:])
+        if verb == 'keyevent':
+            if len(arguments) != 1:
+                raise ValueError(f'{engine}: navigate step {index} keyevent needs one key code')
+            steps.append(('input', ['keyevent', str(arguments[0])]))
+        elif verb == 'tap':
+            point = arguments[0] if len(arguments) == 1 else arguments
+            if not isinstance(point, list) or len(point) != 2:
+                raise ValueError(f'{engine}: navigate step {index} tap needs [x, y]')
+            steps.append(('input', ['tap', str(point[0]), str(point[1])]))
+        elif verb == 'sleep_ms':
+            if len(arguments) != 1:
+                raise ValueError(f'{engine}: navigate step {index} sleep_ms needs one duration')
+            steps.append(('sleep', int(arguments[0])))
+        else:
+            raise ValueError(f'{engine}: navigate step {index} verb {verb!r} is not '
+                             'keyevent/tap/sleep_ms')
+    return steps
+
+
+def run_navigation(device, steps, sleep=time.sleep):
+    """Run the resolved steps through ``adb shell input`` in order.
+
+    Returns the ``input`` command lines issued, so the evidence can name what
+    crossed the bitmap title; a sleep step waits instead of touching the device.
+    """
+    issued = []
+    for kind, value in steps:
+        if kind == 'sleep':
+            sleep(value / 1000.0)
+            continue
+        device.shell('input', *value)
+        issued.append(['input', *value])
+    return issued
 
 
 def apply_faces(table, faces):
@@ -246,21 +329,29 @@ def counters_from_logcat(text):
             zip(('matched', 'missed', 'missing_glyphs'), found.groups())}
 
 
-def translation_face_failure(matched_keys, missing_glyphs, keys):
-    """Named reason the three-face gate is red, or ``None`` when it passes.
+def translation_face_failure(matched_keys, counters, keys):
+    """Named reason the face gate is red, or ``None`` when it passes.
 
-    A key missing from ``matched`` means the face was never submitted (or was
-    submitted unchanged): the runtime replaces only text it actually receives,
-    so an absent key is a red gate, not a silent skip. Any uncovered glyph
-    marks the rendered string red. Never returns ``None`` on incomplete
-    evidence.
+    Every key must be in ``matched`` (a gap face contributes its substitute's
+    key): the runtime replaces only text it actually receives, so an absent key
+    means the face was never submitted or was submitted unchanged. A key in
+    ``matched`` is by construction not in ``missed`` — translation.rs logs one
+    line per matched key and only counts misses, so the matched set is the only
+    per-key evidence available. ``missing_glyphs`` non-zero marks the rendered
+    string red. The counts travel in the verdict so the run's missed total is
+    read from the same evidence, and a miss of table-external text (a speaker
+    name, a version string) is not judged as a face failure. Never returns
+    ``None`` on incomplete evidence.
     """
-    missing_glyphs = int(missing_glyphs or 0)
-    absent = [key for key in keys if key not in set(matched_keys)]
+    counts = counters or {}
+    shown = (f"matched={counts.get('matched', '?')} missed={counts.get('missed', '?')} "
+             f"missing_glyphs={counts.get('missing_glyphs', '?')}")
+    missing_glyphs = int(counts.get('missing_glyphs') or 0)
+    absent = [key for key in keys if key not in set(matched_keys or ())]
     if missing_glyphs:
-        return f'missing_glyphs={missing_glyphs}：译文里有字体未覆盖的字形'
+        return f'{shown}：译文里有字体未覆盖的字形'
     if absent:
-        return f'matched 不含 {absent}：三处翻译面未全部命中（该面没有被提交或未替换）'
+        return f'{shown}：matched 不含 {absent}：三处翻译面未全部命中（该面没有被提交或未替换）'
     return None
 
 
@@ -551,11 +642,13 @@ class TestLocalizationDeliveryFaces(unittest.TestCase):
         spec = load_faces(path).get(engine)
         if not isinstance(spec, dict):
             self.fail(f'{path} 没有 {engine} 的面条目')
-        return game, three_faces(engine, spec)
+        return game, spec
 
     def _localization_face(self, engine):
         adb = self._device()
-        game, faces = self._fixture(engine)
+        game, spec = self._fixture(engine)
+        faces = three_faces(engine, spec)
+        steps = navigate_steps(engine, spec)
         evidence = evidence_dir(engine)
         before_stamp = top_level_stamp(game)
         # 1) 只读导出：先克隆，填表不得写原始游戏目录。
@@ -606,7 +699,10 @@ class TestLocalizationDeliveryFaces(unittest.TestCase):
         notes = {'apk': f'--localization-source workbook（{engine}）构建产物',
                  'installed': 'adb pm path 拉回的 base.apk；sha256 须等于 APK',
                  'override': f'staged 覆盖产物；APK 成员 {sorted(members)[0]}',
-                 'screenshot-before': '启动前截图', 'screenshot-after': '启动后截图'}
+                 'screenshot-boot': '安装并清数据后的启动前帧（launcher）；与观测帧比对证明已切到播放器',
+                 'screenshot-before': '启动并按 navigate 跨过位图面后的观测帧：三面断言在此刻',
+                 'screenshot-after': '断言后复拍'}
+        tsv = evidence / 'localization-evidence.tsv'
         if staged.is_file():
             parsed = localization_table.read_override_artifact(staged)
             self.assertEqual(engine, parsed.engine)
@@ -621,18 +717,21 @@ class TestLocalizationDeliveryFaces(unittest.TestCase):
         self.assertEqual([], absent,
                          f'集成树 {INTEGRATION} 缺翻译面接口 {absent}：'
                          'CRYSIRROR_SOURCE 不是带 09.2a 的树')
-        # 4) 设备轮：安装、启动、截图、logcat，证据先落盘再断言。
+        # 4) 设备轮（09.4 顺序）：安装 → 启动 → navigate 跨过位图面 → before 截图
+        #    → 三面断言 → after 截图 → 证据行。断言前先落盘证据：README 要求
+        #    「基线红 → 当前绿」成对证据，红也须留下本次构建的绑定记录。
         device = Device(self, adb)
         install = device.run('install', '-r', apk, timeout=5400)
         self.assertIn('Success', install.stdout, f'adb install 未返回 Success：{install.stdout}')
         device.shell('pm', 'clear', package, check=False)
         device.shell('am', 'force-stop', package, check=False)
-        device.screencap(evidence / 'screen-before.png')
+        device.screencap(evidence / 'screen-boot.png')
         started = time.time()
         device.shell('am', 'start', '-W', '-n', f'{package}/{ACTIVITY}', timeout=300)
         self._await_foreground(device, package, evidence)
+        issued = run_navigation(device, steps)
         time.sleep(OBSERVE_SECONDS)
-        device.screencap(evidence / 'screen-after.png')
+        device.screencap(evidence / 'screen-before.png')
         pid = device.pid(package)
         self.assertTrue(pid, '会话开始后进程已退出，无法保留 logcat')
         logcat = device.run('logcat', '-d', f'--pid={pid}', check=False, timeout=180).stdout
@@ -642,8 +741,8 @@ class TestLocalizationDeliveryFaces(unittest.TestCase):
         artifacts = {
             'apk': apk,
             'installed': installed,
+            'screenshot-boot': evidence / 'screen-boot.png',
             'screenshot-before': evidence / 'screen-before.png',
-            'screenshot-after': evidence / 'screen-after.png',
         }
         rows = []
         if staged.is_file():
@@ -652,39 +751,50 @@ class TestLocalizationDeliveryFaces(unittest.TestCase):
         channel = device_translation_channel()
         gaps = [(item, reason) for item, reason in channel.items() if reason]
         rows += [gap_row(engine, f'{item}: {reason}') for item, reason in gaps]
+        rows += [gap_row(engine,
+                         f'{face["face"]}: {face["gap"]}；替代观测「{face["observation"]}」'
+                         f'→ {face["key"]}')
+                 for face in faces if face['gap']]
         if not staged.is_file():
             rows.append(gap_row(
                 engine,
                 f'override: {OVERRIDE} 已进 game.pak（成员名在场），散文件被移除：'
                 '没有 zstd 读取器时无法照抄产物字节，行内容以构建日志为准'))
-        tsv = write_evidence(evidence / 'localization-evidence.tsv', rows)
-        problems = evidence_failures(read_evidence(tsv))
-        self.assertEqual([], problems, f'证据 {tsv} 不能绑定本次构建：{problems}')
-        self.assertNotEqual(sha256_file(evidence / 'screen-before.png'),
-                            sha256_file(evidence / 'screen-after.png'),
-                            '启动后截图与启动前相同：屏幕没有切换到播放器')
-        self.assertEqual(before_stamp, top_level_stamp(game), '运行改写了原始游戏目录')
-        if gaps:
-            detail = '；'.join(f'{item}: {reason}' for item, reason in gaps)
-            self.fail(
-                f'{engine} 翻译面设备硬门未过（具名缺口，不 skip 也不拿截图冒充命中）：{detail}；'
-                f'证据 {evidence}')
         matched = matched_keys_from_logcat(logcat)
         counters = counters_from_logcat(logcat)
-        self.assertIsNotNone(
-            counters,
-            f'通道探测声称 Status.translation 可读，但 logcat 里没有该计数：{evidence}')
-        self.assertGreaterEqual(counters['matched'], 3,
-                                f"Status.translation.matched={counters['matched']} < 3；证据 {evidence}")
-        failure = translation_face_failure(matched, counters['missing_glyphs'],
-                                           [face['key'] for face in faces])
-        self.assertIsNone(failure, f'{engine} 翻译面红：{failure}；证据 {evidence}')
+        shown = (f"matched={counters['matched']} missed={counters['missed']} "
+                 f"missing_glyphs={counters['missing_glyphs']}" if counters
+                 else 'matched=? missed=? missing_glyphs=?（logcat 无 P2ATranslation 计数行）')
+        if gaps:
+            # 通道缺口先说通道：观察不到就先报具名缺口，不拿「matched 不含」冒充面没落位。
+            failure = ('设备硬门未过（具名缺口，不 skip 也不拿截图冒充命中）：'
+                       + '；'.join(f'{item}: {reason}' for item, reason in gaps))
+        elif counters is None:
+            failure = f'logcat 无 P2ATranslation 计数行：{OVERRIDE} 未挂载或状态层不可读'
+        else:
+            failure = translation_face_failure(matched, counters,
+                                               [face['key'] for face in faces])
         print(f'\n{engine} 翻译面证据：{evidence}\n'
               f'  APK={apk} sha256={sha256_file(apk)}\n'
               f'  installed={installed} sha256={sha256_file(installed)}\n'
-              f'  matched={counters["matched"]} missed={counters["missed"]} '
-              f'missing_glyphs={counters["missing_glyphs"]} '
-              f'boot+assert={time.time() - started:.0f}s')
+              f'  navigate={" → ".join(" ".join(step) for step in issued) or "无"}\n'
+              f'  观测帧 {evidence / "screen-before.png"} 判定：{failure or "pass"}（{shown}）\n'
+              f'  boot+navigate+assert={time.time() - started:.0f}s')
+        try:
+            self.assertIsNone(failure, f'{engine} 翻译面红：{failure}；证据 {evidence}')
+            self.assertNotEqual(
+                sha256_file(evidence / 'screen-boot.png'),
+                sha256_file(evidence / 'screen-before.png'),
+                '启动（含 navigate）后的观测帧与启动前相同：屏幕没有切到观测面')
+        finally:
+            # 红也落盘：after 帧与证据行是本轮构建的绑定记录（README 成对证据）。
+            device.screencap(evidence / 'screen-after.png')
+            rows += artifact_rows(engine, {'screenshot-after': evidence / 'screen-after.png'},
+                                  notes=notes)
+            tsv = write_evidence(tsv, rows)
+        problems = evidence_failures(read_evidence(tsv))
+        self.assertEqual([], problems, f'证据 {tsv} 不能绑定本次构建：{problems}')
+        self.assertEqual(before_stamp, top_level_stamp(game), '运行改写了原始游戏目录')
 
     def _await_foreground(self, device, package, evidence, deadline_seconds=180):
         deadline = time.time() + deadline_seconds
@@ -739,7 +849,11 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
             'scene': {'key': keys[2], 'target': '……'},
         }
         faces = three_faces('aoi', spec)
-        self.assertEqual(['substitute', 'menu', 'scene'], [face['face'] for face in faces])
+        self.assertEqual(['title', 'menu', 'scene'], [face['face'] for face in faces])
+        self.assertEqual(keys[0], faces[0]['key'], '缺口面以 substitute 的 key 占位参与断言')
+        self.assertEqual('标题菜单是 tit_a01..a04.iph 位图，无文本面', faces[0]['gap'])
+        self.assertEqual('标题后首屏 MessageWnd 提示窗', faces[0]['observation'])
+        self.assertEqual(['', ''], [face['gap'] for face in faces[1:]], '文本面不留缺口标记')
         self.assertEqual(3, len(apply_faces(table, faces)))
         self.assertEqual(3, table.filled_count())
         self.assertEqual('', table.entries[3].target, '面外的行不得被填')
@@ -751,6 +865,61 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
         }
         self.assertEqual(['title', 'menu', 'scene'],
                          [face['face'] for face in three_faces('srpgstudio', text_title)])
+
+    def test_face_map_takes_a_bitmap_menu_gap_for_any_engine(self):
+        table = self._table('srpgstudio')
+        keys = [entry.key for entry in table.entries]
+        spec = {
+            'title': {'key': keys[0], 'target': '标题'},
+            'menu': {'gap': '菜单标签是位图，无文本面',
+                     'observation': '菜单打开后的说明行',
+                     'substitute': {'key': keys[1], 'target': '读档'}},
+            'scene': {'key': keys[2], 'target': '正文'},
+        }
+        faces = three_faces('srpgstudio', spec)
+        self.assertEqual(['', '菜单标签是位图，无文本面', ''],
+                         [face['gap'] for face in faces], '缺口可落在菜单面，不限标题')
+        self.assertEqual(keys[1], faces[1]['key'], '菜单缺口同样以 substitute 占位')
+        self.assertEqual(3, len(apply_faces(table, faces)), '缺口面照常填译文')
+        with self.assertRaisesRegex(ValueError, 'observation'):
+            three_faces('srpgstudio', dict(spec, menu={
+                'gap': '位图', 'substitute': {'key': keys[1], 'target': '读档'}}))
+        with self.assertRaisesRegex(ValueError, 'substitute'):
+            three_faces('srpgstudio', dict(spec, menu={'gap': '位图', 'observation': '说明行'}))
+        with self.assertRaisesRegex(ValueError, 'needs a reason'):
+            three_faces('srpgstudio', dict(spec, menu={'gap': '  ', 'observation': '说明行',
+                                                       'substitute': {'key': keys[1],
+                                                                      'target': '读档'}}))
+
+    def test_navigate_actions_resolve_to_ordered_adb_input_commands(self):
+        steps = navigate_steps('pasture', {'navigate': [
+            ['keyevent', '66'], ['sleep_ms', 2000], ['tap', [1000, 700]]]})
+        self.assertEqual([('input', ['keyevent', '66']), ('sleep', 2000),
+                          ('input', ['tap', '1000', '700'])], steps)
+        self.assertEqual([], navigate_steps('aoi', {}), '缺省无导航：现有面映射向后兼容')
+
+        class FakeAdb:
+            def __init__(self):
+                self.shells = []
+
+            def shell(self, *arguments):
+                self.shells.append(list(arguments))
+
+        adb, slept = FakeAdb(), []
+        commands = run_navigation(adb, steps, sleep=slept.append)
+        self.assertEqual([['input', 'keyevent', '66'], ['input', 'tap', '1000', '700']], commands)
+        self.assertEqual(commands, adb.shells, '每步经 device.shell 走 adb shell input')
+        self.assertEqual([2.0], slept, 'sleep_ms 只等待，不发 adb 命令')
+
+    def test_navigate_rejects_unknown_verbs_and_malformed_steps(self):
+        with self.assertRaisesRegex(ValueError, 'keyevent/tap/sleep_ms'):
+            navigate_steps('pasture', {'navigate': [['swipe', [1, 2, 3, 4]]]})
+        with self.assertRaisesRegex(ValueError, 'tap needs'):
+            navigate_steps('pasture', {'navigate': [['tap', [1000]]]})
+        with self.assertRaisesRegex(ValueError, 'non-empty list'):
+            navigate_steps('pasture', {'navigate': ['keyevent']})
+        with self.assertRaisesRegex(ValueError, 'must be a list'):
+            navigate_steps('pasture', {'navigate': 'keyevent 66'})
 
     def test_face_map_rejects_a_gap_without_note_or_a_shared_key(self):
         keys = [entry.key for entry in self._table('pasture').entries]
@@ -877,11 +1046,19 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
     def test_localization_unit_miss_is_fatal(self):
         """负锚：三 key 缺一即红；正面控制证明这个判定不是恒红。"""
         keys = ('aoi:pro00.txt#12', 'aoi:pro00.txt#34', 'aoi:pro00.txt#2')
-        self.assertIsNone(translation_face_failure(set(keys), 0, keys))
-        self.assertIn('未全部命中', translation_face_failure(set(keys[:2]), 0, keys))
-        self.assertIn('missing_glyphs=2', translation_face_failure(set(keys), 2, keys))
-        self.assertIn('matched 不含',
-                      translation_face_failure(set(), 0, keys))
+        clean = {'matched': 3, 'missed': 0, 'missing_glyphs': 0}
+        self.assertIsNone(translation_face_failure(set(keys), clean, keys))
+        self.assertIn('未全部命中',
+                      translation_face_failure(set(keys[:2]), clean, keys))
+        self.assertIn('missing_glyphs=2',
+                      translation_face_failure(set(keys), dict(clean, missing_glyphs=2), keys))
+        self.assertIn('matched 不含', translation_face_failure(set(), clean, keys))
+        self.assertIsNone(translation_face_failure(set(keys), dict(clean, missed=1), keys),
+                          'missed 只有会话总数、无逐 key 行：键在 matched 即非 miss，'
+                          '表外文本（人名/版本串）合法 miss，不按总数判红')
+        self.assertIn('missed=1',
+                      translation_face_failure(set(keys[:2]), dict(clean, missed=1), keys),
+                      '判红时 missed 总数随消息回报')
 
 
 if __name__ == '__main__':
