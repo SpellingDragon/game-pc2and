@@ -2815,10 +2815,10 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('0x06', choice.note)
         self.assertIn('_AgsTaskFreeChildAll', choice.note)
         numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
-                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
+                   'change_value': 0.0004, 'change': '0.0004', 'ambient': '0.0000'}
         state, detail = TestDeliveryPath._judge(None, choice, numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
-        self.assertIn('0.0020', detail)
+        self.assertIn('0.0004', detail)
 
     def test_aoi_translation_points_are_judged_on_their_own_records(self):
         """挂表构建上三处翻译点是判定步：本面记录命中 + 零缺字即通过。
