@@ -1328,7 +1328,7 @@ def artemis_steps():
     00_pro's 251-item `ast` table pairs each stage-direction block with one
     `text` record, and item 15 — after the station's fourteen lines — is
     `{"msgoff"} x2 + {"fg" mode=-1} + {"bg" file="bg17a"}`: the station (bg18a,
-    bgm_03) cuts to the house front (bg17a) with the message window taken off
+    bgm_03) cuts to bg17a with the message window taken off
     and re-shown for the line that follows. The engine model carries no
     per-segment diagnostic (diagnostics() reports labels/frame/layers/
     image_misses only) and 00_pro carries no `scenestart`/`sceneend` marker, so
@@ -1390,7 +1390,7 @@ def artemis_steps():
         'artemis:script/00_pro.ast#974:1 替代观测（第 1 次按压后上屏）；本点按该记录的'
         '命中判定')
     advance = Step(
-        'advance-line', '菜单面 推进（click2 第二条正文）', ('tap', 1200, 540),
+        'advance-line', '菜单面 推进（到 click2 第三条正文）', ('tap', 1200, 540),
         min_delta=0.003, plane='menu', context='游戏内',
         note='同一条 click2 链的第二次推进（触摸落 MOUSE_LEFT → key 1 的 CLICK 行 '
              'adv_click，adv.lua:188）：`@` 收一次按压、主循环画出第三条正文 '
@@ -1403,12 +1403,12 @@ def artemis_steps():
         '里同为位图按钮（file=+clip），系统界面无 .ast 文本 → 09.4 面表按 W5-L10N14 以 '
         '同屏第三条正文 artemis:script/00_pro.ast#977:1 替代（第 2 次按压后上屏）')
     play = Step(
-        'play-scene', '游玩面 跨场景（00_pro 站前 bg18a → 宅邸前 bg17a）',
+        'play-scene', '游玩面 跨场景（00_pro 站前 bg18a → bg17a）',
         ('seq', [('key', KEY_ENTER)] * 12), settle=4.0, min_delta=0.01,
         plane='play', context='游戏内',
         note='00_pro 的 251 个 ast 项一项一正文；第 15 项是 '
              '{"msgoff"}x2 + {"fg" mode=-1} + {"bg" file="bg17a"}：站前场景'
-             '（bg18a、bgm_03）切到宅邸前（bg17a），消息窗先离帧再为新正文上屏。'
+             '（bg18a、bgm_03）切到 bg17a，消息窗先离帧再为新正文上屏。'
              '首屏=第 1 项、control-enter 后=第 2 项、advance-line 后=第 3 项，'
              '到第 15 项再按 12 次（seq，TAP_GAP 间隔）。引擎模型没有逐段诊断'
              '（diagnostics 只报 labels/frame/layers/image_misses），00_pro 也不含 '
@@ -3077,7 +3077,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('#971:1', points['translate-scene'].note, '场景面认 00_pro 首条正文')
 
     def test_artemis_play_crosses_the_first_scene_cut(self):
-        """游玩面：click2 链推到 00_pro 第 15 项——站前 bg18a 切宅邸前 bg17a。
+        """游玩面：click2 链推到 00_pro 第 15 项——站前 bg18a 切到 bg17a。
 
         反例：按压次数改成别的、把跨段挪到进入之前、或低于阈值不判红，本用例即红。
         `msgoff`x2 + fg 撤除 + bg 更换是 00_pro 的第一处舞台切换（ast 第 15 项）。
