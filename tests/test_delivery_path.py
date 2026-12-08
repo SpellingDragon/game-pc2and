@@ -391,11 +391,17 @@ def pasture_steps():
                   touch (`MOUSE_LEFT`); the press is a tap on the script page and the
                   measured one-line draw (0.0058 over 0.0000 ambient) is its assertion.
       escape      — no ESC poll site → named no-change gap.
-      cancel      — BACK (keyevent 4) is the host's `MOUSE_RIGHT` pulse, and VK 0x02 is in
-                  the poll inventory, so the engine does receive RButton; the script page
-                  has no right-click consumer (08.19 rows 2/3), and the DATA/settings
-                  right-click close (`title.rs:960-967`, `settings.rs:481-487`) is already
-                  exercised by the `load` step's own close press. Named no-change gap.
+      cancel      — BACK (keyevent 4) is meant to be the host's `MOUSE_RIGHT` pulse, but
+                  the 2026-12-08 four-plane run measured it ending the Activity instead:
+                  `12-control-cancel-after.png` is the launcher and `change=1.0000`, the
+                  next step's before-shot is the re-launched title (`title.png`), and the
+                  save press that followed moved 0.0000. This targetSdk-36 host does not
+                  register an `OnBackInvokedCallback`, so the platform's predictive back
+                  finishes the Activity and the key never reaches the engine (host gap,
+                  not an engine consumer). The press is made once, after `page`: a host
+                  exit there cannot poison the menu/play path, and the step stays a named
+                  gap carrying the consequence. The host registration fix is a separate
+                  dispatch.
 
     Translation plane: `pic/title.tad` is a bitmap (D5) → the title point is the named
     gap with 「标题后首屏」 as the substitute (the intro page's first line right after
@@ -427,11 +433,6 @@ def pasture_steps():
         control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=0.004,
                      note='本台键位表的确认 = VK 0x01（LButton），触摸投递：'
                           '一按推进一行（实测 0.0058 对 0.0000 ambient）'),
-        control_step('cancel', ('key', KEY_BACK), context='游戏内',
-                     reason='BACK 脉冲落 host bit17 = MOUSE_RIGHT，VK 0x02 在轮询表内、键到了'
-                            '引擎；剧本页无右键消费点（08.19 行 2/3），DATA/设置的右键关闭'
-                            '已由 load 步的关闭按压覆盖（title.rs:960-967、'
-                            'settings.rs:481-487）→ 具名「无变化」缺口'),
     ])
     steps = insert_after(steps, 'save', [
         translation_step('translate-menu', '菜单文案',
@@ -443,6 +444,25 @@ def pasture_steps():
             step.plane = 'menu,play'
             step.note = ('场景切换（play 面）：0x438f6f 的边界测试调 0x4315a0 清当前页，'
                          '即本台的场景段切换')
+    # The BACK pulse ends this host's Activity (see the cancel bullet above): a gap press
+    # before the menu path would invalidate every later step, so it runs once after the
+    # play step and its exit is recorded as that step's gap consequence.
+    cancel = control_step(
+        'cancel', ('key', KEY_BACK), context='游戏内',
+        reason='BACK 脉冲被宿主的 predictive back 结束 Activity 而非投递 MOUSE_RIGHT'
+               '（2026-12-08 四平面实跑：12-control-cancel-after.png 为 launcher、'
+               'change=1.0000；targetSdk 36 宿主未注册 OnBackInvokedCallback）→ 键未到引擎；'
+               '本步放在 page 之后按压，记具名主机缺口（宿主修复另派）')
+    index = 1 + next(index for index, step in enumerate(steps) if step.sid == 'page')
+    steps = steps[:index] + [cancel] + steps[index:]
+    # `choice` has no delivered action (the per-page action table is the named Open), and
+    # the cascade guard skips every step after the first failure. It therefore moves behind
+    # the play step: `page` re-enters from the title and does not depend on the choice menu,
+    # so the play plane is judged before the known Open blocks the rest.
+    choice = next(step for step in steps if step.sid == 'choice')
+    steps = [step for step in steps if step.sid != 'choice']
+    index = 1 + next(index for index, step in enumerate(steps) if step.sid == 'control-cancel')
+    steps = steps[:index] + [choice] + steps[index:]
     return steps
 
 
