@@ -847,6 +847,79 @@ print('text pool exact', {w: sum(t==w for t in texts) for w in ['开始','读取
 PY
 ```
 
+## 02.10.9 Game 场景执行层重写（owner 裁定 2026-12-08）
+
+**裁定与依据**：`main` 的首条 `0x1B`@0x111c（文件 0x121c）与 `morning`/`map`/`night`
+选择所依赖的 18 字节算子族均无 handler 可读（§02.10.8 游玩深度未达）。owner 2026-12-08
+裁定 **Bishop 迁移必须完成，必要时彻底逆向/重写——执行层重写已授权**。本门把「未读算子的
+适配器定义语义」限定在 **Game 场景执行层**：boot/title/entry 的严格 VM 面不变（未读算子
+仍具名拒绝），Game 场景内的未读算子按本节冻结的语义表执行，每个定义动作记一次诊断
+（同一站点只记一次）。
+
+**边界：重写不是还原。** `rewritten game-scene execution — not a restoration`。零售执行
+语义（`0x1B` 的真实效果、五个比较算子的方向、命令表）在不可读引擎侧；本节给出的是适配器
+定义语义，由测试钉住，⊘ 呈现为观察结果。crate README、`docs/native-api/bishop.md`、
+`docs/validation/bishop.md` 三处写死同一句。
+
+### 02.10.9.1 范围与开关
+
+- 开关：`Machine::begin_game_execution()`（幂等）。`SceneManager::start_game`（开始 →
+  `prologue`）与 `begin_declared_game_text`（Blocked 确认面的旧路径）调用之。开关前
+  （Boot/Title/strict VM 测试）语义表不生效，全部未读算子维持具名拒绝。
+- 范围仅 Game 场景推进所需算子；boot/title/opening 的既有冻结断言不改。
+- 交接/场景状态机（§02.10.8）不变；本节只替换「Game 场景里未读算子如何处理」。
+
+### 02.10.9.2 逐算子语义表（定义语义，v1）
+
+语料邻接锁定比较面：全部 1,410 个 `0x05/0x06` 跳转的前驱恰为 `0x0C/0x0D/0x0E/0x10/0x11`
+（5 个值）；其余 18 字节算子（`0x13–0x19`/`0x3A–0x3C`）之后是 `0x12` mov / 其他算子，
+不喂跳转，是值类算子而非条件。方向（大小关系）不可读，下表是适配器定义：
+
+| 算子 | 形态 | 定义语义 | 依据/备注 |
+|---|---|---|---|
+| `0x1B` | 12 字节一元，dest kind 3 | **计时变量推进**：目标脚本变量整数 +1；同一站点只记一次诊断 | `main` 头与 `map_begin` 尾的循环节均为 `0x1B #time`；本门裁定的计时变量语义 |
+| `0x11` | 18 字节，dest 变量/源整数 | **等于**：置待决条件 `var == literal` | 与 `0x10` 在 `#day` vs 1 上成互补对（morning 先 `0x10` 后 `0x11`）；语料 1,127 站 |
+| `0x10` | 同上 | **不等于** | 同上互补对；语料 105 站（104 站对 0） |
+| `0x0C` | 同上 | **大于等于** | `#*.progres vs 11` 阈值型；`main` 的 `#time >= 6` 触发 night；语料 50 站 |
+| `0x0D` | 同上 | **大于** | `main` 的 `#time > 7`（night 前置 7，返回后 `#time` 归 0，map 分支不进入）；语料 126 站 |
+| `0x0E` | 同上 | **小于等于** | 仅 2 站，均 `#day <= 41`（末日检查） |
+| `0x05`/`0x06` | 5 字节偏移 | **条件跳转**：`0x05` 条件真跳、`0x06` 条件假跳；消费并清空待决条件 | 外部工具名 `true/false jump`（0x05 无站点）；无待决条件即具名拒绝（⊘ 猜方向） |
+| `0x1A`/`0x1C`/`0x3D` | 12 字节一元 | 仍具名拒绝 | 0x1A=`neg`、0x3D=`not` 仅外部命名；0x1C 无站 |
+| 其余 18 字节算子（`0x13–0x19`/`0x3A–0x3C`） | 18 字节 | **记录型 no-op**：清空待决条件，记一次诊断；变量不写 | 结果模型不可读；不造算术 |
+| 紧凑命令（`0x1F–0x32`/`0x37` 非入口站/`0x3F–0x41`） | 1 字节 + 前置实参写 | **记录型 no-op**：记一次诊断（含实测实参数），不推进任何资源 | 命令表不可读；`0x1E/0x27/0x35` 保持 §02.10.6 声明映射 |
+| `0x00–0x02`/`0x07`/`0x0B`/`0x33`/`0x34`/`0x36`/`0x39`/`0x3E` | 各种 | 仍具名拒绝 | 控制字节/载荷/无站形态；负锚钉住 |
+
+**未写变量**：变量在比较/推进时未写 → 具名拒绝（不把 unset 当 0；缺失与零值等价未经实证）。
+**条件泄漏**：值类算子/命令/消息执行后清空待决条件；跳转无待决条件 → 具名拒绝。
+
+### 02.10.9.3 真实语义优先规则
+
+并行探针（`bishop-unpack-probe`）若给出 `0x1B` 真语义或比较方向：**同表换实现**——
+`Machine` 的语义表是唯一替换点；替换后锚名与断言面不变（跨段弧/诊断/负锚只依赖「表存在且
+被记录」，不依赖具体方向）。真语义条目在表中标注 `observed` 并删除对应定义声明；本节历史
+行不改写（增补勘误行）。
+
+### 02.10.9.4 验收映射（游玩面 = 跨一场景）
+
+| 面 | 支撑 | 证据/依赖 |
+|---|---|---|
+| 游玩深度 | ✅ 标题→开始→`prologue`→`main`→`morning`→`L07_001`（7 行原文）→返回→下一剧情段 `L01_022` 首行；每站定义动作有诊断 | 门控锚 `bishop_retail_game_flow_crosses_a_scene`（只读零售副本）+ 合成锚 `bishop_game_execution_advances_the_main_loop`、`bishop_game_execution_defines_unread_operators` |
+| 负锚 | ✅ 语义表外的算子仍具名拒绝（会话转 Blocked） | `bishop_game_execution_unknown_operator_fails_by_name`；既有 `bishop_bsx_unproven_operator_fails_by_name`（strict 面不变） |
+| 最远停点 | ⚠️ 定义语义跑到 `#idea` 未写比较（night 后段）具名停；`map` 分支经 `#time > 7` 不进入（地图面仍是 §02.10.8 的 `map_main` Open） | 门控输出原文 |
+
+**不改锚名**：`bishop_title_start_enters_game_scene`、`bishop_message_line_reaches_shared_text`、
+`bishop_game_scene_first_line_reaches_shared_text` 的断言从「0x1B 具名停」重冻结为
+「0x1B 定义推进 + 其后未知算子具名停」；锚名与证据串不变，显式记录（✗R29）。
+
+### 02.10.9.5 风险与写面
+
+- **定义语义不是还原**：比较方向/`0x1B` 效果/命令表均在不可读侧；三处 `not a restoration`
+  声明为交付门槛；评审按重写口径核。
+- **未写变量停点**：`#idea` 等变量由未执行的夜段写入；不定义 unset=0（缺失/零值等价无实证）。
+- **写面**：`crates/crysirror-bishop/`（`vm.rs` 语义表+开关、`entry.rs` 开关调用、
+  `adapter.rs` 诊断、`SATD.md` 新键 `SATD-bishop-game-execution`、README 声明）、
+  `docs/native-api/bishop.md`、`docs/validation/bishop.md`、测试；共享 crate 零改动。
+
 ## 三锚（冻结）
 
 - Ω 口径（2026-12-05，r2 处置）：过滤/文件目标运行一律核对 `test result: ok. N passed`（N≥1）；空转绿不算；文档型叶以具名断言命令为锚；流程性 MUST 为显式不可测裁决。
