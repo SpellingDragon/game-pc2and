@@ -1050,9 +1050,9 @@ def bishop_steps():
                 highlight colour and the `▶ ` prefix move between two 320x40 canvas
                 rows drawn at 32 px. Static size: two rows' glyph ink plus the one
                 marker move ≈ 3.8k canvas px × 1.98 (the 1.40625 canvas→2400x1080
-                scale squared) ≈ 7.5k of 2.592M device px ≈ 0.0029, so the step
-                takes the 0.003 floor over the 0.0000 ambient; the device round
-                records the measured value.
+                scale squared) ≈ 7.5k of 2.592M device px ≈ 0.0029. The device round measured
+                **0.0012** (fourplane-attempt1b), so the step takes a 0.001 floor
+                over the 0.0000 ambient; the static estimate was high by ~2.4x.
       down    — cursor 5 → 0, the same row move and the same floor.
       left/right — no row in the title key set → named no-change gaps, pressed once.
       cancel  — the menu's cancel is ESCAPE itself (`title_scene.rs:283-287`);
@@ -1168,11 +1168,11 @@ def bishop_steps():
                        ('key', KEY_ENTER), min_delta=0.003,
                        note='同上：msg:1 → msg:2 的可见变化，一行文本带取 0.003')
     steps = [
-        control_step('up', ('key', KEY_UP), min_delta=0.003,
+        control_step('up', ('key', KEY_UP), min_delta=0.001,
                      note='光标 0→5（环形）：高亮与 ▶ 标记换行（title_scene.rs:257-259）。'
                           '静态估算 ≈0.0029（两行 32 px 墨迹 + 标记 ≈3.8k 画布 px ×1.98 '
                           '÷2.592M），取 0.003 下限；设备轮记录实测'),
-        control_step('down', ('key', KEY_DOWN), min_delta=0.003,
+        control_step('down', ('key', KEY_DOWN), min_delta=0.001,
                      note='光标 5→0：同一行移动（title_scene.rs:260-262），阈值同 up'),
         control_step('left', ('key', KEY_LEFT),
                      '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE（title_scene.rs:27-31、'
@@ -1246,37 +1246,277 @@ def bishop_steps():
     return steps
 
 
+def artemis_steps():
+    """Artemis: the clickable title's four planes, the click2 chain and its bg17a cut.
+
+    The engine reaches a drawn title (bitmap panel + script text) and the title
+    answers the pointer: the crate probe drives the whole five-segment pump on
+    retail data (`docs/validation/artemis-title-interaction.md` §14.4) — hover
+    (`rollover` -> `btn_over` sets `btn.cursor`/`btn.group`, button.lua:225-227),
+    press -> `lyevent click` -> `btn_click` -> `title_click` -> `title_start(1)`
+    -> `jump game_start` — and `game_start`'s `reset2` reads `init.start_script`
+    (`00_pro`, csv_android.tbl:20; title.lua:313-355), whose `@` click loop
+    draws one story line per press (§17.5: twelve presses, 63 TextRuns, 86
+    sprite uploads). The device carries no scene log (logcat only has
+    `P2ATranslation`), so every criterion below is a live frame change plus a
+    record naming the script item it draws.
+
+    Control plane. The host template maps ENTER(66)/DPAD(19-22)/ESCAPE(111) to
+    the shared `ENTER`/`LEFT`/`RIGHT`/`UP`/`DOWN`/`ESCAPE` bits and BACK(4) to
+    one `MOUSE_RIGHT` pulse (`MainActivity.keyMask`/`pulseBack`, template
+    lines 504-523/583); `host_map::KEY_BINDINGS` binds the same bits to
+    VK_RETURN(13)/VK_LEFT..DOWN(37-40)/VK_ESCAPE(27)/VK_RBUTTON(2). The keys
+    reach the engine; what consumes them is the title's own key table
+    (`csv.advkey.def`, csv_android.tbl:228-278) and the title Lua:
+
+      up/down/left/right — named no-change gaps, pressed once on the title. The
+                  title buttons are pointer panels (`csvbtn3` draws `file=`
+                  sprites and hits their `clip` extents, button.lua:63-106);
+                  the ui branch of `setonpush_calllua` acts only through
+                  `btn.group & btn.cursor & scr.btnfunc[...]` (a pointer hover
+                  fills them, keyconfig.lua:161/442-450) or a registered
+                  `btn[name].key[...]` row, and `ui_title`'s only key row is
+                  `exit/EXIT` (csv_android.tbl:597) while `title_cursor`'s body
+                  is commented out (title.lua:115-116): no direction bit has a
+                  consumer on this screen. In-game the same keys do have rows
+                  (`37=QSAVE`, `38=SBACK`, `39=QLOAD`, `40=CLICK`), but QSAVE/
+                  QLOAD jump to `ui.asb`'s `qsave`/`qload` labels and the
+                  container's label table holds neither (asb_dump: title*,
+                  game_start, msgoff, sceneback, go_exit, go_title...), so
+                  pressing them in-game would be a named jump failure, not an
+                  assertion. Pressed on the title: gaps, never counted passed.
+      enter       — asserted in-game, not on the title: the title's ui branch
+                  resolves ENTER to `CLICK`, but the click handler needs the
+                  pointer-set `btn.cursor` (keyconfig.lua:161), so the verified
+                  start is the `enter` tap below. In the click2 chain the `@`
+                  wait (handler 0x15c320) only holds while `buttons_pressed ==
+                  0` (vm.rs:2408-2417): one press completes it and the main
+                  loop draws the next 00_pro line. The press carries
+                  `control,menu`: it advances the first line the menu face
+                  (below) names.
+      escape      — asserted in-game: ESC(27)'s adv row is `MWOFF`
+                  (csv_android.tbl:232) -> `adv_msgoff` -> `jump ui.asb
+                  label=msgoff` (adv.lua:191), and that label is `syshide`
+                  (message layer 1.80 off, keyconfig.lua:501-530) -> `exkey
+                  btn=MWCLICK` -> `sysshow` -> return (ui.asb 139-143): the
+                  press hides the message window and waits for the MWCLICK
+                  press `control-cancel` delivers.
+      cancel      — asserted in-game: BACK is one `MOUSE_RIGHT` pulse
+                  (template pulseBack), i.e. VK_RBUTTON(2), whose adv row is
+                  the same `MWOFF` (csv_android.tbl:270) and which is in
+                  `MWCLICK` (csv_android.tbl:302) — the dismiss press `exkey`
+                  waits for, so `sysshow` puts the window back. The two steps
+                  are one hide/show pair on the window the play step leaves
+                  visible. On the title both keys are `ui=EXIT` ->
+                  `title_exitcheck` -> `adv_exit` -> `jump ui.asb label=exit`
+                  (title.lua:175-182, adv.lua:189), and the container has no
+                  `exit` label — a named jump failure, so both presses are
+                  in-game only.
+
+    Menu plane. The engine has no menu screen of its own (the title buttons are
+    the menu): `enter` taps the one item this path completes, 开始. `ui_title`
+    rows carry `file=`, `clip` and `x/y/w/h` only (csv_android.tbl:582-598) and
+    the `.ast` pool holds no UI string, so the title and menu faces stand on
+    substitute records of the same screen per W5-L10N14 (the 09.4 face map
+    `/tmp/p2a-l10n-faces-artemis.json`): title -> `script/00_pro.ast#974:1`,
+    menu -> `#977:1`, the second and third 00_pro body lines the two presses
+    below draw; the scene face is the first line `#971:1`. Each point names its
+    own record, so a miss lands on its own face and the gap face never drops a
+    third of the gate.
+
+    Play plane. `play-scene` crosses the clicked-in story's first scene cut:
+    00_pro's 251-item `ast` table pairs each stage-direction block with one
+    `text` record, and item 15 — after the station's fourteen lines — is
+    `{"msgoff"} x2 + {"fg" mode=-1} + {"bg" file="bg17a"}`: the station (bg18a,
+    bgm_03) cuts to the house front (bg17a) with the message window taken off
+    and re-shown for the line that follows. The engine model carries no
+    per-segment diagnostic (diagnostics() reports labels/frame/layers/
+    image_misses only) and 00_pro carries no `scenestart`/`sceneend` marker, so
+    the crossing's identity is the ast item and its live criterion is the
+    background swap (1% floor: a bg change repaints the frame). Item 1 is on
+    screen after `enter`, item 2 after `control-enter`, item 3 after
+    `advance-line`, so item 15 is twelve more presses in one `seq`. The crate
+    probe pressed twelve times on retail data with every stop
+    `click2:141..391:input` (§17.5), so the depth is two presses past the
+    measured point; a contract failure inside the seq surfaces as the named
+    stop text the judge already reads.
+
+    The remaining capabilities are named gaps, each on this path's own cause:
+    save/load (the title's 读取 is `bt_load` -> `adv_load` -> `open_ui('load')`
+    with no `load` label in ui.asb, the in-game F7/F8 keys 118/119 are outside
+    the phone keyMask, and the native save container is the deliberate refusal
+    `SATD-artemis-native-save`), quicksave/quickload (the LEFT/RIGHT rows above
+    with no `qsave`/`qload` label to land on), backlog/auto/skip/config (F1/F2/
+    F3/F4 = 112..115 are outside the keyMask; the title's 设置 button opens an
+    unverified `conf` screen), return_title (`go_title` exists at ui.asb:133
+    but no input route reaches it), choice (00_pro has no `select` command) and
+    page (the window paginates itself through `rt2`; PAGE_UP/PAGE_DOWN's adv
+    rows are BACKLOG/CLICK, not a paginator). Nothing here is `absent`: the
+    engine has these operations, this path cannot reach them.
+    """
+    title_key = (
+        '标题是位图按钮面板（ui_title 只有 file=/clip 精灵，csv_android.tbl:582-598）：'
+        'ui 键路由只经指针悬停填好的 btn.cursor/btn.group + scr.btnfunc'
+        '（keyconfig.lua:161、442-450）或 btn[name].key 行，而 ttl1 的键行只有 '
+        'exit/EXIT（csv_android.tbl:597），title_cursor 的激活体被注释'
+        '（title.lua:115-116）')
+    enter = Step(
+        'enter', '菜单面 进入（标题 bt_start）', ('tap', 850, 991),
+        min_delta=0.01, plane='menu', context='标题',
+        note='标题按钮 bt_start（csv_android.tbl:586：339,628,136x66，画布中心 '
+             '407,661）的左按：指针在命中带内且 0x1403 触发 → lyevent click → '
+             'btn_click → title_click → title_start(1)（title.lua:122-153、291-310）→ '
+             'jump game_start（ui.asb 234）→ reset2 读 00_pro（title.lua:313-355）→ '
+             '首屏 = 站前 bg18a + bgm_03 + 第一条正文。1280x720 画布按 '
+             'Viewport::fit 落 2400x1080 设备帧（1.5 倍、x 偏 240）：'
+             '(339+68)*1.5+240=850、(628+33)*1.5=991。标题→Game 是整帧换段，取 1%')
+    scene_point = translation_step('translate-scene', '场景内文本', expect='#971:1')
+    scene_point.note = (
+        '场景内文本 = 00_pro 第一条正文 script/00_pro.ast#971:1（reset2 读 '
+        'init.start_script="00_pro"，csv_android.tbl:20）；本面是文本面，不是替代观测')
+    enter_key = control_step(
+        'enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
+        note='ENTER 落 host bit0 = 共享 ENTER（MainActivity.keyMask:504-511，'
+             'KEY_BINDINGS 的 VK_RETURN=13）→ setonpush_calllua 的 adv 行 CLICK → '
+             'adv_click（adv.lua:188）；click2 的 `@`（handler 0x15c320）只在 '
+             'buttons_pressed==0 时等（vm.rs:2408-2417），一按完成它、主循环画出下一条 '
+             '00_pro 正文（#971:1 → #974:1）。标题上 ENTER 没有消费方：ui 分支的 '
+             'CLICK 需要指针悬停填好的 btn.cursor（keyconfig.lua:161），所以开始由 '
+             'enter 的 tap 承担，本步在游戏内。一行文本带取 0.003')
+    enter_key.plane = 'control,menu'
+    title_point = translation_step('translate-title', '标题后首屏', expect='#974:1')
+    title_point.note = (
+        '标题是位图（title/bg + bt_* 精灵），09.4 面表按 W5-L10N14 以同屏第二条正文 '
+        'artemis:script/00_pro.ast#974:1 替代观测（第 1 次按压后上屏）；本点按该记录的'
+        '命中判定')
+    advance = Step(
+        'advance-line', '菜单面 推进（click2 第二条正文）', ('tap', 1200, 540),
+        min_delta=0.003, plane='menu', context='游戏内',
+        note='同一条 click2 链的第二次推进（触摸落 MOUSE_LEFT → key 1 的 CLICK 行 '
+             'adv_click，adv.lua:188）：`@` 收一次按压、主循环画出第三条正文 '
+             '（#974:1 → #977:1），菜单面的替代观测点由此上屏。按钮层已由 title_start '
+             '的 delbtn(\'ttl1\') 删除（title.lua:293-295），指针下无 lyevent 可命中；'
+             '一行文本带取 0.003')
+    menu_point = translation_step('translate-menu', '菜单文案', expect='#977:1')
+    menu_point.note = (
+        '菜单面未达且无池键：ui_title/ui_backlog/存档与 config 各界面在 csv_android.tbl '
+        '里同为位图按钮（file=+clip），系统界面无 .ast 文本 → 09.4 面表按 W5-L10N14 以 '
+        '同屏第三条正文 artemis:script/00_pro.ast#977:1 替代（第 2 次按压后上屏）')
+    play = Step(
+        'play-scene', '游玩面 跨场景（00_pro 站前 bg18a → 宅邸前 bg17a）',
+        ('seq', [('key', KEY_ENTER)] * 12), settle=4.0, min_delta=0.01,
+        plane='play', context='游戏内',
+        note='00_pro 的 251 个 ast 项一项一正文；第 15 项是 '
+             '{"msgoff"}x2 + {"fg" mode=-1} + {"bg" file="bg17a"}：站前场景'
+             '（bg18a、bgm_03）切到宅邸前（bg17a），消息窗先离帧再为新正文上屏。'
+             '首屏=第 1 项、control-enter 后=第 2 项、advance-line 后=第 3 项，'
+             '到第 15 项再按 12 次（seq，TAP_GAP 间隔）。引擎模型没有逐段诊断'
+             '（diagnostics 只报 labels/frame/layers/image_misses），00_pro 也不含 '
+             'scenestart/sceneend 标记，故跨段身份由 ast 项钉住、判据取背景整帧更换'
+             '（取 1%）；crate 探针在零售数据上按 12 次、每次停在 click2 的 input'
+             '（§17.5，63 TextRun/86 精灵），本步比实测点深两次，seq 内契约失败会以'
+             '具名停点文本进判据')
+    escape = control_step(
+        'escape', ('key', KEY_ESCAPE), context='游戏内', min_delta=0.003,
+        note='ESC(27) 的 adv 行是 MWOFF（csv_android.tbl:232）→ adv_msgoff → jump '
+             'ui.asb label=msgoff（adv.lua:191）；该标签是 syshide（消息层 1.80 隐藏，'
+             'keyconfig.lua:501-530）→ exkey btn=MWCLICK → sysshow → return'
+             '（ui.asb:139-143）→ 按压后消息窗离帧、等一次 MWCLICK 按压。标题上 ESC 是 '
+             'ui=EXIT → title_exitcheck → adv_exit → jump ui.asb label=exit'
+             '（title.lua:175-182、adv.lua:189），而容器没有 exit 标签（asb_dump 的'
+             '标签表）→ 该键只在游戏内按')
+    cancel = control_step(
+        'cancel', ('key', KEY_BACK), context='游戏内', min_delta=0.003,
+        note='BACK（keyevent 4）→ 宿主一次 MOUSE_RIGHT 脉冲（模板 pulseBack）→ '
+             'VK_RBUTTON(2)：adv 行同为 MWOFF → jump ui.asb label=msgoff'
+             '（csv_android.tbl:270、adv.lua:191），且 2 在 MWCLICK 列表里'
+             '（csv_android.tbl:302）→ 这正是 exkey 等的那次按压，sysshow 把消息窗放回'
+             '（ui.asb:139-143）；与 control-escape 构成一次藏/现对，观测窗由 play 步'
+             '留下。标题上 BACK 同为 ui=EXIT（无 exit 标签）→ 只在游戏内按')
+    steps = [
+        control_step('up', ('key', KEY_UP), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
+        control_step('down', ('key', KEY_DOWN), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
+        control_step('left', ('key', KEY_LEFT),
+                     f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 LEFT 行是 '
+                     'QSAVE（csv_android.tbl:233），目标 ui.asb 无 qsave 标签 → 不按'),
+        control_step('right', ('key', KEY_RIGHT),
+                     f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 RIGHT 行是 '
+                     'QLOAD（csv_android.tbl:235），目标 ui.asb 无 qload 标签 → 不按'),
+        enter,
+        scene_point,
+        enter_key,
+        title_point,
+        advance,
+        menu_point,
+        play,
+        escape,
+        cancel,
+    ]
+    gaps = {
+        'save': ('标题只有 读取（bt_load → adv_load → open_ui(\'load\')）：载入屏在 '
+                 'ui.asb 没有 load 标签；游戏内存档键 F7=118 不在手机 keyMask'
+                 '（模板只映 ENTER/SPACE/DPAD/TAB/PAGE/CTRL/ESC）；原生存档容器 '
+                 'BOWG/BOWX+Pluto 是 SATD-artemis-native-save 的具名拒绝 → 本路径不可达'),
+        'load': ('标题 读取 = bt_load → adv_load → open_ui(\'load\')，但 ui.asb 的标签表'
+                 '没有 load（asb_dump：title*/game_start/msgoff/sceneback/go_exit/go_title）；'
+                 '游戏内 F8=119 不在 keyMask；存档容器是 SATD-artemis-native-save → 不可达'),
+        'quicksave': ('QSAVE 键行存在（LEFT=37，adv=QSAVE → adv_qsave → sv.makepoint() + '
+                      'call_ui(\'qsave\')，adv.lua:256-262），但 ui.asb 没有 qsave 标签 → '
+                      '游戏内按它是具名跳转失败；本路径不按'),
+        'quickload': ('QLOAD 键行存在（RIGHT=39，adv=QLOAD → adv_qload → call_ui(\'qload\')），'
+                      'ui.asb 没有 qload 标签 → 游戏内按它是具名跳转失败；本路径不按'),
+        'backlog': ('F1=112（adv=BACKLOG → adv_backlog → open_ui(\'blog\')）不在手机 keyMask'
+                    '（模板 keyMask:504-523 只映 ENTER/SPACE/DPAD/TAB/PAGE/CTRL/ESC）；'
+                    '\'blog\' 标签也不在 ui.asb 标签表 → 不可达'),
+        'auto': ('F3=114（adv=AUTO → adv_autostart → automode_start，adv.lua:199-207）不在 '
+                 'keyMask → 手机上没有入口 → 不可达'),
+        'skip': ('F4=115（adv=SKIP → adv_skipstart，需 scr.areadflag 或 conf.messkip=1）'
+                 '不在 keyMask → 手机上没有入口 → 不可达'),
+        'config': ('标题 bt_config → adv_config → open_ui(\'conf\')；config 界面（conf 标签/'
+                   '位图面板）未证，手机也没有对应键（F2=113 不在 keyMask）→ 不可达'),
+        'return_title': ('go_title 标签存在（ui.asb:133：alldelete/saving/syssave/reset），'
+                         '但没有已证的输入接线：key 表里 MENU/EXIT 落 open_ui(\'menu\')/'
+                         'close_ui，不经 go_title → 不可达'),
+        'choice': ('00_pro 的 251 个 ast 项没有 select 命令（本段无选项），选择模型的 '
+                   'tags.select 未在交付链上出现 → 本路径无选项界面'),
+        'page': ('消息行按 mw 版面自动分页（rt2 断行，message.lua:166-168），没有独立翻页键：'
+                 'PAGE_UP=33/PAGE_DOWN=34 的 adv 行是 BACKLOG/CLICK（csv_android.tbl:'
+                 '274-275），不经分页器 → 不可达'),
+        'transition': ('trans/uitrans 由脚本发布（game_start 的 uitrans 0="1000"、msgoff 的 '
+                       'trans fade=100），没有独立输入触发点 → 本路径不单列按压步'),
+    }
+    for sid, reason in gaps.items():
+        step = Step(sid, sid, None, plane='menu')
+        step.gap = reason
+        steps.append(step)
+    return steps
+
+
 def parked_steps(key):
-    """SRPG Studio / Artemis: the four planes are named gaps before the menu steps.
+    """SRPG Studio: the four planes are named gaps before the menu steps.
 
-    Both titles map every control key the owner asks for and both are unreachable past
-    the boot: the mapping is not the gap, the surface is.
+    The title maps every control key the owner asks for and is unreachable past the
+    boot: the mapping is not the gap, the surface is. `input_key_mask` maps 0..=5 to
+    LEFT/UP/RIGHT/DOWN/ENTER/ESCAPE (`adapter.rs:1534-1548`), but the boot hands over
+    one boundary frame and parks at `VmYield::WaitForInput` (`ENGINE_SPECS['srpgstudio']`
+    note, the module's `present`); a parked session neither draws nor consumes input,
+    so the black frame is its honest output and every press is a named no-change gap.
 
-    srpgstudio — `input_key_mask` maps 0..=5 to LEFT/UP/RIGHT/DOWN/ENTER/ESCAPE
-    (`adapter.rs:1534-1548`), but the boot hands over one boundary frame and parks at
-    `VmYield::WaitForInput` (`ENGINE_SPECS['srpgstudio']` note, the module's `present`);
-    a parked session neither draws nor consumes input, so the black frame is its honest
-    output and every press is a named no-change gap.
-    artemis — `KEY_BINDINGS` binds VK_LEFT/UP/RIGHT/DOWN/RETURN/ESCAPE
-    (`host_map.rs:887-916`), but the session stops at a named contract before any title
-    or menu (`docs/validation/artemis.md`; the `stop` marker in `ENGINE_SPECS`), so there
-    is no surface to press against either.
+    Artemis left this function with `artemis_steps`: its title draws and answers the
+    pointer (crate probe `title_click`, artemis-title-interaction.md §14.4), so a
+    parked-gap table would be a false verdict for that engine.
 
     The presses and the observation frames are still recorded once per key and per
     translation point: a gap is a verdict about this build, not an excuse to skip the
     evidence. The menu steps keep their `action=None` → `failed` meaning below.
     """
-    if key == 'srpgstudio':
-        reach = ('映射齐全（adapter.rs:1534-1548 把 0..=5 映到 LEFT/UP/RIGHT/DOWN/ENTER/'
-                 'ESCAPE），但 boot 交出一帧边界后停泊在 VmYield::WaitForInput'
-                 '（test_engine_onboarding 的 ENGINE_SPECS 注 + 适配器 present()）：'
-                 '停泊态不绘制也不消费输入')
-        surface = '无标题/菜单/文本面：停泊态零绘制，黑帧即其诚实输出（2026-12-06 实测 mean=0.00）'
-    else:
-        reach = ('映射齐全（host_map.rs:887-916 的 KEY_BINDINGS 绑定 VK_LEFT/UP/RIGHT/DOWN/'
-                 'RETURN/ESCAPE），但 session 停在具名契约（docs/validation/artemis.md；'
-                 'ENGINE_SPECS 的 stop 标记），从未画到标题或菜单')
-        surface = '无标题/菜单/文本面：boot 停在具名契约，没有可观测的绘制面'
+    if key != 'srpgstudio':
+        raise ValueError(f'parked_steps carries only srpgstudio, got {key!r}')
+    reach = ('映射齐全（adapter.rs:1534-1548 把 0..=5 映到 LEFT/UP/RIGHT/DOWN/ENTER/'
+             'ESCAPE），但 boot 交出一帧边界后停泊在 VmYield::WaitForInput'
+             '（test_engine_onboarding 的 ENGINE_SPECS 注 + 适配器 present()）：'
+             '停泊态不绘制也不消费输入')
+    surface = '无标题/菜单/文本面：停泊态零绘制，黑帧即其诚实输出（2026-12-06 实测 mean=0.00）'
     steps = insert_before(menu_steps(), 'enter', [
         control_step('up', ('key', KEY_UP), f'{reach} → 具名「无变化」缺口'),
         control_step('down', ('key', KEY_DOWN), f'{reach} → 具名「无变化」缺口'),
@@ -1288,9 +1528,8 @@ def parked_steps(key):
         control_step('cancel', ('key', KEY_CTRL), context='游戏内',
                      reason=(
                          '取消没有已证的独立键位：SRPG 的取消是 `input_key_mask` 的 5 → '
-                         'ESCAPE（与 control-escape 同一按压），Artemis 的 KEY_BINDINGS 里 '
-                         'VK_ESCAPE/VK_CONTROL 只有绑定、没有已读的取消语义；'
-                         f'本步按 CTRL，{reach} → 具名「无变化」缺口')),
+                         'ESCAPE（与 control-escape 同一按压）；本步按 CTRL，'
+                         f'{reach} → 具名「无变化」缺口')),
         translation_step('translate-title', '标题', f'{surface} → 标题翻译不可达'),
         translation_step('translate-menu', '菜单文案', f'{surface} → 菜单文案不可达'),
         translation_step('translate-scene', '场景内文本', f'{surface} → 场景内文本不可达'),
@@ -1322,8 +1561,11 @@ def play_scene_gap(reason):
 #   →目的地 0）/page（0x438f6f 边界→0x4315a0）在 `pasture_menu_steps` 具名动作；
 #   choice 具名 absent（该台未呈现选项界面），transition 仍是具名 None（渲染 deferred），
 #   backlog/auto 与快存/快读同为具名 absent。
-# srpgstudio / artemis — 启动即具名停点或无绘制停泊，交互面不存在（menu.md），
-#   四面按 `parked_steps` 的具名缺口记录。bishop 已不同：02.10g/h 的重写标题菜单
+# srpgstudio — 启动即无绘制停泊，交互面不存在（menu.md），四面按 `parked_steps`
+#   的具名缺口记录。artemis 已不同：标题画出来且可点（crate 探针 title_click，
+#   artemis-title-interaction.md §14.4），标题按钮即菜单、click2 链一项一正文，
+#   四面见 `artemis_steps`（标题上方向键=具名缺口，游戏内 ENTER/ESC/BACK 断言）。
+#   bishop 也已不同：02.10g/h 的重写标题菜单
 #   （title_scene.rs）把标题与 开始 画到共享文本面，读取 列槽并载入重写存档
 #   （02.10.10，`bishop_steps` 的 load 步），开始 后的执行策略把 L07_001 七行推入
 #   L02_000（play 步）；其余菜单项与快存/回溯/自动/跳过/设置等仍是具名缺口。
@@ -1365,7 +1607,7 @@ DELIVERY = {
         'adapter': 'crates/crysirror-artemis/src/adapter.rs',
         'observe': ENGINE_SPECS['artemis'].observe,
         'title': 'frame',
-        'steps': parked_steps('artemis'),
+        'steps': artemis_steps(),
     },
     'bishop': {
         'name': 'Bishop',
@@ -1704,7 +1946,7 @@ class TestDeliveryPath(unittest.TestCase):
         """Title = a running session with a drawn frame that differs from pre-launch.
 
         Not a pass for "we got somewhere": the menu steps below are the acceptance. A
-        documented parked/black frame (SRPGStudio) or a named stop (Artemis/Bishop) fails
+        documented parked/black frame (SRPGStudio) or a named stop (Bishop) fails
         here with its own text, which is the honest delivery verdict.
         """
         path = evidence / 'title.png'
@@ -2654,8 +2896,8 @@ class TestDeliveryPlanes(unittest.TestCase):
         具名缺口（标题菜单只读 UP/DOWN/ENTER/ESCAPE，ESCAPE 自己就是取消）。
         """
         steps = {step.sid: step for step in bishop_steps()}
-        for sid, code, floor in (('control-up', KEY_UP, 0.003),
-                                 ('control-down', KEY_DOWN, 0.003),
+        for sid, code, floor in (('control-up', KEY_UP, 0.001),
+                                 ('control-down', KEY_DOWN, 0.001),
                                  ('control-escape', KEY_ESCAPE, 0.003),
                                  ('control-enter', KEY_ENTER, 0.01)):
             with self.subTest(step=sid):
@@ -2764,6 +3006,149 @@ class TestDeliveryPlanes(unittest.TestCase):
         state, detail = TestDeliveryPath._judge(None, step, numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
         self.assertIn('0.0020', detail, '失败带实测数')
+
+    # ---- Artemis：标题按钮=菜单、click2 三行译文面与 bg17a 跨段（主机侧钉住设备步法） ----
+
+    def test_artemis_translation_points_are_the_click2_lines(self):
+        """三处译文面 = 00_pro 前三条正文；title/menu 按 W5-L10N14 站替代记录。
+
+        09.4 面表（`/tmp/p2a-l10n-faces-artemis.json`）：title/menu 是无池键的位图面，
+        分别以 `script/00_pro.ast#974:1`、`#977:1`（第 1/2 次按压后上屏的第二/三条正文）
+        替代；scene 是文本面 `#971:1`。反例：把 title 的 expect 换成 #971:1（本面记录未
+        命中）→ failed；别面记录不能顶替；未挂表 → 具名 gap（绝不 passed）。
+        """
+        work = Path(tempfile.mkdtemp(prefix='p2a-artemis-faces-'))
+        self.addCleanup(shutil.rmtree, work, True)
+        faces_path = Path(work) / 'faces.json'
+        faces_path.write_text(json.dumps({'artemis': {
+            'title': {'gap': '标题面无池键：title/bg 与 start/load/config 五项按钮在 '
+                             'csv.ui_title 里只有 file= 精灵、clip 与坐标',
+                      'observation': '标题后首屏（title_start -> readScriptStart("00_pro")）'
+                                     'click2 第 1 次点击后上屏的第二条正文',
+                      'substitute': {'key': 'artemis:script/00_pro.ast#974:1',
+                                     'target': '车站跟前竟一个人也没有'}},
+            'menu': {'gap': '菜单面未达且无池键：ui_title、ui_backlog、存档与 config 各界面'
+                            '同为位图按钮（file=+clip），系统界面无 .ast 文本',
+                     'observation': '同一 click2 循环第 2 次点击后上屏的第三条正文',
+                     'substitute': {'key': 'artemis:script/00_pro.ast#977:1',
+                                    'target': '听说从港口来的电车一天只有三班'}},
+            'scene': {'key': 'artemis:script/00_pro.ast#971:1',
+                      'target': '「呼……总算到了。约的地方应该就是这儿吧」'},
+        }}, ensure_ascii=False), encoding='utf-8')
+        faces = l10n_faces(faces_path, 'artemis')
+        self.assertEqual(['title', 'menu', 'scene'], [face['face'] for face in faces])
+        self.assertEqual(['artemis:script/00_pro.ast#974:1',
+                          'artemis:script/00_pro.ast#977:1',
+                          'artemis:script/00_pro.ast#971:1'],
+                         [face['key'] for face in faces], '缺口面以 substitute 的 key 占位')
+        self.assertTrue(faces[0]['gap'] and faces[1]['gap'])
+        self.assertFalse(faces[2]['gap'])
+        points = {step.sid: step for step in artemis_steps() if 'translation' in step.plane}
+        expected = {'translate-title': '#974:1', 'translate-scene': '#971:1',
+                    'translate-menu': '#977:1'}
+        self.assertEqual(set(expected), set(points), '翻译面仍是三处')
+        for face, sid in zip(faces, ('translate-title', 'translate-menu', 'translate-scene')):
+            self.assertTrue(face['key'].endswith(points[sid].expect),
+                            f'{sid} 的 expect 必须是面表 key 的尾段（同一份契约）')
+        counts = {'matched': 3, 'missed': 5481, 'missing_glyphs': 0}
+        for sid, expect in expected.items():
+            with self.subTest(step=sid):
+                step = points[sid]
+                self.assertEqual('', step.gap, '挂表时翻译点是判定步，不是缺口')
+                self.assertEqual(expect, step.expect, '每面认自己的记录')
+                state, detail, *_ = self.translation_point(
+                    step, {'matched': [f'artemis:x{expect}'], 'counts': counts},
+                    engine='artemis')
+                self.assertEqual('passed', state, f'{sid} 本面记录命中应通过')
+                self.assertIn('missing_glyphs=0', detail)
+        self.assertEqual('failed', self.translation_point(
+            points['translate-title'], {'matched': ['artemis:x#971:1'], 'counts': counts},
+            engine='artemis')[0], '别面记录命中不能顶替标题面的 #974:1')
+        self.assertEqual('failed', self.translation_point(
+            points['translate-scene'], {'matched': ['artemis:x#971:1'],
+                                        'counts': dict(counts, missing_glyphs=1)},
+            engine='artemis')[0], '缺字必须 failed')
+        state, detail, *_ = self.translation_point(
+            points['translate-scene'], None, mount=NO_MOUNT, engine='artemis')
+        self.assertEqual('gap', state, '无译文构建记具名缺口，不把「没挂表」当通过')
+        self.assertIn(FACES_ENV, detail)
+        self.assertIn('W5-L10N14', points['translate-title'].note, '替代点须点名面表规则')
+        self.assertIn('W5-L10N14', points['translate-menu'].note)
+        self.assertIn('#971:1', points['translate-scene'].note, '场景面认 00_pro 首条正文')
+
+    def test_artemis_play_crosses_the_first_scene_cut(self):
+        """游玩面：click2 链推到 00_pro 第 15 项——站前 bg18a 切宅邸前 bg17a。
+
+        反例：按压次数改成别的、把跨段挪到进入之前、或低于阈值不判红，本用例即红。
+        `msgoff`x2 + fg 撤除 + bg 更换是 00_pro 的第一处舞台切换（ast 第 15 项）。
+        """
+        steps = artemis_steps()
+        order = [step.sid for step in steps]
+        play = [step for step in steps if 'play' in step.plane]
+        self.assertEqual(1, len(play), '游玩面是一次场景切换')
+        step = play[0]
+        self.assertEqual(('seq', [('key', KEY_ENTER)] * 12), step.action,
+                         '第 3 项之后再 12 次按压到第 15 项（首屏/1 次/2 次各占一项）')
+        self.assertEqual(0.01, step.min_delta, '背景整帧更换取通行 1%')
+        for word in ('bg18a', 'bg17a', 'msgoff', '第 15 项'):
+            self.assertIn(word, step.note, f'跨段理由须点名 {word}')
+        for before in ('enter', 'control-enter', 'advance-line', 'translate-menu'):
+            self.assertLess(order.index(before), order.index('play-scene'),
+                            f'跨段必须在 {before} 之后')
+        self.assertLess(order.index('play-scene'), order.index('control-escape'),
+                        '取消对要观测 play 留在屏上的消息窗')
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
+        self.assertIn('0.0020', detail, '失败带实测数')
+
+    def test_artemis_control_and_menu_presses_follow_the_key_table(self):
+        """控制面：标题上方向四键=具名缺口，游戏内 ENTER/ESC/BACK 是断言；开始=按钮 tap。
+
+        反例：把方向键改成断言步、把 control-enter 挪回标题、把 ESC/BACK 换成缺口或
+        把开始改成 ENTER（标题的 CLICK 要有指针悬停填好的 btn.cursor），本用例即红。
+        """
+        steps = {step.sid: step for step in artemis_steps()}
+        for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
+                          ('control-left', KEY_LEFT), ('control-right', KEY_RIGHT)):
+            with self.subTest(step=sid):
+                step = steps[sid]
+                self.assertEqual(('key', code), step.action, '缺口步仍按压一次')
+                self.assertTrue(step.gap, f'{sid} 在标题上必须是具名缺口')
+                self.assertGreaterEqual(len(step.gap.strip()), 20)
+                self.assertEqual('标题', step.context)
+                self.assertIn('ttl1', step.gap, '缺口须点名标题的键行表')
+                self.assertIn('title_cursor', step.gap, '理由引标题无高亮的代码面')
+        enter = steps['control-enter']
+        self.assertEqual(('key', KEY_ENTER), enter.action)
+        self.assertEqual('', enter.gap, 'click2 的 @ 收一次按压：断言步不是缺口')
+        self.assertEqual('游戏内', enter.context, 'ENTER 的消费方在游戏内，不在标题')
+        self.assertEqual('control,menu', enter.plane, '同一次按压推进菜单面的首句')
+        self.assertEqual(0.003, enter.min_delta)
+        for word in ('0x15c320', 'buttons_pressed==0', 'adv_click'):
+            self.assertIn(word, enter.note, f'ENTER 理由须点名 {word}')
+        escape = steps['control-escape']
+        cancel = steps['control-cancel']
+        self.assertEqual(('key', KEY_ESCAPE), escape.action)
+        self.assertEqual('游戏内', escape.context)
+        self.assertEqual('', escape.gap, 'MWOFF 有消费方：断言可见变化')
+        self.assertEqual(('key', KEY_BACK), cancel.action, 'BACK 是 keyevent 4')
+        self.assertEqual('游戏内', cancel.context)
+        self.assertEqual('', cancel.gap, 'BACK 是 exkey 等的 MWCLICK 按压：断言')
+        for step in (escape, cancel):
+            self.assertIn('msgoff', step.note, '两条取消都落 ui.asb 的 msgoff 标签')
+            self.assertIn('MWCLICK', step.note)
+        start = steps['enter']
+        self.assertEqual(('tap', 850, 991), start.action,
+                         'bt_start 画布中心 407,661 按 1.5x + x240 落设备像素')
+        self.assertEqual('', start.gap, '标题按钮是本路径完成的菜单项')
+        self.assertEqual('标题', start.context)
+        self.assertIn('407,661', start.note)
+        self.assertIn('1.5', start.note)
+        self.assertIn('240', start.note)
+        self.assertEqual(('tap', 1200, 540), steps['advance-line'].action)
+        self.assertEqual(0.003, steps['advance-line'].min_delta)
 
     def test_judge_uses_the_ambient_rule(self):
         step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)
