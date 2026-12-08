@@ -1959,7 +1959,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         `==` 分不出同值字面量，`is` 才是「消费这一来源」。分档在干净解释器里按环境变量
         复算，不拿本进程的 import 结果自证（module 的常量在 import 时就定了）。
         """
-        line = [step for step in pasture_steps() if step.min_delta and step.min_delta < 0.01]
+        line = [step for step in pasture_steps() if step.min_delta is LINE_DELTA]
         self.assertEqual({'control-enter', 'first_line', 'skip'}, {step.sid for step in line},
                          '行级阈值只属于这三步（翻译观测点是 0.0，不算行级）')
         for step in line:
@@ -2113,8 +2113,13 @@ class TestDeliveryPlanes(unittest.TestCase):
         applicable = [step.sid for step in DELIVERY['pasture']['steps'] if not step.absent]
         self.assertNotIn('choice', applicable, 'absent 步不进面统计：不计通过也不计红')
         transition = next(step for step in steps if step.sid == 'transition')
-        self.assertEqual('', transition.absent,
-                         '缺席只按实测声明：transition 没有替代观测，仍是该画未画的 None')
+        self.assertTrue(transition.absent.startswith('该台无独立转场界面'),
+                        f'transition 的缺席必须点名该台无独立界面：{transition.absent!r}')
+        self.assertIn('story.rs:703-722', transition.absent,
+                      '理由须引该台实测（转场记录 1 随 page 帧呈现）')
+        self.assertGreaterEqual(len(transition.absent.strip()), 20)
+        self.assertNotIn('choice', applicable,
+                         'absent 步不进面统计：不计通过也不计红')
 
     def test_pasture_arrows_are_asserted_steps(self):
         """方向四键改为断言步：gap 清空，实测低于阈值即 failed 并带数（不再是静态缺口）。
@@ -2130,14 +2135,16 @@ class TestDeliveryPlanes(unittest.TestCase):
                 self.assertEqual('', step.gap, '方向键不再是具名缺口：低于阈值要判红')
                 self.assertEqual(('key', code), step.action)
                 self.assertEqual('control', step.plane)
-                self.assertEqual(0.01, step.min_delta, '保留 min_delta 阈值')
+                self.assertEqual(0.003, step.min_delta,
+                                 '阈值按 EV36 预计帧差 ~0.54% 取 0.003：低于通行 1%，'
+                                 '仍按 max(min_delta, 3×ambient) 与实测比较')
                 self.assertIn('52646dc5', step.note, '历史机理留作注记')
                 self.assertIn('da483f28', step.note)
         numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
-                   'change_value': 0.004, 'change': '0.0040', 'ambient': '0.0000'}
+                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
         state, detail = TestDeliveryPath._judge(None, steps['control-up'], numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
-        self.assertIn('0.0040', detail, '失败带实测数，不写静态缺口文本')
+        self.assertIn('0.0020', detail, '失败带实测数，不写静态缺口文本')
 
     def test_pasture_translation_points_are_judged_on_their_own_records(self):
         """挂表构建上三处翻译点是判定步：本面记录命中 + 零缺字即通过。
