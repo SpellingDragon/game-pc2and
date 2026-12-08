@@ -161,14 +161,14 @@ def ui_block():
     """The UI table and the text-UI table that follows it."""
     out = struct.pack('<I', 2)
     out += struct.pack('<4I', 0, 0x00010000, 0x00000000, 0)
-    out += text_field('マップカーソル') + text_field('mapcursor')
+    out += text_field('見出し一') + text_field('cursor_one')
     out += struct.pack('<4I', 1, 0, 0x00020000, 14)
-    out += text_field('ゲームロゴ') + text_field('gamelogo_frame')
+    out += text_field('見出し二') + text_field('logo_frame')
     out += struct.pack('<I', 2)
     out += struct.pack('<6I', 0, 0, 0x00FFFFFF, 0, 0, 0)
-    out += text_field('デフォルトウインドウ') + text_field('default_window')
+    out += text_field('見出し三') + text_field('window_default')
     out += struct.pack('<6I', 1, 0, 0x0000FF, 0, 0x00010000, 0)
-    out += text_field('章タイトルフレーム') + text_field('chapter_frame')
+    out += text_field('見出し四') + text_field('chapter_frame')
     return out
 
 
@@ -239,10 +239,10 @@ class TestSrpgstudioExtraction(unittest.TestCase):
             (f'{prefix}#project:window_title', 'テスト見出し'),
             (f'{prefix}#project:game_title', 'テスト題名'),
             (f'{prefix}#project:voice_category_name', 'ボイス'),
-            (f'{prefix}#textui:ui:mapcursor', 'マップカーソル'),
-            (f'{prefix}#textui:ui:gamelogo_frame', 'ゲームロゴ'),
-            (f'{prefix}#textui:default_window', 'デフォルトウインドウ'),
-            (f'{prefix}#textui:chapter_frame', '章タイトルフレーム'),
+            (f'{prefix}#textui:ui:cursor_one', '見出し一'),
+            (f'{prefix}#textui:ui:logo_frame', '見出し二'),
+            (f'{prefix}#textui:window_default', '見出し三'),
+            (f'{prefix}#textui:chapter_frame', '見出し四'),
         ]
         self.assertEqual(expected, units)
         keys = [key for key, _ in units]
