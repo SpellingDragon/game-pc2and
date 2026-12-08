@@ -3,6 +3,9 @@
 The planner must not know which engine a game uses beyond asking the adapter
 for standard rows; a QLIE game without a workbook gets its text from the
 scripts and translates through the same local-model entry as RPG Maker.
+The CrySirror text engines (Aoi/Pasture/SRPG Studio/Artemis/Bishop) expose a
+read-only extraction module and the shared override-artifact writer; an
+unknown ``--localization-engine`` value stays unsupported.
 """
 import argparse
 import contextlib
@@ -11,6 +14,7 @@ import io
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,12 +25,35 @@ for entry in (ROOT, SCRIPTS):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+import localization_adapters  # noqa: E402
+import localization_table  # noqa: E402
 import qlie_localization  # noqa: E402
 from tests.test_studio_options_symptom import pc2android, script_bytes  # noqa: E402
 
 SCRIPT_NAME = 'scenario\\sample.s'
 LINES = ['日本語', 'ABC_123', '^select,手を出す,出さない', '@@label', '   ', 'そのまま', '^command', '\\ans,"x"']
 TRANSLATABLE = ['日本語', '手を出す,出さない', 'そのまま']
+
+TEXT_ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop')
+ENGINE_MODULES = {
+    'aoi': 'aoi_localization',
+    'pasture': 'pasture_localization',
+    'srpgstudio': 'srpgstudio_localization',
+    'artemis': 'artemis_localization',
+    'bishop': 'bishop_localization',
+}
+ENGINE_CONTAINERS = {
+    'aoi': {'pro00.vfs': b'VF\x00\x01\x00'},
+    'pasture': {'game.exe': b'MZ\x90\x00'},
+    'srpgstudio': {'data.dts': b'SDTS\x01\x00\x00\x00'},
+    'artemis': {
+        'root.pfs': b'pf8\x00\x00\x00\x00',
+        'root.pfs.000': b'pf8\x00\x00\x00\x00',
+        'root.pfs.001': b'pf8\x00\x00\x00\x00',
+        'root.pfs.002': b'pf8\x00\x00\x00\x00',
+    },
+    'bishop': {'data/bsxx.dat': b'BSXScript 3.3\x00'},
+}
 
 
 def hash_tree(root):
@@ -108,6 +135,70 @@ class TestQlieExtraction(unittest.TestCase):
         self.assertEqual('qlie', module.ensure_hymt3_engine_supported('crysirror', qlie=True))
         with self.assertRaises(module.LocalizationEngineError):
             module.ensure_hymt3_engine_supported('crysirror', qlie=False)
+
+
+class TestCrysirrorTextAdapters(unittest.TestCase):
+    """09.1：五引擎注册契约——只读抽取面 + 覆盖产物生成，未知引擎不冒充。"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='p2a-text-adapters-'))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def make_root(self, engine):
+        root = self.tmp / f'{engine}-game'
+        for relative, payload in ENGINE_CONTAINERS[engine].items():
+            path = root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload)
+        return root
+
+    def test_five_localization_adapters_expose_extract_and_override_apply(self):
+        for engine in TEXT_ENGINES:
+            adapter = localization_adapters.adapter_for(
+                'crysirror', localization_engine=engine)
+            self.assertIsNotNone(adapter, engine)
+            self.assertEqual(engine, adapter.name)
+            self.assertTrue(adapter.can_extract)
+            root = self.make_root(engine)
+            build = adapter.fingerprint(root)
+            self.assertRegex(build, rf'^{engine}:[0-9a-f]{{64}}$')
+            module = types.ModuleType(ENGINE_MODULES[engine])
+            module.extract_units = (
+                lambda game_root, engine=engine: [(f'{engine}:unit#1', 'こんにちは')])
+            with mock.patch.dict(sys.modules, {ENGINE_MODULES[engine]: module}):
+                table = adapter.extract(root)
+            self.assertEqual(engine, table.engine)
+            self.assertEqual(build, table.build)
+            self.assertEqual([(f'{engine}:unit#1', 'こんにちは')],
+                             [(entry.key, entry.source) for entry in table.entries])
+            table.entries[0].target = '你好'
+            with mock.patch.object(
+                    localization_table, 'write_override_artifact',
+                    wraps=localization_table.write_override_artifact) as writer:
+                report = adapter.apply(root, table)
+            writer.assert_called_once()
+            self.assertEqual(engine, writer.call_args.kwargs.get('engine'))
+            self.assertIs(adapter.fingerprint, writer.call_args.kwargs.get('recompute'))
+            self.assertEqual(build, report['build'])
+            self.assertEqual(1, report['rows'])
+            self.assertEqual(1, report['matched_sources'])
+            artifact = root / localization_table.OVERRIDE_NAME
+            self.assertEqual(build, localization_table.read_override_artifact(artifact).build)
+
+    def test_unknown_localization_engine_stays_unsupported(self):
+        for unknown in ('unity', 'srpg', 'aoi2', 'crysis', ''):
+            self.assertIsNone(
+                localization_adapters.adapter_for(
+                    'crysirror', localization_engine=unknown), unknown)
+        # 五引擎名只在 crysirror 容器下成立，不冒充独立引擎。
+        self.assertIsNone(
+            localization_adapters.adapter_for('aoi', localization_engine='aoi'))
+        self.assertIsNone(localization_adapters.adapter_for('nwjs'))
+        # 既有 pack 分支与本地化引擎名不受影响。
+        self.assertEqual(
+            'krkr',
+            localization_adapters.adapter_for(
+                'crysirror', localization_engine='krkr').name)
 
 
 if __name__ == '__main__':

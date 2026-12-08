@@ -12,7 +12,16 @@ are keyed units with a source and a target cell. Adapters own both directions:
 An engine without ``extract`` can still take a shipped workbook but cannot use
 the local model; that capability is read from the adapter instead of engine
 name lists scattered across the pipeline.
+
+The CrySirror text engines (Aoi, Pasture, SRPG Studio, Artemis, Bishop) take
+the runtime-override route: extraction is a read-only portable parser in the
+engine module, ``apply`` writes the ``pc2android-l10n.tsv`` override artifact
+into the staged root, and ``fingerprint`` pins the extraction-time build so a
+table from a different game copy fails by name.
 """
+import functools
+import hashlib
+import importlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -27,6 +36,7 @@ import rpgm_localization
 import willplus_localization
 
 RPGM_ENGINES = ('rmmv', 'rmmz')
+CRYSIRROR_TEXT_ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop')
 
 
 @dataclass(frozen=True)
@@ -35,6 +45,7 @@ class EngineAdapter:
     extract: Optional[Callable]
     apply: Callable
     post_apply: Optional[Callable] = None
+    fingerprint: Optional[Callable] = None
 
     @property
     def can_extract(self) -> bool:
@@ -116,6 +127,97 @@ def _pack_apply(engine):
     return apply
 
 
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _containers_digest(engine, root, relatives):
+    root = Path(root)
+    digest = hashlib.sha256()
+    for relative in relatives:
+        path = root / relative
+        if not path.is_file():
+            raise RuntimeError(f'{engine} localization fingerprint requires {path}')
+        digest.update(Path(relative).as_posix().encode('utf-8'))
+        digest.update(b'\x00')
+        digest.update(_sha256_file(path).encode('ascii'))
+    return f'{engine}:{digest.hexdigest()}'
+
+
+def _aoi_fingerprint(game_root):
+    root = Path(game_root)
+    # Aoi mounts the archives sitting in the game root itself (03 design).
+    archives = sorted(path.relative_to(root) for path in root.glob('*.vfs') if path.is_file())
+    if not archives:
+        raise RuntimeError(f'Aoi localization fingerprint requires *.vfs archives under {root}')
+    return _containers_digest('aoi', root, archives)
+
+
+def _pasture_fingerprint(game_root):
+    return _containers_digest('pasture', game_root, ('game.exe',))
+
+
+def _srpgstudio_fingerprint(game_root):
+    return _containers_digest('srpgstudio', game_root, ('data.dts',))
+
+
+def _artemis_fingerprint(game_root):
+    return _containers_digest(
+        'artemis', game_root,
+        ('root.pfs', 'root.pfs.000', 'root.pfs.001', 'root.pfs.002'))
+
+
+def _bishop_fingerprint(game_root):
+    return _containers_digest('bishop', game_root, (Path('data') / 'bsxx.dat',))
+
+
+_FINGERPRINTS = {
+    'aoi': _aoi_fingerprint,
+    'pasture': _pasture_fingerprint,
+    'srpgstudio': _srpgstudio_fingerprint,
+    'artemis': _artemis_fingerprint,
+    'bishop': _bishop_fingerprint,
+}
+_ENGINE_MODULES = {
+    'aoi': 'aoi_localization',
+    'pasture': 'pasture_localization',
+    'srpgstudio': 'srpgstudio_localization',
+    'artemis': 'artemis_localization',
+    'bishop': 'bishop_localization',
+}
+
+
+def _crysirror_extract(engine, module_name, fingerprint, game_root, executable=None):
+    del executable
+    module = importlib.import_module(module_name)
+    units = module.extract_units(Path(game_root))
+    return localization_table.LocalizationTable(
+        engine=engine,
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+        build=fingerprint(game_root),
+    )
+
+
+def _crysirror_apply(engine, fingerprint, staged_root, table, executable=None):
+    del executable
+    return localization_table.write_override_artifact(
+        Path(staged_root), table, engine=engine, recompute=fingerprint)
+
+
+def _crysirror_adapter(engine):
+    return EngineAdapter(
+        engine,
+        functools.partial(_crysirror_extract, engine, _ENGINE_MODULES[engine],
+                          _FINGERPRINTS[engine]),
+        functools.partial(_crysirror_apply, engine, _FINGERPRINTS[engine]),
+        fingerprint=_FINGERPRINTS[engine],
+    )
+
+
 _RPGM = EngineAdapter('rpgm', _rpgm_extract, _rpgm_apply, _rpgm_post_apply)
 _QLIE = EngineAdapter('qlie', _qlie_extract, _qlie_apply)
 _WILLPLUS = EngineAdapter('willplus', _willplus_extract, _willplus_apply)
@@ -124,6 +226,7 @@ _PACK = {
     engine: EngineAdapter(engine, None, _pack_apply(engine))
     for engine in localization_dispatch.ENGINES
 }
+_CRYSIRROR_TEXT = {engine: _crysirror_adapter(engine) for engine in CRYSIRROR_TEXT_ENGINES}
 
 
 def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_engine=None):
@@ -135,6 +238,8 @@ def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_
             return _QLIE
         if localization_engine in _PACK:
             return _PACK[localization_engine]
+        if localization_engine in _CRYSIRROR_TEXT:
+            return _CRYSIRROR_TEXT[localization_engine]
         if willplus:
             return _WILLPLUS
         if krkr:
@@ -142,4 +247,4 @@ def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_
     return None
 
 
-__all__ = ['EngineAdapter', 'adapter_for', 'RPGM_ENGINES']
+__all__ = ['EngineAdapter', 'adapter_for', 'CRYSIRROR_TEXT_ENGINES', 'RPGM_ENGINES']
