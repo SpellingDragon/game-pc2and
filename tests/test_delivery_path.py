@@ -57,12 +57,28 @@ SRPG 的 `input_key_mask`、Artemis 的 `KEY_BINDINGS`、Bishop 的 `title_scene
 就记具名缺口并归档观测点 before/after 截图与像素差，**不以像素差冒充译文落位**
 （`⊘ 以像素差冒充翻译通过`）。Aoi/Pasture 的标题是位图（README「五引擎翻译面口径」
 D5），替代观测点写「标题后首屏」。
+
+译文挂载（2026-12-08 设备轮实测翻译面 0/3：构建没挂 `pc2android-l10n.tsv`）走 09.4 的
+构建路径：设了 `PC2A_L10N_FACES`（`test_localization_delivery` 的 faces JSON）时把游戏树
+克隆成译文源（`--export-table` 导出 → 三个面 target 按 key 填表 → 克隆树根留 workbook），
+构建加 `--localization-engine <engine>` + `--localization-source workbook`；未设时翻译面
+三处记具名缺口并写明「本次构建没有挂载 pc2android-l10n.tsv」，不假绿。
+
+logcat 只读本次会话窗口：先 `pidof <package>` 取本进程（`--pid=`），取不到才退到本次
+`am start` 的时刻（`-T`）。tag 缓冲自开机累积，全量读会把上一轮（20:35 Aoi）的 matched
+当成本轮的（`⊘ 拿旧行的 matched 凑翻译面`）。
+
+skip 的 `input keyevent 113` 在同一时刻注入 down/up，引擎的释放边沿吃不到；harness 改
+`('longkey', 113)`（`input keyevent --longpress 113`，多注入一个带 `FLAG_LONG_PRESS` 的
+down）。引擎侧释放边沿锁存是另一单修复，两侧同时到位才算修好（双保险）。
 """
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -73,7 +89,9 @@ from tests.test_engine_onboarding import (
     AOI_GAME,
     Device,
     ENGINE_SPECS,
+    SCRIPT,
     build_apk,
+    build_out,
     frames,
     locate_apk,
     observe_state,
@@ -85,6 +103,19 @@ from tests.test_engine_onboarding import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / 'skills' / 'pc2android' / 'scripts'
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+# 09.4 译文构建的同一套面表解析/克隆/填表（只导入，不改该文件）：交付 harness 与
+# 09.4 门必须读同一份 faces 契约，否则两条构建路径译的不是同一批行。
+from tests.test_localization_delivery import (  # noqa: E402
+    apply_faces,
+    clone_game,
+    load_faces,
+    three_faces,
+)
+import localization_table  # noqa: E402
 VALIDATE = Path.home() / '.qoder/skills/openspec-multilevel-planning/scripts/validate.sh'
 ACTIVITY = '{package}/org.crysirror.player.MainActivity'
 DATE = time.strftime('%Y-%m-%d')
@@ -92,14 +123,26 @@ DATE = time.strftime('%Y-%m-%d')
 # own down edge by the running frame loop, and a menu must redraw its next control (the
 # DATA row -> action button -> confirmation chain) before the next press lands.
 TAP_GAP = 0.8
+# 09.4 faces JSON（operator 的 /tmp 文件）：设了才把译文挂载进这次构建。
+FACES_ENV = 'PC2A_L10N_FACES'
+# 09.4 写进克隆树根的表名；`localization_table.find_table` 按 .tsv 后缀扫描，构建据此填译文。
+WORKBOOK_NAME = 'pc2android-l10n-workbook.tsv'
+# 未设 faces 时翻译面三处的具名缺口：原因在构建，不在探针（探针仍会读，命中照常判过）。
+NO_MOUNT = (f'{FACES_ENV} 未设置：本次构建按普通路径构建，没有挂载 '
+            f'{localization_table.OVERRIDE_NAME}（09.4 的 --localization-engine + '
+            '--localization-source workbook 构建），翻译面不可观测')
 
 
 class Step:
     """One delivery-path step: an observed action plus the change it must produce.
 
-    `action` is `('tap', x, y)` / `('key', code)` / `('text', label)` / `('taps', [(x, y),
-    ...])` / `('seq', [action, ...])` in **device pixels** (the host maps viewport points
-    into the VM canvas, so device coordinates are what the user actually touches).
+    `action` is `('tap', x, y)` / `('key', code)` / `('longkey', code)` /
+    `('text', label)` / `('taps', [(x, y), ...])` / `('seq', [action, ...])` in
+    **device pixels** (the host maps viewport points into the VM canvas, so device
+    coordinates are what the user actually touches). `('longkey', code)` is
+    `input keyevent --longpress <code>`: the plain pair injects down/up at one
+    instant and a release-edge consumer never samples the hold (the 2026-12-08
+    skip step), while the long-press form adds a `FLAG_LONG_PRESS` down between.
     `('taps', ...)` presses its points in order, `TAP_GAP` seconds apart, for a menu that
     only reveals the next control after the previous press; `('seq', ...)` runs its
     sub-actions in order, `TAP_GAP` apart, for a step that must mix a key with presses
@@ -162,6 +205,24 @@ def menu_steps(**actions):
 # ESCAPE=1<<19); BACK/Menu is the `MOUSE_RIGHT` pulse (`onBackPressed`).
 KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT = 19, 20, 21, 22
 KEY_ENTER, KEY_ESCAPE, KEY_CTRL, KEY_BACK = 66, 111, 113, 4
+
+
+def key_command(code, longpress=False):
+    """`adb shell` arguments for one key event; `--longpress` adds the held form.
+
+    `input keyevent <code>` injects down and up at the same uptime, so a consumer
+    that only samples the pressed mask once per frame never sees the hold (Pasture's
+    skip reads the Ctrl release edge, delivery-steps.tsv change 0.0000). The
+    long-press form injects a second ACTION_DOWN carrying `FLAG_LONG_PRESS` between
+    them. Whether that spans a frame is for the device round to measure (not
+    measured here); the engine-side release-edge latch is the other half of the
+    2026-12-08 fix.
+    """
+    command = ['input', 'keyevent']
+    if longpress:
+        command.append('--longpress')
+    command.append(str(code))
+    return command
 
 
 def control_step(name, action, reason='', context='标题', min_delta=0.01, note=''):
@@ -287,6 +348,12 @@ def pasture_menu_steps():
     commands; a keyevent pair that never spans a frame shows change 0.0000
     and this threshold reports it red instead of passing.
 
+    The 2026-12-08 device round measured exactly that: the plain pair's down/up
+    land in one instant and the release edge never fires. The step therefore
+    presses the held form `('longkey', 113)` (``input keyevent --longpress``),
+    and the engine-side release-edge latch (separate fix) is the other half;
+    either half alone is not claimed as a pass.
+
     config: command-bar slot 5 stores game screen state `0x15` (`0x42a3aa`)
     and the settings body owns the frame (update `0x42ec50`, draw `0x42f7a0`;
     settings.rs:2-4). Canvas (1207, 135 + 82*5 = 545) -> device (2050, 817).
@@ -352,7 +419,7 @@ def pasture_menu_steps():
         load=('taps', [(1812, 182), (2050, 694), (1200, 650), (1392, 908),
                        (1560, 650), (2050, 817), (1668, 834), (1368, 834),
                        (1740, 357)]),
-        skip=('key', 113),
+        skip=('longkey', 113),
         config=('taps', [(2050, 817), (1657, 405)]),
         return_title=('taps', [(1668, 834), (1368, 834)]),
         page=('taps', [(1740, 357), (1200, 540), (1200, 540)]),
@@ -1028,6 +1095,74 @@ def delivery_evidence(engine):
     return path
 
 
+def l10n_faces(path, engine):
+    """The three face slots from the operator's 09.4 face map.
+
+    Reuses `test_localization_delivery`'s parser (title/menu/scene; a gap face stands
+    on its `substitute`), so the delivery build and the 09.4 gate translate the same
+    rows. A map without this engine fails by name: quietly building an untranslated
+    APK would turn the translation plane into an unobservable zero.
+    """
+    document = load_faces(path)
+    spec = document.get(engine)
+    if not isinstance(spec, dict):
+        raise ValueError(f'{path} 没有 {engine} 的面条目：{FACES_ENV} 必须是 09.4 faces JSON')
+    return three_faces(engine, spec)
+
+
+def l10n_export_command(source, engine, exported):
+    """`--export-table` call: read the originals, write the template outside the tree."""
+    return [sys.executable, str(SCRIPT), '--engine', 'crysirror', '--source', str(source),
+            '--localization-engine', engine, '--export-table', str(exported)]
+
+
+def l10n_build_command(name, package, source, out, engine):
+    """`build_apk`'s command plus the 09.4 translation pair.
+
+    `test_engine_onboarding.build_apk` carries no localization flags and that module
+    is out of this task's write scope, so only the translated build needs this copy;
+    the plain build keeps calling `build_apk` unchanged.
+    """
+    return [sys.executable, str(SCRIPT), '--engine', 'crysirror', '--source', str(source),
+            '--out', str(out), '--name', name, '--application-id', package,
+            '--localization-engine', engine, '--localization-source', 'workbook', '--fresh']
+
+
+def mount_l10n_source(game, work, engine, faces_path, log):
+    """Clone the game and fill the three face targets where the build finds them.
+
+    Mirrors the 09.4 workbook path: export the standard table from a clone (the
+    original game tree is never written; the harness compares its stamp after the
+    build), fill the three targets by key, and leave the filled table at the clone
+    root as `pc2android-l10n-workbook.tsv`, which `localization_table.find_table`
+    picks up by suffix. Returns the clone to build from and the filled faces.
+    """
+    faces = l10n_faces(faces_path, engine)
+    clone = Path(clone_game(game, work))
+    exported = work.parent / f'{work.name}-export.tsv'
+    command = l10n_export_command(clone, engine, exported)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=1800)
+    log.write_text(f'$ {" ".join(command)}\n\n[stdout]\n{result.stdout}\n[stderr]\n{result.stderr}\n',
+                   encoding='utf-8')
+    if result.returncode != 0:
+        raise RuntimeError(f'--export-table 失败（exit {result.returncode}，日志 {log}）：'
+                           f'{result.stderr.strip()[-800:]}')
+    table = localization_table.read_table(exported)
+    apply_faces(table, faces)
+    localization_table.write_table(clone / WORKBOOK_NAME, table)
+    return clone, faces
+
+
+def build_l10n_apk(name, package, source, evidence, log, engine):
+    """The 09.4 workbook build; same log and out shape as `build_apk`."""
+    out = build_out(evidence)
+    command = l10n_build_command(name, package, source, out, engine)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=5400)
+    log.write_text(f'$ {" ".join(command)}\n\n[stdout]\n{result.stdout}\n[stderr]\n{result.stderr}\n',
+                   encoding='utf-8')
+    return result, out
+
+
 TRANSLATION_TAG = 'P2ATranslation'
 # `MainActivity` 的 status 轮询在计数变化时写这一行（tag `P2ATranslation`，未挂载表不写）。
 TRANSLATION_COUNTS = re.compile(r'matched=(\d+) missed=(\d+) missing_glyphs=(\d+)')
@@ -1035,18 +1170,41 @@ TRANSLATION_COUNTS = re.compile(r'matched=(\d+) missed=(\d+) missing_glyphs=(\d+
 TRANSLATION_KEY = re.compile(r'translation: matched (\S+)')
 
 
-def translation_status(device):
-    """Translation counters and matched keys as the device log carries them, or `None`.
+def logcat_window(pid, started):
+    """The logcat arguments that bound a read to this run, never the whole buffer.
+
+    The tag buffer accumulates from boot, so an unfiltered `logcat -d -s` can answer
+    with an earlier session's lines: the 2026-12-08 round read matched=3 from 20:35
+    Aoi lines while this run's session had none. The pid is the strongest bound (the
+    `am start` after `pm clear` is a new process, so no line predates it); the run
+    start timestamp is the fallback when the process has no pid (restart/crash).
+    A missing `started` is a caller bug and fails by name instead of reading all.
+    """
+    arguments = ['-d']
+    if pid:
+        arguments.append(f'--pid={pid}')
+    elif started is None:
+        raise ValueError('logcat_window 缺本次 run 的启动时刻：拒绝读全量缓冲')
+    else:
+        arguments += ['-T', f'{started:.0f}.000']
+    return arguments + ['-s', TRANSLATION_TAG]
+
+
+def translation_status(device, started):
+    """Translation counters and matched keys in this run's window, or `None`.
 
     Two `P2ATranslation` line kinds carry the whole surface: `MainActivity` polls
     `{"op":"status"}` and, when the counters move, writes `matched=<n> missed=<n>
     missing_glyphs=<n>` (the last such line is the current total); `crysirror-mobile`
     installs an Android logger on the same tag, so the runtime's
     `translation: matched <key>` first-hit lines (`crysirror-runtime/src/translation.rs`,
-    budget 1024) arrive as well. No line means no table was mounted (or the host predates
-    the wiring): counts stay `None`, never a zero, and keys stay empty, never assumed.
+    budget 1024) arrive as well. The read is bounded to `pidof <package>`, else to
+    `started` (`logcat_window`), so a previous session's lines cannot pass this one.
+    No line means no table was mounted (or the host predates the wiring): counts stay
+    `None`, never a zero, and keys stay empty, never assumed.
     """
-    output = device.run('logcat', '-d', '-s', TRANSLATION_TAG, check=False, timeout=180).stdout
+    output = device.run('logcat', *logcat_window(device.pid(), started),
+                        check=False, timeout=180).stdout
     matched = []
     counts = None
     for line in output.splitlines():
@@ -1222,8 +1380,11 @@ class TestDeliveryPath(unittest.TestCase):
                 texts.append(self._act(device, sub))
             return 'seq ' + ' + '.join(texts)
         if kind == 'key':
-            device.shell('input', 'keyevent', str(action[1]))
+            device.shell(*key_command(action[1]))
             return f'keyevent {action[1]}'
+        if kind == 'longkey':
+            device.shell(*key_command(action[1], longpress=True))
+            return f'keyevent --longpress {action[1]}'
         if kind == 'text':
             bounds = text_bounds(device, action[1])
             if bounds is None:
@@ -1319,13 +1480,16 @@ class TestDeliveryPath(unittest.TestCase):
             detail = f'{detail}；{step.note}'
         return 'passed', detail
 
-    def _translation_point(self, device, key, step, evidence, name):
+    def _translation_point(self, device, key, step, evidence, name, started=None, mount=''):
         """One translation observation point: archived frames plus the log probe.
 
         A pass needs the log to carry the engine's own key (prefix `<engine>:`) with no
-        miss and an empty glyph count. Anything the log cannot prove stays a named gap:
-        the archived before/after pair and its delta are evidence that the frame is live,
-        never evidence that the translation landed.
+        miss and an empty glyph count. The read is bounded to this run's window
+        (`translation_status`), never the whole tag buffer. Anything the log cannot
+        prove stays a named gap: the archived before/after pair and its delta are
+        evidence that the frame is live, never evidence that the translation landed.
+        `mount` names why this build carries no table (an unset `PC2A_L10N_FACES`);
+        it is joined with the step's own gap reason so the evidence names every cause.
         """
         before = evidence / f'{name}-before.png'
         after = evidence / f'{name}-after.png'
@@ -1334,9 +1498,9 @@ class TestDeliveryPath(unittest.TestCase):
         device.screenshot(after)
         moved = frame_delta(before, after)
         shots = f'{before.name}/{after.name}'
-        probe = translation_status(device)
+        probe = translation_status(device, started)
         if probe is None:
-            reason = step.gap or (
+            reason = '；'.join(value for value in (step.gap, mount) if value) or (
                 'logcat 无 P2ATranslation 行：宿主的计数行（matched/missed/missing_glyphs）'
                 '与运行时逐 key 首命中行都不可读 → 翻译面不可观测')
             return ('gap',
@@ -1376,10 +1540,33 @@ class TestDeliveryPath(unittest.TestCase):
         source, archive, listing = snapshot_source(evidence)
         self.assertIn(spec['adapter'], listing,
                       f'源码归档 {archive} 不含 {spec["adapter"]}：CRYSIRROR_SOURCE={source} 不是本次构建的树')
-        result, out = build_apk(spec['name'], spec['package'], game, evidence, evidence / 'build.log')
-        self.assertEqual(0, result.returncode,
-                         f'APK 构建失败（完整日志 {evidence / "build.log"}）：\n'
-                         f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
+        mount = NO_MOUNT
+        faces_path = os.environ.get(FACES_ENV)
+        if faces_path:
+            # 09.4 译文构建：克隆树里放填好的标准表，构建命令带 --localization-engine /
+            # --localization-source workbook；挂在克隆上，原始游戏树零改写（末尾树戳比对）。
+            try:
+                build_source, faces = mount_l10n_source(
+                    game, self.tmp / f'{key}-l10n-source', key, Path(faces_path),
+                    evidence / 'export.log')
+            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+                self.fail(f'{FACES_ENV}={faces_path} 的译文挂载准备失败：{error}')
+            result, out = build_l10n_apk(spec['name'], spec['package'], build_source,
+                                         evidence, evidence / 'build.log', key)
+            self.assertEqual(
+                0, result.returncode,
+                f'译文版 APK 构建失败（完整日志 {evidence / "build.log"}）：\n'
+                f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
+            self.assertIn(f'wrote {len(faces)} translated row(s) into '
+                          f'{localization_table.OVERRIDE_NAME}', result.stdout,
+                          '构建日志没有写出三行覆盖产物：译文没进包，翻译面仍不可观测')
+            mount = ''
+        else:
+            result, out = build_apk(spec['name'], spec['package'], game, evidence,
+                                    evidence / 'build.log')
+            self.assertEqual(0, result.returncode,
+                             f'APK 构建失败（完整日志 {evidence / "build.log"}）：\n'
+                             f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
         apk = locate_apk(result, out, spec['name'])
         self.assertIsNotNone(apk, f'构建日志没有 APK= 行，且 {out} 下没有 {spec["name"]}-CrySirror.apk')
         self.assertTrue(apk.is_file(), f'构建产物不存在：{apk}')
@@ -1424,7 +1611,7 @@ class TestDeliveryPath(unittest.TestCase):
                 state, detail, action = 'absent', step.absent, 'absent'
             elif step.translate:
                 state, detail, action, change, ambient = self._translation_point(
-                    device, key, step, evidence, name)
+                    device, key, step, evidence, name, started=started, mount=mount)
             elif step.gap:
                 # A named gap is a verdict about this build, not a reason to skip the
                 # evidence: the press is still made once, its numbers are still recorded,
@@ -1538,11 +1725,23 @@ class TestDeliveryPlanes(unittest.TestCase):
                'control-escape', 'control-enter', 'control-cancel')
 
     class _FakeDevice:
-        def __init__(self, logcat=''):
+        def __init__(self, logcat='', pid=0):
             self.logcat = logcat
+            self.process = pid
+            self.calls = []
+
+        def pid(self):
+            return self.process
 
         def run(self, *arguments, **options):
+            self.calls.append(arguments)
             return type('Result', (), {'stdout': self.logcat, 'returncode': 0})()
+
+    # 本次 run 的启动时刻；`logcat_window` 的 `-T` 回退分支取它。
+    STARTED = 1767225600
+
+    def status(self, logcat, pid=0):
+        return translation_status(self._FakeDevice(logcat, pid), self.STARTED)
 
     def test_every_engine_covers_the_four_planes(self):
         for key, spec in DELIVERY.items():
@@ -1586,25 +1785,119 @@ class TestDeliveryPlanes(unittest.TestCase):
                         self.assertEqual('', step.gap, 'absent 与 gap 不能同置')
 
     def test_translation_status_reads_only_what_the_log_carries(self):
-        self.assertIsNone(translation_status(self._FakeDevice('01-01 00:00:00.000 I/x: boot\n')))
-        parsed = translation_status(self._FakeDevice(
+        self.assertIsNone(self.status('01-01 00:00:00.000 I/x: boot\n'))
+        parsed = self.status(
             '12-08 13:53:05.100 I/P2ATranslation( 4242): matched=3 missed=0 missing_glyphs=0\n'
             '12-08 13:53:05.200 I/P2ATranslation( 4242): translation: matched aoi:title:1\n'
-            '12-08 13:53:05.300 I/P2ATranslation( 4242): translation: matched aoi:line:2\n'))
+            '12-08 13:53:05.300 I/P2ATranslation( 4242): translation: matched aoi:line:2\n')
         self.assertEqual(['aoi:title:1', 'aoi:line:2'], parsed['matched'])
         self.assertEqual({'matched': 3, 'missed': 0, 'missing_glyphs': 0}, parsed['counts'])
-        latest = translation_status(self._FakeDevice(
+        latest = self.status(
             'I/P2ATranslation( 1): matched=3 missed=0 missing_glyphs=0\n'
-            'I/P2ATranslation( 1): matched=4 missed=1 missing_glyphs=2\n'))
+            'I/P2ATranslation( 1): matched=4 missed=1 missing_glyphs=2\n')
         self.assertEqual({'matched': 4, 'missed': 1, 'missing_glyphs': 2}, latest['counts'],
                          '计数行取最后一条：宿主只在计数变化时写行')
-        keys_only = translation_status(self._FakeDevice(
-            'I/P2ATranslation( 1): translation: matched aoi:x:1\n'))
+        keys_only = self.status('I/P2ATranslation( 1): translation: matched aoi:x:1\n')
         self.assertEqual(['aoi:x:1'], keys_only['matched'])
         self.assertIsNone(keys_only['counts'], '没有计数行时不能把「未报告」当零')
-        self.assertIsNone(translation_status(self._FakeDevice(
-            'I/othertag( 1): matched=9 missed=9 missing_glyphs=9\n')),
-            '别的 tag 的计数行不算翻译计数')
+        self.assertIsNone(self.status('I/othertag( 1): matched=9 missed=9 missing_glyphs=9\n'),
+                          '别的 tag 的计数行不算翻译计数')
+
+    def test_translation_probe_reads_only_this_run_window(self):
+        self.assertEqual(['-d', '--pid=4242', '-s', TRANSLATION_TAG],
+                         logcat_window(4242, self.STARTED),
+                         '拿到 pid 时以本进程为窗口，缓冲里上一轮的行读不到')
+        self.assertEqual(['-d', '-T', f'{self.STARTED}.000', '-s', TRANSLATION_TAG],
+                         logcat_window(0, self.STARTED),
+                         '没有 pid（重启/崩溃）时退到本次启动时刻')
+        with self.assertRaises(ValueError):
+            logcat_window(0, None)  # 调用方漏传启动时刻：具名失败，不读全量缓冲
+        device = self._FakeDevice('', 4242)
+        translation_status(device, self.STARTED)
+        self.assertEqual(('logcat', '-d', '--pid=4242', '-s', TRANSLATION_TAG), device.calls[0],
+                         '探针必须把窗口带进 adb logcat，而不是自己读全量再过滤')
+
+    def _faces_json(self, directory):
+        path = Path(directory) / 'faces.json'
+        path.write_text(json.dumps({'aoi': {
+            'title': {'gap': '标题菜单是 tit_a01..a04.iph 位图，无文本面',
+                      'observation': '标题后首屏 MessageWnd 提示窗',
+                      'substitute': {'key': 'aoi:sav:1', 'target': '存档'}},
+            'menu': {'key': 'aoi:menu:1', 'target': '菜单'},
+            'scene': {'key': 'aoi:line:1', 'target': '场景文本'},
+        }}, ensure_ascii=False), encoding='utf-8')
+        return path
+
+    def test_translation_faces_parse_the_three_slots(self):
+        work = Path(tempfile.mkdtemp(prefix='p2a-faces-'))
+        self.addCleanup(shutil.rmtree, work, True)
+        path = self._faces_json(work)
+        faces = l10n_faces(path, 'aoi')
+        self.assertEqual(['title', 'menu', 'scene'], [face['face'] for face in faces])
+        self.assertEqual(['aoi:sav:1', 'aoi:menu:1', 'aoi:line:1'],
+                         [face['key'] for face in faces], '缺口面以 substitute 的 key 占位')
+        self.assertEqual(['存档', '菜单', '场景文本'], [face['target'] for face in faces])
+        with self.assertRaises(ValueError):
+            l10n_faces(path, 'bishop')  # 缺条目须具名失败，不静默构建无译文版
+
+    def test_translation_build_carries_the_workbook_pair(self):
+        command = l10n_build_command('AoI', 'com.pc2android.l10n.aoi', Path('/tmp/game'),
+                                     Path('/tmp/out'), 'aoi')
+        self.assertEqual('aoi', command[command.index('--localization-engine') + 1])
+        self.assertEqual('workbook', command[command.index('--localization-source') + 1],
+                         '09.4 译文构建就是 --localization-engine + --localization-source workbook')
+        self.assertIn('--fresh', command)
+        exported = l10n_export_command(Path('/tmp/clone'), 'aoi', Path('/tmp/export.tsv'))
+        self.assertEqual('/tmp/export.tsv', exported[exported.index('--export-table') + 1],
+                         '标准表导出到游戏树外：目录内目标会被发现器当译文源')
+
+    def test_mount_l10n_source_fills_the_clone_table(self):
+        from unittest import mock
+
+        work = Path(tempfile.mkdtemp(prefix='p2a-mount-'))
+        self.addCleanup(shutil.rmtree, work, True)
+        faces_path = self._faces_json(work)
+        clone = work / 'clone'
+        clone.mkdir()
+        sources = {'aoi:sav:1': 'セーブ', 'aoi:menu:1': 'メニュー', 'aoi:line:1': 'セリフ'}
+        calls = []
+
+        def fake_run(command, **options):
+            calls.append(command)
+            destination = Path(command[command.index('--export-table') + 1])
+            localization_table.write_table(destination, localization_table.LocalizationTable(
+                engine='aoi',
+                entries=[localization_table.TableEntry(key, text)
+                         for key, text in sources.items()]))
+            return mock.Mock(returncode=0, stdout='', stderr='')
+
+        with mock.patch(f'{__name__}.clone_game', return_value=clone) as cloned, \
+                mock.patch(f'{__name__}.subprocess.run', side_effect=fake_run):
+            built, faces = mount_l10n_source(Path('/tmp/game'), work / 'mount', 'aoi',
+                                             faces_path, work / 'export.log')
+        self.assertEqual(clone, built)
+        cloned.assert_called_once_with(Path('/tmp/game'), work / 'mount')
+        self.assertEqual(3, len(faces))
+        filled = localization_table.read_table(clone / WORKBOOK_NAME)
+        self.assertEqual(3, filled.filled_count(), '三处 target 必须落进克隆树里的表')
+        self.assertEqual(['存档', '菜单', '场景文本'], [entry.target for entry in filled.entries])
+        self.assertNotIn(str(clone), calls[0][calls[0].index('--export-table') + 1],
+                         '--export-table 目标不得落在克隆树内')
+
+    def test_skip_step_presses_the_held_form(self):
+        from unittest import mock
+
+        self.assertEqual(['input', 'keyevent', '--longpress', '113'],
+                         key_command(KEY_CTRL, longpress=True))
+        self.assertEqual(['input', 'keyevent', '66'], key_command(KEY_ENTER),
+                         '普通按键保持零时长对：全局改键会动其它步的语义')
+        skip = next(step for step in pasture_steps() if step.sid == 'skip')
+        self.assertEqual(('longkey', KEY_CTRL), skip.action,
+                         'skip 必须走长按形态：零时长 down/up 同帧，释放边沿消费不到')
+        device = mock.Mock()
+        self.assertEqual('keyevent --longpress 113',
+                         TestDeliveryPath._act(None, device, skip.action))
+        device.shell.assert_called_once_with('input', 'keyevent', '--longpress', '113')
 
     def test_translation_point_never_passes_without_the_log(self):
         from unittest import mock

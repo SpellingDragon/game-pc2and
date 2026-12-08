@@ -29,6 +29,9 @@
   substitute 的 key 占位参与断言并落一条具名缺口证据。跨位图面的交互由 faces
   JSON 的可选 `navigate` 承载（`keyevent`/`tap`/`sleep_ms`，启动后经
   `adb shell input` 执行，缺省无导航），三面断言以导航后的观测帧为准。
+  交付 harness 的译文构建走同一条路径：设 `PC2A_L10N_FACES` 时克隆游戏树、按同一
+  faces JSON 填表并加 `--localization-engine`+`--localization-source workbook`
+  构建（原始树零改写）；未设时翻译面三处记具名缺口，不把「没挂表」当通过。
 - 设备可读翻译通道（09.2 宿主接线）。`MainActivity.startIfReady` 仅在暂存根
   存在 `pc2android-l10n.tsv` 时把其绝对路径作为 `translation` 传给
   `Native.start`（不存在则请求逐字不变）；status 轮询读
@@ -36,8 +39,9 @@
   message `matched=<n> missed=<n> missing_glyphs=<n>`，未挂载表的会话不写行。
   运行时逐 key 首命中 `log::info!("translation: matched <key>")` 经同一 tag 进
   logcat（`crysirror-mobile` 在 `Native.initialize` 安装 android_logger，只放行
-  `crysirror_runtime::translation`，总量受运行时 1024 key 预算约束）；harness 以
-  `adb logcat -d -s P2ATranslation` 抓取这两类行。
+  `crysirror_runtime::translation`，总量受运行时 1024 key 预算约束）；harness 只读
+  本次会话窗口（`adb logcat -d --pid=$(pidof <包名>) -s P2ATranslation`，取不到
+  pid 退到本次启动时刻 `-T`），不拿缓冲里上一轮的行凑翻译面。
 
 ## 失败与日志
 
