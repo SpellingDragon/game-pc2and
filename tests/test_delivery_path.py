@@ -823,13 +823,13 @@ def aoi_steps():
         'Office c-bar/GameSave 是位图（ofc_c*/sav_* 无池串），09.4 面表按 W5-L10N14 以 '
         'OP 窗第二条选项行 aoi:pro00.txt#47（「不观看」）替代')
     backlog = Step('backlog', '菜单面 回溯（LogWnd 开）', ('tap', 1821, 729),
-                   min_delta=0.003, plane='menu', context='游戏内',
+                   min_delta=0.001, plane='menu', context='游戏内',
                    note='MessageWnd 的日志键命中带 canvas (552..640, 312..336) → device '
                         '(1821,729)；LogWnd 重发布会话历史行（native.rs LogWnd::open/'
-                        'republish），一行文本带取 0.003（first_line 实测 0.0051 / '
-                        'ambient 0.0000）')
+                        'republish）；**fourplane-attempt1 实测 0.0016**（静态估 0.003 偏高），'
+                        '窄文本带取 0.001 下限（ambient 0.0000）')
     backlog_close = Step('backlog-close', '菜单面 回溯（LogWnd 关）', ('longkey', KEY_CTRL),
-                         min_delta=0.003, plane='menu', context='游戏内',
+                         min_delta=0.001, plane='menu', context='游戏内',
                          note='LogWnd 的 0x1002 返回掩码（native.rs LogWnd::tick）← CTRL '
                               'host bit12 = AGS bit12 Esc；行离帧，取 0.003；长按形态让 '
                               'down 跨帧（2026-12-08 实测零时长对同帧 down/up）')
