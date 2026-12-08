@@ -23,6 +23,7 @@
 - 五引擎翻译面口径（D5）。标题、菜单、场景内文本各抽一处；Aoi 与 Pasture 的
   标题菜单是位图（无文本面），记具名缺口并以「标题后首屏」替代观测，不伪造
   标题译文；非 gap 面的 key 均须 `matched`、`missed` 不含、`missing_glyphs` 空。
+  `Status.translation.missed` 是会话总量、不逐 key 具名，只随证据回报、不作否决。
   缺口适用于任一面（faces JSON 里写 `gap`+`observation`+`substitute`；界面为
   位图、文案为适配器自有、或引擎态不可达即可记，reason 随面走），同一
   substitute 键可跨多个 gap 面复用（各面 `observation` 须不同），缺口面以

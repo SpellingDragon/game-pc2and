@@ -53,7 +53,9 @@ SRPG 的 `input_key_mask`、Artemis 的 `KEY_BINDINGS`、Bishop 的 `title_scene
 `Override::note_match` 把逐 key 首命中写成 `translation: matched {key}`（`LOG_BUDGET` 1024
 键上限）并经该 tag 进 logcat；`MainActivity` 的 status 轮询读 `Status.translation`，计数
 变化时写同 tag 一行 `matched=<n> missed=<n> missing_glyphs=<n>`（未挂载表的会话不写行）。
-翻译面因此按这两类行断言「引擎前缀键命中、missed=0、missing_glyphs=0」；两类行都探不到
+翻译面因此按这两类行断言「引擎前缀键命中、`missing_glyphs=0`」，有 `expect` 的面按本面
+记录判命中；会话级 `missed` 总数只随证据回报、不作否决（运行时只报总量不报逐 key miss，
+表外文本本来就合法 miss，attempt4 matched=3654 missed=5481 不阻塞本面判定）。两类行都探不到
 就记具名缺口并归档观测点 before/after 截图与像素差，**不以像素差冒充译文落位**
 （`⊘ 以像素差冒充翻译通过`）。Aoi/Pasture 的标题是位图（README「五引擎翻译面口径」
 D5），替代观测点写「标题后首屏」。
@@ -1525,9 +1527,14 @@ class TestDeliveryPath(unittest.TestCase):
     def _translation_point(self, device, key, step, evidence, name, started=None, mount=''):
         """One translation observation point: archived frames plus the log probe.
 
-        A pass needs the log to carry the engine's own key (prefix `<engine>:`) with no
-        miss and an empty glyph count; when the step names `expect`, the key that must be
-        present is that face's own record, so another face's hit cannot stand in for it.
+        A pass needs the log to carry the engine's own key (prefix `<engine>:`) with an
+        empty glyph count; when the step names `expect`, the key that must be present is
+        that face's own record, so another face's hit cannot stand in for it. The
+        session-level `missed` total is evidence only: `translation.rs` counts misses
+        without naming them, so the matched set is the only per-key evidence (the rule
+        `test_localization_delivery.translation_face_failure` already holds), and a miss
+        of table-external text (a speaker name, a version string) must not veto a face
+        that matched its own record.
         The read is bounded to this run's window
         (`translation_status`), never the whole tag buffer. Anything the log cannot
         prove stays a named gap: the archived before/after pair and its delta are
@@ -1569,10 +1576,10 @@ class TestDeliveryPath(unittest.TestCase):
             return ('gap', f'{detail}；计数行缺失，missed/missing_glyphs 不可观测，'
                            '不以「未报告」当零', 'observe', f'{moved:.4f}', '-')
         requirement = f'本面 key {step.expect} 命中' if step.expect else '引擎前缀键命中'
-        if not hits or counts['missed'] or counts['missing_glyphs'] or (step.expect and not own):
+        if not hits or counts['missing_glyphs'] or (step.expect and not own):
             return ('failed', f'{detail}；观测点「{step.translate}」要求{requirement}、'
-                              'missed=0、missing_glyphs=0', 'observe',
-                    f'{moved:.4f}', '-')
+                              'missing_glyphs=0（会话级 missed 只入证据，不否决本面）',
+                    'observe', f'{moved:.4f}', '-')
         return ('passed', f'{detail}；观测点「{step.translate}」译文落位且无缺字',
                 'observe', f'{moved:.4f}', '-')
 
@@ -2001,21 +2008,25 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual({'translate-title': '#seg:56e48', 'translate-scene': '#seg:56e80',
                           'translate-menu': '#seg:75178'}, points, '三处观测点各认自己的池记录')
 
-    def test_translation_point_never_passes_without_the_log(self):
-        from unittest import mock
+    class _Shots:
+        """Screenshot stub: the verdict never reads the archived frames back."""
 
-        class _Shots:
-            def screenshot(self, path):
-                Path(path).write_bytes(b'stub')
+        def screenshot(self, path):
+            Path(path).write_bytes(b'stub')
+
+    def translation_point(self, step, probe, name='01-translate-title'):
+        """`_translation_point` with the log probe and the pixel delta stubbed."""
+        from unittest import mock
 
         work = Path(tempfile.mkdtemp(prefix='p2a-planes-'))
         self.addCleanup(shutil.rmtree, work, True)
+        with mock.patch(f'{__name__}.frame_delta', return_value=0.0042), \
+                mock.patch(f'{__name__}.translation_status', return_value=probe):
+            return TestDeliveryPath._translation_point(
+                None, self._Shots(), 'aoi', step, work, name)
 
-        def point(step, probe, name='01-translate-title'):
-            with mock.patch(f'{__name__}.frame_delta', return_value=0.0042), \
-                    mock.patch(f'{__name__}.translation_status', return_value=probe):
-                return TestDeliveryPath._translation_point(
-                    None, _Shots(), 'aoi', step, work, name)
+    def test_translation_point_never_passes_without_the_log(self):
+        point = self.translation_point
 
         bitmap = translation_step('translate-title', '标题后首屏', '位图标题：以「标题后首屏」替代')
         state, detail, action, change, ambient = point(bitmap, None)
@@ -2038,9 +2049,10 @@ class TestDeliveryPlanes(unittest.TestCase):
         counts = {'matched': 1, 'missed': 0, 'missing_glyphs': 0}
         self.assertEqual('failed', point(scene, {'matched': [], 'counts': counts})[0],
                          '引擎前缀键未命中必须是 failed')
-        self.assertEqual('failed', point(scene, {'matched': ['aoi:line:1'],
-                                                 'counts': dict(counts, missed=1)})[0],
-                         'missed 非零必须是 failed')
+        missed = point(scene, {'matched': ['aoi:line:1'], 'counts': dict(counts, missed=1)})
+        self.assertEqual('passed', missed[0],
+                         '会话级 missed 非零不否决本面命中：总量只入证据')
+        self.assertIn('missed=1', missed[1], 'missed 总数仍随 detail 进证据')
         self.assertEqual('failed', point(scene, {'matched': ['aoi:line:1'],
                                                  'counts': dict(counts, missing_glyphs=1)})[0],
                          'missing_glyphs 非零必须是 failed')
@@ -2054,6 +2066,33 @@ class TestDeliveryPlanes(unittest.TestCase):
                          '本面 key 未命中必须 failed：别面命中不能顶替本面')
         self.assertEqual('passed', point(pinned, {'matched': ['aoi:x#seg:75178'],
                                                  'counts': counts})[0])
+
+    def test_session_missed_total_is_evidence_never_a_veto(self):
+        """全局 missed 是会话总量：只入证据，不否决本面命中（09.4 口径）。
+
+        attempt4 的 matched=3654 missed=5481 不阻塞菜单面：运行时只报总量、不报逐 key
+        miss，表外文本（人名、版本串）本来就合法 miss。本面判据只认该面 expect key 在
+        matched 且 `missing_glyphs=0`；缺表/探不到行仍走具名 gap，未命中仍 failed。
+        """
+        counts = {'matched': 3654, 'missed': 5481, 'missing_glyphs': 0}
+        menu = translation_step('translate-menu', '菜单文案', expect='#seg:75178')
+        state, detail, *_ = self.translation_point(
+            menu, {'matched': ['aoi:x#seg:75178'], 'counts': counts})
+        self.assertEqual('passed', state,
+                         '本面 key 命中 + missing_glyphs=0 即通过，全局 missed 不否决')
+        self.assertIn('missed=5481', detail, '总量随 verdict 进 tsv 证据')
+        self.assertIn('本面 key #seg:75178 已命中', detail)
+        self.assertEqual('failed', self.translation_point(
+            menu, {'matched': ['aoi:x#seg:56e80'], 'counts': counts})[0],
+                         '别面命中仍不能顶替本面记录')
+        self.assertEqual('failed', self.translation_point(
+            menu, {'matched': ['aoi:x#seg:75178'],
+                   'counts': dict(counts, missing_glyphs=1)})[0],
+                         'missing_glyphs 非零仍是 failed')
+        line = translation_step('translate-scene', '场景内文本')
+        self.assertEqual('passed', self.translation_point(
+            line, {'matched': ['aoi:line:1'], 'counts': counts})[0],
+                         '无 expect 的观测点按引擎前缀键命中判通过')
 
     def test_judge_uses_the_ambient_rule(self):
         step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)
