@@ -2982,8 +2982,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('游戏内', escape.context)
         self.assertIn('F4', escape.gap)
         enter = steps['control-enter']
-        self.assertEqual(('until', ('key', KEY_ENTER), 90, 2.0), enter.action,
-                         '动画段内单按无边沿：循环按压至 click-wait 消费')
+        self.assertEqual(('key', KEY_ENTER), enter.action)
         self.assertEqual('control', enter.plane, 'play 面由第二趟会话的 choice 承担')
         self.assertEqual('', enter.gap)
         self.assertEqual(0.003, enter.min_delta)
@@ -3371,7 +3370,8 @@ class TestDeliveryPlanes(unittest.TestCase):
                 self.assertIn('ttl1', step.gap, '缺口须点名标题的键行表')
                 self.assertIn('title_cursor', step.gap, '理由引标题无高亮的代码面')
         enter = steps['control-enter']
-        self.assertEqual(('key', KEY_ENTER), enter.action)
+        self.assertEqual(('until', ('key', KEY_ENTER), 90, 2.0), enter.action,
+                         '动画段内单按无边沿：循环按压至 click-wait 消费')
         self.assertEqual('', enter.gap, 'click2 的 @ 收一次按压：断言步不是缺口')
         self.assertEqual('游戏内', enter.context, 'ENTER 的消费方在游戏内，不在标题')
         self.assertEqual('control,menu', enter.plane, '同一次按压推进菜单面的首句')
