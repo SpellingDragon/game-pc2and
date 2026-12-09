@@ -1392,7 +1392,7 @@ def artemis_steps():
         '场景内文本 = 00_pro 第一条正文 script/00_pro.ast#971:1（reset2 读 '
         'init.start_script="00_pro"，csv_android.tbl:20）；本面是文本面，不是替代观测')
     enter_key = control_step(
-        'enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
+        'enter', ('until', ('key', KEY_ENTER), 90, 2.0), context='游戏内', min_delta=0.003,
         log_probe=('P2AClick',),
         note='ENTER 落 host bit0 = 共享 ENTER（MainActivity.keyMask:504-511，'
              'KEY_BINDINGS 的 VK_RETURN=13）→ setonpush_calllua 的 adv 行 CLICK → '
@@ -2982,7 +2982,8 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('游戏内', escape.context)
         self.assertIn('F4', escape.gap)
         enter = steps['control-enter']
-        self.assertEqual(('key', KEY_ENTER), enter.action)
+        self.assertEqual(('until', ('key', KEY_ENTER), 90, 2.0), enter.action,
+                         '动画段内单按无边沿：循环按压至 click-wait 消费')
         self.assertEqual('control', enter.plane, 'play 面由第二趟会话的 choice 承担')
         self.assertEqual('', enter.gap)
         self.assertEqual(0.003, enter.min_delta)
