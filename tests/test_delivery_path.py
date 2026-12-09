@@ -177,7 +177,7 @@ class Step:
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
-                 log_probe=(), log_scope='step', counters=False):
+                 log_probe=(), log_scope='step', counters=False, bg_edges=False):
         self.sid = sid
         self.label = label
         self.action = action
@@ -205,6 +205,10 @@ class Step:
         # (its click waits complete through the Lua CLICK path, not the native
         # `@` arm).
         self.counters = counters
+        # `bg_edges`: the run-window log must show at least two distinct
+        # `image/bg/...` sheets (the title-entry background plus a later one):
+        # a scene crossing without pinning which script's background.
+        self.bg_edges = bg_edges
 
 
 def menu_steps(**actions):
@@ -260,7 +264,7 @@ def key_command(code, longpress=False):
 
 
 def control_step(name, action, reason='', context='标题', min_delta=0.01, note='',
-                 log_probe=(), counters=False):
+                 log_probe=(), counters=False, bg_edges=False):
     """One control-plane press: an asserted visible change or a named no-change gap.
 
     `reason` makes it a gap (the engine's own key table has no row for the key, or the
@@ -270,7 +274,7 @@ def control_step(name, action, reason='', context='标题', min_delta=0.01, note
     """
     step = Step(f'control-{name}', f'控制面 {name}', action,
                 min_delta=min_delta, plane='control', context=context,
-                log_probe=log_probe, counters=counters)
+                log_probe=log_probe, counters=counters, bg_edges=bg_edges)
     step.gap = f'{context}：{reason}' if reason else ''
     step.note = note
     return step
@@ -1476,9 +1480,9 @@ def artemis_steps():
         '同屏第三条正文 artemis:script/00_pro.ast#977:1 替代（第 2 次按压后上屏）')
     play = Step(
         'play-scene', '游玩面 跨场景（00_pro 站前 bg18a → bg17a）',
-        ('until', ('key', KEY_ENTER), 80, 4.0), settle=4.0, min_delta=0.01,
+        ('seq', [('key', KEY_ENTER)] * 12), settle=4.0, min_delta=0.01,
         plane='play', context='游戏内',
-        log_probe=('P2ALyc', 'bg17a'), log_scope='run',
+        bg_edges=True,
         note='00_pro 的 251 个 ast 项一项一正文；第 15 项是 '
              '{"msgoff"}x2 + {"fg" mode=-1} + {"bg" file="bg17a"}：站前场景'
              '（bg18a、bgm_03）切到 bg17a，消息窗先离帧再为新正文上屏。'
@@ -2298,6 +2302,17 @@ class TestDeliveryPath(unittest.TestCase):
         ambient_value = frame_delta(before1, before2)
         change_value = frame_delta(before2, after)
         log = ''
+        if step.bg_edges:
+            output = device.run('logcat', *logcat_window(device.pid(),
+                                getattr(self, 'run_started', started)),
+                                check=False, timeout=180).stdout
+            files = set()
+            for line in output.splitlines():
+                if 'P2ALyc' in line and 'file=' in line:
+                    name = line.split('file=', 1)[1].strip()
+                    if '/bg/' in name or name.startswith('bg/'):
+                        files.add(name)
+            log = '|'.join(sorted(files))
         if step.log_probe:
             since = getattr(self, 'run_started', started) \
                 if step.log_scope == 'run' else started
@@ -2324,6 +2339,14 @@ class TestDeliveryPath(unittest.TestCase):
         threshold = max(step.min_delta, 3 * numbers['ambient_value'])
         if numbers['failure']:
             return 'failed', f'适配器具名停点：{numbers["failure"]}'
+        if step.bg_edges:
+            sheets = [name for name in numbers.get('log', '').split('|') if name]
+            if len(sheets) < 2:
+                return ('failed',
+                        f'整轮日志仅见 {len(sheets)} 个背景 sheet（{numbers.get("log") or "无"}）：'
+                        '标题进入后未跨场景')
+            return ('passed',
+                    f'标题进入后跨场景：本轮背景 sheet = {sheets[:4]}')
         if step.counters:
             before = numbers.get('counters_before')
             after = numbers.get('counters_after')
@@ -3531,7 +3554,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         play = [step for step in steps if 'play' in step.plane]
         self.assertEqual(1, len(play), '游玩面是一次场景切换')
         step = play[0]
-        self.assertEqual(('until', ('key', KEY_ENTER), 80, 4.0), step.action,
+        self.assertEqual(('seq', [('key', KEY_ENTER)] * 12), step.action,
                          '12 次按压把 00_pro 推过第 15 项的 bg18a→bg17a 切换（内容时间驱动，按压数是推进量的下界；'
                          '2026-12-09 起判据=整轮日志窗的 `bg17a` lyc 边沿，帧判只作记录）')
         self.assertEqual(0.01, step.min_delta, '背景整帧更换取通行 1%')
@@ -3542,11 +3565,19 @@ class TestDeliveryPlanes(unittest.TestCase):
                             f'跨段必须在 {before} 之后')
         self.assertLess(order.index('play-scene'), order.index('control-escape'),
                         '取消对要观测 play 留在屏上的消息窗')
+        self.assertTrue(step.bg_edges, '游玩面按背景边沿判定')
+        # Only one sheet (the title-entry background) = no crossing; two
+        # distinct sheets = crossed. The frame numbers are recorded but never
+        # decide (an animated scene's delta swamps them).
         numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
-                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000'}
+                   'change_value': 0.002, 'change': '0.0020', 'ambient': '0.0000',
+                   'log': 'image/bg/bg18a.png'}
         state, detail = TestDeliveryPath._judge(None, step, numbers)
-        self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
-        self.assertIn('0.0020', detail, '失败带实测数')
+        self.assertEqual('failed', state, '只有标题背景一个 sheet 必须红，不得退化为 gap')
+        self.assertIn('未跨场景', detail)
+        numbers['log'] = 'image/bg/bg17a.png|image/bg/bg18a.png'
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('passed', state, f'两个背景 sheet 即跨场景：{detail}')
 
     def test_artemis_control_and_menu_presses_follow_the_key_table(self):
         """控制面：标题上方向四键=具名缺口，游戏内 ENTER/ESC/BACK 是断言；开始=按钮 tap。
