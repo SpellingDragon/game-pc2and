@@ -3048,8 +3048,8 @@ class TestDeliveryPlanes(unittest.TestCase):
 
     #: 命令条三槽的动作契约：图标列 x 2050、槽心 y 202/448/571（适配器几何：HIT_Y=135+STEP=82 的 1.5 倍；326/694/817 已实证）。
     COMMAND_BAR = {'command-commissions': ('tap', 2050, 202),
-                   'command-network': ('tap', 2050, 370),
-                   'command-skills': ('tap', 2050, 477)}
+                   'command-network': ('tap', 2050, 448),
+                   'command-skills': ('tap', 2050, 571)}
     COMMAND_BAR_SLOTS = (('command-commissions', '委托'), ('command-network', '网络'),
                          ('command-skills', '技能'))
 
