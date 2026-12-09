@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -20,7 +20,7 @@
+ HINT_MAX_KANJI_LEN = 14
+ MAX_CANDIDATES = 150
+ TOP_K = MAX_CANDIDATES
+-CACHE_IDENTITY = 'glossary=hybrid-v2'
++CACHE_IDENTITY = 'glossary=hybrid'
+ CLEAN_CHUNK = 40
+ 
+ # Single-character baseline: ``CHAR_ALPHA`` is the Laplace prior weight and the

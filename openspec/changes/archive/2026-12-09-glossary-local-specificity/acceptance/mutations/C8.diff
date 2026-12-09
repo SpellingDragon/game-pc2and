@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/glossary_eval.py
++++ b/skills/pc2android/scripts/glossary_eval.py
+@@ -194,7 +194,7 @@
+         'gold': len(gold_sources),
+         'candidates': len(candidate_sources),
+         'candidate_recall': round(len(gold_sources & candidate_sources) / max(len(gold_sources), 1), 4),
+-        'candidate_precision': candidate_precision,
++        'candidate_precision': 0.0,
+         'long_candidates': long_candidates,
+         'long_candidate_ratio': long_candidate_ratio,
+         'cleaned': len(cleaned),

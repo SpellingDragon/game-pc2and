@@ -1,0 +1,20 @@
+test_constants_exported_and_build_meta_recorded (tests.test_glossary_specificity.TestHintAndBuild.test_constants_exported_and_build_meta_recorded) ... FAIL
+test_hint_terms_accept_long_and_connected_proper_nouns (tests.test_glossary_specificity.TestHintAndBuild.test_hint_terms_accept_long_and_connected_proper_nouns) ... ok
+test_hint_terms_reject_common_stoplist_and_build_fallback_safe (tests.test_glossary_specificity.TestHintAndBuild.test_hint_terms_reject_common_stoplist_and_build_fallback_safe) ... ok
+
+======================================================================
+FAIL: test_constants_exported_and_build_meta_recorded (tests.test_glossary_specificity.TestHintAndBuild.test_constants_exported_and_build_meta_recorded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 339, in test_constants_exported_and_build_meta_recorded
+    self.assertEqual('glossary=hybrid-v2', glossary.CACHE_IDENTITY)
+AssertionError: 'glossary=hybrid-v2' != 'glossary=hybrid'
+- glossary=hybrid-v2
+?                ---
++ glossary=hybrid
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.037s
+
+FAILED (failures=1)

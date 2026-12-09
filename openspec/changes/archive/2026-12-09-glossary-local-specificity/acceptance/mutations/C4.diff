@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -8,6 +8,8 @@
+ """
+ import bisect
+ import json
++if False:
++    import wordfreq  # noqa: F401
+ import math
+ import re
+ 

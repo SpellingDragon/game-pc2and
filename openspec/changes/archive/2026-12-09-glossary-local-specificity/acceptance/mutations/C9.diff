@@ -1,0 +1,11 @@
+--- a/docs/translation-pipeline.md
++++ b/docs/translation-pipeline.md
+@@ -164,7 +164,7 @@
+ | 模型自评泄漏 | 行首 `注：`/`Note:` 等强标记（源文反查排除合法用法）或 ≥2 个弱信号 → 判失败 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
+ | 术语自举 | 单标签失败回退原标签；`glossary.build` 的清洗阶段抛错时**保留已得的规则层术语**，只记 `meta['cleaning_failed']=True`（不退回纯显式术语，也不中止翻译） | 继续翻译并写修复记录；`meta` 的 `raw_candidates`/`filtered_candidates`/`kept` 区分"没找到"与"全被筛掉" | `glossary.build` |
+ | 术语注入 | 主批按本批相关**专名**注入（≤40 条）；重试/修复带全量术语；结构化提示词为本地化角色+风格约束优化版 | 不相关术语不占提示 | `hymt3_structured_prompt` |
+-| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid-v2`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
++| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
+ | 小语种 | `hymt3.pivot_language`：源 → 枢纽 → 目标两趟结构化翻译 | 批长不符整批重试；无效语言按名拒绝 | `prepare_hymt3_catalog` |
+ | dry-run | 只报告路线与条数 | 不下载模型、不启动翻译 | `gate_dry_run_localization` |
+ 

@@ -1,0 +1,24 @@
+test_constants_exported_and_build_meta_recorded (tests.test_glossary_specificity.TestHintAndBuild.test_constants_exported_and_build_meta_recorded) ... FAIL
+test_hint_terms_accept_long_and_connected_proper_nouns (tests.test_glossary_specificity.TestHintAndBuild.test_hint_terms_accept_long_and_connected_proper_nouns) ... FAIL
+test_hint_terms_reject_common_stoplist_and_build_fallback_safe (tests.test_glossary_specificity.TestHintAndBuild.test_hint_terms_reject_common_stoplist_and_build_fallback_safe) ... ok
+
+======================================================================
+FAIL: test_constants_exported_and_build_meta_recorded (tests.test_glossary_specificity.TestHintAndBuild.test_constants_exported_and_build_meta_recorded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 336, in test_constants_exported_and_build_meta_recorded
+    self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
+AssertionError: 14 != 6
+
+======================================================================
+FAIL: test_hint_terms_accept_long_and_connected_proper_nouns (tests.test_glossary_specificity.TestHintAndBuild.test_hint_terms_accept_long_and_connected_proper_nouns)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 280, in test_hint_terms_accept_long_and_connected_proper_nouns
+    self.assertTrue(glossary.is_hint_term(source), source)
+AssertionError: False is not true : 私立星見学園高等部
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=2)

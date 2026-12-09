@@ -1,0 +1,9 @@
+test_no_external_lexicon_imports (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_no_external_lexicon_imports) ... ok
+test_small_corpus_and_rerun_deterministic (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_small_corpus_and_rerun_deterministic) ... ok
+test_specificity_rejects_fragments_and_uniform_noise (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_specificity_rejects_fragments_and_uniform_noise) ... ok
+test_symptom_long_terms_kept_fragments_and_common_words_filtered (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_symptom_long_terms_kept_fragments_and_common_words_filtered) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.129s
+
+OK

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -17,7 +17,7 @@
+ # Single-source contract constants: every consumer (pipeline cache identity,
+ # evaluation tooling, tests) reads them from here instead of repeating values.
+ MAX_NGRAM = 14
+-HINT_MAX_KANJI_LEN = 14
++HINT_MAX_KANJI_LEN = 6
+ MAX_CANDIDATES = 150
+ TOP_K = MAX_CANDIDATES
+ CACHE_IDENTITY = 'glossary=hybrid-v2'

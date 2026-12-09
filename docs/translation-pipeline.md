@@ -162,9 +162,9 @@ flowchart TD
 | 隧道编码 | WillPlus 目标字 CP932 不可表示时按 VNTextPatch 规则分配隧道码并写 `sjis_ext.bin`；运行时按同一表解码 | 上限或代理字符具名拒绝 | `willplus_localization.SjisTunnel` |
 | 并发数 | w vs w/2 试跑取优，平局取小 | probe 异常回基线 | `hymt3_settings.autotune_workers` |
 | 模型自评泄漏 | 行首 `注：`/`Note:` 等强标记（源文反查排除合法用法）或 ≥2 个弱信号 → 判失败 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
-| 术语自举 | 单标签失败回退原标签；整轮清洗失败降级为显式术语 | 继续翻译并写修复记录 | `glossary.build` |
+| 术语自举 | 单标签失败回退原标签；`glossary.build` 的清洗阶段抛错时在内部捕获、**保留已得的规则层术语**、记 `meta['cleaning_failed']=True`，并由外层写 `[remediation] hymt3 glossary cleaning failed ...`；若 `glossary.build` 自身意外抛错则外层捕获、写 `[remediation] hymt3 glossary bootstrap failed ...` 并降级为显式术语 | 继续翻译并写修复记录（不静默）；`meta` 的 `raw_candidates`/`filtered_candidates`/`kept` 区分"没找到"与"全被筛掉" | `glossary.build`、`prepare_hymt3_catalog` |
 | 术语注入 | 主批按本批相关**专名**注入（≤40 条）；重试/修复带全量术语；结构化提示词为本地化角色+风格约束优化版 | 不相关术语不占提示 | `hymt3_structured_prompt` |
-| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管道（hybrid） | 切换任一维度即换缓存 | `run_hymt3_translation` |
+| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid-v2`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
 | 小语种 | `hymt3.pivot_language`：源 → 枢纽 → 目标两趟结构化翻译 | 批长不符整批重试；无效语言按名拒绝 | `prepare_hymt3_catalog` |
 | dry-run | 只报告路线与条数 | 不下载模型、不启动翻译 | `gate_dry_run_localization` |
 
@@ -179,7 +179,7 @@ flowchart TD
 | `hymt3.model` | 字符串 | 模型文件路径 | `~/.pc2android/hymt3/Hy-MT3-1.8B-Q4_K_M.gguf` |
 | `hymt3.model_url` | 字符串 | 自定义下载地址（优先于内置链） | 内置双源链 |
 | `hymt3.server` | 字符串 | 复用已有 llama-server 地址 | 自动启动本地 server |
-| `hymt3.cache` | 字符串 | 翻译缓存 JSON 路径 | 由条目内容哈希推导 |
+| `hymt3.cache` | 字符串 | 翻译缓存 JSON 路径 | 由条目内容哈希推导（身份含 `glossary.CACHE_IDENTITY`，见第六节缓存身份行） |
 | `hymt3.workers` | 整数 | 翻译并发数 | 自动评估 |
 | `hymt3.limit` | 整数 | 只翻前 N 条（调试） | 全量 |
 | `hymt3.pivot_language` | 字符串 | 枢纽语言（小语种两趟翻译，实验性） | 空（直译） |
@@ -206,8 +206,8 @@ flowchart TD
 | `ensure_glyph_coverage` | `skills/pc2android/scripts/font_fallback.py` | 字形覆盖检测、字体下载与注入 |
 | `load_settings` / `resolve_settings` / `ensure_model_chain` / `autotune_workers` | `skills/pc2android/scripts/hymt3_settings.py` | 配置优先级与自愈链 |
 | `detect` | `skills/pc2android/scripts/think_leak.py` | 模型自评泄漏检测（分级打分 + 源文反查） |
-| `frequency_candidates` / `build` | `skills/pc2android/scripts/glossary.py` | 术语策略：规则 / 词频候选 / 一次模型清洗（见 [术语策略与评估](glossary-strategy.md)） |
-| `glossary_eval` | `skills/pc2android/scripts/glossary_eval.py` | 仓外金标的分层指标评估工具（候选召回/精度、清洗精度、译名准确率） |
+| `frequency_candidates` / `build` | `skills/pc2android/scripts/glossary.py` | 术语策略：规则 / 纯本地特异性候选（单字基线 + 2–14 字符切分 + 四维筛选）/ 一次模型清洗；清洗失败保留规则层（见 [术语策略与评估](glossary-strategy.md)） |
+| `glossary_eval` | `skills/pc2android/scripts/glossary_eval.py` | 仓外金标的分层指标评估工具（候选召回/精度 `candidate_precision`、长词统计 `long_candidates`、清洗精度、译名准确率） |
 | `load_workbook_terms` | `skills/pc2android/scripts/pc2android.py` | 对照表可选术语列读取 |
 | `PipelineState` | `skills/pc2android/scripts/pipeline_state.py` | 构建阶段断点（见 [构建阶段断点](build-checkpoints.md)） |
 | `build_options` | `skills/pc2android/scripts/studio_options.py` | Studio 选项目录（后端驱动的唯一判定处） |

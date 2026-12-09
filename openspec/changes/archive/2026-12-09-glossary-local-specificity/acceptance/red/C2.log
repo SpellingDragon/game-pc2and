@@ -1,0 +1,15 @@
+test_boundary_particles_and_overlong_runs_bounded (tests.test_glossary_specificity.TestCandidateGeneration.test_boundary_particles_and_overlong_runs_bounded) ... ok
+test_long_terms_and_internal_connectors_preserved (tests.test_glossary_specificity.TestCandidateGeneration.test_long_terms_and_internal_connectors_preserved) ... FAIL
+
+======================================================================
+FAIL: test_long_terms_and_internal_connectors_preserved (tests.test_glossary_specificity.TestCandidateGeneration.test_long_terms_and_internal_connectors_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 182, in test_long_terms_and_internal_connectors_preserved
+    self.assertIn('私立星見学園高等部', candidates)
+AssertionError: '私立星見学園高等部' not found in {'天狗の回廊跡': 8, '星辰盤': 8, '必要': 14, '普通の会話': 10, '気持ち': 23, '状態': 18, '同じ': 24, '無理': 9, '今日': 13, '最後': 14}
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.050s
+
+FAILED (failures=1)

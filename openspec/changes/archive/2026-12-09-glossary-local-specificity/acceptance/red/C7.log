@@ -1,0 +1,24 @@
+[remediation] generated 1 HYMT3 localized text entries from in-memory rows (0 unresolved)
+test_cache_identity_uses_glossary_single_source (tests.test_glossary_pipeline_eval.TestPipelineCacheIdentity.test_cache_identity_uses_glossary_single_source) ... FAIL
+test_legacy_cache_identity_literal_absent_and_isolated (tests.test_glossary_pipeline_eval.TestPipelineCacheIdentity.test_legacy_cache_identity_literal_absent_and_isolated) ... FAIL
+
+======================================================================
+FAIL: test_cache_identity_uses_glossary_single_source (tests.test_glossary_pipeline_eval.TestPipelineCacheIdentity.test_cache_identity_uses_glossary_single_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_pipeline_eval.py", line 83, in test_cache_identity_uses_glossary_single_source
+    self.assertTrue(expected_path.is_file(), 'prepare_hymt3_catalog did not write default v2 cache')
+AssertionError: False is not true : prepare_hymt3_catalog did not write default v2 cache
+
+======================================================================
+FAIL: test_legacy_cache_identity_literal_absent_and_isolated (tests.test_glossary_pipeline_eval.TestPipelineCacheIdentity.test_legacy_cache_identity_literal_absent_and_isolated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_pipeline_eval.py", line 98, in test_legacy_cache_identity_literal_absent_and_isolated
+    self.assertFalse("'glossary=hybrid'" in source_text, "legacy single-quoted 'glossary=hybrid' remains")
+AssertionError: True is not false : legacy single-quoted 'glossary=hybrid' remains
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.066s
+
+FAILED (failures=2)

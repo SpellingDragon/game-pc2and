@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -305,7 +305,7 @@
+                 'char_self_info': {}, 'char_uniformity': {}}
+     denominator = total_chars + CHAR_ALPHA * vocab
+     char_prob = {char: (count + CHAR_ALPHA) / denominator for char, count in char_tf.items()}
+-    char_self_info = {char: -math.log2(prob) for char, prob in char_prob.items()}
++    char_self_info = {char: 0.0 for char in char_prob}
+     char_uniformity = _char_uniformity(rows, char_tf)
+     return {'total_chars': total_chars, 'char_tf': char_tf, 'char_df': char_df,
+             'char_prob': char_prob, 'char_self_info': char_self_info,

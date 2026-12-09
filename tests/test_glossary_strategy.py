@@ -27,6 +27,14 @@ ROWS = [
     'ハルカ「行くよ」',
     '天狗の廊下で会った',
     '天狗の廊下は長い',
+    # 天狗 and 廊下 also stand on their own here. Nested-independent screening
+    # (C-value) keeps a contained string only when enough of its rows are its
+    # own, so without these two pairs the shorter terms would be slices of
+    # 天狗の廊下 rather than terms in their own right.
+    '山の天狗が現れた',
+    '天狗は空を飛ぶ',
+    '廊下を掃除した',
+    '廊下の窓が開いた',
 ]
 
 

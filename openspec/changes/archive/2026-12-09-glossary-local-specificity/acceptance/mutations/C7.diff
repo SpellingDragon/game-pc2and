@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -10330,7 +10330,7 @@
+         f'{term_source}={term_target}' for term_source, term_target in explicit_terms] + [
+         f'language={language}', f'pivot={pivot or ""}',
+         f'model={Path(model).name if model is not None else ""}',
+-        glossary_lib.CACHE_IDENTITY,
++        'glossary=hybrid',
+     ]
+     content_key = workbook_template.content_cache_key(cache_inputs)
+     if cache is None:

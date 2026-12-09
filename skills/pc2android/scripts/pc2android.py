@@ -10330,7 +10330,7 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
         f'{term_source}={term_target}' for term_source, term_target in explicit_terms] + [
         f'language={language}', f'pivot={pivot or ""}',
         f'model={Path(model).name if model is not None else ""}',
-        'glossary=hybrid',
+        glossary_lib.CACHE_IDENTITY,
     ]
     content_key = workbook_template.content_cache_key(cache_inputs)
     if cache is None:
@@ -10392,6 +10392,9 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
             bootstrapped, glossary_meta = glossary_lib.build(
                 rows, 'hybrid', translate_label, clean_request,
                 hymt3_language_name(language))
+            if glossary_meta.get('cleaning_failed'):
+                record_remediation(
+                    'hymt3 glossary cleaning failed; kept rules glossary without model-cleaned terms')
             known = {term_source for term_source, _ in glossary}
             glossary.extend(pair for pair in bootstrapped if pair[0] not in known)
         except Exception as error:  # noqa: BLE001 — a bootstrap failure must not abort the run
@@ -10781,7 +10784,7 @@ def run_hymt3_translation(source, rows, args, *, translator=None, downloader=Non
         f'language={settings["target_language"]}',
         f'pivot={settings.get("pivot_language") or ""}',
         f'model={settings["model"].name}',
-        'glossary=hybrid',
+        glossary_lib.CACHE_IDENTITY,
     ]
     cache = settings['cache'] or hymt3_cache_path(
         list(sources) + [f'{term_source}={term_target}' for term_source, term_target in (terms or [])]

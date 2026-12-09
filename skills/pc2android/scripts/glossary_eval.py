@@ -75,7 +75,7 @@ def _target_grams(text, minimum=2, maximum=4):
     return grams
 
 
-def mine_silver(rows, reference, top_k=150):
+def mine_silver(rows, reference, top_k=glossary.MAX_CANDIDATES):
     """Mine ``source -> target`` term pairs from a silver parallel corpus.
 
     A target n-gram is accepted when it co-occurs consistently with the source
@@ -171,6 +171,10 @@ def score(rows, gold, silver, strategy, request):
     candidates = glossary.frequency_candidates(rows)
     candidate_sources = {source for source, _ in candidates}
     gold_sources = set(gold)
+    long_candidates = sum(1 for source in candidate_sources if len(source) > 6)
+    candidate_precision = round(
+        len(gold_sources & candidate_sources) / max(len(candidate_sources), 1), 4)
+    long_candidate_ratio = round(long_candidates / max(len(candidate_sources), 1), 4)
     request = request or (lambda prompt, max_tokens, schema=None: '[]')
 
     def translate_label(label):
@@ -190,6 +194,9 @@ def score(rows, gold, silver, strategy, request):
         'gold': len(gold_sources),
         'candidates': len(candidate_sources),
         'candidate_recall': round(len(gold_sources & candidate_sources) / max(len(gold_sources), 1), 4),
+        'candidate_precision': candidate_precision,
+        'long_candidates': long_candidates,
+        'long_candidate_ratio': long_candidate_ratio,
         'cleaned': len(cleaned),
         'cleaned_recall': round(len(cleaned_hits) / max(len(gold_sources), 1), 4),
         'glossary': len(final),

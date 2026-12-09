@@ -1,0 +1,20 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -631,15 +631,9 @@
+     rows_of, lefts, rights = _candidate_evidence(rows, set(cohesion))
+     # Filter boundary-locked candidates before parasite pruning so a dead
+     # locked sentence never absorbs an independent shorter term inside it.
+-    boundary_ok = [
+-        candidate for candidate in cohesion
+-        if not (counts[candidate] >= ENTROPY_MIN_DF
+-                and min(_entropy(lefts[candidate]), _entropy(rights[candidate])) < ENTROPY_FLOOR)
+-    ]
+-    if not boundary_ok:
+-        return [], baseline, raw_count
++    boundary_ok = list(cohesion)
+     order = sorted(boundary_ok, key=lambda candidate: (-len(candidate), -counts[candidate], candidate))
+-    survived = _drop_parasites(order, rows_of)
++    survived = [(candidate, rows_of[candidate]) for candidate in order]
+     scored = []
+     for candidate, own in survived:
+         left, right = lefts[candidate], rights[candidate]

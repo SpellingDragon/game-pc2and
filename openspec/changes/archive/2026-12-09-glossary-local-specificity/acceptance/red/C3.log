@@ -1,0 +1,33 @@
+test_no_external_lexicon_imports (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_no_external_lexicon_imports) ... ok
+test_small_corpus_and_rerun_deterministic (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_small_corpus_and_rerun_deterministic) ... FAIL
+test_specificity_rejects_fragments_and_uniform_noise (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_specificity_rejects_fragments_and_uniform_noise) ... FAIL
+test_symptom_long_terms_kept_fragments_and_common_words_filtered (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_symptom_long_terms_kept_fragments_and_common_words_filtered) ... FAIL
+
+======================================================================
+FAIL: test_small_corpus_and_rerun_deterministic (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_small_corpus_and_rerun_deterministic)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 251, in test_small_corpus_and_rerun_deterministic
+    self.assertIn('天狗の廊下', small_terms)
+AssertionError: '天狗の廊下' not found in {'天狗': 4, 'ハルカ': 2, '廊下': 2}
+
+======================================================================
+FAIL: test_specificity_rejects_fragments_and_uniform_noise (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_specificity_rejects_fragments_and_uniform_noise)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 235, in test_specificity_rejects_fragments_and_uniform_noise
+    self.assertNotIn(noise, terms)
+AssertionError: '本当' unexpectedly found in {'判断', '自分', '地道', '知識', '無理', '整え', '率直', '現実的', '事例', '堅実', '目標', '方針', '周囲', '妥当', '言葉', '同じ意味', '計画', '安定', '合意', 'ギス・ナイト', '提示', '着実', '回廊跡', '会話', '積極的', '眺め', '生活', '十分', '日常的', '目指', '必要', '日頃磨', '未然', '休め', '根拠', '手段', '感想', '事情', '感覚', '実用的', '理解', '見学園高等部', '前向', '丁寧', '案内', '一度確', 'ず共有', '状態', '柔軟', '何度', '説明', '感じ', '最初', '立星見学園高', '確実', '規則的', '一般的', '完全', '最近', '瞬間', '円満', '努力', '急ぐ', '意識', '方法', '一番大事', '身体', '大切', 'ァルプルギス', 'ルギス・ナイ', '星見学園高等', '本当', '彼女', '星辰盤', '処理', '調査', '比較', '正確', '長期的', '報告', '全体', '広げ', '意見', '伝え', '慎重', 'ルプルギス・', '環境', '最後', '分析', '日常', '基準', '同じ理由', 'プルギス・ナ', '状況', '具体的', '並べ', '理由', '成果', '姿勢', '基本的', '明瞭', '円滑', '場面', '体的', '確認', '冷静', '同じ気持ち', '毎日', '明確', '普通', '多角的', '全体的', '標準的', '個別', '連絡', '全部', '手順', '態度', '最高', '技術', '不安', '検討', '記録', '午後', '構成', '明快', '大丈夫', '対応', '替え', '意味', '了解', '同じ', '健康', '資料', '条件', '出来事', '安心', '気持ち', '提案', '模索', '天狗', '今日', 'ヴァルプルギ', '私立星見学園', '簡単', '参考', '客観的', '同じ重み', '時間', '直接的'}
+
+======================================================================
+FAIL: test_symptom_long_terms_kept_fragments_and_common_words_filtered (tests.test_glossary_specificity.TestSymptomLocalSpecificity.test_symptom_long_terms_kept_fragments_and_common_words_filtered)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_specificity.py", line 219, in test_symptom_long_terms_kept_fragments_and_common_words_filtered
+    self.assertIn(expected, terms)
+AssertionError: '私立星見学園高等部' not found in ['本当', '普通', '時間', '自分', '大丈夫', '同じ', '気持ち', '確認', '言葉', '状態', '理由', '体的', '全体', '必要', '最後', '今日', '記録', 'ァルプルギス', 'ギス・ナイト', 'プルギス・ナ', 'ルギス・ナイ', 'ルプルギス・', 'ヴァルプルギ', '星見学園高等', '私立星見学園', '立星見学園高', '見学園高等部', '具体的', '丁寧', '会話', '全部', '円滑', '冷静', '大切', '意味', '手順', '日常', '明確', '理解', '瞬間', '確実', '簡単', '計画', '資料', '身体', '伝え', '最初', '無理', '説明', '回廊跡', '星辰盤', '了解', '天狗', '調査', '連絡', '同じ気持ち', '一番大事', '同じ意味', '同じ理由', '同じ重み', 'ず共有', '一度確', '一般的', '全体的', '出来事', '基本的', '多角的', '実用的', '客観的', '日常的', '日頃磨', '標準的', '現実的', '直接的', '積極的', '規則的', '長期的', '不安', '並べ', '事例', '事情', '休め', '何度', '個別', '健康', '円満', '処理', '分析', '判断', '前向', '努力', '十分', '午後', '参考', '合意', '周囲', '地道', '基準', '堅実', '報告', '場面', '妥当', '姿勢', '安定', '安心', '完全', '対応', '広げ', '彼女', '急ぐ', '意見', '意識', '感じ', '感想', '感覚', '態度', '慎重', '成果', '手段', '技術', '提案', '提示', '整え', '方法', '方針', '明快', '明瞭', '替え', '最近', '最高', '未然', '条件', '柔軟', '根拠', '案内', '検討', '構成', '模索', '正確', '毎日', '比較', '状況', '率直', '環境', '生活', '目指', '目標', '眺め', '着実', '知識']
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.040s
+
+FAILED (failures=3)

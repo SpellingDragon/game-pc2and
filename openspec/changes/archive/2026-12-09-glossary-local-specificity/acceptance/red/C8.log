@@ -1,0 +1,15 @@
+test_eval_handles_empty_gold_and_missing_table_safely (tests.test_glossary_pipeline_eval.TestGlossaryEvalMetrics.test_eval_handles_empty_gold_and_missing_table_safely) ... ok
+test_eval_score_reports_precision_and_long_term_stats (tests.test_glossary_pipeline_eval.TestGlossaryEvalMetrics.test_eval_score_reports_precision_and_long_term_stats) ... FAIL
+
+======================================================================
+FAIL: test_eval_score_reports_precision_and_long_term_stats (tests.test_glossary_pipeline_eval.TestGlossaryEvalMetrics.test_eval_score_reports_precision_and_long_term_stats)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_pipeline_eval.py", line 164, in test_eval_score_reports_precision_and_long_term_stats
+    self.assertEqual(expected_precision, result['candidate_precision'])
+AssertionError: 1.0 != 0.0
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=1)
