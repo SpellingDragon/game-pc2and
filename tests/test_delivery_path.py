@@ -1413,7 +1413,7 @@ def artemis_steps():
         '同屏第三条正文 artemis:script/00_pro.ast#977:1 替代（第 2 次按压后上屏）')
     play = Step(
         'play-scene', '游玩面 跨场景（00_pro 站前 bg18a → bg17a）',
-        ('seq', [('key', KEY_ENTER)] * 12), settle=4.0, min_delta=0.01,
+        ('until', ('key', KEY_ENTER), 80, 4.0), settle=4.0, min_delta=0.01,
         plane='play', context='游戏内',
         log_probe=('P2ALyc', 'bg17a'), log_scope='run',
         note='00_pro 的 251 个 ast 项一项一正文；第 15 项是 '
@@ -2201,8 +2201,8 @@ class TestDeliveryPath(unittest.TestCase):
             # `until` form presses the sub-action up to `attempts` times and
             # stops as soon as every `log_probe` substring appears on one
             # adapter line inside this step's window.
-            _, sub, attempts = action
-            gap = 1.5
+            _, sub, attempts = action[:3]
+            gap = action[3] if len(action) > 3 else 1.5
             for _ in range(int(attempts)):
                 self._act(device, sub)
                 time.sleep(gap)
@@ -2212,7 +2212,7 @@ class TestDeliveryPath(unittest.TestCase):
                         all(needle in line for needle in step.log_probe)
                         for line in output.splitlines()):
                     break
-            action = f'until:{sub[0]}x{attempts}'
+            action = f'until:{sub[0]}x{attempts}@{gap}'
         else:
             action = self._act(device, step.action)
         time.sleep(step.settle)
@@ -3334,7 +3334,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         play = [step for step in steps if 'play' in step.plane]
         self.assertEqual(1, len(play), '游玩面是一次场景切换')
         step = play[0]
-        self.assertEqual(('seq', [('key', KEY_ENTER)] * 12), step.action,
+        self.assertEqual(('until', ('key', KEY_ENTER), 80, 4.0), step.action,
                          '12 次按压把 00_pro 推过第 15 项的 bg18a→bg17a 切换（内容时间驱动，按压数是推进量的下界；'
                          '2026-12-09 起判据=整轮日志窗的 `bg17a` lyc 边沿，帧判只作记录）')
         self.assertEqual(0.01, step.min_delta, '背景整帧更换取通行 1%')
