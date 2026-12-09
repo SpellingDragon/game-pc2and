@@ -177,7 +177,7 @@ class Step:
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
-                 log_probe=()):
+                 log_probe=(), log_scope='step'):
         self.sid = sid
         self.label = label
         self.action = action
@@ -195,6 +195,9 @@ class Step:
         # visibility toggle from its own motion, so the state edge is read from
         # the adapter's named line instead (artemis `P2AVisibility`, 2026-12-09).
         self.log_probe = tuple(log_probe)
+        # `run` reads the whole session's logcat: a time-driven scene can cross
+        # the observed content edge before this step's own window opens.
+        self.log_scope = log_scope
 
 
 def menu_steps(**actions):
@@ -1412,6 +1415,7 @@ def artemis_steps():
         'play-scene', '游玩面 跨场景（00_pro 站前 bg18a → bg17a）',
         ('seq', [('key', KEY_ENTER)] * 12), settle=4.0, min_delta=0.01,
         plane='play', context='游戏内',
+        log_probe=('P2ALyc', 'bg17a'), log_scope='run',
         note='00_pro 的 251 个 ast 项一项一正文；第 15 项是 '
              '{"msgoff"}x2 + {"fg" mode=-1} + {"bg" file="bg17a"}：站前场景'
              '（bg18a、bgm_03）切到 bg17a，消息窗先离帧再为新正文上屏。'
@@ -2217,7 +2221,9 @@ class TestDeliveryPath(unittest.TestCase):
         change_value = frame_delta(before2, after)
         log = ''
         if step.log_probe:
-            output = device.run('logcat', *logcat_window(device.pid(), started),
+            since = getattr(self, 'run_started', started) \
+                if step.log_scope == 'run' else started
+            output = device.run('logcat', *logcat_window(device.pid(), since),
                                 check=False, timeout=180).stdout
             hits = [line for line in output.splitlines()
                     if all(needle in line for needle in step.log_probe)]
@@ -2383,6 +2389,7 @@ class TestDeliveryPath(unittest.TestCase):
             print(f'  [{key}] fixture: {fixture_note}', flush=True)
         device.screenshot(evidence / 'screen-before.png')
         started = time.time()
+        self.run_started = started
         device.shell('am', 'start', '-W', '-n', ACTIVITY.format(package=spec['package']), timeout=300)
         self._await_foreground(device, evidence)
         boot = observe_state(device, evidence, deadline_seconds=spec['observe'])
@@ -3328,7 +3335,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual(1, len(play), '游玩面是一次场景切换')
         step = play[0]
         self.assertEqual(('seq', [('key', KEY_ENTER)] * 12), step.action,
-                         '12 次按压把 00_pro 推过第 15 项的 bg18a→bg17a 切换（内容时间驱动，' '按压数是推进量的下界）')
+                         '12 次按压把 00_pro 推过第 15 项的 bg18a→bg17a 切换（内容时间驱动，' '按压数是推进量的下界；2026-12-09 起判据=整轮日志窗的 `bg17a` lyc 边沿，帧判只作记录）'
         self.assertEqual(0.01, step.min_delta, '背景整帧更换取通行 1%')
         for word in ('bg18a', 'bg17a', 'msgoff', '第 15 项'):
             self.assertIn(word, step.note, f'跨段理由须点名 {word}')
