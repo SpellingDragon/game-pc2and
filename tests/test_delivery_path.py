@@ -1404,7 +1404,8 @@ def artemis_steps():
         'artemis:script/00_pro.ast#974:1 替代观测（第 1 次按压后上屏）；本点按该记录的'
         '命中判定')
     advance = Step(
-        'advance-line', '菜单面 推进（click2 下一次按压被消费）', ('tap', 1200, 540),
+        'advance-line', '菜单面 推进（click2 下一次按压被消费）',
+        ('until', ('tap', 1200, 540), 8),
         min_delta=0.003, plane='menu', context='游戏内',
         log_probe=('P2AClick', 'resumed'),
         note='同一条 click2 链的第二次推进（触摸落 MOUSE_LEFT → key 1 的 CLICK 行 '
@@ -2200,7 +2201,27 @@ class TestDeliveryPath(unittest.TestCase):
         time.sleep(1.0)
         device.screenshot(before2)
         started = time.time()
-        action = self._act(device, step.action)
+        action = step.action
+        if isinstance(action, tuple) and action and action[0] == 'until':
+            # Time-driven content (a Motion engine's animations) auto-advances
+            # between presses, so a fixed press count drifts run to run. The
+            # `until` form presses the sub-action up to `attempts` times and
+            # stops as soon as every `log_probe` substring appears on one
+            # adapter line inside this step's window.
+            _, sub, attempts = action
+            gap = 1.5
+            for _ in range(int(attempts)):
+                self._act(device, sub)
+                time.sleep(gap)
+                output = device.run('logcat', *logcat_window(device.pid(), started),
+                                    check=False, timeout=180).stdout
+                if step.log_probe and any(
+                        all(needle in line for needle in step.log_probe)
+                        for line in output.splitlines()):
+                    break
+            action = f'until:{sub[0]}x{attempts}'
+        else:
+            action = self._act(device, step.action)
         time.sleep(step.settle)
         device.screenshot(after)
         ambient_value = frame_delta(before1, before2)
@@ -3377,7 +3398,8 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('407,661', start.note)
         self.assertIn('1.5', start.note)
         self.assertIn('240', start.note)
-        self.assertEqual(('tap', 1200, 540), steps['advance-line'].action)
+        self.assertEqual(('until', ('tap', 1200, 540), 8), steps['advance-line'].action,
+                         '时间驱动内容会自行推进，定固定按压数不可靠：按 P2AClick 边沿循环按压')
         self.assertEqual(0.003, steps['advance-line'].min_delta)
 
     # ---- SRPG Studio：标题滚动条键面、newGame 停点与标题/菜单/首条正文三面 ----
