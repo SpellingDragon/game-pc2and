@@ -1432,7 +1432,7 @@ def artemis_steps():
              '具名停点文本进判据')
     escape = control_step(
         'escape', ('key', KEY_ESCAPE), context='游戏内', min_delta=0.003,
-        log_probe=('P2AVisibility', 'visible=0'),
+        log_probe=('P2AScetween', 'type=hide'),
         note='ESC(27) 的 adv 行是 MWOFF（csv_android.tbl:232）→ adv_msgoff → jump '
              'ui.asb label=msgoff（adv.lua:191）；该标签是 syshide（消息层 1.80 隐藏，'
              'keyconfig.lua:501-530）→ exkey btn=MWCLICK → sysshow → return'
@@ -1442,7 +1442,7 @@ def artemis_steps():
              '标签表）→ 该键只在游戏内按')
     cancel = control_step(
         'cancel', ('key', KEY_BACK), context='游戏内', min_delta=0.003,
-        log_probe=('P2AVisibility', 'visible=1'),
+        log_probe=('P2AScetween', 'type=show'),
         note='BACK（keyevent 4）→ 宿主一次 MOUSE_RIGHT 脉冲（模板 pulseBack）→ '
              'VK_RBUTTON(2)：adv 行同为 MWOFF → jump ui.asb label=msgoff'
              '（csv_android.tbl:270、adv.lua:191），且 2 在 MWCLICK 列表里'
