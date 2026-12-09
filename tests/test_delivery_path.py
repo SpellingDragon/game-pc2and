@@ -1403,16 +1403,6 @@ def artemis_steps():
         '标题是位图（title/bg + bt_* 精灵），09.4 面表按 W5-L10N14 以同屏第二条正文 '
         'artemis:script/00_pro.ast#974:1 替代观测（第 1 次按压后上屏）；本点按该记录的'
         '命中判定')
-    advance = Step(
-        'advance-line', '菜单面 推进（click2 下一次按压被消费）',
-        ('until', ('tap', 1200, 540), 8),
-        min_delta=0.003, plane='menu', context='游戏内',
-        log_probe=('P2AClick', 'resumed'),
-        note='同一条 click2 链的第二次推进（触摸落 MOUSE_LEFT → key 1 的 CLICK 行 '
-             'adv_click，adv.lua:188）：`@` 收一次按压、主循环画出第三条正文 '
-             '（#974:1 → #977:1），菜单面的替代观测点由此上屏。按钮层已由 title_start '
-             '的 delbtn(\'ttl1\') 删除（title.lua:293-295），指针下无 lyevent 可命中；'
-             '一行文本带取 0.003')
     menu_point = translation_step('translate-menu', '菜单文案', expect='#977:1')
     menu_point.note = (
         '菜单面未达且无池键：ui_title/ui_backlog/存档与 config 各界面在 csv_android.tbl '
@@ -1425,7 +1415,7 @@ def artemis_steps():
         note='00_pro 的 251 个 ast 项一项一正文；第 15 项是 '
              '{"msgoff"}x2 + {"fg" mode=-1} + {"bg" file="bg17a"}：站前场景'
              '（bg18a、bgm_03）切到 bg17a，消息窗先离帧再为新正文上屏。'
-             '首屏=第 1 项、control-enter 后=第 2 项、advance-line 后=第 3 项，'
+             '首屏=第 1 项、control-enter 后=第 2 项起时间驱动内容自行推进（2026-12-09 起'
              '到第 15 项再按 12 次（seq，TAP_GAP 间隔）。引擎模型没有逐段诊断'
              '（diagnostics 只报 labels/frame/layers/image_misses），00_pro 也不含 '
              'scenestart/sceneend 标记，故跨段身份由 ast 项钉住、判据取背景整帧更换'
@@ -1464,7 +1454,6 @@ def artemis_steps():
         scene_point,
         enter_key,
         title_point,
-        advance,
         menu_point,
         play,
         escape,
@@ -3339,11 +3328,11 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual(1, len(play), '游玩面是一次场景切换')
         step = play[0]
         self.assertEqual(('seq', [('key', KEY_ENTER)] * 12), step.action,
-                         '第 3 项之后再 12 次按压到第 15 项（首屏/1 次/2 次各占一项）')
+                         '12 次按压把 00_pro 推过第 15 项的 bg18a→bg17a 切换（内容时间驱动，' '按压数是推进量的下界）')
         self.assertEqual(0.01, step.min_delta, '背景整帧更换取通行 1%')
         for word in ('bg18a', 'bg17a', 'msgoff', '第 15 项'):
             self.assertIn(word, step.note, f'跨段理由须点名 {word}')
-        for before in ('enter', 'control-enter', 'advance-line', 'translate-menu'):
+        for before in ('enter', 'control-enter', 'translate-menu'):
             self.assertLess(order.index(before), order.index('play-scene'),
                             f'跨段必须在 {before} 之后')
         self.assertLess(order.index('play-scene'), order.index('control-escape'),
@@ -3398,9 +3387,11 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('407,661', start.note)
         self.assertIn('1.5', start.note)
         self.assertIn('240', start.note)
-        self.assertEqual(('until', ('tap', 1200, 540), 8), steps['advance-line'].action,
-                         '时间驱动内容会自行推进，定固定按压数不可靠：按 P2AClick 边沿循环按压')
-        self.assertEqual(0.003, steps['advance-line'].min_delta)
+        # `advance-line` was dropped (2026-12-09): the menu substitute is the
+        # `#977` record, which the time-driven prologue draws on its own
+        # (translate-menu judges it from logcat), so a fixed press carrier
+        # only added drift-sensitive verdicts.
+        self.assertNotIn('advance-line', steps)
 
     # ---- SRPG Studio：标题滚动条键面、newGame 停点与标题/菜单/首条正文三面 ----
 
