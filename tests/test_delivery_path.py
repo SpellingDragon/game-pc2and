@@ -1635,11 +1635,15 @@ def srpgstudio_steps():
                 session and `_doEndAction` calls `SceneController.newGame`
                 (`scene-title.js:331-425`): the start map installs (+8 index 1,
                 25x18, name OP) and the scene stack becomes BATTLESETUP(3), whose
-                `ScriptCall_Enter` stops at `unit.getSkillReferenceList` (gated
+                `ScriptCall_Enter` stops at the save manager's collaboration
+                point `LoadSaveManager.setTemporaryInterruptionData`
+                (`SATD-srpgstudio-save-format`; the earlier member chain —
+                skill/turn-state/terrain/style/custom — is answered; gated
                 `srpg_title_real_copy_enter_installs_the_start_map_and_enters_
                 battle_setup`: `battle_setup_scene=3`,
                 `installed_map={"index":1,"width":25,"height":18,"name":"OP"}`,
-                stop text `unit does not declare "getSkillReferenceList"`). The
+                stop text `LoadSaveManager.setTemporaryInterruptionData is Open
+                (SATD-srpgstudio-save-format)`). The
                 host writes the stop text into status (`embedded.rs:149-151`,
                 `MainActivity.java:46-48`), so the device round judges this step
                 red: this build cannot be delivered yet, and that is the verdict,
@@ -1681,10 +1685,9 @@ def srpgstudio_steps():
     """
     scrollbar = (
         '方向只经 getDirectionState → root.isInputState（held 字，singleton-inputcontrol'
-        '.js:101-173；adapter.rs:1694-1698）消费；宿主把 input keyevent 注入成 '
-        'buttons_down/buttons_pressed（embedded.rs:233/601），零时长对可能跨不过一帧'
-        '（2026-12-08 Pasture skip 的同一课）→ 可能没有消费方；即便采到，索引也没有可见'
-        '出口：menu_selectCursor 的图库是构造器空表、queryUI 答 null'
+        '.js:101-173；adapter.rs:1694-1698）消费；按压锁存保证零时长对在下一帧被采样'
+        '一次（110a29b1，Pasture 边沿保留一帧的同型规则），但索引没有可见出口：'
+        'menu_selectCursor 的图库是构造器空表、queryUI 答 null'
         '（native-api/srpgstudio.md），CommandCursor.drawCursor 遇 null 直接 return'
         '（utility-cursor.js:59-66），drawScrollContent 不看 isSelect'
         '（scene-title.js:252-266），_drawSelect 是空函数（scene-title.js:240-241）')
@@ -1692,9 +1695,9 @@ def srpgstudio_steps():
                    settle=120.0, plane='menu')
     restart.gap = (
         '重启不是游戏面：它的可见变化就是回到同一标题帧（前后 delta≈0）。作用是复位'
-        '那个不可见的选择索引——方向按压若被 held 帧采到会移动索引（0=最初から始める、'
+        '那个不可见的选择索引——方向按压会被锁存采样一帧并移动索引（0=最初から始める、'
         '1=続きから始める 在无存档时 Disabled、2=終了する 的确认会调 root.endGame），'
-        '而零时长键对是否跨帧无法静态钉住；重启（force-stop + am start）让标题回到索引 0，'
+        '移动本身没有可见出口；重启（force-stop + am start）让标题回到索引 0，'
         '确认才确定落在 最初から始める 上。settle 取 120 s（Bishop 的重启实测 120 s 口径；'
         'crate 门控的零售启动在百秒量级），设备轮按实测收敛')
     title_point = translation_step(
@@ -1725,8 +1728,10 @@ def srpgstudio_steps():
               '速度 5，每帧 fillRange(0,0,640,480,color,alpha)，门控实测 26 档 alpha '
               '0..250）→ 难度空表直接起会话 → _doEndAction 调 newGame'
               '（scene-title.js:331-425）→ 起始地图装好（+8 索引 1、25x18、名 OP）、'
-              '场景栈推到 BATTLESETUP(3)，其 ScriptCall_Enter 停在 '
-              'unit.getSkillReferenceList（门控 '
+              '场景栈推到 BATTLESETUP(3)，其 ScriptCall_Enter 停在存档管理器的协作点 '
+              'LoadSaveManager.setTemporaryInterruptionData（SATD-srpgstudio-save-format；'
+              '此前批次的 getSkillReferenceList→getTurnStateList→terrain→style→custom '
+              '成员链均已作答，门控 '
               'srpg_title_real_copy_enter_installs_the_start_map_and_enters_battle_setup '
               '实测 battle_setup_scene=3、installed_map={"index":1,"width":25,'
               '"height":18,"name":"OP"}）。标题→黑场→停点是整帧更换，取通行 1%'
@@ -1740,7 +1745,8 @@ def srpgstudio_steps():
         '跨段是 control-enter 的同一次按压：newGame 装好起始地图（+8 索引 1、25x18、'
         '名 OP）并把场景栈从标题(0)推到 BATTLESETUP(3)（门控 battle_setup_scene=3、'
         'installed_map 同上）；但 battle setup 的入口在提交第一帧之前就停在 '
-        'ScriptCall_Enter / unit.getSkillReferenceList（门控停点原文），宿主 status 随即'
+        'ScriptCall_Enter / LoadSaveManager.setTemporaryInterruptionData'
+        '（SATD-srpgstudio-save-format；设备 attempt2 停点原文一致），宿主 status 随即'
         '显示失败 → 没有第二帧可比，跨段在本构建不可见；不重复按压（会话已停在具名停点）')
     scene_point = translation_step('translate-scene', '场景内文本', expect='#rec:b140')
     scene_point.note = (
@@ -1779,7 +1785,8 @@ def srpgstudio_steps():
     ]
     gaps = {
         'first_line': ('首句不可达：newGame 的链路停在 battle setup 的 ScriptCall_Enter'
-                       '（unit.getSkillReferenceList），present 也不驱动事件层'
+                       '（LoadSaveManager.setTemporaryInterruptionData，'
+                       'SATD-srpgstudio-save-format），present 也不驱动事件层'
                        '（adapter.rs:876-880）→ 本构建没有任何正文上屏'),
         'save': ('无存：标题菜单只有 最初から始める/続きから始める/終了する 三条；端口不写'
                  '原生存档（docs/validation/srpgstudio.md:51），游戏内也没有存档入口'),
@@ -3684,7 +3691,8 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertGreaterEqual(enter.settle, 8.0,
                                 '停点约 1.5 s 才上屏（91 帧），settle 要让它先于判据落地')
         for word in ('最初から始める', 'getSaveFileCount', 'FadeTransition', 'fillRange',
-                     'battle_setup_scene=3', 'installed_map', 'getSkillReferenceList'):
+                     'battle_setup_scene=3', 'installed_map',
+                     'setTemporaryInterruptionData'):
             self.assertIn(word, enter.note, f'确认的理由须点名 {word}')
         for step in srpgstudio_steps():
             if not step.action or step.action[0] == 'probe':
@@ -3754,7 +3762,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertTrue(step.gap, '没有第二帧可比：跨段在本构建不可见')
         self.assertGreaterEqual(len(step.gap.strip()), 20)
         for word in ('battle_setup_scene=3', 'installed_map', 'OP', 'ScriptCall_Enter',
-                     'getSkillReferenceList'):
+                     'setTemporaryInterruptionData'):
             self.assertIn(word, step.gap, f'跨段理由须点名 {word}')
         self.assertLess(order.index('control-enter'), order.index('play-scene'),
                         '跨段在确认按压之后')
