@@ -177,7 +177,7 @@ class Step:
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
-                 log_probe=(), log_scope='step'):
+                 log_probe=(), log_scope='step', counters=False):
         self.sid = sid
         self.label = label
         self.action = action
@@ -198,6 +198,13 @@ class Step:
         # `run` reads the whole session's logcat: a time-driven scene can cross
         # the observed content edge before this step's own window opens.
         self.log_scope = log_scope
+        # `counters`: the verdict is the P2ATranslation counters moving inside
+        # this step's window. With the story idle (no auto-advance; measured
+        # 2026-12-09: counters frozen for 10 s), movement after the press is
+        # press-caused content progress — the only stable edge for this engine
+        # (its click waits complete through the Lua CLICK path, not the native
+        # `@` arm).
+        self.counters = counters
 
 
 def menu_steps(**actions):
@@ -253,7 +260,7 @@ def key_command(code, longpress=False):
 
 
 def control_step(name, action, reason='', context='标题', min_delta=0.01, note='',
-                 log_probe=()):
+                 log_probe=(), counters=False):
     """One control-plane press: an asserted visible change or a named no-change gap.
 
     `reason` makes it a gap (the engine's own key table has no row for the key, or the
@@ -263,7 +270,7 @@ def control_step(name, action, reason='', context='标题', min_delta=0.01, note
     """
     step = Step(f'control-{name}', f'控制面 {name}', action,
                 min_delta=min_delta, plane='control', context=context,
-                log_probe=log_probe)
+                log_probe=log_probe, counters=counters)
     step.gap = f'{context}：{reason}' if reason else ''
     step.note = note
     return step
@@ -521,6 +528,20 @@ def pasture_steps():
 
     Play plane: `page` crosses the page boundary (`0x438f6f` -> `0x4315a0`), which is this
     title's scene-segment switch, so that press is tagged `menu,play`.
+
+    Command bar (2026-12-09 owner round): the six slots are 委托/物品/网络/技能/数据/选项
+    (0..5). Slot 1 is the existing `item-box` step, slot 4 the `save`/`load` pair and slot 5
+    `config`; the block after `page` adds slot 0 (委托 open/close) and asserts slots 2
+    (网络) and 3 (技能). All three press the adapter's named `Open` today — pressing slot 0
+    on a real player froze the whole game and the 委托 screen is being implemented, while
+    slots 2/3 keep the native screen states 6/7 unrecovered and the game halts there — so
+    those steps red by design until the adapter lands and are never written off as
+    `absent`/`gap`: the native screens exist, the adapter does not. Slot 0 is 委托, not a
+    history/log bar: `pasture_menu_steps`'s `backlog` absence (the story object keeps only
+    the current pointers, no ring buffer) stays as it is and is unrelated to the bar.
+    Geometry: device x 2050 is the proven icon column (slot 1's item tap (2050,326)); the
+    slot centres use the owner's approximate device y 155/262/370/477/585/690 for slots
+    0..5, so this block taps 155/370/477 and leaves the existing 326/694/817 presses alone.
     """
     # 方向四键曾是静态缺口（attempt4/5：键在指针门前被跳过，两跑实测 0 像素）。52646dc5 的
     # DELIVERY_KEYS 与 da483f28 的越门采样+锁存落地后，四键改为断言步：按压照做一次，
@@ -587,6 +608,47 @@ def pasture_steps():
     transition.absent = (
         '该台无独立转场界面；转场记录 1 随 page 帧内呈现（story.rs:703-722），'
         '场景段切换由 page 面覆盖，不单列步骤')
+    # 命令条六槽矩阵（2026-12-09 owner 核验）：槽 1 = item-box 步、槽 4 = save/load 对、
+    # 槽 5 = config 步已覆盖；这里补槽 0（委托开/关）与槽 2/3（网络/技能）。槽 0/2/3 都
+    # 撞适配器的具名 Open：真机按槽 0 曾整局冻住（委托屏上游在途），槽 2/3 的原生屏态
+    # 6/7 未回收、落地前游戏同样停住——三步按断言步判红，绝不记 absent/gap：原生屏在，
+    # 缺的是适配器。块置于 page 的 SceneEnd 之后（page 清页后会话回到游戏屏/命令条）；表
+    # 尾放置让首红不把前序四面的既证挡成 blocked。坐标依据见 `pasture_steps` 文档串：
+    # 图标列设备 x 2050，槽心按 owner 给的设备 y 155/262/370/477/585/690（槽 0..5）取
+    # 槽 0/2/3 = 155/370/477；既有 item-box (2050,326)、save/load (2050,694) 与 config
+    # (2050,817) 的按压保持不动。槽 0 是委托，不是历史回溯：backlog 的缺席（故事对象
+    # 只存当前指针、无环形缓冲）与命令条无关，保持原样。
+    commissions = Step(
+        'command-commissions', '菜单面 委托（命令条槽 0：开）', ('tap', 2050, 155),
+        context='游戏内',
+        note='命令条槽 0 = 委托屏（原生屏）。2026-12-09 owner 核验：真机按首个图标即撞'
+             '适配器的具名 Open、整局冻住——委托屏实现上游在途。落地前本步按红，不记 '
+             'absent/gap：原生屏在，缺的是适配器。判据：委托屏整帧替换游戏帧与命令条'
+             '（整屏，取 1%）。矩阵：槽 1 = item-box 步、槽 4 = save/load 对、槽 5 = '
+             'config 步；本块补槽 0 与槽 2/3。随后 command-commissions-close 用 BACK 关屏'
+             '（ESC 是备选），槽 2/3 要回到命令条上按')
+    commissions_close = Step(
+        'command-commissions-close', '菜单面 委托（命令条槽 0：关）', ('key', KEY_BACK),
+        context='游戏内',
+        note='关委托屏：BACK（keyevent 4）投 MOUSE_RIGHT 脉冲（宿主 OnBackInvokedCallback，'
+             '8246b8f），与 item-box 的 control-cancel 同一右键路径；适配器实现若只吃 '
+             'ESC(111，ESCAPE 位) 则改这一步的 action。判据：委托屏离帧、游戏帧与命令条'
+             '回来（整帧，取 1%）——槽 2/3 的按压必须落在命令条上')
+    network = Step(
+        'command-network', '菜单面 网络（命令条槽 2：原生屏待 Open 落地）',
+        ('tap', 2050, 370), context='游戏内',
+        note='命令条槽 2 = 网络屏（原生屏态 6）。适配器的命令条分派对槽 2 仍是具名 Open'
+             '（原生屏态 6 未回收，游戏在此停住）→ 落地前本步按红；不记 absent/gap：'
+             '原生屏在，缺的是适配器。坐标：图标列设备 x 2050、槽 2 槽心 y 370（owner '
+             '给的槽心列）')
+    skills = Step(
+        'command-skills', '菜单面 技能（命令条槽 3：原生屏待 Open 落地）',
+        ('tap', 2050, 477), context='游戏内',
+        note='命令条槽 3 = 技能屏（原生屏态 7）。适配器的命令条分派对槽 3 仍是具名 Open'
+             '（原生屏态 7 未回收，游戏在此停住）→ 落地前本步按红；不记 absent/gap：'
+             '原生屏在，缺的是适配器。坐标：图标列设备 x 2050、槽 3 槽心 y 477（owner '
+             '给的槽心列）')
+    steps += [commissions, commissions_close, network, skills]
     return steps
 
 
@@ -1393,7 +1455,7 @@ def artemis_steps():
         'init.start_script="00_pro"，csv_android.tbl:20）；本面是文本面，不是替代观测')
     enter_key = control_step(
         'enter', ('until', ('key', KEY_ENTER), 90, 2.0), context='游戏内', min_delta=0.003,
-        log_probe=('P2AClick',),
+        counters=True,
         note='ENTER 落 host bit0 = 共享 ENTER（MainActivity.keyMask:504-511，'
              'KEY_BINDINGS 的 VK_RETURN=13）→ setonpush_calllua 的 adv 行 CLICK → '
              'adv_click（adv.lua:188）；click2 的 `@`（handler 0x15c320）只在 '
@@ -1925,6 +1987,20 @@ def logcat_window(pid, started):
     return arguments + ['-s', TRANSLATION_TAG]
 
 
+def last_translation_counts(device):
+    """The latest `P2ATranslation` counter tuple in the live session's log."""
+    pid = device.pid()
+    if not pid:
+        return None
+    output = device.run('logcat', '-d', f'--pid={pid}', check=False, timeout=120).stdout
+    last = None
+    for line in output.splitlines():
+        match = TRANSLATION_COUNTS.search(line)
+        if match:
+            last = tuple(int(value) for value in match.groups())
+    return last
+
+
 def translation_status(device, started):
     """Translation counters and matched keys in this run's window, or `None`.
 
@@ -2195,6 +2271,7 @@ class TestDeliveryPath(unittest.TestCase):
         time.sleep(1.0)
         device.screenshot(before2)
         started = time.time()
+        counters_before = last_translation_counts(device) if step.counters else None
         action = step.action
         if isinstance(action, tuple) and action and action[0] == 'until':
             # Time-driven content (a Motion engine's animations) auto-advances
@@ -2221,6 +2298,18 @@ class TestDeliveryPath(unittest.TestCase):
         ambient_value = frame_delta(before1, before2)
         change_value = frame_delta(before2, after)
         log = ''
+        if step.counters:
+            before = numbers.get('counters_before')
+            after = numbers.get('counters_after')
+            if before is None or after is None:
+                return 'failed', '翻译计数行不可读（P2ATranslation），按压效果不可观测'
+            if sum(after) <= sum(before):
+                return ('failed',
+                        f'按压后翻译计数未动：before={before} after={after}'
+                        '（空闲窗实测冻结，未动=按压未被剧情消费）')
+            return ('passed',
+                    f'按压被剧情消费：计数 before={before} → after={after}'
+                    f'（空闲窗冻结，增量即本按压推进的内容）')
         if step.log_probe:
             since = getattr(self, 'run_started', started) \
                 if step.log_scope == 'run' else started
@@ -2231,6 +2320,8 @@ class TestDeliveryPath(unittest.TestCase):
             log = hits[-1] if hits else ''
         return {
             'action': action,
+            'counters_before': counters_before,
+            'counters_after': last_translation_counts(device) if step.counters else None,
             'ambient_value': ambient_value,
             'change_value': change_value,
             'ambient': f'{ambient_value:.4f}',
@@ -2952,6 +3043,111 @@ class TestDeliveryPlanes(unittest.TestCase):
         state, detail = TestDeliveryPath._judge(None, cancel, numbers)
         self.assertEqual('failed', state, '断言步低于阈值必须红，不得退化为 gap')
         self.assertIn('0.0010', detail)
+
+    # ---- Pasture：命令条六槽矩阵（槽 0 委托开/关，槽 2/3 原生屏按红）----
+
+    #: 命令条三槽的动作契约：图标列 x 2050、槽心 y 155/370/477（owner 给的设备槽心列）。
+    COMMAND_BAR = {'command-commissions': ('tap', 2050, 155),
+                   'command-network': ('tap', 2050, 370),
+                   'command-skills': ('tap', 2050, 477)}
+    COMMAND_BAR_SLOTS = (('command-commissions', '委托'), ('command-network', '网络'),
+                         ('command-skills', '技能'))
+
+    def command_bar_violations(self, steps):
+        """命令条三槽的断言面：返回违规清单，空表 = 三步都是菜单面游戏内的断言步。
+
+        槽 0（委托）/2（网络）/3（技能）都是该台命令条上的原生屏，缺的只是适配器里的
+        分派（`Open`：槽 0 的委托屏上游在途，槽 2/3 的原生屏态 6/7 未回收）：把它们记成
+        `absent`（「该台没有」）或 `gap`（「本台不可达」）就是把适配器缺口洗成游戏缺口，
+        正是 2026-12-09 owner 抓到的假绿形态。返回清单而非直接断言，好让反例用例证明本
+        检查不是空转。
+        """
+        problems = []
+        by = {step.sid: step for step in steps}
+        for sid, slot in self.COMMAND_BAR_SLOTS:
+            step = by.get(sid)
+            if step is None:
+                problems.append(f'缺 {sid}：命令条槽没有按')
+                continue
+            if step.absent:
+                problems.append(f'{sid} 记 absent：{slot}屏是原生屏，不得按缺席洗净')
+            if step.gap:
+                problems.append(f'{sid} 记 gap：适配器 Open 未落地不得按本台缺口洗净')
+            if step.action is None:
+                problems.append(f'{sid} 没有动作：action=None 的失败骨架不算按过')
+            if step.plane != 'menu':
+                problems.append(f'{sid} 不在菜单面：{step.plane!r}')
+            if step.context != '游戏内':
+                problems.append(f'{sid} 的 context 不是游戏内：{step.context!r}')
+            if step.min_delta <= 0:
+                problems.append(f'{sid} 不是断言步：min_delta={step.min_delta!r}')
+            for needed in (slot, 'Open'):
+                if needed not in step.note:
+                    problems.append(f'{sid} 的注记没点名 {needed}：{step.note!r}')
+        return problems
+
+    def test_pasture_command_bar_matrix_is_asserted_on_the_game_screen(self):
+        """命令条六槽矩阵：槽 1/4/5 由既有步覆盖，槽 0/2/3 在游戏屏按断言步。
+
+        反例（2026-12-09 owner 核验的假绿）：四面证据全过，真机按命令条首个图标（槽 0，
+        委托）却整局冻住——harness 从未按过槽 0/2/3，还把槽 0 想成日志屏。本用例要求表里
+        真有这三步：菜单面、游戏内、带点名 委托/网络/技能 与 Open 的注记、坐标同列
+        x 2050 的槽心；块在 page 的 SceneEnd 之后（表尾：首红不挡前序证据），槽 1/4/5 的
+        覆盖写进注记，「原生无回溯」的缺席仍钉在故事对象上、不被命令条顶替。
+        """
+        steps = pasture_steps()
+        by = {step.sid: step for step in steps}
+        order = [step.sid for step in steps]
+        self.assertEqual([], self.command_bar_violations(steps),
+                         '命令条三槽必须是菜单面游戏内的断言步，不得记 absent/gap')
+        for sid, action in self.COMMAND_BAR.items():
+            self.assertEqual(action, by[sid].action,
+                             f'{sid} 的坐标按图标列 x 2050 + owner 给的槽心 y')
+        block = ('command-commissions', 'command-commissions-close',
+                 'command-network', 'command-skills')
+        self.assertEqual(list(block),
+                         [sid for sid in order if sid in block],
+                         '命令条块顺序：槽 0 开 → 关 → 槽 2 → 槽 3')
+        self.assertLess(order.index('page'), order.index('command-commissions'),
+                        '命令条块在 page 的 SceneEnd 之后按：表尾放置，首红不把前序四面'
+                        '证据挡成 blocked')
+        close = by['command-commissions-close']
+        self.assertEqual(('key', KEY_BACK), close.action, '关委托屏用 BACK（右键脉冲）')
+        self.assertEqual('menu', close.plane, '关闭步属菜单面：控制面键位表不因它加行')
+        for covered in ('item-box', 'save', 'config'):
+            self.assertIn(covered, by['command-commissions'].note,
+                          f'矩阵注记必须点名既有步覆盖的槽：{covered}')
+        backlog = by['backlog']
+        self.assertTrue(backlog.absent and '故事对象' in backlog.absent,
+                        '「原生无回溯」缺席仍按故事对象判：命令条槽 0 是委托，不是历史回溯')
+
+    def test_pasture_command_bar_honesty_pin_is_a_real_check(self):
+        """变异守卫：槽 0/2/3 任一置 absent 或 gap，检查必须报违规。
+
+        反例形态：absent 写「原生无此屏」、gap 写「本台不可达」——两者都把适配器的 Open
+        缺口洗成游戏缺口。真表为空、每种变异非空，才证明上一条用例的绿不是空转；抽掉
+        注记、抽掉动作、改面或删掉整步同样算「没按」，检查也要报。
+        """
+        self.assertEqual([], self.command_bar_violations(pasture_steps()), '真表必须零违规')
+        for sid, _ in self.COMMAND_BAR_SLOTS:
+            for field in ('absent', 'gap'):
+                with self.subTest(step=sid, field=field):
+                    steps = pasture_steps()
+                    setattr(next(step for step in steps if step.sid == sid), field,
+                            '原生无此屏' if field == 'absent' else '本台不可达')
+                    self.assertTrue(self.command_bar_violations(steps),
+                                    f'{sid} 置 {field} 后检查仍为空：诚实性检查在空转')
+        steps = pasture_steps()
+        next(step for step in steps if step.sid == 'command-network').note = '网络屏'
+        self.assertTrue(self.command_bar_violations(steps), '注记不点名 Open 的步不合格')
+        steps = pasture_steps()
+        next(step for step in steps if step.sid == 'command-skills').action = None
+        self.assertTrue(self.command_bar_violations(steps), 'action=None 的 failed 骨架不合格')
+        steps = pasture_steps()
+        next(step for step in steps if step.sid == 'command-commissions').plane = 'control'
+        self.assertTrue(self.command_bar_violations(steps), '不在菜单面的步不合格')
+        steps = [step for step in pasture_steps() if step.sid != 'command-commissions']
+        self.assertTrue(self.command_bar_violations(steps), '缺步同样是「没按」')
 
     # ---- Aoi：AGS 键面、Office c-bar 存读往返、pro00 跨段与三面译文 ----
 
