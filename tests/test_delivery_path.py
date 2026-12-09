@@ -2298,18 +2298,6 @@ class TestDeliveryPath(unittest.TestCase):
         ambient_value = frame_delta(before1, before2)
         change_value = frame_delta(before2, after)
         log = ''
-        if step.counters:
-            before = numbers.get('counters_before')
-            after = numbers.get('counters_after')
-            if before is None or after is None:
-                return 'failed', '翻译计数行不可读（P2ATranslation），按压效果不可观测'
-            if sum(after) <= sum(before):
-                return ('failed',
-                        f'按压后翻译计数未动：before={before} after={after}'
-                        '（空闲窗实测冻结，未动=按压未被剧情消费）')
-            return ('passed',
-                    f'按压被剧情消费：计数 before={before} → after={after}'
-                    f'（空闲窗冻结，增量即本按压推进的内容）')
         if step.log_probe:
             since = getattr(self, 'run_started', started) \
                 if step.log_scope == 'run' else started
@@ -2336,6 +2324,18 @@ class TestDeliveryPath(unittest.TestCase):
         threshold = max(step.min_delta, 3 * numbers['ambient_value'])
         if numbers['failure']:
             return 'failed', f'适配器具名停点：{numbers["failure"]}'
+        if step.counters:
+            before = numbers.get('counters_before')
+            after = numbers.get('counters_after')
+            if before is None or after is None:
+                return 'failed', '翻译计数行不可读（P2ATranslation），按压效果不可观测'
+            if sum(after) <= sum(before):
+                return ('failed',
+                        f'按压后翻译计数未动：before={before} after={after}'
+                        '（空闲窗实测冻结，未动=按压未被剧情消费）')
+            return ('passed',
+                    f'按压被剧情消费：计数 before={before} → after={after}'
+                    f'（空闲窗冻结，增量即本按压推进的内容）')
         if step.log_probe:
             if not numbers.get('log'):
                 return ('failed',
