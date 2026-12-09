@@ -618,8 +618,8 @@ def pasture_steps():
     # 6/7 未回收、落地前游戏同样停住——三步按断言步判红，绝不记 absent/gap：原生屏在，
     # 缺的是适配器。块置于 page 的 SceneEnd 之后（page 清页后会话回到游戏屏/命令条）；表
     # 尾放置让首红不把前序四面的既证挡成 blocked。坐标依据见 `pasture_steps` 文档串：
-    # 图标列设备 x 2050，槽心按适配器恢复几何 y 202/326/448/571/694/817（槽 0..5；item 326、存读 694、设置 817 均已设备实证）取
-    # 槽 0/2/3 = 155/370/477；既有 item-box (2050,326)、save/load (2050,694) 与 config
+    # 图标列设备 x 2050，槽心按适配器恢复几何 y 202/326/448/571/694/817（槽 0..5；
+    # item 326、存读 694、设置 817 均已设备实证）；既有 item-box (2050,326)、save/load (2050,694) 与 config
     # (2050,817) 的按压保持不动。槽 0 是委托，不是历史回溯：backlog 的缺席（故事对象
     # 只存当前指针、无环形缓冲）与命令条无关，保持原样。
     commissions = Step(
@@ -641,18 +641,26 @@ def pasture_steps():
     network = Step(
         'command-network', '菜单面 网络（命令条槽 2：原生屏待 Open 落地）',
         ('tap', 2050, 448), context='游戏内',
-        note='命令条槽 2 = 网络屏（原生屏态 6）。适配器的命令条分派对槽 2 仍是具名 Open'
-             '（原生屏态 6 未回收，游戏在此停住）→ 落地前本步按红；不记 absent/gap：'
-             '原生屏在，缺的是适配器。坐标：图标列设备 x 2050、槽 2 槽心 y 370（owner '
-             '给的槽心列）')
+        note='命令条槽 2 = 网络屏（原生屏态 6，适配器已实现：8 解锁字/5 服务标签/关闭盒+'
+             '右键）。判据：网络屏整帧替换游戏帧（整屏，取 1%）。坐标：图标列设备 x 2050、'
+             '槽 2 槽心 y 448（适配器几何 135+82*2 的 1.5 倍，与已实证的槽 1/4/5 同心列）')
     skills = Step(
         'command-skills', '菜单面 技能（命令条槽 3：原生屏待 Open 落地）',
         ('tap', 2050, 571), context='游戏内',
-        note='命令条槽 3 = 技能屏（原生屏态 7）。适配器的命令条分派对槽 3 仍是具名 Open'
-             '（原生屏态 7 未回收，游戏在此停住）→ 落地前本步按红；不记 absent/gap：'
-             '原生屏在，缺的是适配器。坐标：图标列设备 x 2050、槽 3 槽心 y 477（owner '
-             '给的槽心列）')
-    steps += [commissions, commissions_close, network, skills]
+        note='命令条槽 3 = 技能页（原生屏态 7，适配器已实现：9 行静态表/图标/关闭盒+右键）。'
+             '判据：技能页整帧替换游戏帧（整屏，取 1%）。坐标：图标列设备 x 2050、槽 3 '
+             '槽心 y 571（适配器几何 135+82*3 的 1.5 倍）')
+    network_close = Step(
+        'command-network-close', '菜单面 网络（槽 2：关）', ('key', KEY_BACK),
+        context='游戏内',
+        note='网络屏关闭路径=关闭盒/任意右键（0x41a6f5 族同构）；BACK→MOUSE_RIGHT 脉冲关屏。'
+             '2026-12-09 设备轮：未关屏时随后的技能槽按压被网络屏吞掉（change=0.0000），'
+             '本步为技能槽清场')
+    skills_close = Step(
+        'command-skills-close', '菜单面 技能（槽 3：关）', ('key', KEY_BACK),
+        context='游戏内',
+        note='技能页关闭盒/右键双路径（0x41f5f0 族）；BACK 关屏使会话停在剧情屏')
+    steps += [commissions, commissions_close, network, network_close, skills, skills_close]
     return steps
 
 
@@ -3104,9 +3112,13 @@ class TestDeliveryPlanes(unittest.TestCase):
                 problems.append(f'{sid} 的 context 不是游戏内：{step.context!r}')
             if step.min_delta <= 0:
                 problems.append(f'{sid} 不是断言步：min_delta={step.min_delta!r}')
-            for needed in (slot, 'Open'):
-                if needed not in step.note:
-                    problems.append(f'{sid} 的注记没点名 {needed}：{step.note!r}')
+            if slot not in step.note:
+                problems.append(f'{sid} 的注记没点名 {slot}：{step.note!r}')
+            # The note must say WHERE the gap stood: the adapter's pending `Open`
+            # (before the screen landed) or the fact that it is implemented now —
+            # either way the verdict stays "the game has the screen".
+            if 'Open' not in step.note and '已实现' not in step.note:
+                problems.append(f'{sid} 的注记没说清 Open 状态：{step.note!r}')
         return problems
 
     def test_pasture_command_bar_matrix_is_asserted_on_the_game_screen(self):
