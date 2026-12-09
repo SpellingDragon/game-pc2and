@@ -176,7 +176,8 @@ class Step:
     """
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
-                 plane='menu', context='', gap='', note='', translate='', expect=''):
+                 plane='menu', context='', gap='', note='', translate='', expect='',
+                 log_probe=()):
         self.sid = sid
         self.label = label
         self.action = action
@@ -189,6 +190,11 @@ class Step:
         self.note = note
         self.translate = translate
         self.expect = expect
+        # Substrings that must all appear on one adapter logcat line inside this
+        # step's window: an animated scene's frame delta cannot separate a small
+        # visibility toggle from its own motion, so the state edge is read from
+        # the adapter's named line instead (artemis `P2AVisibility`, 2026-12-09).
+        self.log_probe = tuple(log_probe)
 
 
 def menu_steps(**actions):
@@ -243,7 +249,8 @@ def key_command(code, longpress=False):
     return command
 
 
-def control_step(name, action, reason='', context='标题', min_delta=0.01, note=''):
+def control_step(name, action, reason='', context='标题', min_delta=0.01, note='',
+                 log_probe=()):
     """One control-plane press: an asserted visible change or a named no-change gap.
 
     `reason` makes it a gap (the engine's own key table has no row for the key, or the
@@ -252,7 +259,8 @@ def control_step(name, action, reason='', context='标题', min_delta=0.01, note
     landed on the title or in-game.
     """
     step = Step(f'control-{name}', f'控制面 {name}', action,
-                min_delta=min_delta, plane='control', context=context)
+                min_delta=min_delta, plane='control', context=context,
+                log_probe=log_probe)
     step.gap = f'{context}：{reason}' if reason else ''
     step.note = note
     return step
@@ -1424,6 +1432,7 @@ def artemis_steps():
              '具名停点文本进判据')
     escape = control_step(
         'escape', ('key', KEY_ESCAPE), context='游戏内', min_delta=0.003,
+        log_probe=('P2AVisibility', 'visible=0'),
         note='ESC(27) 的 adv 行是 MWOFF（csv_android.tbl:232）→ adv_msgoff → jump '
              'ui.asb label=msgoff（adv.lua:191）；该标签是 syshide（消息层 1.80 隐藏，'
              'keyconfig.lua:501-530）→ exkey btn=MWCLICK → sysshow → return'
@@ -1433,6 +1442,7 @@ def artemis_steps():
              '标签表）→ 该键只在游戏内按')
     cancel = control_step(
         'cancel', ('key', KEY_BACK), context='游戏内', min_delta=0.003,
+        log_probe=('P2AVisibility', 'visible=1'),
         note='BACK（keyevent 4）→ 宿主一次 MOUSE_RIGHT 脉冲（模板 pulseBack）→ '
              'VK_RBUTTON(2)：adv 行同为 MWOFF → jump ui.asb label=msgoff'
              '（csv_android.tbl:270、adv.lua:191），且 2 在 MWCLICK 列表里'
@@ -2188,11 +2198,19 @@ class TestDeliveryPath(unittest.TestCase):
         device.screenshot(before1)
         time.sleep(1.0)
         device.screenshot(before2)
+        started = time.time()
         action = self._act(device, step.action)
         time.sleep(step.settle)
         device.screenshot(after)
         ambient_value = frame_delta(before1, before2)
         change_value = frame_delta(before2, after)
+        log = ''
+        if step.log_probe:
+            output = device.run('logcat', *logcat_window(device.pid(), started),
+                                check=False, timeout=180).stdout
+            hits = [line for line in output.splitlines()
+                    if all(needle in line for needle in step.log_probe)]
+            log = hits[-1] if hits else ''
         return {
             'action': action,
             'ambient_value': ambient_value,
@@ -2201,6 +2219,7 @@ class TestDeliveryPath(unittest.TestCase):
             'change': f'{change_value:.4f}',
             'failure': status_failure(device.ui_texts()),
             'alive': device.pid() != 0 and spec['package'] in device.focus(),
+            'log': log,
         }
 
     def _judge(self, step, numbers):
@@ -2208,6 +2227,15 @@ class TestDeliveryPath(unittest.TestCase):
         threshold = max(step.min_delta, 3 * numbers['ambient_value'])
         if numbers['failure']:
             return 'failed', f'适配器具名停点：{numbers["failure"]}'
+        if step.log_probe:
+            if not numbers.get('log'):
+                return ('failed',
+                        f'按压后日志窗内无 {"+".join(step.log_probe)} 行'
+                        f'（change={numbers["change_value"]:.4f} 只作记录：动画场景帧差'
+                        '无法区分小面积可见性切换）')
+            return ('passed',
+                    f'日志边沿命中：{numbers["log"].split("crysirror_artemis: ")[-1][:120]}'
+                    f'（change={numbers["change_value"]:.4f} 只作记录）')
         if numbers['change_value'] < threshold:
             return 'failed', (f'可见状态未按预期变化：change={numbers["change_value"]:.4f} '
                               f'threshold={threshold:.4f}')
