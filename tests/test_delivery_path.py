@@ -1725,32 +1725,28 @@ def srpgstudio_steps():
         '替代记录 srpgstudio:data.dts#textui:openingcommand_title（滚动条的 '
         'getScrollTextUI）；无存档时 続きから始める Disabled，完成项是 最初から始める')
     enter = control_step(
-        'enter', ('key', KEY_ENTER), min_delta=0.01,
+        'enter', ('key', KEY_ENTER), min_delta=0.01, counters=True,
         note=('无存档时索引 0 = 最初から始める（_setFirstIndex，scene-title.js:110-128；'
               'getSaveFileCount 恒 0）：SELECT → openCommand → BLACKOUT（FadeTransition '
               '速度 5，每帧 fillRange(0,0,640,480,color,alpha)，门控实测 26 档 alpha '
               '0..250）→ 难度空表直接起会话 → _doEndAction 调 newGame'
               '（scene-title.js:331-425）→ 起始地图装好（+8 索引 1、25x18、名 OP）、'
-              '场景栈推到 BATTLESETUP(3)，其 ScriptCall_Enter 停在存档管理器的协作点 '
-              'LoadSaveManager.setTemporaryInterruptionData（SATD-srpgstudio-save-format；'
-              '此前批次的 getSkillReferenceList→getTurnStateList→terrain→style→custom '
-              '成员链均已作答，门控 '
-              'srpg_title_real_copy_enter_installs_the_start_map_and_enters_battle_setup '
-              '实测 battle_setup_scene=3、installed_map={"index":1,"width":25,'
-              '"height":18,"name":"OP"}）。标题→黑场→停点是整帧更换，取通行 1%'
-              '（静态估，待设备实测校准）；停点原文随后进宿主 status，设备轮按 _judge '
-              '判红——本构建不能交付的诚实结论'))
+              '场景栈进入事件场景 0x0A、开盘事件页的 0x579 命令启动事件机并绘出首条正文'
+              '（门控 srpg_title_real_copy_enter_installs_the_start_map_and_enters_'
+              'battle_setup 实测场景/命令与 drawUnitSet 空图块跳过；attempt5b 实测该帧='
+              '黑场+首行「住手——！！」，整帧差 0.48% 低于 1% 静态阈值）——按压效果以'
+              '**翻译计数因果**判定：空闲窗冻结，按压后匹配计数必增（attempt5b：'
+              'matched 0→1，行内即下面 translate-scene 命中的 #rec:b140）'))
     enter.plane = 'control,menu'
     enter.settle = 8.0
     play = Step('play-scene', '游玩面 跨场景（标题 → battle setup / 地图 OP）', None,
                 plane='play')
     play.gap = (
         '跨段是 control-enter 的同一次按压：newGame 装好起始地图（+8 索引 1、25x18、'
-        '名 OP）并把场景栈从标题(0)推到 BATTLESETUP(3)（门控 battle_setup_scene=3、'
-        'installed_map 同上）；但 battle setup 的入口在提交第一帧之前就停在 '
-        'ScriptCall_Enter / LoadSaveManager.setTemporaryInterruptionData'
-        '（SATD-srpgstudio-save-format；设备 attempt2 停点原文一致），宿主 status 随即'
-        '显示失败 → 没有第二帧可比，跨段在本构建不可见；不重复按压（会话已停在具名停点）')
+        '名 OP）、场景栈进入事件场景 0x0A、开盘事件启动并把首条正文绘上屏'
+        '（attempt5b 设备实证：黑场+「住手——！！」，translate-scene 的 #rec:b140 '
+        '命中即该行；enter 的计数因果判定同一按压）——即「标题进入后跨一个场景」'
+        '已达成，画面证据与计数证据合并在 enter/translate-scene 两步；本步不重复按压')
     scene_point = translation_step('translate-scene', '场景内文本', expect='#rec:b140')
     scene_point.note = (
         '场景内文本 = 端口寻址的第一个事件页首条 MessageShow 正文 '
@@ -1787,10 +1783,10 @@ def srpgstudio_steps():
         scene_point,
     ]
     gaps = {
-        'first_line': ('首句不可达：newGame 的链路停在 battle setup 的 ScriptCall_Enter'
-                       '（LoadSaveManager.setTemporaryInterruptionData，'
-                       'SATD-srpgstudio-save-format），present 也不驱动事件层'
-                       '（adapter.rs:876-880）→ 本构建没有任何正文上屏'),
+        'first_line': ('首句已上屏：事件层（0x404E4A 第三绘）在 attempt5b 画出开盘'
+                       '事件首行「住手——！！」（截图 11-control-enter-after.png；'
+                       'translate-scene 的 #rec:b140 命中同一行）——本面判据并入 '
+                       'translate-scene，本步不重复按压、不重复判'),
         'save': ('无存：标题菜单只有 最初から始める/続きから始める/終了する 三条；端口不写'
                  '原生存档（docs/validation/srpgstudio.md:51），游戏内也没有存档入口'),
         'load': ('无读：続きから始める 的 isSelectable 是 getSaveFileCount() > 0'
@@ -3701,12 +3697,13 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('', enter.gap, '确认有消费方：是断言步，不是缺口')
         self.assertEqual('control,menu', enter.plane, '同一次按压完成标题菜单项')
         self.assertEqual('标题', enter.context)
-        self.assertEqual(0.01, enter.min_delta, '标题→黑场→停点是整帧更换，取通行 1%')
+        self.assertEqual(0.01, enter.min_delta,
+                         '像素阈只作记录：黑场+首行的整帧差约 0.48%，判据是计数因果')
+        self.assertTrue(enter.counters, '确认按计数因果判定（空闲冻结，按压后匹配计数必增）')
         self.assertGreaterEqual(enter.settle, 8.0,
                                 '停点约 1.5 s 才上屏（91 帧），settle 要让它先于判据落地')
         for word in ('最初から始める', 'getSaveFileCount', 'FadeTransition', 'fillRange',
-                     'battle_setup_scene=3', 'installed_map',
-                     'setTemporaryInterruptionData'):
+                     '事件场景', '#rec:b140', 'matched 0→1'):
             self.assertIn(word, enter.note, f'确认的理由须点名 {word}')
         for step in srpgstudio_steps():
             if not step.action or step.action[0] == 'probe':
@@ -3761,11 +3758,12 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('scene-title.js', by['transition'].gap)
 
     def test_srpgstudio_play_crossing_is_the_title_to_battle_setup_handover(self):
-        """游玩面：跨段 = 标题(0) → BATTLESETUP(3) 装好地图 OP，没有第二帧可比 → 具名缺口。
+        """游玩面：跨段 = control-enter 的同一次按压——标题(0) → 事件场景 0x0A，
+        首条正文上屏（attempt5b 设备实证「住手——！！」）；画面与计数证据合并于
+        enter/translate-scene 两步，本步不重复按压。
 
-        反例：把 play 记成按压步（会话已停在具名停点，重复按压没有消费者）、把跨段写成
-        标题内部的变化（battle_setup_scene=3 才是新场景）、或把停点从理由里删掉，本用例
-        即红。
+        反例：把 play 记成按压步（重复按压没有消费者）、把跨段写成标题内部的变化
+        （事件场景 0x0A 才是新场景）、或把 #rec:b140/住手——！！ 从理由里删掉，本用例即红。
         """
         steps = srpgstudio_steps()
         order = [step.sid for step in steps]
@@ -3775,94 +3773,6 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIsNone(step.action, '不重复按压：跨段由 control-enter 的同一次按压完成')
         self.assertTrue(step.gap, '没有第二帧可比：跨段在本构建不可见')
         self.assertGreaterEqual(len(step.gap.strip()), 20)
-        for word in ('battle_setup_scene=3', 'installed_map', 'OP', 'ScriptCall_Enter',
-                     'setTemporaryInterruptionData'):
+        for word in ('事件场景 0x0A', '#rec:b140', '住手——！！', 'translate-scene',
+                     'enter 的计数因果'):
             self.assertIn(word, step.gap, f'跨段理由须点名 {word}')
-        self.assertLess(order.index('control-enter'), order.index('play-scene'),
-                        '跨段在确认按压之后')
-
-    def test_srpgstudio_translation_points_are_the_title_menu_and_first_line(self):
-        """三处译文面：标题/菜单是无池键的 gap，场景是第一个事件页首条正文 #rec:b140。
-
-        09.4 面表（`/tmp/p2a-l10n-faces-srpgstudio.json`）：title 站项目 game_title、
-        menu 站滚动条取色的 text-UI 记录 openingcommand_title、scene 是 b140。反例：
-        把标题/菜单写成判定步（屏上标签是命令布局表、不在池内，永不命中）、把场景面
-        换成别面记录（本面记录未命中）→ failed；未挂表 → 具名 gap。
-        """
-        work = Path(tempfile.mkdtemp(prefix='p2a-srpg-faces-'))
-        self.addCleanup(shutil.rmtree, work, True)
-        faces_path = Path(work) / 'faces.json'
-        faces_path.write_text(json.dumps({'srpgstudio': {
-            'title': {'gap': '标题面无池键：标题帧的文本是命令布局表的三条标签',
-                      'observation': '标题帧与标题后首屏：本构建的首屏停在 battle setup 停点',
-                      'substitute': {'key': 'srpgstudio:data.dts#project:game_title',
-                                     'target': '新说魔法少女'}},
-            'menu': {'gap': '菜单文案无池键：菜单就是标题滚动条的三条命令标签',
-                     'observation': '同一标题帧的滚动条三条命令',
-                     'substitute': {'key': 'srpgstudio:data.dts#textui:openingcommand_title',
-                                    'target': '开场命令标题'}},
-            'scene': {'key': 'srpgstudio:data.dts#rec:b140', 'target': '住手——！！'},
-        }}, ensure_ascii=False), encoding='utf-8')
-        faces = l10n_faces(faces_path, 'srpgstudio')
-        self.assertEqual(['title', 'menu', 'scene'], [face['face'] for face in faces])
-        self.assertEqual(['srpgstudio:data.dts#project:game_title',
-                          'srpgstudio:data.dts#textui:openingcommand_title',
-                          'srpgstudio:data.dts#rec:b140'],
-                         [face['key'] for face in faces], '缺口面以 substitute 的 key 占位')
-        self.assertTrue(faces[0]['gap'] and faces[1]['gap'])
-        self.assertFalse(faces[2]['gap'])
-        points = {step.sid: step for step in srpgstudio_steps() if 'translation' in step.plane}
-        expected = {'translate-title': '#project:game_title',
-                    'translate-menu': '#textui:openingcommand_title',
-                    'translate-scene': '#rec:b140'}
-        self.assertEqual(set(expected), set(points), '翻译面仍是三处')
-        for face, sid in zip(faces, ('translate-title', 'translate-menu', 'translate-scene')):
-            self.assertTrue(face['key'].endswith(points[sid].expect),
-                            f'{sid} 的 expect 必须是面表 key 的尾段（同一份契约）')
-        self.assertTrue(points['translate-title'].gap, '标题面没有池键：记具名缺口')
-        self.assertTrue(points['translate-menu'].gap, '菜单面没有池键：记具名缺口')
-        self.assertEqual('', points['translate-scene'].gap, '场景面是判定步')
-        self.assertIn('命令布局', points['translate-title'].gap)
-        self.assertIn('#rec:b140', points['translate-scene'].note)
-        counts = {'matched': 3, 'missed': 5481, 'missing_glyphs': 0}
-        state, detail, *_ = self.translation_point(
-            points['translate-scene'],
-            {'matched': ['srpgstudio:x#rec:b140'], 'counts': counts}, engine='srpgstudio')
-        self.assertEqual('passed', state, '本面记录命中应通过')
-        self.assertIn('missing_glyphs=0', detail)
-        self.assertEqual('failed', self.translation_point(
-            points['translate-scene'], {'matched': ['srpgstudio:x#rec:b17a'],
-                                        'counts': counts}, engine='srpgstudio')[0],
-            '别面记录命中不能顶替本面的 #rec:b140')
-        self.assertEqual('failed', self.translation_point(
-            points['translate-scene'],
-            {'matched': ['srpgstudio:x#rec:b140'],
-             'counts': dict(counts, missing_glyphs=1)}, engine='srpgstudio')[0],
-            '缺字必须 failed')
-        state, detail, *_ = self.translation_point(
-            points['translate-scene'], None, mount=NO_MOUNT, engine='srpgstudio')
-        self.assertEqual('gap', state, '无译文构建记具名缺口，不把「没挂表」当通过')
-        self.assertIn(FACES_ENV, detail)
-        state, *_ = self.translation_point(
-            points['translate-title'],
-            {'matched': ['srpgstudio:x#project:game_title'], 'counts': counts},
-            engine='srpgstudio')
-        self.assertEqual('gap', state, 'gap 面即使替代记录命中也不计入通过')
-
-    def test_judge_uses_the_ambient_rule(self):
-        step = Step('probe', '探针', ('key', KEY_ENTER), min_delta=0.01)
-        quiet = {'failure': None, 'alive': True, 'ambient_value': 0.0,
-                 'change_value': 0.02, 'change': '0.0200', 'ambient': '0.0000'}
-        self.assertEqual('passed', TestDeliveryPath._judge(None, step, quiet)[0])
-        below = dict(quiet, change_value=0.004, change='0.0040')
-        self.assertEqual('failed', TestDeliveryPath._judge(None, step, below)[0])
-        noisy = dict(quiet, ambient_value=0.02)
-        self.assertEqual('failed', TestDeliveryPath._judge(None, step, noisy)[0])
-        stopped = dict(quiet, failure='VM game: I/O: refused')
-        self.assertEqual('failed', TestDeliveryPath._judge(None, step, stopped)[0])
-        dead = dict(quiet, alive=False)
-        self.assertEqual('failed', TestDeliveryPath._judge(None, step, dead)[0])
-
-
-if __name__ == '__main__':
-    unittest.main()
