@@ -614,12 +614,12 @@ def pasture_steps():
     # 6/7 未回收、落地前游戏同样停住——三步按断言步判红，绝不记 absent/gap：原生屏在，
     # 缺的是适配器。块置于 page 的 SceneEnd 之后（page 清页后会话回到游戏屏/命令条）；表
     # 尾放置让首红不把前序四面的既证挡成 blocked。坐标依据见 `pasture_steps` 文档串：
-    # 图标列设备 x 2050，槽心按 owner 给的设备 y 155/262/370/477/585/690（槽 0..5）取
+    # 图标列设备 x 2050，槽心按适配器恢复几何 y 202/326/448/571/694/817（槽 0..5；item 326、存读 694、设置 817 均已设备实证）取
     # 槽 0/2/3 = 155/370/477；既有 item-box (2050,326)、save/load (2050,694) 与 config
     # (2050,817) 的按压保持不动。槽 0 是委托，不是历史回溯：backlog 的缺席（故事对象
     # 只存当前指针、无环形缓冲）与命令条无关，保持原样。
     commissions = Step(
-        'command-commissions', '菜单面 委托（命令条槽 0：开）', ('tap', 2050, 155),
+        'command-commissions', '菜单面 委托（命令条槽 0：开）', ('tap', 2050, 202),
         context='游戏内',
         note='命令条槽 0 = 委托屏（原生屏）。2026-12-09 owner 核验：真机按首个图标即撞'
              '适配器的具名 Open、整局冻住——委托屏实现上游在途。落地前本步按红，不记 '
@@ -636,14 +636,14 @@ def pasture_steps():
              '回来（整帧，取 1%）——槽 2/3 的按压必须落在命令条上')
     network = Step(
         'command-network', '菜单面 网络（命令条槽 2：原生屏待 Open 落地）',
-        ('tap', 2050, 370), context='游戏内',
+        ('tap', 2050, 448), context='游戏内',
         note='命令条槽 2 = 网络屏（原生屏态 6）。适配器的命令条分派对槽 2 仍是具名 Open'
              '（原生屏态 6 未回收，游戏在此停住）→ 落地前本步按红；不记 absent/gap：'
              '原生屏在，缺的是适配器。坐标：图标列设备 x 2050、槽 2 槽心 y 370（owner '
              '给的槽心列）')
     skills = Step(
         'command-skills', '菜单面 技能（命令条槽 3：原生屏待 Open 落地）',
-        ('tap', 2050, 477), context='游戏内',
+        ('tap', 2050, 571), context='游戏内',
         note='命令条槽 3 = 技能屏（原生屏态 7）。适配器的命令条分派对槽 3 仍是具名 Open'
              '（原生屏态 7 未回收，游戏在此停住）→ 落地前本步按红；不记 absent/gap：'
              '原生屏在，缺的是适配器。坐标：图标列设备 x 2050、槽 3 槽心 y 477（owner '
@@ -3046,8 +3046,8 @@ class TestDeliveryPlanes(unittest.TestCase):
 
     # ---- Pasture：命令条六槽矩阵（槽 0 委托开/关，槽 2/3 原生屏按红）----
 
-    #: 命令条三槽的动作契约：图标列 x 2050、槽心 y 155/370/477（owner 给的设备槽心列）。
-    COMMAND_BAR = {'command-commissions': ('tap', 2050, 155),
+    #: 命令条三槽的动作契约：图标列 x 2050、槽心 y 202/448/571（适配器几何：HIT_Y=135+STEP=82 的 1.5 倍；326/694/817 已实证）。
+    COMMAND_BAR = {'command-commissions': ('tap', 2050, 202),
                    'command-network': ('tap', 2050, 370),
                    'command-skills': ('tap', 2050, 477)}
     COMMAND_BAR_SLOTS = (('command-commissions', '委托'), ('command-network', '网络'),
@@ -3102,7 +3102,7 @@ class TestDeliveryPlanes(unittest.TestCase):
                          '命令条三槽必须是菜单面游戏内的断言步，不得记 absent/gap')
         for sid, action in self.COMMAND_BAR.items():
             self.assertEqual(action, by[sid].action,
-                             f'{sid} 的坐标按图标列 x 2050 + owner 给的槽心 y')
+                             f'{sid} 的坐标按图标列 x 2050 + 适配器几何的槽心 y')
         block = ('command-commissions', 'command-commissions-close',
                  'command-network', 'command-skills')
         self.assertEqual(list(block),
