@@ -1404,8 +1404,9 @@ def artemis_steps():
         'artemis:script/00_pro.ast#974:1 替代观测（第 1 次按压后上屏）；本点按该记录的'
         '命中判定')
     advance = Step(
-        'advance-line', '菜单面 推进（到 click2 第三条正文）', ('tap', 1200, 540),
+        'advance-line', '菜单面 推进（click2 下一次按压被消费）', ('tap', 1200, 540),
         min_delta=0.003, plane='menu', context='游戏内',
+        log_probe=('P2AClick', 'resumed'),
         note='同一条 click2 链的第二次推进（触摸落 MOUSE_LEFT → key 1 的 CLICK 行 '
              'adv_click，adv.lua:188）：`@` 收一次按压、主循环画出第三条正文 '
              '（#974:1 → #977:1），菜单面的替代观测点由此上屏。按钮层已由 title_start '
