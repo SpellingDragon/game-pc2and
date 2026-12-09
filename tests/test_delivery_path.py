@@ -1393,6 +1393,7 @@ def artemis_steps():
         'init.start_script="00_pro"，csv_android.tbl:20）；本面是文本面，不是替代观测')
     enter_key = control_step(
         'enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
+        log_probe=('P2AClick', 'resumed'),
         note='ENTER 落 host bit0 = 共享 ENTER（MainActivity.keyMask:504-511，'
              'KEY_BINDINGS 的 VK_RETURN=13）→ setonpush_calllua 的 adv 行 CLICK → '
              'adv_click（adv.lua:188）；click2 的 `@`（handler 0x15c320）只在 '
