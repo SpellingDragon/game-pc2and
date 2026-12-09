@@ -3336,7 +3336,7 @@ class TestDeliveryPlanes(unittest.TestCase):
         step = play[0]
         self.assertEqual(('seq', [('key', KEY_ENTER)] * 12), step.action,
                          '12 次按压把 00_pro 推过第 15 项的 bg18a→bg17a 切换（内容时间驱动，按压数是推进量的下界；'
-                         '2026-12-09 起判据=整轮日志窗的 `bg17a` lyc 边沿，帧判只作记录）'
+                         '2026-12-09 起判据=整轮日志窗的 `bg17a` lyc 边沿，帧判只作记录）')
         self.assertEqual(0.01, step.min_delta, '背景整帧更换取通行 1%')
         for word in ('bg18a', 'bg17a', 'msgoff', '第 15 项'):
             self.assertIn(word, step.note, f'跨段理由须点名 {word}')
