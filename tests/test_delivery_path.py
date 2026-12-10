@@ -1080,8 +1080,7 @@ def aoi_steps():
         'Office（aoi_escape_closes_the_save_window 钉住）')
     modal_occupied = Step(
         'modal-occupied-slot', '菜单面 占用槽直写（本引擎无覆盖对话框，留证）',
-        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142),
-                 ('key', KEY_CTRL)]),
+        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142)]),
         min_delta=0.01, settle=2.0, plane='menu')
     modal_occupied.note = (
         'c02 重开存窗，slot 0（已占用，save 步写入）首按选中、次按直写：SaveTask 的 '
@@ -1089,7 +1088,13 @@ def aoi_steps():
         'after=写后窗口帧，两帧交审图，行为类别（直覆）由审图确认')
     order = [step.sid for step in steps]
     at = order.index('window-return') + 1
-    steps[at:at] = [modal_blank, modal_window, modal_escape, modal_occupied]
+    modal_dismiss = Step(
+        'modal-dismiss-window', '菜单面 关存窗（写后离开浮层）', ('key', KEY_CTRL),
+        min_delta=0.01, settle=2.0, plane='menu')
+    modal_dismiss.note = (
+        '写后窗口留在屏上（上一步止于开窗帧），CTRL 以 0x1002 返回掩码关窗：窗口离帧回 '
+        'Office，after=剧情帧')
+    steps[at:at] = [modal_blank, modal_window, modal_escape, modal_occupied, modal_dismiss]
     return steps
 
 
@@ -3624,8 +3629,8 @@ class TestDeliveryPlanes(unittest.TestCase):
                          'load 仍是该会话的最后一个剧情按压步')
         self.assertEqual(
             ['modal-blank-nonpassthrough', 'modal-save-window', 'control-escape',
-             'modal-occupied-slot'],
-            order[order.index('window-return') + 1:order.index('window-return') + 5],
+             'modal-occupied-slot', 'modal-dismiss-window'],
+            order[order.index('window-return') + 1:order.index('window-return') + 6],
             '模态链紧跟存窗会话：非穿透→开窗留证→ESC 关窗（控面）→占用槽直写（菜单面），'
             '此时脚本未 halt、Office 轮询在跑，存窗才真正可开')
         self.assertNotIn('save', [step.sid for step in steps if step.absent])
