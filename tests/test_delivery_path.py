@@ -148,6 +148,11 @@ NO_MOUNT = (f'{FACES_ENV} 未设置：本次构建按普通路径构建，没有
 # 文本带 x 420–681、y 821–850，ambient 0.0000）。0.0015 在实测值下留抗锯齿余量、
 # 又远高于实测 ambient；未挂表构建仍用 0.004，旧断言不因此减弱。
 LINE_DELTA = 0.0015 if os.environ.get(FACES_ENV) else 0.004
+# SRPG 画布 640x480 在 2400x1080 会话里居中（Viewport::fit 1.5 倍 + 240px 横条），
+# 一行 40px 文本只占整帧约 0.35%：设备实测行推进 change=0.0035、ambient=0.0000，
+# 通用 0.004 档会把真推进判红。SRPG 的行级档取实测值一半，理由与 LINE_DELTA
+# 同型（行级内容变化的单一来源，按画布分档）。
+SRPG_LINE_DELTA = 0.003
 
 
 class Step:
@@ -1772,7 +1777,7 @@ def srpgstudio_steps():
     enter.plane = 'control,menu'
     enter.settle = 8.0
     play = Step('play-scene', '游玩面 跨场景（正文上再确认，下一行进屏）',
-                ('key', KEY_ENTER), min_delta=LINE_DELTA, plane='play', settle=2.0)
+                ('key', KEY_ENTER), min_delta=SRPG_LINE_DELTA, plane='play', settle=2.0)
     play.note = (
         '标题 enter 已把会话带进事件场景 0x0A 并上屏首条正文（translate-scene 的 '
         '#rec:b140 设备命中；control-enter 计数 4→5 是同一按压的因果）。本步在正文上'
@@ -3973,7 +3978,8 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual(('key', KEY_ENTER), step.action,
                          '游玩面按压确认键：事件消息的确认路径推进下一行')
         self.assertFalse(step.gap, '有消费者有可见变化的面不得记为缺口')
-        self.assertIs(step.min_delta, LINE_DELTA, '行级阈值应消费单一来源 LINE_DELTA')
+        self.assertIs(step.min_delta, SRPG_LINE_DELTA,
+                      '行级阈值应消费单一来源 SRPG_LINE_DELTA（640x480 画布的实测档）')
         for word in ('#rec:b140', 'srpg_story_enter_advances_the_drawn_line',
                      'srpg_story_held_enter_does_not_advance_the_next_line'):
             self.assertIn(word, step.note, f'跨段注释须点名 {word}')
