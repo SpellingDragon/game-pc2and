@@ -1654,7 +1654,8 @@ def artemis_steps():
              '（ui.asb:139-143）；与 control-escape 构成一次藏/现对，观测窗由 play 步'
              '留下。标题上 BACK 同为 ui=EXIT（无 exit 标签）→ 只在游戏内按')
     config = Step(
-        'config', '菜单面 设置（标题 bt_config → conf 页往返）', ('tap', 1419, 992),
+        'config', '菜单面 设置（标题 bt_config → conf 页往返）',
+        ('taps', [(1419, 992), (1419, 992)]),
         min_delta=0.01, plane='menu', context='标题',
         note='bt_config（csv_android.tbl:589：706,628,160x67，画布中心 (786,661)）→ '
              '(786*1.5+240, 661*1.5) = (1419, 992)：title_click 的 bt_config 分支 '
