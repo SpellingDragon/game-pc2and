@@ -1911,6 +1911,28 @@ def delivery_evidence(engine):
     return path
 
 
+def preserved_source(evidence, apk_path, test):
+    """预构建件复用其构建轮的 source 归档。
+
+    runtime-evidence 要求归档 mtime 早于产物；预构建轮重打 tar 会把同轮产物
+    误判为「过时件」。复用只在证据链实证时成立：证据目录记录的 artifact 摘要
+    必须等于本件，否则具名失败，不猜来源、不补时间戳。
+    """
+    record = evidence / 'delivery-evidence.tsv'
+    archive = evidence / 'crysirror-source.tar'
+    test.assertTrue(record.is_file(),
+                    f'预构建件缺少构建轮证据目录（{record} 不存在）：无法绑定 source；'
+                    '请把 PC2A_DELIVERY_DIR 指向原构建轮证据目录，或轮内重建')
+    rows = [line.split('\t') for line in
+            record.read_text(encoding='utf-8').splitlines()[1:] if line]
+    recorded = {row[0]: row[2] for row in rows if len(row) >= 3}
+    test.assertEqual(recorded.get('artifact'), sha256(apk_path),
+                     f'预构建件 sha256 与 {record} 记录的构建产物不符：该证据目录属于别的产物')
+    test.assertTrue(archive.is_file(), f'构建轮证据缺 source 归档：{archive}')
+    listing = subprocess.check_output(['tar', '-tf', str(archive)], text=True, timeout=300)
+    return Path(pc2android.ensure_crysirror_source()), archive, listing
+
+
 def l10n_faces(path, engine):
     """The three face slots from the operator's 09.4 face map.
 
@@ -2467,13 +2489,16 @@ class TestDeliveryPath(unittest.TestCase):
                          f'生产 detect_engine 没有把 {key} 路由到 crysirror')
         evidence = delivery_evidence(key)
         before_tree = tree_stamp(game)
-        source, archive, listing = snapshot_source(evidence)
-        self.assertIn(spec['adapter'], listing,
-                      f'源码归档 {archive} 不含 {spec["adapter"]}：CRYSIRROR_SOURCE={source} 不是本次构建的树')
         mount = NO_MOUNT
         prebuilt = (os.environ.get(f'PC2A_DELIVERY_APK_{key.upper()}')
                     or os.environ.get('PC2A_DELIVERY_APK'))
         faces_path = os.environ.get(FACES_ENV)
+        if prebuilt:
+            source, archive, listing = preserved_source(evidence, Path(prebuilt), self)
+        else:
+            source, archive, listing = snapshot_source(evidence)
+        self.assertIn(spec['adapter'], listing,
+                      f'源码归档 {archive} 不含 {spec["adapter"]}：CRYSIRROR_SOURCE={source} 不是本次构建的树')
         if prebuilt:
             # 产物合一：正式 pc2and 构建直接进四平面——验收与交付是同一件
             # 产物（owner 口径 2026-12-10）。作废构建分支但保留源码归档：
