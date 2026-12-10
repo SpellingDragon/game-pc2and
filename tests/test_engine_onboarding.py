@@ -44,6 +44,8 @@ def load_module(name, path):
 pc2android = load_module('pc2android_engine_onboarding', SCRIPT)
 runtime_evidence = load_module('pc2android_runtime_evidence', ACCEPTANCE / 'runtime_evidence.py')
 frames = load_module('pc2android_frame_probe', ACCEPTANCE / 'run_probe.py')
+crysirror_pad = load_module('pc2android_pad_registry',
+                            ROOT / 'skills' / 'pc2android' / 'scripts' / 'crysirror_pad.py')
 
 # cabi（用户称 NekoPack）为非脚本化引擎，依 S8 以逻辑移植形态接入（域 08）。
 GAMES = (
@@ -62,6 +64,9 @@ AOI_ACTIVITY = f'{AOI_PACKAGE}/org.crysirror.player.MainActivity'
 # 宿主状态层（MainActivity 的 TextView）只显示这四种非运行态文案；其余任何文案都是引擎的
 # anyhow 错误原文（`embedded.rs` 把 `{e:#}` 写进 status.message），必须原样上抛而不是吞掉。
 BENIGN_STATUS = ('loading game data', 'waiting for display')
+# 宿主虚拟键盘的按钮标签是合法 UI（Java 的 PAD_LABELS 与共享登记表双向钉住），
+# 不是适配器失败文本；状态读取按登记表过滤，否则 "CTRL" 会被当成 boot 失败。
+PAD_LABELS = frozenset(label for (_id, label, _code, _bit) in crysirror_pad.PAD_KEYS) | {'KEY'}
 
 
 class EngineSpec:
@@ -141,6 +146,8 @@ ENGINE_SPECS = {
 
 def status_failure(texts):
     for text in texts:
+        if text in PAD_LABELS:
+            continue
         lowered = text.lower()
         if lowered.startswith(BENIGN_STATUS) or lowered in ('paused', 'stopped'):
             continue

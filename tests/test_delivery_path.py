@@ -2993,6 +2993,12 @@ class TestDeliveryPlanes(unittest.TestCase):
                          TestDeliveryPath._act(None, device, skip.action))
         device.shell.assert_called_once_with('input', 'keyevent', '--longpress', '113')
 
+    def test_pad_labels_are_not_status_failures(self):
+        """键盘按钮标签（UP/CTRL/KEY…）不是宿主状态文本，不得判 boot 失败。"""
+        self.assertEqual('adapter stopped: x',
+                         status_failure(['UP', 'CTRL', 'KEY', 'adapter stopped: x']))
+        self.assertIsNone(status_failure(['UP', 'ESC', 'OK']))
+
     def test_pad_channel_presses_the_on_screen_keypad(self):
         """验收输入面：PC2A_PAD_INPUT=1 时按 pad 坐标点按，BACK 保持系统键注入。"""
         from unittest import mock
