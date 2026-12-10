@@ -155,7 +155,7 @@ def host_texts(texts):
 
 
 def status_failure(texts):
-    for text in texts:
+    for text in host_texts(texts):
         lowered = text.lower()
         if lowered.startswith(BENIGN_STATUS) or lowered in ('paused', 'stopped'):
             continue

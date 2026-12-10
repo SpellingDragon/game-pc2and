@@ -3001,7 +3001,8 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual([], host_texts(['UP', 'ESC', 'OK']),
                          '仅剩键盘标签时必须为空：running 静默判据靠它归零')
         self.assertEqual('adapter stopped: x',
-                         status_failure(host_texts(['UP', 'adapter stopped: x'])))
+                         status_failure(['UP', 'adapter stopped: x']),
+                         'status_failure 对每个调用点都滤键盘标签（步骤级判定直接读原始文本）')
 
     def test_pad_channel_presses_the_on_screen_keypad(self):
         """验收输入面：PC2A_PAD_INPUT=1 时按 pad 坐标点按，BACK 保持系统键注入。"""
