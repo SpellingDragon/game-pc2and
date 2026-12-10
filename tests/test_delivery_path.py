@@ -1046,11 +1046,6 @@ def aoi_steps():
         menu_point,
         backlog,
         backlog_close,
-        control_step('escape', ('seq', [('tap', 570, 358), ('key', KEY_ESCAPE)]),
-                     context='游戏内',
-                     note=('ESC 落 host bit19 → AGS bit12 = Esc 行（量得的键表映射）；'
-                           '存窗只认 _AgsKeyTrg & 0x1002（含 bit12）：开存窗（c02）后按 ESC，'
-                           '窗口精灵离帧回 Office（aoi_escape_closes_the_save_window 钉住）')),
         enter_key,
         cancel,
         restart,
@@ -1073,15 +1068,22 @@ def aoi_steps():
     modal_window.note = (
         '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
         'after 截图交审图，窗保持打开供下一步')
+    modal_escape = Step(
+        'control-escape', '控制面 ESC 关存窗（AGS Esc 行在位表内）', ('key', KEY_ESCAPE),
+        min_delta=0.01, settle=2.0, plane='control', context='游戏内')
+    modal_escape.note = (
+        'ESC 落 host bit19 → AGS bit12 = Esc 行（a58a286a 的键表映射）；存窗只认 '
+        '_AgsKeyTrg & 0x1002（含 bit12）：上一段留下的存窗被 ESC 关闭，窗口精灵离帧回 '
+        'Office（aoi_escape_closes_the_save_window 钉住）')
     modal_occupied = Step(
-        'modal-occupied-slot', '菜单面 占用槽按压（覆盖确认或直覆，按可见行为留证）',
-        ('seq', [('tap', 1556, 142), ('tap', 1556, 142), ('key', KEY_CTRL)]),
-        min_delta=0.001, settle=2.0, plane='menu')
+        'modal-occupied-slot', '菜单面 占用槽直写（本引擎无覆盖对话框，留证）',
+        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142)]),
+        min_delta=0.01, settle=2.0, plane='menu')
     modal_occupied.note = (
-        '点已占用槽 (1200,650)：若引擎有覆盖确认，after 应见确认框；若无确认，'
-        '直接覆盖并关窗（before=开窗帧、after=剧情帧，可见变化成立）。两帧与上一步'
-        '同交审图；本步判据只要求可见变化，行为类别由审图定性')
-    steps += [modal_blank, modal_window, modal_occupied]
+        'c02 重开存窗，slot 0（已占用，save 步写入）首按选中、次按直写：SaveTask 的 '
+        'select-then-confirm 没有覆盖对话框（引擎自身的表单语义，无嵌套确认面）；'
+        'after=写后窗口帧，两帧交审图，行为类别（直覆）由审图确认')
+    steps += [modal_blank, modal_window, modal_escape, modal_occupied]
     return steps
 
 
@@ -3552,8 +3554,8 @@ class TestDeliveryPlanes(unittest.TestCase):
                                  '选框移动实测 0.0008（ambient 0.0000），档取 0.0005')
                 self.assertIn('SELECT', step.note)
         escape = steps['control-escape']
-        self.assertEqual(('seq', [('tap', 570, 358), ('key', KEY_ESCAPE)]), escape.action,
-                         'ESC 在游戏内的存窗上：开窗后按 ESC 关窗')
+        self.assertEqual(('key', KEY_ESCAPE), escape.action,
+                         'ESC 在模态链里关闭上一段留下的存窗')
         self.assertEqual('', escape.gap)
         self.assertEqual('游戏内', escape.context)
         self.assertIn('0x1002', escape.note)
@@ -3605,13 +3607,12 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertLess(order.index('menu-reentry'), order.index('load-window'))
         self.assertLess(order.index('load-window'), order.index('load'))
         pressing = [step.sid for step in steps if step.action is not None and not step.absent]
-        self.assertEqual('load', pressing[-4],
-                         'load 是存读闭环的最后一个剧情按压步，其后只接四面契约的三道'
-                         '模态浮层步（空白非穿透 + 开窗留证 + 占用槽按压）')
+        self.assertEqual('load', pressing[-5],
+                         'load 是存读闭环的最后一个剧情按压步，其后接四面契约的模态链')
         self.assertEqual(['modal-blank-nonpassthrough', 'modal-save-window',
-                          'modal-occupied-slot'],
-                         pressing[-3:],
-                         '菜单与模态浮层闭环（df7afa5 口径）是收尾的三步')
+                          'control-escape', 'modal-occupied-slot'],
+                         pressing[-4:],
+                         '模态链=非穿透→开窗留证→ESC 关窗（控面）→占用槽直写（菜单面）')
         self.assertNotIn('save', [step.sid for step in steps if step.absent])
         self.assertNotIn('load', [step.sid for step in steps if step.absent])
 
