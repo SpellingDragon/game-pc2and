@@ -2470,7 +2470,8 @@ class TestDeliveryPath(unittest.TestCase):
         self.assertIn(spec['adapter'], listing,
                       f'源码归档 {archive} 不含 {spec["adapter"]}：CRYSIRROR_SOURCE={source} 不是本次构建的树')
         mount = NO_MOUNT
-        prebuilt = os.environ.get('PC2A_DELIVERY_APK')
+        prebuilt = (os.environ.get(f'PC2A_DELIVERY_APK_{key.upper()}')
+                    or os.environ.get('PC2A_DELIVERY_APK'))
         faces_path = os.environ.get(FACES_ENV)
         if prebuilt:
             # 产物合一：正式 pc2and 构建直接进四平面——验收与交付是同一件
