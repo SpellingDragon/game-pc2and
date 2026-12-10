@@ -158,9 +158,9 @@ ENTER/DPAD/ESC；2026-12-10 实测缺口是交付 harness 一直用 `adb input k
   改为在虚拟键盘坐标上 `input tap`（一次点按=一对按下/抬起帧），长按形态
   为同坐标 `input swipe x y x y 800`（按住 800ms 再抬）；pad 无键位的
   BACK 保持 `input keyevent 4` 注入（每台 Android 设备都有系统导航键）。
-  坐标取 `scripts/crysirror_pad.py::pad_geometry`（`wm size` 定 W×H），
-  与 Java `layoutPad` 由 `tests/test_crysirror_host_input.py` 双向钉住。
-  默认关闭只为让保持注入语义的诊断路径原样可跑。
+  坐标取 `scripts/crysirror_pad.py::pad_geometry`，W×H 用当步截图尺寸
+  （会话朝向；`wm size` 报自然朝向，竖屏 1080×2400 时不能直接代入），
+  与 Java `layoutPad` 由 `tests/test_crysirror_host_input.py` 双向钉住。  默认关闭只为让保持注入语义的诊断路径原样可跑。
 
 ## 发布与交付
 

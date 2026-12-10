@@ -2379,6 +2379,9 @@ class TestDeliveryPath(unittest.TestCase):
         before2 = evidence / f'{name}-before2.png'
         after = evidence / f'{name}-after.png'
         device.screenshot(before1)
+        # 会话朝向以截图为准：`wm size` 报自然朝向（竖屏 1080x2400），游戏会话是
+        # 横屏 2400x1080，虚拟键盘画在会话全屏视图上——按 wm size 点会落错格。
+        device.pad_size = tuple(frames.read_png(str(before1))[:2])
         time.sleep(1.0)
         device.screenshot(before2)
         started = time.time()
