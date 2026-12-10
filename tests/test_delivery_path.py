@@ -720,7 +720,7 @@ def pasture_steps():
     # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
     modal_blank = Step(
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
-        ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
+        ('seq', [('tap', 2050, 694), ('tap', 400, 400), ('key', KEY_BACK)]),
         counters=True, counters_hold=True, story_hold=True,
         story_band=(250, 520, 1400, 1000), settle=2.0, plane='menu')
     modal_blank.note = (
@@ -733,13 +733,20 @@ def pasture_steps():
         '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
         'after 截图交审图，窗保持打开供下一步')
     modal_occupied = Step(
-        'modal-occupied-slot', '菜单面 占用槽按压（覆盖确认或直覆，按可见行为留证）',
-        ('tap', 1200, 650), min_delta=0.001, settle=2.0, plane='menu')
+        'modal-occupied-slot', '菜单面 占用槽 → 保存动作（SaveOverwrite 嵌套确认留证）',
+        ('seq', [('tap', 1200, 650), ('tap', 1085, 908)]),
+        min_delta=0.001, settle=2.0, plane='menu')
     modal_occupied.note = (
-        '点已占用槽 (1200,650)：若引擎有覆盖确认，after 应见确认框；若无确认，'
-        '直接覆盖并关窗（可见变化成立）。两帧同交审图；判据只要求可见变化，'
-        '行为类别由审图定性')
-    steps += [modal_blank, modal_window, modal_occupied]
+        '占用行点击（(1200,650)=逻辑 (640,433)，row3 行带内）出现动作条（保存 '
+        'ACTION_X 563，y 570..640）；点保存动作 (1085,908) 置 DataDialog::SaveOverwrite '
+        '（0x424060 分支）——after 截图即嵌套覆盖确认框，交人工审图')
+    modal_confirm = Step(
+        'modal-confirm-write', '菜单面 确认覆盖（内联确认写盘）',
+        ('tap', 1560, 650), min_delta=0.001, settle=2.0, plane='menu')
+    modal_confirm.note = (
+        '对话框确认钮 (1560,650)=逻辑 (880,433)：CONFIRM_X 880、行 y±19 内，index 0 = '
+        'confirm() 写盘（save_overwrite 分支）；after 为写后帧，与上一帧的确认框差异即证据')
+    steps += [modal_blank, modal_window, modal_occupied, modal_confirm]
     return steps
 
 
