@@ -722,7 +722,7 @@ def pasture_steps():
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
         ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
         counters=True, counters_hold=True, story_hold=True,
-        story_band=(100, 500, 1900, 700), settle=2.0, plane='menu')
+        story_band=(250, 520, 1400, 1000), settle=2.0, plane='menu')
     modal_blank.note = (
         '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
         'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
@@ -1051,7 +1051,7 @@ def aoi_steps():
     # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
     modal_blank = Step(
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
-        ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
+        ('seq', [('tap', 570, 358), ('tap', 1200, 300), ('key', KEY_CTRL)]),
         counters=True, counters_hold=True, story_hold=True,
         story_band=(100, 700, 2300, 1050), settle=2.0, plane='menu')
     modal_blank.note = (
@@ -1059,13 +1059,14 @@ def aoi_steps():
         'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
     modal_window = Step(
         'modal-save-window', '菜单面 存窗打开（槽位缩略图=写后即时刷新证据）',
-        ('tap', 2050, 694), min_delta=0.001, settle=2.0, plane='menu')
+        ('tap', 570, 358), min_delta=0.001, settle=2.0, plane='menu')
     modal_window.note = (
         '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
         'after 截图交审图，窗保持打开供下一步')
     modal_occupied = Step(
         'modal-occupied-slot', '菜单面 占用槽按压（覆盖确认或直覆，按可见行为留证）',
-        ('tap', 1200, 650), min_delta=0.001, settle=2.0, plane='menu')
+        ('seq', [('tap', 1556, 142), ('tap', 1556, 142), ('key', KEY_CTRL)]),
+        min_delta=0.001, settle=2.0, plane='menu')
     modal_occupied.note = (
         '点已占用槽 (1200,650)：若引擎有覆盖确认，after 应见确认框；若无确认，'
         '直接覆盖并关窗（before=开窗帧、after=剧情帧，可见变化成立）。两帧与上一步'
