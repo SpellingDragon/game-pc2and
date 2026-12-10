@@ -88,12 +88,12 @@ APK 构建通过不等于可玩；真机之外可在 Apple Silicon 模拟器完�
    启动日志出现 `vulkan_mode_selected:host` 与 `Selecting Vulkan device: Apple M3...` 才说明走了 Metal/MoltenVK。`-gpu auto` 会落到 lavapipe 软件渲染，`swiftshader` 也是软渲染，都不能代表真机表现；`-gpu host -feature -Vulkan` 走 GLES，CrySirror 会在 `max_compute_workgroups_per_dimension ... allowed 0` 处初始化失败，只适合纯 GLES 应用。
 2. **存储**：GB 级 APK 安装前确认 `/data` 至少约 3G 可用。不足会 `INSTALL_FAILED_INSUFFICIENT_STORAGE`；用 `emulator -wipe-data` 重置后重装。
 3. **ADB 输入**：`input tap/swipe` 使用横屏显示坐标（与 `screencap` 像素一致），不是自然方向坐标；越界事件会被 InputDispatcher 丢弃（logcat `Dropping event ... pointers=[...]`），表现为点了没反应。可先 `adb logcat -c`、注入、再看是否出现 dropping 判断命中。按钮命中区小，先截图用 Pillow 裁剪放大测中心像素。标题 START 用 `adb shell input keyevent 66`（Enter）更稳。首次进入全屏的系统提示点右上 X 关闭。
-4. **标准验收链路**（截图留档，不入库）：
-   - `adb install -r <apk>`；`adb shell pm clear <pkg>`；`adb shell am start -n <pkg>/org.crysirror.player.MainActivity`。
-   - 截标题；Enter 进游戏，等待加载/淡入（可能黑屏数秒）后截首句中文对白；点对白框翻到下一句。
-   - 打开游戏内 CONFIG 并确认渲染；点 RETURN 确认回到对白。
-   - `adb logcat -d -b crash` 为空，main/system 无 `FATAL EXCEPTION` / `ANR in`；`dumpsys activity activities` 的 topResumedActivity 仍为宿主 Activity。
-   - `adb emu kill` 结束模拟器。
+4. **标准验收链路**（对应 `skills/pc2android/README.md` 四面硬门，截图留档并人工目视审图，不入库）：
+   - `adb install -r <apk>` 并校验 `adb shell pm path <pkg>` 对应 `base.apk` 的 SHA-256 与待交付 APK 完全一致；`adb shell pm clear <pkg>`；`adb shell am start -n <pkg>/org.crysirror.player.MainActivity`。
+   - **标题与渲染视觉面**：截标题并目视审图；进入游戏推进至跨过至少一次背景/场景切换、且同时出现「背景 + 立绘/表情叠加 + 中文对白」的画面，目视审图确认背景铺满无残留动画漂移/黑边裁切、立绘部件与 UI 叠加无暗边/亮边接缝、中文字形完整无豆腐/乱码。
+   - **菜单与模态浮层闭环面**：打开游戏内 SAVE 浮层 → 点空槽存档，核验当帧即刷新缩略图/时间戳且不误弹覆盖确认 → 再点该已占用槽触发嵌套覆盖确认弹窗，走完弹窗关闭（确认或取消）后点浮层空白区域核验不穿透推进底层剧情 → 点浮层返回键核验洁净退回原对白且画面无残留；另覆盖 CONFIG 切页与退出、读档恢复以及其余可达控制/菜单项。
+   - **稳定性**：`adb logcat -d -b crash` 为空，main/system 无 `FATAL EXCEPTION` / `ANR in`；`dumpsys activity activities` 的 topResumedActivity 仍为宿主 Activity。
+   - **设备收尾**：独立自启模拟器用 `adb emu kill` 结束；共享模拟器用 `adb shell am force-stop <pkg> && adb shell input keyevent 3` 退回桌面让出，不强杀共享实例。
 
    参考 `docs/device-demo.sh`。
 

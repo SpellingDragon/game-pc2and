@@ -110,14 +110,27 @@ GPL-3.0 文本 MUST 随 APK；pc2android 打包器 MUST NOT 链接或包含引�
 
 ### Requirement: 验收证据绑定构建 [C4]
 
-真机验收 MUST 记录 source/artifact/installed 的 SHA-256 并绑定同一次构建；
-桌面证据 MUST NOT 替代真机互动路径验收。
+真机/模拟器交付验收 MUST 记录 source/artifact/installed 的 SHA-256 并绑定最终交付构建；
+任何重建导致 APK SHA-256 变化时旧包验收立即失效，MUST 对最终产物重新完成四面互动路径验收（控制面、菜单与模态浮层闭环面、渲染视觉面、翻译面），关键画面（含背景切换与立绘部件叠加、模态浮层写入与退回前后对比）MUST 经目视审图核验；
+桌面证据、仅首句截图或纯烟雾点击 MUST NOT 替代完整实机互动路径验收。
 
 #### Scenario: 桌面截图冒充真机
 
 - Given 验收报告只含桌面截图
 - When ⚙runtime-evidence 校验
 - Then 证据项缺失，验收不通过
+
+#### Scenario: 重建后沿用旧包验收
+
+- Given 引擎、补丁、翻译表或配置调整后重新打包产生新的 APK SHA-256
+- When 尝试沿用旧包的部分或全部验收记录直接交付
+- Then 构建哈希绑定失配，拒绝交付，必须对最终 APK 重跑完整四面验收
+
+#### Scenario: 模态浮层穿透或视觉接缝漏检
+
+- Given 验收仅覆盖首句推进或未校验空槽存档即时刷新、嵌套确认弹窗关闭后的非穿透退回与立绘/背景目视审图
+- When 校验交付验收证据
+- Then 菜单闭环面或渲染视觉面证据缺失，验收不通过
 
 ### Requirement: 本地术语特异性启动门
 
