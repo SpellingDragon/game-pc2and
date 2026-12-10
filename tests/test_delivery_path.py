@@ -1079,7 +1079,8 @@ def aoi_steps():
         'Office（aoi_escape_closes_the_save_window 钉住）')
     modal_occupied = Step(
         'modal-occupied-slot', '菜单面 占用槽直写（本引擎无覆盖对话框，留证）',
-        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142)]),
+        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142),
+                 ('key', KEY_CTRL)]),
         min_delta=0.01, settle=2.0, plane='menu')
     modal_occupied.note = (
         'c02 重开存窗，slot 0（已占用，save 步写入）首按选中、次按直写：SaveTask 的 '
