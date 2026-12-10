@@ -944,6 +944,56 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'must be a list'):
             navigate_steps('pasture', {'navigate': 'keyevent 66'})
 
+    def test_face_maps_target_the_command_layout_and_rewritten_title_rows(self):
+        """09.4 三台漂移面：srpg 命令布局键、bishop 重写标题键、artemis 点按导航。
+
+        srpg 的标题菜单是命令布局表的三条标签（#cmd:<layout>:<index>），
+        bishop 的标题菜单是适配器自有文案（#ui:<ordinal>），两者都是运行时
+        真实提交的整行文本；artemis 的标题是位图按钮，进入游戏要一次点按
+        再按键推进。三种形状都必须走同一套解析/填表/导航。
+        """
+        srpg = localization_table.LocalizationTable(engine='srpgstudio', entries=[
+            localization_table.TableEntry('srpgstudio:data.dts#cmd:0:0', 'めにゅー一'),
+            localization_table.TableEntry('srpgstudio:data.dts#cmd:0:1', 'めにゅー二'),
+            localization_table.TableEntry('srpgstudio:data.dts#rec:b140', 'やめて――ッ！！'),
+        ])
+        srpg_spec = {
+            'title': {'key': 'srpgstudio:data.dts#cmd:0:0', 'target': '重新开始'},
+            'menu': {'key': 'srpgstudio:data.dts#cmd:0:1', 'target': '继续游戏'},
+            'scene': {'key': 'srpgstudio:data.dts#rec:b140', 'target': '住手——！！'},
+            'navigate': [['sleep_ms', 90000], ['keyevent', 66], ['sleep_ms', 5000]],
+        }
+        srpg_faces = three_faces('srpgstudio', srpg_spec)
+        self.assertEqual([face['gap'] for face in srpg_faces], ['', '', ''])
+        self.assertEqual(3, len(apply_faces(srpg, srpg_faces)))
+        self.assertEqual(3, srpg.filled_count())
+        self.assertEqual(
+            [('sleep', 90000), ('input', ['keyevent', '66']), ('sleep', 5000)],
+            navigate_steps('srpgstudio', srpg_spec))
+        bishop = localization_table.LocalizationTable(engine='bishop', entries=[
+            localization_table.TableEntry('bishop:#ui:0', '▶ 开始'),
+            localization_table.TableEntry('bishop:#ui:1', '  读取'),
+            localization_table.TableEntry('bishop:bsxx.dat#msg:36939', '一行目'),
+        ])
+        bishop_spec = {
+            'title': {'key': 'bishop:#ui:0', 'target': '▶ 开始游戏'},
+            'menu': {'key': 'bishop:#ui:1', 'target': '  读取进度'},
+            'scene': {'key': 'bishop:bsxx.dat#msg:36939', 'target': '正文'},
+            'navigate': [['sleep_ms', 30000], ['keyevent', 66], ['sleep_ms', 5000]],
+        }
+        bishop_faces = three_faces('bishop', bishop_spec)
+        self.assertEqual(['', '', ''], [face['gap'] for face in bishop_faces],
+                         '重写标题的 #ui 行是文本面，不再按缺口记')
+        self.assertEqual(3, len(apply_faces(bishop, bishop_faces)))
+        self.assertEqual(3, bishop.filled_count())
+        artemis = navigate_steps('artemis', {'navigate': [
+            ['sleep_ms', 75000], ['tap', [850, 991]], ['sleep_ms', 2500],
+            ['keyevent', 66], ['sleep_ms', 2500], ['keyevent', 66], ['sleep_ms', 2500]]})
+        self.assertEqual(
+            [('sleep', 75000), ('input', ['tap', '850', '991']), ('sleep', 2500),
+             ('input', ['keyevent', '66']), ('sleep', 2500),
+             ('input', ['keyevent', '66']), ('sleep', 2500)], artemis)
+
     def test_face_map_rejects_a_gap_without_note_or_a_shared_key(self):
         keys = [entry.key for entry in self._table('pasture').entries]
         with self.assertRaisesRegex(ValueError, 'substitute'):

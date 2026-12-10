@@ -95,10 +95,36 @@ class TestBishopExtraction(unittest.TestCase):
         self.assertEqual(
             [('bishop:bsxx.dat#msg:0', messages[0]),
              ('bishop:bsxx.dat#msg:1', messages[1]),
-             ('bishop:bsxx.dat#msg:2', messages[2])], units)
+             ('bishop:bsxx.dat#msg:2', messages[2])]
+            + bishop_localization.ui_units(), units)
         self.assertEqual(units, bishop_localization.extract_units(root))
         after = hashlib.sha256((root / 'data' / 'bsxx.dat').read_bytes()).hexdigest()
         self.assertEqual(before, after, 'extraction must not rewrite the script program')
+
+    def test_bishop_title_menu_surface_is_the_rewrite_submitted_rows(self):
+        """`#ui:` rows are the exact whole-row texts the title submits.
+
+        Sources come from the crate's own string table
+        (``title_scene.rs`` ``MENU``/``CURSOR``/``NO_CURSOR``): the selected
+        row carries the ``"▶ "`` prefix and every other row two spaces. The
+        keys are ordinal positions so a face map can name one row per face.
+        """
+        units = bishop_localization.ui_units()
+        self.assertEqual(
+            [('bishop:#ui:0', '▶ 开始'),
+             ('bishop:#ui:1', '  读取'),
+             ('bishop:#ui:2', '  设置'),
+             ('bishop:#ui:3', '  博物馆'),
+             ('bishop:#ui:4', '  开场'),
+             ('bishop:#ui:5', '  退出')], units)
+        self.assertEqual(units, bishop_localization.ui_units(), 'the surface is stable')
+        keys = [key for key, _ in units]
+        sources = [source for _, source in units]
+        self.assertEqual(len(keys), len(set(keys)), '#ui keys must be unique')
+        self.assertEqual(len(sources), len(set(sources)), '#ui sources must be unique')
+        self.assertEqual([], [source for source in sources
+                              if not (source.startswith('▶ ') or source.startswith('  '))],
+                         'every row carries exactly one of the two row prefixes')
 
     def test_bishop_extract_truncated_message_block_fails_by_name(self):
         payload = build_bsxx(['«最初の行»', '終わりのない言葉'])
@@ -128,12 +154,17 @@ class TestBishopExtraction(unittest.TestCase):
         self.assertEqual(
             (CODE_OFFSET + 1, CODE_OFFSET + len(first)),
             bishop_localization.message_site_offsets(payload))
-        self.assertEqual([('bishop:bsxx.dat#msg:0', '一行目')],
+        self.assertEqual([('bishop:bsxx.dat#msg:0', '一行目')]
+                         + bishop_localization.ui_units(),
                          bishop_localization.extract_units(root))
 
 
 class TestBishopRealGameCensus(unittest.TestCase):
-    """真实目录 census：未设 `PC2A_BISHOP_GAME` 具名 skip，设了只读核对计数。"""
+    """真实目录 census：未设 `PC2A_BISHOP_GAME` 具名 skip，设了只读核对计数。
+
+    面表多出六个 `#ui:` 行（重写标题菜单的可提交文本，见模块 doc）：计数按
+    消息池 + 六行分别核对，消息池自身的索引/顺序断言保持逐条。
+    """
 
     def test_bishop_real_game_census_matches_the_documented_messages(self):
         configured = os.environ.get(GAME_ENV)
@@ -148,13 +179,25 @@ class TestBishopRealGameCensus(unittest.TestCase):
         sites = bishop_localization.message_site_offsets(script.read_bytes())
         after = hashlib.sha256(script.read_bytes()).hexdigest()
         self.assertEqual(before, after, 'census must stay read-only')
-        self.assertEqual(MESSAGE_COUNT, len(units))
-        self.assertEqual('bishop:bsxx.dat#msg:0', units[0][0])
-        self.assertEqual(f'bishop:bsxx.dat#msg:{MESSAGE_COUNT - 1}', units[-1][0])
+        ui = bishop_localization.ui_units()
+        self.assertEqual(MESSAGE_COUNT + len(ui), len(units))
+        self.assertEqual(ui, units[MESSAGE_COUNT:], '标题菜单面排在消息池之后')
+        messages = units[:MESSAGE_COUNT]
+        self.assertEqual('bishop:bsxx.dat#msg:0', messages[0][0])
+        self.assertEqual(f'bishop:bsxx.dat#msg:{MESSAGE_COUNT - 1}', messages[-1][0])
         self.assertTrue(all(key == f'bishop:bsxx.dat#msg:{index}'
-                            for index, (key, _) in enumerate(units)))
-        self.assertTrue(all(text for _, text in units))
+                            for index, (key, _) in enumerate(messages)))
+        self.assertTrue(all(text for _, text in messages))
         self.assertEqual(MESSAGE_SITES, len(sites))
+        # 09.4 面表依赖的源键：开始/读取两行来自重写标题（适配器自有文案），
+        # 场景首行是 `prologue -> main -> morning -> L07_001` 的首个事件行
+        # （池 36939，crates/crysirror-bishop/tests/vm.rs 的零售 census 钉住该
+        # 索引）；零售正文本身不入仓，只核对键在场与非空。
+        by_key = dict(units)
+        self.assertEqual('▶ 开始', by_key['bishop:#ui:0'])
+        self.assertEqual('  读取', by_key['bishop:#ui:1'])
+        self.assertTrue(by_key['bishop:bsxx.dat#msg:36939'],
+                        'L07_001 首行的池索引必须可导出')
 
 
 if __name__ == '__main__':

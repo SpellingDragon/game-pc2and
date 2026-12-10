@@ -16,6 +16,16 @@ lengths). Corpus census on a real install: 4,573,162 B file, 37,086 messages
 filling exactly 1,152,213 code units, 37,000 ``0x1D`` sites, code block
 [0x100, 0x169469) decoding to its declared end.
 
+One surface is adapter-owned text, not the container's: the rewritten title
+menu (02.10g/h, ``crates/crysirror-bishop/src/title_scene.rs``) draws its six
+captions through the shared ``TextRun`` surface, and the runtime submits the
+whole row text — ``"▶ "`` plus the caption on the selected row, two spaces on
+every other row (``title_scene.rs`` ``MENU``/``CURSOR``/``NO_CURSOR``,
+``redraw``:465-469). Those literals are emitted as ``bishop:#ui:<ordinal>``
+rows, ordinal = menu position, so the 09.4 face map can target the title and
+menu faces the runtime really submits. They are the adapter's own string
+table, never passed off as script text.
+
 Keys are ``bishop:bsxx.dat#msg:<index>`` with ``index`` the offset-table order,
 so a table exported here lines up with the table a runtime override rebuild
 must rewrite. Every failure is named and returns no partial table: a header
@@ -29,6 +39,16 @@ from pathlib import Path
 SCRIPT_NAME = Path('data') / 'bsxx.dat'
 KEY_TEMPLATE = 'bishop:bsxx.dat#msg:{}'
 ENCODING = 'utf-16le'
+
+# The rewritten title menu's captions (``title_scene.rs`` ``MENU``), the
+# selected-row cursor prefix and the unselected two-space prefix
+# (``title_scene.rs`` ``CURSOR``/``NO_CURSOR``). The runtime submits
+# ``<prefix><caption>`` as one ``TextRun`` text, so these exact strings are the
+# #ui surface's sources.
+TITLE_UI_KEY = 'bishop:#ui:{}'
+TITLE_CURSOR = '▶ '
+TITLE_NO_CURSOR = '  '
+TITLE_CAPTIONS = ('开始', '读取', '设置', '博物馆', '开场', '退出')
 
 # ``BSXScript 3.3`` signature: the 13 ASCII bytes plus three NUL bytes.
 SIGNATURE = b'BSXScript 3.3\x00\x00\x00'
@@ -114,8 +134,33 @@ def _block_strings(blob, block_offset):
     return messages
 
 
+def ui_units():
+    """The rewritten title menu's six row texts, keyed ``bishop:#ui:<ordinal>``.
+
+    Ordinal is the ``title_scene.rs`` ``MENU`` position. The selected row (the
+    boot state puts the cursor on 开始) carries the ``"▶ "`` prefix; every
+    other row carries two spaces. The runtime replaces the whole row text, so
+    these are the exact sources the title and menu faces stand on.
+    """
+    return [
+        (TITLE_UI_KEY.format(index),
+         (TITLE_CURSOR if index == 0 else TITLE_NO_CURSOR) + caption)
+        for index, caption in enumerate(TITLE_CAPTIONS)
+    ]
+
+
 def extract_units(game_root):
-    """Return ``[(key, source)]`` for every ``data/bsxx.dat`` message, by index."""
+    """Return ``[(key, source)]`` for the message table and the title menu.
+
+    The ``#msg:`` rows come from ``data/bsxx.dat`` (read-only); the ``#ui:``
+    rows are the adapter's own title captions (see the module doc), emitted
+    after the pool so the container parse stays the first surface.
+    """
+    return _message_units(game_root) + ui_units()
+
+
+def _message_units(game_root):
+    """``[(key, source)]`` for every ``data/bsxx.dat`` message, by index."""
     blob = _read_script(game_root)
     descriptors = _descriptors(blob)
     table_offset, table_size = descriptors[MESSAGE_TABLE_PAIR]

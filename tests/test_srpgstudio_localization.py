@@ -5,8 +5,10 @@
 
 夹具手工合成一个 `SDTS` v1 容器（明文记录库 + `_dynamic` 加密的 data 段），
 段内布局按 `event.rs`/`project.rs` 的记录语法写入：事件页标签流、项目配置块、
-UI/textUI 两表。不含任何游戏数据。真实目录经 `PC2A_SRPGSTUDIO_GAME` 三态门控：
-未设具名 skip，设了则只读核对 255 JS / 274 记录 census 并确认 `data.dts` 未被改写。
+UI/textUI 两表、五张 `CommandLayoutType` 命令布局表。不含任何游戏数据。
+真实目录经 `PC2A_SRPGSTUDIO_GAME` 三态门控：未设具名 skip，设了则只读核对
+255 JS / 274 记录 census、30+42 条 UI/textUI 与 77 条命令布局记录，并确认
+`data.dts` 未被改写。
 """
 import os
 import shutil
@@ -36,6 +38,10 @@ REAL_STORE_RECORDS = 274
 REAL_JS_UNITS = 255
 REAL_PNG_RECORDS = 19
 REAL_TEXT_UI_RECORDS = 30 + 42
+# 命令布局五表（`event.rs::locate_command_layouts` 的零售记录：TITLE 10、
+# BATTLESETUP 23、MAPCOMMAND 21、REST 21、UNITMARSHAL 2）。
+REAL_COMMAND_LAYOUT_LISTS = (10, 23, 21, 21, 2)
+REAL_COMMAND_LAYOUT_RECORDS = sum(REAL_COMMAND_LAYOUT_LISTS)
 DYNAMIC_KEY_HEX = '004e8ec9234705fbaeb7452cab2e70e5'
 
 BASE_UNIT = 'base\\base-top.js'
@@ -172,6 +178,34 @@ def ui_block():
     return out
 
 
+def layout_record(index, visible, action, layout, name, condition=None):
+    """One command-layout record (`event.rs::decode_layout_list`)."""
+    out = struct.pack('<IIII', index, visible, action, layout)
+    if condition is None:
+        out += struct.pack('<I', 0)
+    else:
+        out += struct.pack('<III', 1, condition[0], condition[1])
+    return out + text_field(name)
+
+
+def command_layout_block():
+    """The five `CommandLayoutType` lists and the word after them."""
+    lists = (
+        (layout_record(0, 0, 0, 0, 'めにゅー一'),
+         layout_record(1, 0, 1, 0, 'めにゅー二'),
+         layout_record(2, 0, 2, 0, 'おわる')),
+        (layout_record(0, 0, 15, 1, 'たたかう'),
+         layout_record(1, 1, 13, 1, 'みせ', condition=(0, 3))),
+        (layout_record(0, 0, 10, 2, 'しゅつげき'),),
+        (layout_record(0, 0, 25, 3, 'きりかえ'),),
+        (layout_record(0, 0, 11, 4, 'へんせい'),),
+    )
+    out = b''.join(struct.pack('<I', len(records)) + b''.join(records)
+                   for records in lists)
+    out += struct.pack('<I', 7)  # the word after the fifth list names a following record
+    return out
+
+
 def build_container(run, section):
     header = bytearray(0x120)
     header[0:4] = b'SDTS'
@@ -201,6 +235,7 @@ def fixture_blocks(ui_extra=0):
     blocks = [page_block(), project_block()]
     for _ in range(1 + ui_extra):
         blocks.append(ui_block())
+    blocks.append(command_layout_block())
     return blocks
 
 
@@ -243,6 +278,14 @@ class TestSrpgstudioExtraction(unittest.TestCase):
             (f'{prefix}#textui:ui:logo_frame', '見出し二'),
             (f'{prefix}#textui:window_default', '見出し三'),
             (f'{prefix}#textui:chapter_frame', '見出し四'),
+            (f'{prefix}#cmd:0:0', 'めにゅー一'),
+            (f'{prefix}#cmd:0:1', 'めにゅー二'),
+            (f'{prefix}#cmd:0:2', 'おわる'),
+            (f'{prefix}#cmd:1:0', 'たたかう'),
+            (f'{prefix}#cmd:1:1', 'みせ'),
+            (f'{prefix}#cmd:2:0', 'しゅつげき'),
+            (f'{prefix}#cmd:3:0', 'きりかえ'),
+            (f'{prefix}#cmd:4:0', 'へんせい'),
         ]
         self.assertEqual(expected, units)
         keys = [key for key, _ in units]
@@ -299,7 +342,8 @@ class TestSrpgstudioExtraction(unittest.TestCase):
 
 
 class TestSrpgstudioRealDirectory(unittest.TestCase):
-    """真实目录只读核对：255 JS / 274 记录（06 域 census），UI/textUI 30+42。"""
+    """真实目录只读核对：255 JS / 274 记录（06 域 census），UI/textUI 30+42，
+    命令布局五表 10/23/21/21/2（共 77 条）。"""
 
     def test_srpgstudio_extract_real_directory_matches_the_frozen_census(self):
         if not GAME:
@@ -331,9 +375,25 @@ class TestSrpgstudioRealDirectory(unittest.TestCase):
         self.assertIn('srpgstudio:data.dts#project:game_title', keys)
         self.assertIn('srpgstudio:data.dts#textui:ui:mapcursor', keys)
         self.assertIn('srpgstudio:data.dts#textui:default_window', keys)
+        # 命令布局：五表按 CommandLayoutType 计 10/23/21/21/2，键是
+        # `#cmd:<layout>:<index>`；TITLE 表第一条与结束项必须在场（09.4 的
+        # title/menu 面就落在前两条上）。
+        self.assertEqual(REAL_COMMAND_LAYOUT_RECORDS, kinds.get('cmd', 0))
+        layout_counts = [0] * len(REAL_COMMAND_LAYOUT_LISTS)
+        for key in keys:
+            if '#cmd:' in key:
+                layout, index = key.split('#cmd:', 1)[1].split(':')
+                self.assertTrue(index.isascii() and index.isdigit(), f'索引不是十进制：{key}')
+                layout_counts[int(layout)] += 1
+        self.assertEqual(list(REAL_COMMAND_LAYOUT_LISTS), layout_counts)
+        self.assertIn('srpgstudio:data.dts#cmd:0:0', keys)
+        self.assertIn('srpgstudio:data.dts#cmd:0:1', keys)
+        self.assertIn('srpgstudio:data.dts#cmd:0:9', keys)
         by_key = dict(units)
         self.assertTrue(by_key['srpgstudio:data.dts#project:window_title'])
         self.assertTrue(by_key['srpgstudio:data.dts#project:game_title'])
+        self.assertTrue(by_key['srpgstudio:data.dts#cmd:0:0'])
+        self.assertTrue(by_key['srpgstudio:data.dts#cmd:0:1'])
 
 
 if __name__ == '__main__':

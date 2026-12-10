@@ -1,7 +1,7 @@
-"""SRPG Studio ``data.dts``: the four read-only text surfaces of 09.1c.
+"""SRPG Studio ``data.dts``: the five read-only text surfaces of 09.1c.
 
 The container is the ``SDTS`` version-1 archive this engine loads
-(``docs/native-api/srpgstudio.md`` §Container). Four surfaces carry display
+(``docs/native-api/srpgstudio.md`` §Container). Five surfaces carry display
 text, and each one is read here the way the port reads it in
 ``crates/crysirror-srpgstudio``:
 
@@ -18,19 +18,27 @@ text, and each one is read here the way the port reads it in
   (``project.rs::decode_project_config``);
 * the project UI and text-UI tables carry one display name per keyed record,
   keyed ``#textui:<key>`` (``project.rs::decode_project_ui``). A UI record's
-  key is prefixed ``ui:`` so the two tables never share a key space.
+  key is prefixed ``ui:`` so the two tables never share a key space;
+* the five ``CommandLayoutType`` lists carry one display name per keyed
+  command record — the title's menu labels among them — keyed
+  ``#cmd:<layout>:<index>`` (``event.rs::locate_command_layouts``). The
+  runtime draws exactly these names: the title scene's scrollbar resolves a
+  command's caption through ``getCommandName`` -> ``CommandLayout.getName``
+  and submits it as a ``TextRun`` source.
 
 Every offset in a key is a byte offset: for ``#js`` inside the record's stored
 UTF-16LE payload (the opening quote), for ``#rec`` inside the decrypted data
 section (the text's ``u32`` byte-length word, so two texts of one record stay
 distinct). The order is the walk order: JavaScript units in store order,
 records in section order, project texts in the block's own field order, then UI
-records and text-UI records in table order.
+records and text-UI records in table order, then the five command-layout lists
+in ``CommandLayoutType`` order with each list's records in list order.
 
 Read-only throughout: the container and ``system.dat`` are opened for reading
 and nothing under the game root is written or created. A container that does
-not align (store run, text length, page/command grammar, project/UI segment)
-fails by name with the file and the offset and never returns a partial table.
+not align (store run, text length, page/command grammar, project/UI segment,
+command-layout run) fails by name with the file and the offset and never
+returns a partial table.
 
 Text units keep the engine's boundary: one JavaScript literal, one record text
 field, one project text, one table display name. Only units with kana or an
@@ -181,6 +189,19 @@ MAX_GRAPHICS_SELECTOR = 2
 GRAPHICS_GROUPS = 14
 UI_KEY_LIMIT = 128
 COLOR_DOMAIN = 0x00FF_FFFF
+
+# The five `CommandLayoutType` lists (`event.rs::locate_command_layouts`):
+# `TITLE` 0 .. `UNITMARSHAL` 4, `CommandVisibleType` `SHOW` 0 ..
+# `HIDE` 3, and the `CommandActionType` ids the store names. The record
+# grammar is the stored index, the visible/action/layout words, one condition
+# word, the two `(kind, index)` words exactly when it is non-zero, then the
+# UTF-16LE name with its byte length.
+COMMAND_LAYOUT_TYPES = 5
+MAX_LAYOUT_RECORDS = 256
+COMMAND_VISIBLE_MAX = 3
+COMMAND_ACTIONS = frozenset(
+    tuple(range(0, 3)) + tuple(range(10, 18)) + tuple(range(20, 28))
+    + tuple(range(30, 36)) + tuple(range(40, 45)))
 
 # The JavaScript unit scanner: a regex literal follows an operator or one of
 # these keywords, everything else is a division (`event.rs`'s `<`/`/` case is
@@ -1160,6 +1181,110 @@ def _ui_units(project_ui, path):
     return units
 
 
+def _decode_layout_list(section, offset, expected, path):
+    """One command-layout list (`event.rs::decode_layout_list`).
+
+    A record is the stored index, ``visible``, ``action``, ``layout``, the
+    condition word, the two switch words exactly when it is non-zero, and the
+    name text. The index must equal the list position, ``layout`` must equal
+    the list's type, ``visible`` stays inside ``CommandVisibleType`` and
+    ``action`` inside the ids ``CommandActionType`` names, so arbitrary bytes
+    cannot pass as a list.
+    """
+    count = _word(section, offset, 'command layout count')
+    if not 1 <= count <= MAX_LAYOUT_RECORDS:
+        raise _Reject(
+            f'command layout list at {offset:#x} declares {count} records '
+            f'(limit {MAX_LAYOUT_RECORDS}, at least one)')
+    cursor = offset + 4
+    records = []
+    for position in range(count):
+        record_at = cursor
+        index = _word(section, cursor, 'command layout index')
+        cursor += 4
+        visible = _word(section, cursor, 'command visible type')
+        cursor += 4
+        if visible > COMMAND_VISIBLE_MAX:
+            raise _Reject(
+                f'command layout record at {record_at:#x} declares visible type '
+                f'{visible} (CommandVisibleType has 0..={COMMAND_VISIBLE_MAX})')
+        action = _word(section, cursor, 'command action type')
+        cursor += 4
+        if action not in COMMAND_ACTIONS:
+            raise _Reject(
+                f'command layout record at {record_at:#x} declares action {action}, '
+                'which CommandActionType does not name')
+        layout = _word(section, cursor, 'command layout type')
+        cursor += 4
+        if layout != expected:
+            raise _Reject(
+                f'command layout record at {record_at:#x} carries layout type {layout}, '
+                f"not the list's {expected}")
+        if index != position:
+            raise _Reject(
+                f'command layout record at {record_at:#x} carries index {index}, '
+                f'not the list position {position}')
+        condition = _word(section, cursor, 'command condition word')
+        cursor += 4
+        if condition:
+            cursor += 8
+        name, cursor = _text_field(
+            section, cursor, 'command layout name', MAX_TEXT_BYTES)
+        records.append((record_at, name.rstrip('\0')))
+    return records, cursor
+
+
+def _locate_command_layouts(section, start, path, candidates):
+    """The five `CommandLayoutType` lists the section carries.
+
+    The native loader reaches them through the data-section class sequence
+    (`0x45CE5A` onward), which the port does not decode; like the page list
+    they are addressed by structure (`event.rs::locate_command_layouts`). A
+    candidate must yield all five lists in order: non-empty, `layout` equal
+    to the list's position, every action and visible type inside their
+    vocabularies, every name a non-empty UTF-16 text, and the word after the
+    fifth list names a following record (`1..=4096`).
+    """
+    unpack = struct.unpack_from
+    size = len(section)
+    for at in candidates:
+        if at < start or (at - start) % 2:
+            continue
+        if unpack('<I', section, at)[0] > MAX_LAYOUT_RECORDS:
+            continue
+        try:
+            lists = []
+            cursor = at
+            for expected in range(COMMAND_LAYOUT_TYPES):
+                records, cursor = _decode_layout_list(section, cursor, expected, path)
+                lists.append(records)
+        except _Reject:
+            continue
+        if any(not records for records in lists):
+            continue
+        if cursor + 4 > size:
+            continue
+        following = unpack('<I', section, cursor)[0]
+        if not 1 <= following <= 4096:
+            continue
+        return lists
+    raise RuntimeError(
+        f'srpgstudio no command layout table in the {size}-byte data section (the '
+        f'scan starts at {start:#x}); the copy carries no five-list CommandLayoutType '
+        f'run: {path}')
+
+
+def _command_layout_units(lists, path):
+    units = []
+    for layout, records in enumerate(lists):
+        for index, (record_at, name) in enumerate(records):
+            unit = _text_unit(name, f'command layout name at {record_at:#x}', path)
+            if _has_source_language(unit):
+                units.append(
+                    (f'srpgstudio:{CONTAINER_NAME}#cmd:{layout}:{index}', unit))
+    return units
+
+
 def store_census(game_root):
     """The container's plaintext store walk: records, JS units and PNG records."""
     path = Path(game_root) / CONTAINER_NAME
@@ -1179,7 +1304,7 @@ def store_census(game_root):
 
 
 def extract_units(game_root):
-    """Return ``[(key, source)]`` for the four ``data.dts`` text surfaces.
+    """Return ``[(key, source)]`` for the five ``data.dts`` text surfaces.
 
     Read-only: ``data.dts`` and ``system.dat`` are opened for reading. Every
     surface is addressed by its own grammar and self-proof; any deviation fails
@@ -1204,4 +1329,6 @@ def extract_units(game_root):
         section.bytes, section.cursor, header.tag, path, candidates), path))
     units.extend(_ui_units(
         _locate_project_ui(section.bytes, path, candidates), path))
+    units.extend(_command_layout_units(
+        _locate_command_layouts(section.bytes, section.cursor, path, candidates), path))
     return units
