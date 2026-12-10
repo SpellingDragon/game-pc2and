@@ -1027,12 +1027,12 @@ def aoi_steps():
                            'TITLE_MARKER_VISUAL_ID；aoi_title_arrows_move_the_menu_'
                            'selection 与 aoi_title_selection_marker_follows_the_arrows 钉住）')),
         control_step('down', ('key', KEY_DOWN), min_delta=0.001,
-                     note='PORT_TITLE_FORWARD（DOWN/RIGHT 行）：DOWN 移选一行并重绘选框'),
+                     note='PORT_TITLE_FORWARD（DOWN/RIGHT 行）：DOWN 移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）'),
         control_step('left', ('key', KEY_LEFT), min_delta=0.001,
                      note=('LEFT 落 AGS bit6（a58a286a 位表修正）；PORT_TITLE_BACK 含该行，'
-                           '移选一行并重绘选框')),
+                           '移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）')),
         control_step('right', ('key', KEY_RIGHT), min_delta=0.001,
-                     note='RIGHT 落 AGS bit7；PORT_TITLE_FORWARD 含该行，移选一行并重绘选框'),
+                     note='RIGHT 落 AGS bit7；PORT_TITLE_FORWARD 含该行，移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）'),
         enter,
         title_point,
         scene_point,
