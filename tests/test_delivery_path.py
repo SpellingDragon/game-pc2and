@@ -720,7 +720,7 @@ def pasture_steps():
     # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
     modal_blank = Step(
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
-        ('seq', [('key', KEY_CTRL), ('tap', 2050, 694), ('tap', 400, 400),
+        ('seq', [('key', KEY_BACK), ('tap', 2050, 694), ('tap', 400, 400),
                  ('key', KEY_BACK)]),
         counters=True, counters_hold=True, story_hold=True,
         story_band=(250, 520, 1400, 1000), settle=2.0, plane='menu')
