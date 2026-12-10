@@ -667,6 +667,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             params.leftMargin = cells[index][0];
             params.topMargin = cells[index][1];
             padButtons[index].setLayoutParams(params);
+            // 明确尺寸以本趟 onLayout 的直接 layout() 为准：首趟遍历里
+            // setLayoutParams 发生在测量之后，子视图会停在 (0,0) 尺寸。
+            padButtons[index].layout(cells[index][0], cells[index][1],
+                    cells[index][0] + unit, cells[index][1] + unit);
             padButtons[index].setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 0.28f);
         }
         int handleSide = 7 * m / 100;
@@ -674,6 +678,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         handle.leftMargin = w - mx - handleSide;
         handle.topMargin = my;
         padHandle.setLayoutParams(handle);
+        padHandle.layout(w - mx - handleSide, my,
+                w - mx - handleSide + handleSide, my + handleSide);
         padHandle.setTextSize(TypedValue.COMPLEX_UNIT_PX, handleSide * 0.3f);
     }
 
@@ -682,9 +688,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             super(context);
         }
 
-        @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-            super.onSizeChanged(w, h, oldw, oldh);
-            layoutPad(w, h);
+        // onLayout 而不是 onSizeChanged：尺寸设置必须发生在子视图测量之后，
+        // 同趟 layout() 直接生效（模拟器实测：onSizeChanged 里设参，首趟后
+        // 子视图停留 0x0，12 键全不可见也不可点）。
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            layoutPad(r - l, b - t);
         }
     }
 
