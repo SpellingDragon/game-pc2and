@@ -1021,26 +1021,29 @@ def aoi_steps():
                         'office_step），故 force-stop + am start 取第二趟标题；存档挂载在 '
                         'files/ 下。09.4 面表的 navigate 以 75 s 等标题，取 90 s 余量')
     steps = [
-        control_step('up', ('key', KEY_UP), f'{title_key} → 具名「无变化」缺口'),
-        control_step('down', ('key', KEY_DOWN), f'{title_key} → 具名「无变化」缺口'),
-        control_step('left', ('key', KEY_LEFT),
-                     '键位表无 LEFT：DPAD_LEFT 落 host bit2，AGS 位表只在 bits4..7 认方向'
-                     '（docs/native-api/aoi.md §Input bit table），bit2/3 无行，'
-                     'host→AGS 只搬 MOUSE_LEFT（vm.rs:3135-3137）→ 键到不了引擎'),
-        control_step('right', ('key', KEY_RIGHT),
-                     '键位表无 RIGHT：DPAD_RIGHT 落 host bit3，AGS 位表 bit2/3 无行 → '
-                     '键到不了引擎'),
+        control_step('up', ('key', KEY_UP), min_delta=0.001,
+                     note=('Port-declared 标题键盘选择（PORT_TITLE_BACK = UP/LEFT 行）：'
+                           'UP 移选一行，选框 > SELECT 随选中行移动（共享文本面，'
+                           'TITLE_MARKER_VISUAL_ID；aoi_title_arrows_move_the_menu_'
+                           'selection 与 aoi_title_selection_marker_follows_the_arrows 钉住）')),
+        control_step('down', ('key', KEY_DOWN), min_delta=0.001,
+                     note='PORT_TITLE_FORWARD（DOWN/RIGHT 行）：DOWN 移选一行并重绘选框'),
+        control_step('left', ('key', KEY_LEFT), min_delta=0.001,
+                     note=('LEFT 落 AGS bit6（a58a286a 位表修正）；PORT_TITLE_BACK 含该行，'
+                           '移选一行并重绘选框')),
+        control_step('right', ('key', KEY_RIGHT), min_delta=0.001,
+                     note='RIGHT 落 AGS bit7；PORT_TITLE_FORWARD 含该行，移选一行并重绘选框'),
         enter,
         title_point,
         scene_point,
         menu_point,
         backlog,
         backlog_close,
-        control_step('escape', ('key', KEY_ESCAPE),
-                     'ESCAPE(111) 落 host bit19 → AGS bit19 = F4（bits16.. = F1...），'
-                     '0x1403/0x1002 都不含 bit19 → 无消费方；AGS 的取消是 bit12 = Esc，'
-                     '由 control-cancel（CTRL）覆盖',
-                     context='游戏内'),
+        control_step('escape', ('seq', [('tap', 570, 358), ('key', KEY_ESCAPE)]),
+                     context='游戏内',
+                     note=('ESC 落 host bit19 → AGS bit12 = Esc 行（量得的键表映射）；'
+                           '存窗只认 _AgsKeyTrg & 0x1002（含 bit12）：开存窗（c02）后按 ESC，'
+                           '窗口精灵离帧回 Office（aoi_escape_closes_the_save_window 钉住）')),
         enter_key,
         cancel,
         restart,
@@ -3524,11 +3527,11 @@ class TestDeliveryPlanes(unittest.TestCase):
     # ---- Aoi：AGS 键面、Office c-bar 存读往返、pro00 跨段与三面译文 ----
 
     def test_aoi_control_presses_are_the_ags_key_table(self):
-        """控制面：四方向/ESC 是具名缺口，ENTER 是 OP 窗的可见变化，cancel 是按住 Ctrl。
+        """控制面：四方向/ESC 是断言步（端口声明选框/存窗关闭），ENTER 可见变化，cancel 按住 Ctrl。
 
-        反例：把 up 改成断言步、把 control-enter 改成缺口、把 cancel 换回零时长对，本用例
-        即红。标题是位图面板且轮询只读指针 + 0x1403（native.rs TitleTask::tick 的 Poll
-        分支），没有可移动的高亮行。
+        反例：把方向改回缺口（选框已可见）、把 ESC 换回标题无消费缺口、把 control-enter
+        改成缺口、把 cancel 换回零时长对，本用例即红。标题轮询本身只读指针 + 0x1403，
+        键盘选择是端口声明层（PORT_TITLE_FORWARD/BACK，选框 TITLE_MARKER_VISUAL_ID）。
         """
         steps = {step.sid: step for step in aoi_steps()}
         for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
@@ -3536,19 +3539,16 @@ class TestDeliveryPlanes(unittest.TestCase):
             with self.subTest(step=sid):
                 step = steps[sid]
                 self.assertEqual(('key', code), step.action)
-                self.assertTrue(step.gap, f'{sid} 必须是具名缺口')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
+                self.assertEqual('', step.gap, f'{sid} 已有可见消费方')
                 self.assertEqual('标题', step.context)
-        for sid in ('control-up', 'control-down'):
-            self.assertIn('指针', steps[sid].gap, '方向键缺口须点名标题轮询的指针命中断言')
-            self.assertIn('0x1403', steps[sid].gap)
-        for sid in ('control-left', 'control-right'):
-            self.assertIn('bit2', steps[sid].gap)
+                self.assertEqual(0.001, step.min_delta)
+                self.assertIn('SELECT', step.note)
         escape = steps['control-escape']
-        self.assertEqual(('key', KEY_ESCAPE), escape.action)
-        self.assertTrue(escape.gap)
+        self.assertEqual(('seq', [('tap', 570, 358), ('key', KEY_ESCAPE)]), escape.action,
+                         'ESC 在游戏内的存窗上：开窗后按 ESC 关窗')
+        self.assertEqual('', escape.gap)
         self.assertEqual('游戏内', escape.context)
-        self.assertIn('F4', escape.gap)
+        self.assertIn('0x1002', escape.note)
         enter = steps['control-enter']
         self.assertEqual(('key', KEY_ENTER), enter.action)
         self.assertEqual('control', enter.plane, 'play 面由第二趟会话的 choice 承担')
