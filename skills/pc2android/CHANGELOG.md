@@ -1,8 +1,8 @@
 # Changelog
 
-> 版本号与仓库发布 tag 一致（当前 v2.6.1；下方 2.7.0 为未发布的开发线）。SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
+> 版本号与仓库发布 tag 一致（当前 v2.7.0）。SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
 
-## 2.7.0 — 五引擎 CrySirror 适配器、运行时覆盖翻译与资源预处理（开发线）
+## 2.7.0 — 五引擎 CrySirror 适配器、运行时覆盖翻译与资源预处理
 
 - 内容：① CrySirror 后端新增五个引擎适配器 crate（crysirror-aoi / crysirror-pasture / crysirror-srpgstudio / crysirror-artemis / crysirror-bishop）：自动识别后生成 `<name>-CrySirror.apk`，各引擎按仓内契约文档实现成员/资源/输入/绘制语义，运行时诊断探针（`P2A*` logcat 行）随构建进入设备日志。② 翻译抽取注册五适配器（`--localization-engine aoi|pasture|srpgstudio|artemis|bishop`）：只读解析各自容器（`*.vfs` 的 AOIEV8 脚本、`game.exe` UTF-16LE 文本池、`data.dts` 记录与 JS 源、`pf8` 卷 `.ast`/`.lua`、`bsxx.dat` 消息块），`--export-table` 导出标准表；译文按 key 写入运行时覆盖表 `pc2android-l10n.tsv`（`build` 指纹防漂移、语言门、原始容器零改写），宿主对 `TextRun` 整串精确替换并计数 `Status.translation{matched,missed,missing_glyphs}`。③ 归档回写逃生门默认关闭：无具名证据文件或引擎不在批准名单即具名拒绝（当前无批准引擎、不实现回写器）。④ 资源预处理阶段加入构建流程：CrySirror 白名单（图片/音频/字体）原样保留，非白名单媒体用 ffmpeg 转码（`aif/aiff/wma/ape/m4a/aac/au/caf`→FLAC、`avif/jxl`→PNG）原地原子替换、同名换内容，无白名单目标的视频保留并记录；staged 树生成 `assets.preprocess.tsv` 报告，游戏原目录不改写。
 - 影响范围：`skills/pc2android/scripts/{pc2android.py,localization_adapters.py,aoi_localization.py,pasture_localization.py,srpgstudio_localization.py,artemis_localization.py,bishop_localization.py,resource_preprocess.py}`；`crates/crysirror-{aoi,pasture,srpgstudio,artemis,bishop}` 适配器 crate 与共享 `crysirror-runtime`（翻译覆盖）/`crysirror-wgpu`（纹理预算）等提交；README/SKILL/README.zh-CN 支持矩阵与 `docs/{auto-translation,translation-pipeline}.md` 引擎矩阵；测试面 `tests/{test_resource_preprocess.py,test_localization_adapters.py,test_localization_override.py}`、五引擎 `tests/test_*_localization.py` 与各 crate gated 测试；既有多引擎后端默认行为不变（新逻辑仅在 staged 副本与显式翻译选项下生效）。
@@ -10,7 +10,7 @@
 - 失败日志关键字：`asset preprocessing: <n> converted, <n> whitelisted, <n> without a whitelist target, <n> ignored`；`no ffmpeg to convert <kind> asset <path>; set PC2A_FFMPEG or install ffmpeg in PATH`；`ffmpeg failed to convert <kind> asset <path> with <tool>`；`language gate`；`fingerprint drift`；`stale override artifact`；`two different targets`；`archive writeback is closed`；`no approved writer`；`unknown engine evidence`；logcat `translation: matched <key>`；探针前缀 `P2A`（引擎诊断行）。
 - 自查方法：`python3 -m unittest tests.test_resource_preprocess -v`；`python3 -m unittest tests.test_localization_adapters tests.test_localization_override -v`；五引擎抽取 `python3 -m unittest tests.test_aoi_localization tests.test_pasture_localization tests.test_srpgstudio_localization tests.test_artemis_localization tests.test_bishop_localization -v`；真机四平面验收 `tests/test_delivery_path.py`（`PC2A_DEVICE_TEST=1` 逐台点名校验，证据绑 APK/installed sha256 与日期；未过项具名）；`grep -n "^## 2.7.0" skills/pc2android/CHANGELOG.md`。
 
-### 2.7.0 追加 — 超大资产单 APK、宿主虚拟键盘与交付通道（开发线）
+### 2.7.0 追加 — 超大资产单 APK、宿主虚拟键盘与交付通道
 
 - 超大资产单 APK（05.11）：`assets/game/**` 总字节超过阈值（默认 3GiB，`PC2A_ASSET_PACK_THRESHOLD` 可调，`off`/`0` 关闭）时改写为单文件 `assets/game.pak`（小端 `PC2APAK1` + zstd 流；python `zstandard` 缺失回退系统 `zstd`，皆缺 fail-closed），`game.pak` 追加进 noCompress 名单；APK 产出后硬门 `enforce_crysirror_apk_size`（>4,290,000,000 字节即具名失败）。宿主 `prepareBundledGame` 流式解包（越界/短读/非法名 fail-closed），无 pak 时保持既有树拷贝。自查：`python3 -m unittest tests.test_asset_pack -v`。
 - 宿主虚拟键盘（输入面，2026-12-10）：`MainActivity` 原本只收硬件键与触摸，触摸屏无法产生 ENTER/DPAD/ESC；模板新增半透明（alpha 0.35）默认可见 12 键 keypad（UP/DOWN/LEFT/RIGHT/OK/ESC/CTRL/SHIFT/SPACE/TAB/PGUP/PGDN），按下/抬起经与硬件键同一 `setKey` 掩码通道发帧，右上 KEY 手柄长按显隐；几何为确定整数公式并登记在 `scripts/crysirror_pad.py`（`pad_geometry(W,H)`，与 Java 键表双向钉住）。交付 harness 的 `PC2A_PAD_INPUT=1` 按键盘坐标点按（长按=同坐标按住 800ms、BACK 走系统键），验收的控制面操作在虚拟键盘上完成；`input keyevent` 只作辅助。自查：`python3 -m unittest tests.test_crysirror_host_input tests.test_delivery_path -k pad -v`；`javac --release 17 -cp <sdk>/platforms/android-36/android.jar` 编译 `MainActivity.java`。
