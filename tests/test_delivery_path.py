@@ -2470,8 +2470,20 @@ class TestDeliveryPath(unittest.TestCase):
         self.assertIn(spec['adapter'], listing,
                       f'源码归档 {archive} 不含 {spec["adapter"]}：CRYSIRROR_SOURCE={source} 不是本次构建的树')
         mount = NO_MOUNT
+        prebuilt = os.environ.get('PC2A_DELIVERY_APK')
         faces_path = os.environ.get(FACES_ENV)
-        if faces_path:
+        if prebuilt:
+            # 产物合一：正式 pc2and 构建直接进四平面——验收与交付是同一件
+            # 产物（owner 口径 2026-12-10）。作废构建分支但保留源码归档：
+            # 归档证明本次验收所依据的树，APK= 行按预构建件落盘。
+            apk_path = Path(prebuilt)
+            self.assertTrue(apk_path.is_file(), f'PC2A_DELIVERY_APK 不存在：{apk_path}')
+            apk = apk_path
+            mount = f'PC2A_DELIVERY_APK={apk_path}（预构建正式件，未在本次轮内构建）'
+            print(f'prebuilt artifact: {apk}')
+            result = None
+            out = apk.parent
+        elif faces_path:
             # 09.4 译文构建：克隆树里放填好的标准表，构建命令带 --localization-engine /
             # --localization-source workbook；挂在克隆上，原始游戏树零改写（末尾树戳比对）。
             try:
@@ -2496,9 +2508,10 @@ class TestDeliveryPath(unittest.TestCase):
             self.assertEqual(0, result.returncode,
                              f'APK 构建失败（完整日志 {evidence / "build.log"}）：\n'
                              f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
-        apk = locate_apk(result, out, spec['name'])
-        self.assertIsNotNone(apk, f'构建日志没有 APK= 行，且 {out} 下没有 {spec["name"]}-CrySirror.apk')
-        self.assertTrue(apk.is_file(), f'构建产物不存在：{apk}')
+        if result is not None:
+            apk = locate_apk(result, out, spec['name'])
+            self.assertIsNotNone(apk, f'构建日志没有 APK= 行，且 {out} 下没有 {spec["name"]}-CrySirror.apk')
+            self.assertTrue(apk.is_file(), f'构建产物不存在：{apk}')
         device = Device(self, adb, spec['package'])
         # One device, one run: uninstall on the way out (owner budget: the emulator is 31G).
         self.addCleanup(device.shell, 'pm', 'uninstall', spec['package'], check=False)
