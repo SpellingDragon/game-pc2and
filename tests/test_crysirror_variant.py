@@ -89,19 +89,20 @@ class CrySirrorVariantTests(unittest.TestCase):
     def test_host_template_streams_apk_assets_and_migrates_saves(self):
         host = ROOT / 'skills/pc2android/templates/crysirror-host/app/src/main/java/org/crysirror/player/MainActivity.java'
         text = host.read_text(encoding='utf-8')
-        # Game bytes stay in the installing APK; no extracted second tree.
-        self.assertIn('getPackageCodePath()', text)
-        self.assertIn('asset_apk', text)
-        self.assertIn('assets/game.zip', text)
-        self.assertIn('deleteTree(legacy)', text)
-        self.assertNotIn('copyAssetTree("game"', text)
-        # Save seeds are small separate assets; saves are user-visible.
-        self.assertIn('seedBundledSaves()', text)
-        self.assertIn('save-seed/', text)
-        self.assertIn('externalRoot()', text)
-        self.assertIn('saves/bundled', text)
+        # Game bytes stay in the installing APK: the small-tree path streams the
+        # asset tree; the oversized path unpacks assets/game.pak fail-closed.
+        self.assertIn('ASSET_PAK', text)
+        self.assertIn('unpackBundledPak', text)
+        self.assertIn('validatePakName', text)
+        self.assertIn('copyAssetTree', text)
+        self.assertIn('hasBundledPak()', text)
+        # Bundled defaults seed the user save directory from the prepared tree;
+        # an existing save directory is never overwritten.
+        self.assertIn('seedBundledSaves(new File(path))', text)
         self.assertIn('new String[]{"SaveData", "save", "saves"}', text)
-        self.assertIn('copyAssetTree(path, saves)', text)
+        self.assertIn('saves/" + game.getName()', text)
+        self.assertIn('saves.list().length > 0) return;', text)
+        # Wheel and page keys keep their shared InputFrame bits.
         self.assertIn('MotionEvent.ACTION_SCROLL', text)
         self.assertIn('MotionEvent.AXIS_VSCROLL', text)
         self.assertIn('1L << 47', text)
