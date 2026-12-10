@@ -185,7 +185,8 @@ class Step:
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
-                 log_probe=(), log_scope='step', counters=False, bg_edges=False):
+                 log_probe=(), log_scope='step', counters=False, bg_edges=False,
+                 counters_hold=False):
         self.sid = sid
         self.label = label
         self.action = action
@@ -213,6 +214,7 @@ class Step:
         # (its click waits complete through the Lua CLICK path, not the native
         # `@` arm).
         self.counters = counters
+        self.counters_hold = counters_hold
         # `bg_edges`: the run-window log must name the step's own target sheet
         # (the string form, e.g. `bg17a`) and show at least two distinct
         # `image/bg/...` sheets. `True` keeps the older "any two sheets" form
@@ -711,6 +713,24 @@ def pasture_steps():
         context='游戏内',
         note='技能页关闭盒/右键双路径（0x41f5f0 族）；BACK 关屏使会话停在剧情屏')
     steps += [commissions, commissions_close, network, network_close, skills, skills_close]
+
+    # 四面契约·菜单与模态浮层闭环（远端 df7afa5 口径的 harness 落地）：空白非穿透
+    # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
+    modal_blank = Step(
+        'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
+        ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
+        counters=True, counters_hold=True, settle=2.0, plane='menu')
+    modal_blank.note = (
+        '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
+        'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
+    modal_confirm = Step(
+        'modal-occupied-confirm', '菜单面 占用槽覆盖确认可见（留屏供审图）',
+        ('seq', [('tap', 2050, 694), ('tap', 1200, 650)]),
+        min_delta=0.001, settle=2.0, plane='menu')
+    modal_confirm.note = (
+        '存档窗打开后点已占用槽（save 步写入的 (1200,650)）：覆盖确认对话框必须出现'
+        '（可见变化）；after 截图即确认框证据，交人工审图；步末不关闭，保留模态态')
+    steps += [modal_blank, modal_confirm]
     return steps
 
 
@@ -1017,6 +1037,24 @@ def aoi_steps():
         restart,
     ]
     steps += aoi_menu_steps()
+
+    # 四面契约·菜单与模态浮层闭环（远端 df7afa5 口径的 harness 落地）：空白非穿透
+    # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
+    modal_blank = Step(
+        'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
+        ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
+        counters=True, counters_hold=True, settle=2.0, plane='menu')
+    modal_blank.note = (
+        '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
+        'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
+    modal_confirm = Step(
+        'modal-occupied-confirm', '菜单面 占用槽覆盖确认可见（留屏供审图）',
+        ('seq', [('tap', 2050, 694), ('tap', 1200, 650)]),
+        min_delta=0.001, settle=2.0, plane='menu')
+    modal_confirm.note = (
+        '存档窗打开后点已占用槽（save 步写入的 (1200,650)）：覆盖确认对话框必须出现'
+        '（可见变化）；after 截图即确认框证据，交人工审图；步末不关闭，保留模态态')
+    steps += [modal_blank, modal_confirm]
     return steps
 
 
@@ -1384,6 +1422,11 @@ def bishop_steps():
         elif step.sid == 'quickload':
             step.absent = ('无快读：读档只有标题 读取（首确认列首个槽、次确认载入，'
                            'title_scene.rs:300-328）；游戏内 RestoreCommonData 无调用方')
+    modal_gap = Step('modal-overlay', 'modal-overlay', None, plane='menu')
+    modal_gap.gap = ('四面契约的菜单与模态浮层闭环在本台不适用：存档由重写层承载'
+                     '（schema-1 夹具，SATD-bishop-entry-rewrite），重写侧没有原生'
+                     '存档浮层 → 覆盖确认/非穿透语义无承载面，按具名不可达记')
+    steps.append(modal_gap)
     return steps
 
 
@@ -1589,6 +1632,9 @@ def artemis_steps():
         cancel,
     ]
     gaps = {
+        'modal-overlay': ('四面契约的菜单与模态浮层闭环在本台不适用：标题只有读取且 '
+                          'ui.asb 无 load 标签（存档面不可达），游戏内存档链为 '
+                          'SATD-artemis-native-save 具名拒绝 → 无实存读浮层可闭环'),
         'save': ('标题只有 读取（bt_load → adv_load → open_ui(\'load\')）：载入屏在 '
                  'ui.asb 没有 load 标签；游戏内存档键 F7=118 不在手机 keyMask'
                  '（模板只映 ENTER/SPACE/DPAD/TAB/PAGE/CTRL/ESC）；原生存档容器 '
@@ -1839,6 +1885,9 @@ def srpgstudio_steps():
                  '（scene-title.js:495-505），而 demo 因 root.openMap 答 false 降级为 '
                  'NotEnter（host_api.rs:1133）→ 没有可跳过的流'),
         'config': '无设置：标题菜单三条不含设置，ConfigScreen 在本路径没有输入路由',
+        'modal-overlay': ('四面契约的菜单与模态浮层闭环在本台不适用：続きから始める '
+                          'Disabled（无存档、端口不写原生档）且游戏内无存档菜单 '
+                          '→ 覆盖确认/非穿透语义无承载面，按具名不可达记'),
         'return_title': ('无回标题：场景栈只到 BATTLESETUP，newGame 是单向的，没有回标题'
                          '入口'),
         'choice': ('无选项：第一个事件页只有 MessageShow 正文（09.4 导出两条 #rec），'
@@ -2474,6 +2523,14 @@ class TestDeliveryPath(unittest.TestCase):
             after = numbers.get('counters_after')
             if before is None or after is None:
                 return 'failed', '翻译计数行不可读（P2ATranslation），按压效果不可观测'
+            if getattr(step, 'counters_hold', False):
+                if sum(after) > sum(before):
+                    return ('failed',
+                            f'浮层未拦住按压：底层剧情前进 before={before} after={after}'
+                            '（穿透=红，浮层空白区域不得驱动对白）')
+                return ('passed',
+                        f'浮层空白非穿透：计数保持 before={before} after={after}'
+                        '（底层对白未推进）')
             if sum(after) <= sum(before):
                 return ('failed',
                         f'按压后翻译计数未动：before={before} after={after}'
@@ -3477,8 +3534,12 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertLess(order.index('menu-reentry'), order.index('load-window'))
         self.assertLess(order.index('load-window'), order.index('load'))
         pressing = [step.sid for step in steps if step.action is not None and not step.absent]
-        self.assertEqual('load', pressing[-1],
-                         'load 必须是最后一个按压步：载入后的消息窗无已证的回 c-bar 出口')
+        self.assertEqual('load', pressing[-3],
+                         'load 是存读闭环的最后一个剧情按压步，其后只接四面契约的两道'
+                         '模态浮层步（空白非穿透 + 占用槽覆盖确认）')
+        self.assertEqual(['modal-blank-nonpassthrough', 'modal-occupied-confirm'],
+                         pressing[-2:],
+                         '菜单与模态浮层闭环（df7afa5 口径）必须是收尾的两步')
         self.assertNotIn('save', [step.sid for step in steps if step.absent])
         self.assertNotIn('load', [step.sid for step in steps if step.absent])
 
