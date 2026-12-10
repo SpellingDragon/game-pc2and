@@ -1648,6 +1648,14 @@ def artemis_steps():
              '（csv_android.tbl:302）→ 这正是 exkey 等的那次按压，sysshow 把消息窗放回'
              '（ui.asb:139-143）；与 control-escape 构成一次藏/现对，观测窗由 play 步'
              '留下。标题上 BACK 同为 ui=EXIT（无 exit 标签）→ 只在游戏内按')
+    config = Step(
+        'config', '菜单面 设置（标题 bt_config → conf 页往返）', ('tap', 1419, 992),
+        min_delta=0.01, plane='menu', context='标题',
+        note='bt_config（csv_android.tbl:589：706,628,160x67，画布中心 (786,661)）→ '
+             '(786*1.5+240, 661*1.5) = (1419, 992)：title_click 的 bt_config 分支 '
+             'se_ok()+adv_config() → sysvo("open_config")/open_ui(\'conf\') → fn.push 至 '
+             'popfunc02 → conf_init 建 csv.ui_config1 第 1 页（500.sy.* 层）——conf 整屏换帧；'
+             '基调用帧修复后 fn.pop 的 [return] 回到标题（artemis_conf_round_trip 钉住）')
     steps = [
         control_step('up', ('key', KEY_UP), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
         control_step('down', ('key', KEY_DOWN), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
@@ -1657,6 +1665,7 @@ def artemis_steps():
         control_step('right', ('key', KEY_RIGHT),
                      f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 RIGHT 行是 '
                      'QLOAD（csv_android.tbl:235），目标 ui.asb 无 qload 标签 → 不按'),
+        config,
         enter,
         scene_point,
         enter_key,
@@ -1689,8 +1698,6 @@ def artemis_steps():
                  'keyMask → 手机上没有入口 → 不可达'),
         'skip': ('F4=115（adv=SKIP → adv_skipstart，需 scr.areadflag 或 conf.messkip=1）'
                  '不在 keyMask → 手机上没有入口 → 不可达'),
-        'config': ('标题 bt_config → adv_config → open_ui(\'conf\')；config 界面（conf 标签/'
-                   '位图面板）未证，手机也没有对应键（F2=113 不在 keyMask）→ 不可达'),
         'return_title': ('go_title 标签存在（ui.asb:133：alldelete/saving/syssave/reset），'
                          '但没有已证的输入接线：key 表里 MENU/EXIT 落 open_ui(\'menu\')/'
                          'close_ui，不经 go_title → 不可达'),
