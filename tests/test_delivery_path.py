@@ -1646,12 +1646,13 @@ def srpgstudio_steps():
     is answered from that chain:
 
       up/down/left/right — named no-change gaps, pressed once each. A direction is
-                consumed only through `InputControl.getDirectionState` →
+                consumed through `InputControl.getDirectionState` →
                 `root.isInputState`, the held word (`singleton-inputcontrol.js:
-                101-173`); the host injects `input keyevent` as
-                buttons_down/buttons_pressed (`embedded.rs:233/601`), so a
-                zero-length down/up pair may never span a frame (the 2026-12-08
-                Pasture skip lesson) and the press may have no consumer at all.
+                101-173`); the title scrollbar now moves its selection index on a
+                held direction (crate anchor
+                `srpg_menu_direction_moves_the_title_selection_index`), but the
+                index has no visible outlet (the cursor record answers null), so
+                the press is still a named no-change gap.
                 Even when sampled the index has no visible outlet: the selection
                 cursor `menu_selectCursor` answers null (its project graphics
                 list is constructor-empty;
@@ -1712,21 +1713,18 @@ def srpgstudio_steps():
     backlog, auto, skip, config, return title, choice, page, transition, first
     line) have no entry or no input route on this title and carry named gaps.
 
-    Play plane. The crossing *is* the enter press: title (0) → BATTLESETUP (3)
-    with map OP installed. The battle-setup entry stops before committing a
-    single frame (`SATD-srpgstudio-battle-setup`), so there is no second frame to
-    compare; `play-scene` is a named gap and does not press again (the session
-    already sits at its named stop).
+    Play plane. The enter press carries the title into the event scene and the
+    first line is drawn; `play-scene` then presses confirm once more and judges
+    the next line's on-screen advance (the crate pins the edge semantics:
+    `srpg_story_enter_advances_the_drawn_line` and
+    `srpg_story_held_enter_does_not_advance_the_next_line`).
 
-    Translation plane. The title and menu screens draw the command-layout labels,
-    and the 09.4 export covers four surfaces only (`#js`/`#rec`/`#project`/
-    `#textui`, `srpgstudio_localization.py` module doc), not the command layout
-    table — both faces are W5-L10N14 gaps with a substitute record. The scene face
-    is the first event page's first MessageShow line `#rec:b140` (exported
-    「やめて――ッ！！」; the page order is unproven,
-    `SATD-srpgstudio-event-loader-sequence`), a judged point: this build submits
-    no such text — `present` drives no event layer (`adapter.rs:876-880`) — so a
-    mounted build judges it red rather than gap.
+    Translation plane. The title and menu labels are covered by the `#cmd`
+    surface (09.4 exports the 77 command-layout rows); the device round submits
+    and matches `#cmd:0:9/2/1` on the title frame, so both faces are judged
+    points bound to their own label record, not gaps. The scene face is the
+    first event page's first MessageShow line `#rec:b140`: the event layer draws
+    it (0x404E4A third draw) and the runtime table matches it on device.
     """
     scrollbar = (
         '方向只经 getDirectionState → root.isInputState（held 字，singleton-inputcontrol'
@@ -1746,26 +1744,18 @@ def srpgstudio_steps():
         '确认才确定落在 最初から始める 上。settle 取 120 s（Bishop 的重启实测 120 s 口径；'
         'crate 门控的零售启动在百秒量级），设备轮按实测收敛')
     title_point = translation_step(
-        'translate-title', '标题', expect='#project:game_title',
-        reason=(
-            '标题面没有池键：标题帧的文本是命令布局表的三条标签（最初から始める/'
-            '続きから始める/終了する，数据段 0x1484f6a 起），09.4 的四个抽取面'
-            '（#js/#rec/#project/#textui）不含命令布局表 → 运行时覆盖无键可命；'
-            '同屏可绑的池记录只有项目 game_title（+0x2DC）'))
+        'translate-title', '标题', expect='#cmd:0:1')
     title_point.note = (
-        '替代记录 srpgstudio:data.dts#project:game_title；本构建的确认把会话推到 '
-        'battle setup 的 ScriptCall_Enter 停点，首屏没有正文上屏，观测帧以 title.png '
-        '与 enter 步 after 为准')
+        '标题帧的三条命令标签由 #cmd:0:x 抽面覆盖（09.4 导出的 77 行命令布局表键）；'
+        '设备实测同帧提交 srpgstudio:data.dts#cmd:0:9/2/1 且命中本面 #cmd:0:1——'
+        '原先「抽取面不含命令布局表」的缺口理由已过期。观测帧 = title.png 与 '
+        'enter 步 after')
     menu_point = translation_step(
-        'translate-menu', '菜单文案', expect='#textui:openingcommand_title',
-        reason=(
-            '菜单文案没有池键：菜单就是标题滚动条的三条命令标签'
-            '（CommandLayoutType.TITLE，scene-title.js:229-240），抽取面只有脚本字面量、'
-            '事件页正文、项目文本与 UI/text-UI 记录的显示名；滚动条取色/取字体的 '
-            'text-UI 记录 openingcommand_title 是唯一可绑的池键'))
+        'translate-menu', '菜单文案', expect='#cmd:0:2')
     menu_point.note = (
-        '替代记录 srpgstudio:data.dts#textui:openingcommand_title（滚动条的 '
-        'getScrollTextUI）；无存档时 続きから始める Disabled，完成项是 最初から始める')
+        '菜单=标题滚动条（CommandLayoutType.TITLE，scene-title.js:229-240）；同帧另一条'
+        '命令标签 #cmd:0:2 在设备实测命中（matched 含 #cmd:0:9/2/1），与标题面各绑'
+        '一条标签记录；无存档时 続きから始める Disabled，完成项是 最初から始める')
     enter = control_step(
         'enter', ('key', KEY_ENTER), min_delta=0.01, counters=True,
         note=('无存档时索引 0 = 最初から始める（_setFirstIndex，scene-title.js:110-128；'
@@ -1781,20 +1771,20 @@ def srpgstudio_steps():
               'matched 0→1，行内即下面 translate-scene 命中的 #rec:b140）'))
     enter.plane = 'control,menu'
     enter.settle = 8.0
-    play = Step('play-scene', '游玩面 跨场景（标题 → battle setup / 地图 OP）', None,
-                plane='play')
-    play.gap = (
-        '跨段是 control-enter 的同一次按压：newGame 装好起始地图（+8 索引 1、25x18、'
-        '名 OP）、场景栈进入事件场景 0x0A、开盘事件启动并把首条正文绘上屏'
-        '（attempt5b 设备实证：黑场+「住手——！！」，translate-scene 的 #rec:b140 '
-        '命中即该行；enter 的计数因果判定同一按压）——即「标题进入后跨一个场景」'
-        '已达成，画面证据与计数证据合并在 enter/translate-scene 两步；本步不重复按压')
+    play = Step('play-scene', '游玩面 跨场景（正文上再确认，下一行进屏）',
+                ('key', KEY_ENTER), min_delta=LINE_DELTA, plane='play', settle=2.0)
+    play.note = (
+        '标题 enter 已把会话带进事件场景 0x0A 并上屏首条正文（translate-scene 的 '
+        '#rec:b140 设备命中；control-enter 计数 4→5 是同一按压的因果）。本步在正文上'
+        '再确认一次：事件消息的确认路径推进到下一行（crate 锚 '
+        'srpg_story_enter_advances_the_drawn_line；按住不连推由 '
+        'srpg_story_held_enter_does_not_advance_the_next_line 钉住），行级像素变化'
+        '即判定——跨段是独立可判的游玩步，不再折进 enter')
     scene_point = translation_step('translate-scene', '场景内文本', expect='#rec:b140')
     scene_point.note = (
-        '场景内文本 = 端口寻址的第一个事件页首条 MessageShow 正文 '
-        'srpgstudio:data.dts#rec:b140（09.4 导出「やめて――ッ！！」；事件页序未证，'
-        'SATD-srpgstudio-event-loader-sequence）；present 不驱动事件层'
-        '（adapter.rs:876-880），本构建没有帧把它画出来 → 挂表构建上本面判红')
+        '场景内文本 = 第一个事件页首条 MessageShow 正文 srpgstudio:data.dts#rec:b140'
+        '（09.4 导出该记录）；事件层经 0x404E4A 第三绘上屏后运行时表命中并记 logcat'
+        '（设备轮 matched 含 #rec:b140，本面已由判分步通过）')
     steps = [
         control_step('up', ('key', KEY_UP), f'{scrollbar} → 具名「无变化」缺口'),
         control_step('down', ('key', KEY_DOWN), f'{scrollbar} → 具名「无变化」缺口'),
@@ -1837,8 +1827,8 @@ def srpgstudio_steps():
         'quicksave': ('无快存：标题菜单与 input_key_mask（0..=5）都没有快速存档的项或键'),
         'quickload': ('无快读：标题菜单三条与 input_key_mask（0..=5）都没有快速载入的项'
                       '或键'),
-        'backlog': ('无回溯：本路径没有消息历史（没有正文上屏），input_key_mask 只映 '
-                    '0..=5，也没有日志/历史键'),
+        'backlog': ('无回溯：input_key_mask 只映 0..=5，标题三条菜单也没有日志/历史项'
+                    '——引擎在本路径不暴露回溯入口'),
         'auto': '无自动：标题菜单三条与 input_key_mask 都没有自动模式项或键',
         'skip': ('无跳过：setEventSkipMode 只在 DemoFlowEntry 的选键分支'
                  '（scene-title.js:495-505），而 demo 因 root.openMap 答 false 降级为 '
@@ -3969,24 +3959,24 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('scene-title.js', by['transition'].gap)
 
     def test_srpgstudio_play_crossing_is_the_title_to_battle_setup_handover(self):
-        """游玩面：跨段 = control-enter 的同一次按压——标题(0) → 事件场景 0x0A，
-        首条正文上屏（attempt5b 设备实证「住手——！！」）；画面与计数证据合并于
-        enter/translate-scene 两步，本步不重复按压。
+        """游玩面：标题 enter 把会话带进事件场景 0x0A 并上屏首条正文（#rec:b140 设备
+        命中），play-scene 再确认一次判定下一行的屏上推进（crate 锚
+        srpg_story_enter_advances_the_drawn_line / ..._held_enter_does_not_...）。
 
-        反例：把 play 记成按压步（重复按压没有消费者）、把跨段写成标题内部的变化
-        （事件场景 0x0A 才是新场景）、或把 #rec:b140/住手——！！ 从理由里删掉，本用例即红。
+        反例：把 play 记成观察而非按压（跨段后的推进不可判）、把行级阈值换掉、
+        或从注释里删掉推进锚名，本用例即红。
         """
         steps = srpgstudio_steps()
-        order = [step.sid for step in steps]
         play = [step for step in steps if 'play' in step.plane]
-        self.assertEqual(1, len(play), '游玩面是一次场景切换')
+        self.assertEqual(1, len(play), '游玩面是一场戏：首句已入场景，再推一行')
         step = play[0]
-        self.assertIsNone(step.action, '不重复按压：跨段由 control-enter 的同一次按压完成')
-        self.assertTrue(step.gap, '没有第二帧可比：跨段在本构建不可见')
-        self.assertGreaterEqual(len(step.gap.strip()), 20)
-        for word in ('事件场景 0x0A', '#rec:b140', '住手——！！', 'translate-scene',
-                     'enter 的计数因果'):
-            self.assertIn(word, step.gap, f'跨段理由须点名 {word}')
+        self.assertEqual(('key', KEY_ENTER), step.action,
+                         '游玩面按压确认键：事件消息的确认路径推进下一行')
+        self.assertFalse(step.gap, '有消费者有可见变化的面不得记为缺口')
+        self.assertIs(step.min_delta, LINE_DELTA, '行级阈值应消费单一来源 LINE_DELTA')
+        for word in ('#rec:b140', 'srpg_story_enter_advances_the_drawn_line',
+                     'srpg_story_held_enter_does_not_advance_the_next_line'):
+            self.assertIn(word, step.note, f'跨段注释须点名 {word}')
 
 
 def setUpModule():
