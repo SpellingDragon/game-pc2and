@@ -2006,6 +2006,28 @@ def l10n_build_command(name, package, source, out, engine):
             '--localization-engine', engine, '--localization-source', 'workbook', '--fresh']
 
 
+def hymt3_build_command(name, package, source, out, engine):
+    """正式机翻路线：全表经本地 Hy-MT3 1.8B 翻译，构建期写覆盖产物。
+
+    （owner 口径 2026-12-10：正式 pc2and 自动化流程翻译与打包。）与 workbook
+    路线的区别只是 `--localization-source hymt3`——不再需要预先填好的面表，
+    三处观测点由机器译文覆盖；`--localization-engine` 与 hymt3 对五引擎放行。
+    """
+    return [sys.executable, str(SCRIPT), '--engine', 'crysirror', '--source', str(source),
+            '--out', str(out), '--name', name, '--application-id', package,
+            '--localization-engine', engine, '--localization-source', 'hymt3', '--fresh']
+
+
+def hymt3_build_apk(name, package, source, evidence, log, engine):
+    """The formal machine-translation build; same log and out shape."""
+    out = build_out(evidence)
+    command = hymt3_build_command(name, package, source, out, engine)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=21600)
+    log.write_text(f'$ {" ".join(command)}\n\n[stdout]\n{result.stdout}\n[stderr]\n{result.stderr}\n',
+                   encoding='utf-8')
+    return result, out
+
+
 def mount_l10n_source(game, work, engine, faces_path, log):
     """Clone the game and fill the three face targets where the build finds them.
 
@@ -2541,6 +2563,8 @@ class TestDeliveryPath(unittest.TestCase):
         prebuilt = (os.environ.get(f'PC2A_DELIVERY_APK_{key.upper()}')
                     or os.environ.get('PC2A_DELIVERY_APK'))
         faces_path = os.environ.get(FACES_ENV)
+        if faces_path and os.environ.get('PC2A_L10N_HYMT3'):
+            self.fail(f'{FACES_ENV} 与 PC2A_L10N_HYMT3 互斥：预填面表与全表机翻只能选一条')
         if prebuilt:
             source, archive, listing = preserved_source(evidence, Path(prebuilt), self)
         else:
@@ -2577,6 +2601,22 @@ class TestDeliveryPath(unittest.TestCase):
                           f'{localization_table.OVERRIDE_NAME}', result.stdout,
                           '构建日志没有写出三行覆盖产物：译文没进包，翻译面仍不可观测')
             mount = ''
+        elif os.environ.get('PC2A_L10N_HYMT3'):
+            # 正式机翻构建（全表 Hy-MT3 1.8B）：原始游戏树只读，覆盖产物随包，
+            # 三处观测点的源行在表内自然被译（不是预先填好的面表）。
+            result, out = hymt3_build_apk(spec['name'], spec['package'], game,
+                                          evidence, evidence / 'build.log', key)
+            self.assertEqual(
+                0, result.returncode,
+                f'机翻 APK 构建失败（完整日志 {evidence / "build.log"}）：\n'
+                f'{result.stdout[-1500:]}\n{result.stderr[-1500:]}')
+            wrote = re.search(rf'wrote (\d+) translated row\(s\) into '
+                              rf'{re.escape(localization_table.OVERRIDE_NAME)}',
+                              result.stdout)
+            self.assertIsNotNone(wrote,
+                                 '构建日志没有写出机翻覆盖产物：译文没进包，翻译面仍不可观测')
+            self.assertGreater(int(wrote.group(1)), 0, '机翻覆盖产物 0 行')
+            mount = f'PC2A_L10N_HYMT3=1（全表机翻，{wrote.group(1)} 行覆盖产物）'
         else:
             result, out = build_apk(spec['name'], spec['package'], game, evidence,
                                     evidence / 'build.log')
@@ -2881,6 +2921,15 @@ class TestDeliveryPlanes(unittest.TestCase):
         exported = l10n_export_command(Path('/tmp/clone'), 'aoi', Path('/tmp/export.tsv'))
         self.assertEqual('/tmp/export.tsv', exported[exported.index('--export-table') + 1],
                          '标准表导出到游戏树外：目录内目标会被发现器当译文源')
+
+    def test_hymt3_build_command_uses_the_model_route(self):
+        command = hymt3_build_command('Dragon', 'com.pc2android.dragon',
+                                      Path('/tmp/game'), Path('/tmp/out'), 'aoi')
+        self.assertEqual('aoi', command[command.index('--localization-engine') + 1])
+        self.assertEqual('hymt3', command[command.index('--localization-source') + 1],
+                         '正式机翻构建：hymt3 路线，无需预填面表')
+        self.assertIn('--fresh', command)
+        self.assertNotIn('workbook', command)
 
     def test_mount_l10n_source_fills_the_clone_table(self):
         from unittest import mock
