@@ -1021,17 +1021,17 @@ def aoi_steps():
                         'office_step），故 force-stop + am start 取第二趟标题；存档挂载在 '
                         'files/ 下。09.4 面表的 navigate 以 75 s 等标题，取 90 s 余量')
     steps = [
-        control_step('up', ('key', KEY_UP), min_delta=0.001,
+        control_step('up', ('key', KEY_UP), min_delta=0.0005,
                      note=('Port-declared 标题键盘选择（PORT_TITLE_BACK = UP/LEFT 行）：'
                            'UP 移选一行，选框 > SELECT 随选中行移动（共享文本面，'
                            'TITLE_MARKER_VISUAL_ID；aoi_title_arrows_move_the_menu_'
                            'selection 与 aoi_title_selection_marker_follows_the_arrows 钉住）')),
-        control_step('down', ('key', KEY_DOWN), min_delta=0.001,
+        control_step('down', ('key', KEY_DOWN), min_delta=0.0005,
                      note='PORT_TITLE_FORWARD（DOWN/RIGHT 行）：DOWN 移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）'),
-        control_step('left', ('key', KEY_LEFT), min_delta=0.001,
+        control_step('left', ('key', KEY_LEFT), min_delta=0.0005,
                      note=('LEFT 落 AGS bit6（a58a286a 位表修正）；PORT_TITLE_BACK 含该行，'
                            '移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）')),
-        control_step('right', ('key', KEY_RIGHT), min_delta=0.001,
+        control_step('right', ('key', KEY_RIGHT), min_delta=0.0005,
                      note='RIGHT 落 AGS bit7；PORT_TITLE_FORWARD 含该行，移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）'),
         enter,
         title_point,
@@ -3541,7 +3541,8 @@ class TestDeliveryPlanes(unittest.TestCase):
                 self.assertEqual(('key', code), step.action)
                 self.assertEqual('', step.gap, f'{sid} 已有可见消费方')
                 self.assertEqual('标题', step.context)
-                self.assertEqual(0.001, step.min_delta)
+                self.assertEqual(0.0005, step.min_delta,
+                                 '选框移动实测 0.0008（ambient 0.0000），档取 0.0005')
                 self.assertIn('SELECT', step.note)
         escape = steps['control-escape']
         self.assertEqual(('seq', [('tap', 570, 358), ('key', KEY_ESCAPE)]), escape.action,
