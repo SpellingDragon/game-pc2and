@@ -144,10 +144,18 @@ ENGINE_SPECS = {
 }
 
 
+def host_texts(texts):
+    """Drop the host keypad's button labels from a UI-text sample.
+
+    The pad is part of the player UI but carries no host state; leaving its
+    labels in makes `status_failure` read "CTRL" as a boot failure and keeps
+    the running-quiet detector from ever going quiet.
+    """
+    return [text for text in texts if text not in PAD_LABELS]
+
+
 def status_failure(texts):
     for text in texts:
-        if text in PAD_LABELS:
-            continue
         lowered = text.lower()
         if lowered.startswith(BENIGN_STATUS) or lowered in ('paused', 'stopped'):
             continue
@@ -187,7 +195,7 @@ def observe_state(device, evidence, deadline_seconds=600, quiet_needed=20):
             time.sleep(2)
             continue
         hierarchy = device.ui_hierarchy()
-        texts = device.ui_texts(hierarchy)
+        texts = host_texts(device.ui_texts(hierarchy))
         failure = status_failure(texts)
         if failure:
             (evidence / 'status-failure.txt').write_text(failure, encoding='utf-8')

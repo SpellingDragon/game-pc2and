@@ -104,6 +104,7 @@ from tests.test_engine_onboarding import (
     pc2android,
     runtime_evidence,
     snapshot_source,
+    host_texts,
     status_failure,
     tree_stamp,
 )
@@ -2993,11 +2994,14 @@ class TestDeliveryPlanes(unittest.TestCase):
                          TestDeliveryPath._act(None, device, skip.action))
         device.shell.assert_called_once_with('input', 'keyevent', '--longpress', '113')
 
-    def test_pad_labels_are_not_status_failures(self):
-        """键盘按钮标签（UP/CTRL/KEY…）不是宿主状态文本，不得判 boot 失败。"""
+    def test_pad_labels_are_not_host_state_text(self):
+        """键盘按钮标签（UP/CTRL/KEY…）不是宿主状态文本：不判失败也不计静默。"""
+        self.assertEqual(['adapter stopped: x'],
+                         host_texts(['UP', 'CTRL', 'KEY', 'adapter stopped: x']))
+        self.assertEqual([], host_texts(['UP', 'ESC', 'OK']),
+                         '仅剩键盘标签时必须为空：running 静默判据靠它归零')
         self.assertEqual('adapter stopped: x',
-                         status_failure(['UP', 'CTRL', 'KEY', 'adapter stopped: x']))
-        self.assertIsNone(status_failure(['UP', 'ESC', 'OK']))
+                         status_failure(host_texts(['UP', 'adapter stopped: x'])))
 
     def test_pad_channel_presses_the_on_screen_keypad(self):
         """验收输入面：PC2A_PAD_INPUT=1 时按 pad 坐标点按，BACK 保持系统键注入。"""
