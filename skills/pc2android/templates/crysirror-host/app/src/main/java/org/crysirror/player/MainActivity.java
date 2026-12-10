@@ -588,6 +588,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             button.setText(PAD_LABELS[index]);
             button.setFocusable(false);
             button.setSoundEffectsEnabled(false);
+            // 格宽只有 unit：默认按钮内边距会把 CTRL 挤成 "CT"，去掉边距并
+            // 缩字号让四字母标签完整可见。
+            button.setPadding(0, 0, 0, 0);
+            button.setAllCaps(false);
             button.setOnTouchListener((target, event) -> {
                 int action = event.getActionMasked();
                 if (action == MotionEvent.ACTION_DOWN) {
@@ -671,7 +675,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             // setLayoutParams 发生在测量之后，子视图会停在 (0,0) 尺寸。
             padButtons[index].layout(cells[index][0], cells[index][1],
                     cells[index][0] + unit, cells[index][1] + unit);
-            padButtons[index].setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 0.28f);
+            padButtons[index].setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 0.22f);
         }
         int handleSide = 7 * m / 100;
         FrameLayout.LayoutParams handle = new FrameLayout.LayoutParams(handleSide, handleSide);
