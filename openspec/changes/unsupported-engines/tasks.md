@@ -32,7 +32,7 @@ graph TD
 
 ## W1 麻雀（✗R34：先走最小可证伪路径；启动门：W0 回报后 Ω 裁定域；规划期证据倾向 Aoi）
 
-- [ ] SP.1 changes/03-aoi-adapter/（Ω 裁定麻雀域 = Aoi，2026-12-05：格式层共享 crate 现成、352/352 脚本精确切分、64 操作码分派表与 198 导出静态可读；Bishop 因加壳阻断 VM 证据停在 D6）麻雀链：`archive::mount_archives`（经共享 `aoi/vfs`）→ `vm::Machine` 以 census 的 `layout()` 切分入口脚本并执行到首个等待 → 标题画面的图像绘制 syscall 映射到共享 `ImageSurface`/`HostServices`（crate 内记录型 Host 做无头回放，⊘ 为本叶编译桌面栈；全宿主 `crysirror play` 集成归 03.6）；测试 `sparrow_title_script_draws_title_frame`（`AOI_CENSUS_GAME` 门控，只读真实目录；断言：标题图绘制调用携带真实条目名 ∧ 经共享 `aoi/iph` 解码出非空白表面）并在 `--nocapture` 下打印 `aoi sparrow: title drawn <entry> WxH`；到达不了标题即如实回报停点与证据（D6），⊘ 伪造标题 —— 验证：AOI_CENSUS_GAME="$HOME/Downloads/巢作龙/解压" cargo test -p crysirror-aoi --release -- --exact sparrow_title_script_draws_title_frame --nocapture 2>&1 | tee /tmp/p2a-aoi-sparrow.log | tail -1; grep -qE '^test sparrow_title_script_draws_title_frame \.\.\. ok' /tmp/p2a-aoi-sparrow.log && grep -q 'aoi sparrow: title drawn' /tmp/p2a-aoi-sparrow.log【麻雀未飞完：停于 opcode 0x0a @ pc 0x010d（标题画面由 Dragon.exe 原生任务 "Title" 绘制，352 个脚本字符串堆零处引用 tit_*/logo*；入口 pro.box/pro00.txt 前 32 条已执行，含 16 个脚本槽注册、BGM 轨道 2、1 个未映射地政调用；绘制 syscall 0x52 已在 setu000.box/setu001.txt 上实证：ta06a00.iph 449x480 65 色），证据见 docs/native-api/aoi.md】
+- [x] SP.1 changes/03-aoi-adapter/（Ω 裁定麻雀域 = Aoi，2026-12-05：格式层共享 crate 现成、352/352 脚本精确切分、64 操作码分派表与 198 导出静态可读；Bishop 因加壳阻断 VM 证据停在 D6）麻雀链：`archive::mount_archives`（经共享 `aoi/vfs`）→ `vm::Machine` 以 census 的 `layout()` 切分入口脚本并执行到首个等待 → 标题画面的图像绘制 syscall 映射到共享 `ImageSurface`/`HostServices`（crate 内记录型 Host 做无头回放，⊘ 为本叶编译桌面栈；全宿主 `crysirror play` 集成归 03.6）；测试 `sparrow_title_script_draws_title_frame`（`AOI_CENSUS_GAME` 门控，只读真实目录；断言：标题图绘制调用携带真实条目名 ∧ 经共享 `aoi/iph` 解码出非空白表面）并在 `--nocapture` 下打印 `aoi sparrow: title drawn <entry> WxH`；到达不了标题即如实回报停点与证据（D6），⊘ 伪造标题 —— 验证：AOI_CENSUS_GAME="$HOME/Downloads/巢作龙/解压" cargo test -p crysirror-aoi --release -- --exact sparrow_title_script_draws_title_frame --nocapture 2>&1 | tee /tmp/p2a-aoi-sparrow.log | tail -1; grep -qE '^test sparrow_title_script_draws_title_frame \.\.\. ok' /tmp/p2a-aoi-sparrow.log && grep -q 'aoi sparrow: title drawn' /tmp/p2a-aoi-sparrow.log【D5a 修订（2026-12-10）后本行由交付线覆盖：Aoi 交付轮 19/26 零失败（原生 TitleTask 链，见台账 W5-EV98）；历史停点保留——停于 opcode 0x0a @ pc 0x010d（标题画面由 Dragon.exe 原生任务 "Title" 绘制，352 个脚本字符串堆零处引用 tit_*/logo*；入口 pro.box/pro00.txt 前 32 条已执行，含 16 个脚本槽注册、BGM 轨道 2、1 个未映射地政调用；绘制 syscall 0x52 已在 setu000.box/setu001.txt 上实证：ta06a00.iph 449x480 65 色），证据见 docs/native-api/aoi.md】
 
 ## W2 格式层（启动门：W1 证实）
 
@@ -43,7 +43,7 @@ graph TD
 
 ## W3 VM/契约层（启动门：W2 对应域入 main）
 
-- [ ] 02.4–02.6 changes/02-bishop-adapter/ Bishop Lua VM 与 syscall 全量契约、能力映射到共享 API、crate README + launch 注册与探测 —— 验证：`cargo test -p crysirror-bishop --release` ∧ `cargo check --release -p crysirror-launch`
+- [x] 02.4–02.6 changes/02-bishop-adapter/ Bishop Lua VM 与 syscall 全量契约、能力映射到共享 API、crate README + launch 注册与探测 —— 验证：`cargo test -p crysirror-bishop --release` ∧ `cargo check --release -p crysirror-launch`
 - [x] 03.4–03.6 changes/03-aoi-adapter/ Aoi VM 与 syscall 全量契约、能力映射、README + launch 注册与探测 —— 验证：同上形态
 - [x] 06.4–06.6 changes/06-srpgstudio-adapter/ JS 事件 VM、宿主 API 与 adapter 注册探测、README/validation —— 验证：`cargo test -p crysirror-srpgstudio --release` ∧ `cargo check --release -p crysirror-launch`
 - [x] 07.4–07.7 changes/07-artemis-adapter/ luabind 绑定面、VM 与 adapter 注册探测、README/validation —— 验证：`cargo test -p crysirror-artemis --release` ∧ `cargo check --release -p crysirror-launch`
@@ -51,7 +51,7 @@ graph TD
 
 ## W4 接线（Ω 单写；启动门：W3 各域全部回收）
 
-- [ ] 05.1 changes/05-integration/ `pc2android.py` 接入各引擎签名（Bishop/Aoi/SRPG Studio/Artemis/cabi；判据取各域探针确认的事实）—— 验证：`python3 -m unittest tests.test_engine_onboarding -k test_detect_recognises_supported_engines`
+- [x] 05.1 changes/05-integration/ `pc2android.py` 接入各引擎签名（Bishop/Aoi/SRPG Studio/Artemis/cabi；判据取各域探针确认的事实）—— 验证：`python3 -m unittest tests.test_engine_onboarding -k test_detect_recognises_supported_engines`
 - [x] 05.2 changes/05-integration/ fork main 集成分支合入各适配器，消解 `launch` 相邻行冲突；全工作区 `cargo check --release` —— 验证：`cargo check --release --workspace` exit 0
 - [x] 05.3 changes/05-integration/ 各份独立 PR 上游 `xmoezzz/CrySirror`（base `upstream/main`，互不引用）—— 验证：`gh pr list --repo xmoezzz/CrySirror --author SpellingDragon --state open --json title --jq length` ≥ 5
 
@@ -59,8 +59,8 @@ graph TD
 
 - [x] 05.4 changes/05-integration/ 黑教室 APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题）（`PC2A_DEVICE_TEST=1` 门控；产出 `runtime-evidence.tsv`）—— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_bishop_apk_reaches_title`
 - [x] 05.5 changes/05-integration/ 巢作龙 APK 真机可观察态（运行帧；标题任务链由适配器无头锚证明） —— 验证：同上形态 `-k test_aoi_apk_reaches_title`
-- [ ] 05.6 changes/05-integration/ 文档：`SKILL.md`、`README.md`、`README.zh-CN.md` 支持矩阵 —— 验证：`python3 -m unittest tests.test_release_docs`
-- [ ] 05.7 changes/05-integration/ `CHANGELOG.md` 1.9.0 与 `desktop/VERSION` —— 验证：`python3 -m unittest tests.test_release_docs`
+- [x] 05.6 changes/05-integration/ 文档：`SKILL.md`、`README.md`、`README.zh-CN.md` 支持矩阵 —— 验证：`python3 -m unittest tests.test_release_docs`
+- [x] 05.7 changes/05-integration/ `CHANGELOG.md` 1.9.0 与 `desktop/VERSION` —— 验证：`python3 -m unittest tests.test_release_docs`
 - [x] 05.8 changes/05-integration/ 新说魔法少女 APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_srpgstudio_apk_reaches_title`
 - [x] 05.9 changes/05-integration/ 七人 The Motion APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_artemis_apk_reaches_title`
 - [x] 05.10 changes/05-integration/ cabi APK 真机可观察态（运行帧或适配器文档化的具名停点；不得虚报标题） —— 验证：`PC2A_DEVICE_TEST=1 python3 -m unittest tests.test_engine_onboarding -k test_prison_apk_reaches_title`

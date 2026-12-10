@@ -43,6 +43,7 @@ flowchart TD
 | crysirror + QLIE | ✓ | ✓ | ✓（无表也可，从剧本抽取） |
 | crysirror + WillPlus/AdvHD | ✓ | ✓ | ✓（无表也可，从 Pulltop ARC 的 WS2 抽取；需未汉化原版脚本） |
 | crysirror + KiriKiri | ✓ | ✓ | ✓（无表也可，从 XP3 的 KAG `.ks` 抽取；可回写 UTF-8） |
+| crysirror + Aoi / Pasture / SRPG Studio / Artemis / Bishop | ✓ | ✓ | ✓（无表也可，只读解析各自容器；译文写运行时覆盖表，原始容器零改写） |
 | 其他 crysirror 适配器 | ✓ | ✓（沿用既有覆盖包路线） | —（适配器暂无抽取能力） |
 
 对照表只是「预译数据源」：发现、排序与空白语义对所有引擎一致；引擎相关部分只有「原始数据 ↔ 标准行」。
@@ -55,6 +56,7 @@ flowchart TD
 | qlie（crysirror） | `data*.pack` 剧本行，键 `qlie:<剧本>#<行号>`；跳过 `^` 命令、`@@` 标签与非日文/CJK 行；`^select` 行取选项列表 | 按 key 回写覆盖包 `dataN.pack`（source 校验、选项数校验） | — |
 | willplus（crysirror） | Pulltop ARC 内 WS2 V3 剧本，键 `willplus:<ARC>#<剧本>#<序号>`；取 0x14 消息、0x15 人名与 0x0F 选项，剥离尾随 `%` 控制码 | 按 key 重写 WS2（source 校验；SJIS 隧道编码；跳转地址按长度差重映射），重建 ARC 并写 `sjis_ext.bin` | —（字形用宿主系统 CJK 字体） |
 | krkr（crysirror） | XP3 内 KAG `.ks` 消息行与 `name`/`hint` 属性，键 `krkr:<剧本>#<行号>`；跳过 TJS 代码/注释，多段内联文本不抽取 | 按 key 重写 `.ks` 为 UTF-8（source 校验），XP3 原位重建，未修改条目逐字节保留 | —（字形用宿主系统 CJK 字体；`--localization-engine krkr` 保留覆盖包路线） |
+| aoi / pasture / srpgstudio / artemis / bishop（crysirror） | 只读解析器：`*.vfs` AOIEV8 脚本操作数（键 `aoi:<条目>#<指令>`）；`game.exe` UTF-16LE 文本池（`pasture:<sha>#seg:<RVA>`）；`data.dts` JS 单元/记录/项目/UI 文本（`srpgstudio:#js/#rec/#project/#textui`）；`pf8` 卷 `.ast`/`.lua`（`artemis:<条目>#<locator>`）；`bsxx.dat` 消息块（`bishop:bsxx.dat#msg:<index>`） | 按 key 写运行时覆盖表 `pc2android-l10n.tsv`（`TextRun` 整串精确替换；`build` 指纹防漂移），原始容器零改写 | 归档回写逃生门默认关闭（`gate_archive_writeback`，无批准引擎或缺乏具名证据即具名拒绝） |
 | krkr / malie / reallive / siglus | 暂无（hymt3 不可用） | 覆盖包 / 脚本回写（RealLive 含散文件安装），表按原文塌缩为 catalog | — |
 
 适配器接口（`skills/pc2android/scripts/localization_adapters.py`）：

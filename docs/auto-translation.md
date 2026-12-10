@@ -77,6 +77,7 @@ XLSX 对照表与标准表同时存在时，XLSX 按原文填，TSV 按 key 覆�
 | QLIE | `data*.pack` 剧本行；跳过 `^` 命令、`@@` 标签、反斜杠命令行、非 CJK 行 | 按 key 写覆盖包；source 漂移、选项数守卫 | 无对照表可直接抽取；`^select` 选项数校验属于 QLIE 适配器，不是标准表公共字段 |
 | WillPlus/AdvHD | WS2 V3 的 `0x14` 消息、`0x15` 人名、`0x0F` 选项 | 按 key 重写 WS2；SJIS 隧道编码、跳转地址重映射、重建 ARC | 目标字不可表示时写 `sjis_ext.bin` |
 | KiriKiri | XP3 内 KAG `.ks` 消息行、`name/hint` 属性；跳过 TJS 代码/注释 | 按 key 重写 UTF-8；XP3 原位重建 | 未修改条目逐字节保留 |
+| Aoi / Pasture / SRPG Studio / Artemis / Bishop | 只读解析器：`*.vfs` 的 AOIEV8 脚本行；`game.exe` 的 UTF-16LE 文本池；`data.dts` 记录与 JS 源、项目/UI 文本；`pf8` 卷内 `.ast`/`.lua`/`.iet`；`bsxx.dat` 消息块 | 按 key 写运行时覆盖表 `pc2android-l10n.tsv`（`TextRun` 整串精确替换），原始容器零改写 | 覆盖表按 `build` 指纹防漂移；归档回写逃生门默认关闭 |
 | 其他 CrySirror 引擎 | 无 hymt3 抽取 | 覆盖包 / 脚本回写 | 仍可用 XLSX 或标准表按原文匹配 |
 
 适配器注册表在 `skills/pc2android/scripts/localization_adapters.py`；是否有本地模型翻译能力，取决于适配器是否提供 `extract`，不再散落引擎名判断。
