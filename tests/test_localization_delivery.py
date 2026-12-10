@@ -54,6 +54,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import localization_table  # noqa: E402
+from tests.temp_sweep import sweep_stale_p2a  # noqa: E402
 
 SCRIPT = SCRIPTS / 'pc2android.py'
 HOST_TEMPLATE = ROOT / 'skills' / 'pc2android' / 'templates' / 'crysirror-host'
@@ -1205,3 +1206,9 @@ class TestLocalizationDeliveryUnit(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def setUpModule():
+    # Reclaim p2a-* staging clones that killed runs left behind (temp_sweep).
+    from tests.temp_sweep import sweep_stale_p2a
+    sweep_stale_p2a()

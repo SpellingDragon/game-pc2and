@@ -78,6 +78,7 @@ down）。引擎侧释放边沿锁存是另一单修复，两侧同时到位才�
 import base64
 import hashlib
 import json
+from tests.temp_sweep import sweep_stale_p2a  # noqa: E402
 import os
 import re
 import shutil
@@ -3790,3 +3791,9 @@ class TestDeliveryPlanes(unittest.TestCase):
         for word in ('事件场景 0x0A', '#rec:b140', '住手——！！', 'translate-scene',
                      'enter 的计数因果'):
             self.assertIn(word, step.gap, f'跨段理由须点名 {word}')
+
+
+def setUpModule():
+    # Reclaim p2a-* staging clones that killed runs left behind (temp_sweep).
+    from tests.temp_sweep import sweep_stale_p2a
+    sweep_stale_p2a()

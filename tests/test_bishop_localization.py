@@ -26,6 +26,7 @@ for entry in (ROOT, SCRIPTS):
         sys.path.insert(0, str(entry))
 
 import bishop_localization  # noqa: E402
+from tests.temp_sweep import sweep_stale_p2a  # noqa: E402
 
 GAME_ENV = 'PC2A_BISHOP_GAME'
 MESSAGE_COUNT = 37086
@@ -202,3 +203,9 @@ class TestBishopRealGameCensus(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def setUpModule():
+    # Reclaim p2a-* staging clones that killed runs left behind (temp_sweep).
+    from tests.temp_sweep import sweep_stale_p2a
+    sweep_stale_p2a()

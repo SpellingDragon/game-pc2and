@@ -26,6 +26,7 @@ import time
 from xml.etree import ElementTree
 import unittest
 from pathlib import Path
+from tests.temp_sweep import sweep_stale_p2a  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'skills' / 'pc2android' / 'scripts' / 'pc2android.py'
@@ -647,3 +648,9 @@ class TestEngineOnboarding(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def setUpModule():
+    # Reclaim p2a-* staging clones that killed runs left behind (temp_sweep).
+    from tests.temp_sweep import sweep_stale_p2a
+    sweep_stale_p2a()
