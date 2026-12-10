@@ -746,7 +746,9 @@ def pasture_steps():
     modal_confirm.note = (
         '对话框确认钮 (1560,650)=逻辑 (880,433)：CONFIRM_X 880、行 y±19 内，index 0 = '
         'confirm() 写盘（save_overwrite 分支）；after 为写后帧，与上一帧的确认框差异即证据')
-    steps += [modal_blank, modal_window, modal_occupied, modal_confirm]
+    order = [step.sid for step in steps]
+    at = order.index('save') + 1
+    steps[at:at] = [modal_blank, modal_window, modal_occupied, modal_confirm]
     return steps
 
 
@@ -1083,7 +1085,9 @@ def aoi_steps():
         'c02 重开存窗，slot 0（已占用，save 步写入）首按选中、次按直写：SaveTask 的 '
         'select-then-confirm 没有覆盖对话框（引擎自身的表单语义，无嵌套确认面）；'
         'after=写后窗口帧，两帧交审图，行为类别（直覆）由审图确认')
-    steps += [modal_blank, modal_window, modal_escape, modal_occupied]
+    order = [step.sid for step in steps]
+    at = order.index('window-return') + 1
+    steps[at:at] = [modal_blank, modal_window, modal_escape, modal_occupied]
     return steps
 
 
@@ -3607,12 +3611,14 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertLess(order.index('menu-reentry'), order.index('load-window'))
         self.assertLess(order.index('load-window'), order.index('load'))
         pressing = [step.sid for step in steps if step.action is not None and not step.absent]
-        self.assertEqual('load', pressing[-5],
-                         'load 是存读闭环的最后一个剧情按压步，其后接四面契约的模态链')
-        self.assertEqual(['modal-blank-nonpassthrough', 'modal-save-window',
-                          'control-escape', 'modal-occupied-slot'],
-                         pressing[-4:],
-                         '模态链=非穿透→开窗留证→ESC 关窗（控面）→占用槽直写（菜单面）')
+        self.assertEqual('load', pressing[-1],
+                         'load 仍是该会话的最后一个剧情按压步')
+        self.assertEqual(
+            ['modal-blank-nonpassthrough', 'modal-save-window', 'control-escape',
+             'modal-occupied-slot'],
+            order[order.index('window-return') + 1:order.index('window-return') + 5],
+            '模态链紧跟存窗会话：非穿透→开窗留证→ESC 关窗（控面）→占用槽直写（菜单面），'
+            '此时脚本未 halt、Office 轮询在跑，存窗才真正可开')
         self.assertNotIn('save', [step.sid for step in steps if step.absent])
         self.assertNotIn('load', [step.sid for step in steps if step.absent])
 
