@@ -122,6 +122,7 @@ from tests.test_localization_delivery import (  # noqa: E402
     three_faces,
 )
 import localization_table  # noqa: E402
+import crysirror_pad  # noqa: E402
 # 09.1e 的 bsxx.dat 只读解析（首个 0x1d 站点、描述符 6/7）：Bishop 存档夹具的 pc 与
 # 变量数必须来自被测游戏的同一份容器，harness 不写死 0x37b35/168。
 import bishop_localization  # noqa: E402
@@ -265,6 +266,45 @@ def key_command(code, longpress=False):
         command.append('--longpress')
     command.append(str(code))
     return command
+
+
+# 验收的控制面必须走真实用户可达的输入面：触屏手机的键只来自宿主虚拟键盘
+# （README「输入面」）。PC2A_PAD_INPUT=1 时 `_act` 把 pad 覆盖的键改成点按
+# 键盘坐标（`input tap`），长按形态在同一坐标按住（`input swipe x y x y ms`）；
+# BACK 是系统导航键（每台 Android 设备都有），保持 keyevent 注入。默认关闭是
+# 为了让保持注入语义的诊断/单测路径原样可跑——验收命令显式带 =1。
+PAD_ENV = 'PC2A_PAD_INPUT'
+PAD_HOLD_MS = 800
+
+
+def pad_button(code):
+    """虚拟键盘上承载该 KeyEvent 的按钮 id；pad 无此键返回 None（如 BACK）。"""
+    return next((row[0] for row in crysirror_pad.PAD_KEYS if row[2] == code), None)
+
+
+def pad_press(device, code, held=False):
+    """在宿主虚拟键盘上点按/按住一个键；返回动作文本，pad 无此键返回 None。
+
+    坐标由 `crysirror_pad.pad_geometry` 按当前屏幕尺寸算出，Java 那边由
+    `tests/test_crysirror_host_input.py` 钉住同一组整数，两边漂移即红。
+    """
+    button = pad_button(code)
+    if button is None:
+        return None
+    size = getattr(device, 'pad_size', None)
+    if size is None:
+        output = device.shell('wm', 'size', check=False).stdout or ''
+        match = re.search(r'(\d+)x(\d+)', output)
+        size = (int(match.group(1)), int(match.group(2))) if match else None
+        device.pad_size = size
+    if size is None:
+        raise LookupError(f'虚拟键盘按点不可得：wm size 无输出（{output.strip()!r}）')
+    x, y = crysirror_pad.pad_tap(button, *size)
+    if held:
+        device.shell('input', 'swipe', str(x), str(y), str(x), str(y), str(PAD_HOLD_MS))
+        return f'pad-hold {button} {x},{y}'
+    device.shell('input', 'tap', str(x), str(y))
+    return f'pad-tap {button} {x},{y}'
 
 
 def control_step(name, action, reason='', context='标题', min_delta=0.01, note='',
@@ -2232,9 +2272,17 @@ class TestDeliveryPath(unittest.TestCase):
                 texts.append(self._act(device, sub))
             return 'seq ' + ' + '.join(texts)
         if kind == 'key':
+            if os.environ.get(PAD_ENV):
+                pressed = pad_press(device, action[1])
+                if pressed:
+                    return pressed
             device.shell(*key_command(action[1]))
             return f'keyevent {action[1]}'
         if kind == 'longkey':
+            if os.environ.get(PAD_ENV):
+                pressed = pad_press(device, action[1], held=True)
+                if pressed:
+                    return pressed
             device.shell(*key_command(action[1], longpress=True))
             return f'keyevent --longpress {action[1]}'
         if kind == 'text':
@@ -2881,6 +2929,26 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('keyevent --longpress 113',
                          TestDeliveryPath._act(None, device, skip.action))
         device.shell.assert_called_once_with('input', 'keyevent', '--longpress', '113')
+
+    def test_pad_channel_presses_the_on_screen_keypad(self):
+        """验收输入面：PC2A_PAD_INPUT=1 时按 pad 坐标点按，BACK 保持系统键注入。"""
+        from unittest import mock
+
+        device = mock.Mock()
+        device.pad_size = None
+        device.shell.return_value = mock.Mock(stdout='Physical size: 2400x1080\n')
+        with mock.patch.dict(os.environ, {PAD_ENV: '1'}):
+            self.assertEqual('pad-tap ok 2182,999',
+                             TestDeliveryPath._act(None, device, ('key', KEY_ENTER)))
+            device.shell.assert_called_with('input', 'tap', '2182', '999')
+            self.assertEqual('pad-tap esc 2303,999',
+                             TestDeliveryPath._act(None, device, ('key', KEY_ESCAPE)))
+            self.assertEqual('pad-hold ctrl 96,80',
+                             TestDeliveryPath._act(None, device, ('longkey', KEY_CTRL)))
+            device.shell.assert_called_with('input', 'swipe', '96', '80', '96', '80', '800')
+            self.assertEqual('keyevent 4',
+                             TestDeliveryPath._act(None, device, ('key', KEY_BACK)),
+                             'BACK 是系统导航键，pad 无此键位，保持注入')
 
     def test_pasture_line_steps_share_one_tiered_threshold(self):
         """`LINE_DELTA` 是行级阈值的唯一来源，并按挂表分档（92b4469）。

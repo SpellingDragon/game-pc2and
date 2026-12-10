@@ -154,6 +154,13 @@ ENTER/DPAD/ESC；2026-12-10 实测缺口是交付 harness 一直用 `adb input k
   `MainActivity.java`（`ZstdInputStream` 以同签名桩类替位，`org.json` 在
   android.jar 内）；编译通过只证明 Java 语法与 API 面成立，设备行为另行
   实机验证，两者分开记录。
+- 交付 harness 点按通道：验收轮设 `PC2A_PAD_INPUT=1`，控制面步骤的按键
+  改为在虚拟键盘坐标上 `input tap`（一次点按=一对按下/抬起帧），长按形态
+  为同坐标 `input swipe x y x y 800`（按住 800ms 再抬）；pad 无键位的
+  BACK 保持 `input keyevent 4` 注入（每台 Android 设备都有系统导航键）。
+  坐标取 `scripts/crysirror_pad.py::pad_geometry`（`wm size` 定 W×H），
+  与 Java `layoutPad` 由 `tests/test_crysirror_host_input.py` 双向钉住。
+  默认关闭只为让保持注入语义的诊断路径原样可跑。
 
 ## 发布与交付
 
