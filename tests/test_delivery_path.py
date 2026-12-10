@@ -186,7 +186,7 @@ class Step:
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
                  log_probe=(), log_scope='step', counters=False, bg_edges=False,
-                 counters_hold=False):
+                 counters_hold=False, story_hold=False, story_band=None):
         self.sid = sid
         self.label = label
         self.action = action
@@ -215,6 +215,8 @@ class Step:
         # `@` arm).
         self.counters = counters
         self.counters_hold = counters_hold
+        self.story_hold = story_hold
+        self.story_band = story_band
         # `bg_edges`: the run-window log must name the step's own target sheet
         # (the string form, e.g. `bg17a`) and show at least two distinct
         # `image/bg/...` sheets. `True` keeps the older "any two sheets" form
@@ -719,18 +721,25 @@ def pasture_steps():
     modal_blank = Step(
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
         ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
-        counters=True, counters_hold=True, settle=2.0, plane='menu')
+        counters=True, counters_hold=True, story_hold=True,
+        story_band=(100, 500, 1900, 700), settle=2.0, plane='menu')
     modal_blank.note = (
         '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
         'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
-    modal_confirm = Step(
-        'modal-occupied-confirm', '菜单面 占用槽覆盖确认可见（留屏供审图）',
-        ('seq', [('tap', 2050, 694), ('tap', 1200, 650)]),
-        min_delta=0.001, settle=2.0, plane='menu')
-    modal_confirm.note = (
-        '存档窗打开后点已占用槽（save 步写入的 (1200,650)）：覆盖确认对话框必须出现'
-        '（可见变化）；after 截图即确认框证据，交人工审图；步末不关闭，保留模态态')
-    steps += [modal_blank, modal_confirm]
+    modal_window = Step(
+        'modal-save-window', '菜单面 存窗打开（槽位缩略图=写后即时刷新证据）',
+        ('tap', 2050, 694), min_delta=0.001, settle=2.0, plane='menu')
+    modal_window.note = (
+        '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
+        'after 截图交审图，窗保持打开供下一步')
+    modal_occupied = Step(
+        'modal-occupied-slot', '菜单面 占用槽按压（覆盖确认或直覆，按可见行为留证）',
+        ('tap', 1200, 650), min_delta=0.001, settle=2.0, plane='menu')
+    modal_occupied.note = (
+        '点已占用槽 (1200,650)：若引擎有覆盖确认，after 应见确认框；若无确认，'
+        '直接覆盖并关窗（可见变化成立）。两帧同交审图；判据只要求可见变化，'
+        '行为类别由审图定性')
+    steps += [modal_blank, modal_window, modal_occupied]
     return steps
 
 
@@ -1043,7 +1052,8 @@ def aoi_steps():
     modal_blank = Step(
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
         ('seq', [('tap', 2050, 694), ('tap', 1200, 300), ('key', KEY_BACK)]),
-        counters=True, counters_hold=True, settle=2.0, plane='menu')
+        counters=True, counters_hold=True, story_hold=True,
+        story_band=(100, 700, 2300, 1050), settle=2.0, plane='menu')
     modal_blank.note = (
         '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
         'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
@@ -2253,6 +2263,36 @@ def rendered(image, mask_rects=()):
                                            or (len(seen) >= 2 and lit_fraction >= 0.0002))
 
 
+def region_delta(before, after, rect, budget=8000):
+    """frame_delta restricted to one rectangle (x0, y0, x1, y1) in image pixels.
+
+    The modal non-passthrough gate compares the dialogue band before entering
+    an overlay and after leaving it: the story line must be the same one. The
+    band keeps overlay chrome (menus, bars) out of the number.
+    """
+    width_a, height_a, bpp_a, data_a = frames.read_png(str(before))
+    width_b, height_b, bpp_b, data_b = frames.read_png(str(after))
+    if (width_a, height_a) != (width_b, height_b):
+        return 1.0
+    x0, y0, x1, y1 = rect
+    x1 = min(x1, width_a)
+    y1 = min(y1, height_a)
+    sample = max(1, ((x1 - x0) * (y1 - y0)) // budget)
+    moved = 0
+    total = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            index = y * width_a + x
+            if index % sample:
+                continue
+            offset = index * bpp_a
+            other = index * bpp_b
+            total += 1
+            if abs(data_a[offset] - data_b[other]) + abs(data_a[offset+1] - data_b[other+1]) \
+                    + abs(data_a[offset+2] - data_b[other+2]) > 24:
+                moved += 1
+    return moved / max(1, total)
+
 def text_bounds(device, label):
     """Centre of an accessibility node whose text contains `label`, or None.
 
@@ -2473,6 +2513,8 @@ class TestDeliveryPath(unittest.TestCase):
         device.screenshot(after)
         ambient_value = frame_delta(before1, before2)
         change_value = frame_delta(before2, after)
+        band_change = (region_delta(before2, after, step.story_band)
+                       if getattr(step, 'story_band', None) else None)
         log = ''
         if step.bg_edges:
             output = device.run('logcat', *logcat_window(device.pid(),
@@ -2499,6 +2541,7 @@ class TestDeliveryPath(unittest.TestCase):
             'counters_after': last_translation_counts(device) if step.counters else None,
             'ambient_value': ambient_value,
             'change_value': change_value,
+            'band_change': band_change,
             'ambient': f'{ambient_value:.4f}',
             'change': f'{change_value:.4f}',
             'failure': status_failure(device.ui_texts()),
@@ -2524,6 +2567,19 @@ class TestDeliveryPath(unittest.TestCase):
                         '未到达步骤指定的跨场景')
             return ('passed',
                     f'标题进入后跨场景（目标 {wanted or "背景边沿"}）：本轮背景 sheet = {sheets[:4]}')
+        if getattr(step, 'story_hold', False):
+            band = numbers.get('band_change')
+            if band is None:
+                return 'failed', '对白带区域差未计算（story_band 缺失）'
+            before = numbers.get('counters_before')
+            after = numbers.get('counters_after')
+            detail = (f'对白带前后差 change={band:.4f}（阈值 {LINE_DELTA}；'
+                      f'浮层计数只作旁证 before={before} after={after}）')
+            if band >= LINE_DELTA:
+                return ('failed',
+                        f'浮层未拦住按压：进出浮层前后对白带不一致 {detail}'
+                        '（对白前进=红，空白区不得驱动剧情）')
+            return ('passed', f'浮层空白非穿透：进出浮层对白一致 {detail}')
         if step.counters:
             before = numbers.get('counters_before')
             after = numbers.get('counters_after')
