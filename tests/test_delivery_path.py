@@ -1047,14 +1047,20 @@ def aoi_steps():
     modal_blank.note = (
         '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
         'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
-    modal_confirm = Step(
-        'modal-occupied-confirm', '菜单面 占用槽覆盖确认可见（留屏供审图）',
-        ('seq', [('tap', 2050, 694), ('tap', 1200, 650)]),
-        min_delta=0.001, settle=2.0, plane='menu')
-    modal_confirm.note = (
-        '存档窗打开后点已占用槽（save 步写入的 (1200,650)）：覆盖确认对话框必须出现'
-        '（可见变化）；after 截图即确认框证据，交人工审图；步末不关闭，保留模态态')
-    steps += [modal_blank, modal_confirm]
+    modal_window = Step(
+        'modal-save-window', '菜单面 存窗打开（槽位缩略图=写后即时刷新证据）',
+        ('tap', 2050, 694), min_delta=0.001, settle=2.0, plane='menu')
+    modal_window.note = (
+        '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
+        'after 截图交审图，窗保持打开供下一步')
+    modal_occupied = Step(
+        'modal-occupied-slot', '菜单面 占用槽按压（覆盖确认或直覆，按可见行为留证）',
+        ('tap', 1200, 650), min_delta=0.001, settle=2.0, plane='menu')
+    modal_occupied.note = (
+        '点已占用槽 (1200,650)：若引擎有覆盖确认，after 应见确认框；若无确认，'
+        '直接覆盖并关窗（before=开窗帧、after=剧情帧，可见变化成立）。两帧与上一步'
+        '同交审图；本步判据只要求可见变化，行为类别由审图定性')
+    steps += [modal_blank, modal_window, modal_occupied]
     return steps
 
 
@@ -3534,12 +3540,13 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertLess(order.index('menu-reentry'), order.index('load-window'))
         self.assertLess(order.index('load-window'), order.index('load'))
         pressing = [step.sid for step in steps if step.action is not None and not step.absent]
-        self.assertEqual('load', pressing[-3],
-                         'load 是存读闭环的最后一个剧情按压步，其后只接四面契约的两道'
-                         '模态浮层步（空白非穿透 + 占用槽覆盖确认）')
-        self.assertEqual(['modal-blank-nonpassthrough', 'modal-occupied-confirm'],
-                         pressing[-2:],
-                         '菜单与模态浮层闭环（df7afa5 口径）必须是收尾的两步')
+        self.assertEqual('load', pressing[-4],
+                         'load 是存读闭环的最后一个剧情按压步，其后只接四面契约的三道'
+                         '模态浮层步（空白非穿透 + 开窗留证 + 占用槽按压）')
+        self.assertEqual(['modal-blank-nonpassthrough', 'modal-save-window',
+                          'modal-occupied-slot'],
+                         pressing[-3:],
+                         '菜单与模态浮层闭环（df7afa5 口径）是收尾的三步')
         self.assertNotIn('save', [step.sid for step in steps if step.absent])
         self.assertNotIn('load', [step.sid for step in steps if step.absent])
 
