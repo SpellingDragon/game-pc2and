@@ -39,8 +39,8 @@ PAD_KEYS = (
 )
 
 
-def pad_geometry(width, height):
-    """Tap centers (x, y) per pad key id, plus the 'handle' point, in pixels."""
+def _pad_cells(width, height):
+    """(cells{key:(x0,y0)}, unit, handle(x0,y0,side)) in full-screen pixels."""
     m = min(width, height)
     unit = 9 * m // 100
     gap = unit // 4
@@ -58,10 +58,29 @@ def pad_geometry(width, height):
         'space': (mx + 2 * (unit + gap), my), 'tab': (mx + 3 * (unit + gap), my),
         'pgup': (mx + 4 * (unit + gap), my), 'pgdn': (mx + 5 * (unit + gap), my),
     }
-    taps = {key: (x + unit // 2, y + unit // 2) for key, (x, y) in cells.items()}
     handle = 7 * m // 100
-    taps['handle'] = (width - mx - handle + handle // 2, my + handle // 2)
+    return cells, unit, (width - mx - handle, my, handle)
+
+
+def pad_geometry(width, height):
+    """Tap centers (x, y) per pad key id, plus the 'handle' point, in pixels."""
+    cells, unit, (hx, hy, hs) = _pad_cells(width, height)
+    taps = {key: (x + unit // 2, y + unit // 2) for key, (x, y) in cells.items()}
+    taps['handle'] = (hx + hs // 2, hy + hs // 2)
     return taps
+
+
+def pad_rects(width, height):
+    """Button rectangles (x0, y0, x1, y1) the pad paints, handle included.
+
+    Frame judges that ask "did the game draw" over the whole screenshot must
+    exclude these: a default-visible pad lights its own pixels and would turn
+    an otherwise black frame into a false "drawn" pass.
+    """
+    cells, unit, (hx, hy, hs) = _pad_cells(width, height)
+    rects = [(x, y, x + unit, y + unit) for (x, y) in cells.values()]
+    rects.append((hx, hy, hx + hs, hy + hs))
+    return rects
 
 
 def pad_tap(key, width, height):

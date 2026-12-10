@@ -2169,25 +2169,34 @@ def frame_delta(before, after, budget=20000):
     return moved / max(1, total)
 
 
-def rendered(image):
+def rendered(image, mask_rects=()):
     """A drawn frame: not black, or a small real drawn area over black (a HUD line).
 
     Same criterion as the smoke anchors (`test_engine_onboarding._assert_rendered`), reused
     here because delivery still requires something visible; the extra menu steps are what
-    a smoke run never proves.
+    a smoke run never proves. `mask_rects` excludes the host keypad's own pixels: the pad
+    is default-visible and would otherwise turn a black game frame into a false pass.
     """
     width, height, bpp, data = image
-    mean = frames.frame_mean(image)
+    mean = frames.frame_mean(image) if not mask_rects else 0.0
     seen = set()
     step = max(1, (width * height) // 4000)
     lit = 0
     total = 0
+    channel_sum = 0
     for index in range(0, width * height, step):
         offset = index * bpp
+        x, y = index % width, index // width
+        if any(x0 <= x < x1 and y0 <= y < y1 for (x0, y0, x1, y1) in mask_rects):
+            continue
         total += 1
-        seen.add(data[offset:offset + 3])
-        if sum(data[offset:offset + 3]) > 30:
+        pixel = data[offset:offset + 3]
+        seen.add(pixel)
+        channel_sum += sum(pixel)
+        if sum(pixel) > 30:
             lit += 1
+    if mask_rects:
+        mean = channel_sum / (3 * max(1, total))
     lit_fraction = lit / max(1, total)
     return mean, len(seen), lit_fraction, (mean > frames.BLACK_MEAN
                                            or (len(seen) >= 2 and lit_fraction >= 0.0002))
@@ -2343,7 +2352,9 @@ class TestDeliveryPath(unittest.TestCase):
         if hashlib.sha256(before).hexdigest() == hashlib.sha256(path.read_bytes()).hexdigest():
             return 'failed', '启动后截图与启动前完全相同：没有切到播放器画面', ''
         image = frames.read_png(str(path))
-        mean, colours, lit, drawn = rendered(image)
+        mask = (crysirror_pad.pad_rects(image[0], image[1])
+                if os.environ.get(PAD_ENV) else ())
+        mean, colours, lit, drawn = rendered(image, mask_rects=mask)
         detail = f'{image[0]}x{image[1]} mean={mean:.1f} colours={colours} lit={lit:.5f}'
         if not drawn:
             return 'failed', f'标题帧为纯黑无绘制（{detail}）', ''
@@ -3001,6 +3012,35 @@ class TestDeliveryPlanes(unittest.TestCase):
             self.assertEqual('keyevent 4',
                              TestDeliveryPath._act(None, device, ('key', KEY_BACK)),
                              'BACK 是系统导航键，pad 无此键位，保持注入')
+
+    def test_pad_overlay_does_not_make_a_black_frame_drawn(self):
+        """键盘默认可见且发光：标题帧「已绘制」判定必须剔除 pad 矩形。"""
+        width, height, bpp = 2400, 1080, 4
+        rects = crysirror_pad.pad_rects(width, height)
+        self.assertTrue(
+            any(x0 <= 100 < x1 and y0 <= 850 < y1 for (x0, y0, x1, y1) in rects),
+            '左下十字键区应覆盖 (100,850)：金值几何变化时这条先红')
+        data = bytearray(width * height * bpp)
+
+        def paint(rows):
+            for y in rows:
+                for x in range(width):
+                    offset = (y * width + x) * bpp
+                    data[offset:offset + 3] = bytes((235, 235, 235))
+
+        for y in range(830, 927):       # 左键格整块：发光但游戏黑
+            for x in range(48, 145):
+                offset = (y * width + x) * bpp
+                data[offset:offset + 3] = bytes((235, 235, 235))
+        image = (width, height, bpp, bytes(data))
+        _, _, _, drawn = rendered(image, mask_rects=rects)
+        self.assertFalse(drawn, '键盘发光不得把黑帧判成已绘制')
+        _, _, _, drawn = rendered(image)
+        self.assertTrue(drawn, '未遮蔽时同一帧当然算「有绘制」——对照证明遮蔽在起作用')
+        paint(range(500, 560))          # 游戏自己的中部绘制带
+        image = (width, height, bpp, bytes(data))
+        _, _, _, drawn = rendered(image, mask_rects=rects)
+        self.assertTrue(drawn, '剔除键盘后真实绘制带仍要判已绘制')
 
     def test_pasture_line_steps_share_one_tiered_threshold(self):
         """`LINE_DELTA` 是行级阈值的唯一来源，并按挂表分档（92b4469）。
