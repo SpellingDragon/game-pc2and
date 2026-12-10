@@ -1893,7 +1893,7 @@ DELIVERY = {
         'steps': aoi_steps(),
     },
     'pasture': {
-        'name': 'Prison',
+        'name': '被隔离的人们',
         'package': 'com.pc2android.prison',
         'game': ENGINE_SPECS['prison'].game,
         'adapter': 'crates/crysirror-pasture/src/adapter.rs',
@@ -1904,7 +1904,7 @@ DELIVERY = {
         'steps': pasture_steps(),
     },
     'srpgstudio': {
-        'name': 'SRPGStudio',
+        'name': '新説魔法少女',
         'package': 'com.pc2android.srpgstudio',
         'game': ENGINE_SPECS['srpgstudio'].game,
         'adapter': 'crates/crysirror-srpgstudio/src/adapter.rs',
@@ -1913,7 +1913,7 @@ DELIVERY = {
         'steps': srpgstudio_steps(),
     },
     'artemis': {
-        'name': 'Artemis',
+        'name': '七人の孕女',
         'package': 'com.pc2android.artemis',
         'game': ENGINE_SPECS['artemis'].game,
         'adapter': 'crates/crysirror-artemis/src/adapter.rs',
@@ -1922,7 +1922,7 @@ DELIVERY = {
         'steps': artemis_steps(),
     },
     'bishop': {
-        'name': 'Bishop',
+        'name': '黒の教室',
         'package': 'com.pc2android.bishop',
         'game': ENGINE_SPECS['bishop'].game,
         'adapter': 'crates/crysirror-bishop/src/adapter.rs',
