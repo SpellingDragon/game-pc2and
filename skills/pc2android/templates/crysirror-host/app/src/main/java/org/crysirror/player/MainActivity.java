@@ -592,10 +592,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             // 缩字号让四字母标签完整可见。
             button.setPadding(0, 0, 0, 0);
             button.setAllCaps(false);
-            // 键盘不进无障碍树：宿主的失败状态读取（交付 harness 的
-            // uiautomator 文本收集）只该看到 status TextView 的相位文本，
-            // 否则按钮标签 "CTRL" 会被当成适配器失败文本。
-            button.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             button.setOnTouchListener((target, event) -> {
                 int action = event.getActionMasked();
                 if (action == MotionEvent.ACTION_DOWN) {
@@ -616,7 +612,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         padHandle.setFocusable(false);
         padHandle.setSoundEffectsEnabled(false);
         padHandle.setAlpha(0.35f);
-        padHandle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         padHandle.setOnLongClickListener(target -> {
             togglePad();
             return true;
