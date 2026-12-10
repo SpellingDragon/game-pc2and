@@ -43,6 +43,7 @@ import font_fallback
 import glossary as glossary_lib
 import hymt3_settings
 import localization_adapters
+import resource_preprocess
 import localization_table
 import pipeline_state
 import rgss3_localization
@@ -9247,7 +9248,7 @@ android {{
     }}
 
     androidResources {{
-        noCompress 'json', 'ogg', 'ogg_', 'mp3', 'm4a', 'm4a_', 'png', 'png_', 'jpg', 'jpg_', 'webp', 'webm', 'wasm', 'woff', 'woff2', 'ttf', 'otf', 'asar'
+        noCompress 'json', 'ogg', 'ogg_', 'mp3', 'm4a', 'm4a_', 'png', 'png_', 'jpg', 'jpg_', 'webp', 'webm', 'wasm', 'woff', 'woff2', 'ttf', 'otf', 'asarpak'
     }}
 
     compileOptions {{
@@ -11101,6 +11102,176 @@ def write_game_asset_zip(staged, destination):
     return destination
 
 
+CRYSIRROR_ASSET_PAK = 'game.pak'
+CRYSIRROR_PAK_MAGIC = b'PC2APAK1'
+CRYSIRROR_PAK_VERSION = 1
+CRYSIRROR_PAK_NAME_LIMIT = 0xFFFF
+
+CRYSIRROR_APK_SIZE_LIMIT = 4_290_000_000
+
+_THRESHOLD_FROM_ENVIRONMENT = object()
+
+
+def crysirror_asset_pack_threshold(environ=None):
+    """Asset byte threshold; None disables packing ('off'/0 keep the plain tree)."""
+    environ = os.environ if environ is None else environ
+    raw = environ.get('PC2A_ASSET_PACK_THRESHOLD')
+    if raw is None or not str(raw).strip():
+        return CRYSIRROR_ASSET_PACK_THRESHOLD
+    text = str(raw).strip().lower()
+    if text in ('off', 'none', 'disabled', '0'):
+        return None
+    try:
+        value = int(text)
+    except ValueError as error:
+        raise RuntimeError(
+            f'PC2A_ASSET_PACK_THRESHOLD must be a byte count or "off": {raw!r}') from error
+    if value <= 0:
+        return None
+    return value
+
+
+def crysirror_zstandard_module():
+    """The python zstandard module, or None so the packer can fall back to the CLI."""
+    try:
+        import zstandard
+    except ImportError:
+        return None
+    return zstandard
+
+
+def crysirror_pak_entries(game_dir):
+    """Files to pack in header order: sorted POSIX paths, minus the loose build marker."""
+    game_dir = Path(game_dir)
+    entries = []
+    for path in sorted((item for item in game_dir.rglob('*') if item.is_file()),
+                       key=lambda item: item.relative_to(game_dir).as_posix()):
+        relative = path.relative_to(game_dir).as_posix()
+        if relative == CRYSIRROR_BUILD_MARKER:
+            continue
+        entries.append((relative, path))
+    return entries
+
+
+def crysirror_pak_name(relative):
+    """u16-prefixed UTF-8 name bytes; rejects anything the Android reader could misread."""
+    try:
+        encoded = relative.encode('utf-8')
+    except UnicodeEncodeError as error:
+        raise RuntimeError(f'asset pak entry name is not valid UTF-8: {relative!r}') from error
+    if not encoded or len(encoded) > CRYSIRROR_PAK_NAME_LIMIT:
+        raise RuntimeError(
+            f'asset pak entry name is empty or over {CRYSIRROR_PAK_NAME_LIMIT} bytes: '
+            f'{relative!r}')
+    if '\x00' in relative or '\\' in relative:
+        raise RuntimeError(f'asset pak entry name contains NUL or backslash: {relative!r}')
+    if any(part in ('', '.', '..') for part in relative.split('/')):
+        raise RuntimeError(f'asset pak entry name is not a relative POSIX path: {relative!r}')
+    return encoded
+
+
+def copy_crysirror_asset(path, sink, size, relative):
+    copied = 0
+    with open(path, 'rb') as source:
+        while True:
+            chunk = source.read(1024 * 1024)
+            if not chunk:
+                break
+            sink.write(chunk)
+            copied += len(chunk)
+    if copied != size:
+        raise RuntimeError(
+            f'asset changed while packing: {relative} ({copied} bytes, header says {size})')
+
+
+def write_crysirror_asset_pak(entries, pak_path, level=10):
+    """Header `PC2APAK1` (little-endian), then one zstd stream over the entries in order."""
+    pak_path = Path(pak_path)
+    names = [crysirror_pak_name(relative) for relative, _ in entries]
+    sizes = [path.stat().st_size for _, path in entries]
+    temporary = pak_path.with_name(pak_path.name + '.tmp')
+    temporary.unlink(missing_ok=True)
+    try:
+        with open(temporary, 'wb') as handle:
+            handle.write(CRYSIRROR_PAK_MAGIC)
+            handle.write(struct.pack('<II', CRYSIRROR_PAK_VERSION, len(entries)))
+            for name, size in zip(names, sizes):
+                handle.write(struct.pack('<H', len(name)))
+                handle.write(name)
+                handle.write(struct.pack('<Q', size))
+            zstandard = crysirror_zstandard_module()
+            if zstandard is not None:
+                compressor = zstandard.ZstdCompressor(level=level)
+                with compressor.stream_writer(handle, closefd=False) as stream:
+                    for (relative, path), size in zip(entries, sizes):
+                        copy_crysirror_asset(path, stream, size, relative)
+            else:
+                executable = shutil.which('zstd')
+                if executable is None:
+                    raise RuntimeError(
+                        'CrySirror asset pak needs zstd: install python zstandard or zstd CLI '
+                        '(PC2A_ASSET_PACK_THRESHOLD=off keeps the plain asset tree instead, '
+                        f'but an APK over {CRYSIRROR_APK_SIZE_LIMIT} bytes still fails)')
+                # The CLI inherits the pak descriptor, so the shared file offset keeps
+                # its stream right behind the header; flush first so the offset is real.
+                handle.flush()
+                process = subprocess.Popen(
+                    [executable, '-q', '-T0', '-3', '-c'],
+                    stdin=subprocess.PIPE, stdout=handle)
+                failure = None
+                try:
+                    for (relative, path), size in zip(entries, sizes):
+                        copy_crysirror_asset(path, process.stdin, size, relative)
+                except OSError as error:
+                    failure = error
+                finally:
+                    try:
+                        process.stdin.close()
+                    except OSError:
+                        pass
+                    code = process.wait()
+                if failure is not None or code != 0:
+                    raise RuntimeError(
+                        f'zstd CLI failed while packing assets (exit {code}): {executable}'
+                    ) from failure
+        os.replace(temporary, pak_path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    return {'bytes': sum(sizes), 'entries': len(entries), 'pak_bytes': pak_path.stat().st_size}
+
+
+def pack_crysirror_assets(game_dir, pak_path=None, threshold=_THRESHOLD_FROM_ENVIRONMENT):
+    """Replace an oversized asset tree with assets/game.pak, keeping the build marker loose."""
+    game_dir = Path(game_dir)
+    pak_path = Path(pak_path) if pak_path is not None else game_dir.parent / CRYSIRROR_ASSET_PAK
+    if threshold is _THRESHOLD_FROM_ENVIRONMENT:
+        threshold = crysirror_asset_pack_threshold()
+    entries = crysirror_pak_entries(game_dir)
+    total = sum(path.stat().st_size for _, path in entries)
+    report = {'packed': False, 'bytes': total, 'entries': len(entries), 'pak_bytes': 0}
+    if not entries:
+        report['reason'] = 'empty-tree'
+        return report
+    if threshold is None:
+        report['reason'] = 'disabled'
+        return report
+    if total <= threshold:
+        report['reason'] = 'below-threshold'
+        return report
+    written = write_crysirror_asset_pak(entries, pak_path)
+    for _, path in entries:
+        path.unlink()
+    for directory in sorted((item for item in game_dir.rglob('*') if item.is_dir()),
+                            key=lambda item: len(item.parts), reverse=True):
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+    report.update(written, packed=True, reason='packed')
+    return report
+
+
 def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     abi = getattr(args, 'crysirror_abi', 'arm64-v8a')
     template = Path(__file__).resolve().parent.parent / 'templates/crysirror-host'
@@ -11119,21 +11290,17 @@ def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     strings.write_text(strings.read_text(encoding='utf-8').replace('__APP_NAME__', escape(args.name)), encoding='utf-8')
 
     assets = app / 'src/main/assets'
-    # The host reads the game straight from the installing APK. A stored inner
-    # zip is the asset root; save defaults stay separate small assets so the
-    # Java host can seed them without extracting the game.
-    staged = workdir / 'game-stage'
-    shutil.rmtree(staged, ignore_errors=True)
-    stage_crysirror_game(args.source, staged, args, plan=plan)
-    write_game_asset_zip(staged, assets / 'game.zip')
-    save_seed = assets / 'save-seed'
-    for name in ('SaveData', 'save', 'saves'):
-        source_saves = staged / name
-        if source_saves.is_dir() and any(source_saves.iterdir()):
-            shutil.copytree(source_saves, save_seed / name)
-            break
-    shutil.rmtree(staged, ignore_errors=True)
-    (assets / CRYSIRROR_BUILD_MARKER).write_text('asset=game.zip\n', encoding='utf-8')
+    game_assets = assets / 'game'
+    game_assets.mkdir(parents=True, exist_ok=True)
+    stage_crysirror_game(args.source, game_assets, args, plan=plan)
+    preprocessed = resource_preprocess.preprocess_assets(
+        game_assets, report_path=Path(args.out) / 'assets.preprocess.tsv')
+    record_remediation(resource_preprocess.describe(preprocessed))
+    packed = pack_crysirror_assets(game_assets, assets / CRYSIRROR_ASSET_PAK)
+    if packed['packed']:
+        record_remediation(
+            f'packed {packed["entries"]} game assets ({packed["bytes"]} bytes) into '
+            f'{CRYSIRROR_ASSET_PAK} ({packed["pak_bytes"]} bytes)')
     licenses = assets / 'licenses'
     licenses.mkdir(parents=True, exist_ok=True)
     shutil.copy2(toolchain['source'] / 'LICENSE', licenses / 'CrySirror-MPL-2.0.txt')
@@ -11177,7 +11344,20 @@ def build_crysirror_apk(args, project, gradle):
     return apk
 
 
+def enforce_crysirror_apk_size(apk, limit=CRYSIRROR_APK_SIZE_LIMIT):
+    """zip32 hard gate: anything above the limit cannot be installed or shared safely."""
+    size = Path(apk).stat().st_size
+    if size > limit:
+        raise RuntimeError(
+            f'CrySirror APK is {size} bytes, over the {limit:,} byte (4,096MiB zip32) limit: '
+            'the asset pack did not trigger or the game assets are still too large; set '
+            'PC2A_ASSET_PACK_THRESHOLD below the staged asset bytes so assets/game.pak is '
+            'written, or shrink the game assets')
+    return size
+
+
 def verify_crysirror_apk(args, apk, abi):
+    enforce_crysirror_apk_size(apk)
     verify(args, apk)
     with zipfile.ZipFile(apk) as archive:
         names = set(archive.namelist())

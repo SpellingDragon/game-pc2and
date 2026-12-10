@@ -9,9 +9,52 @@
 - 原始数据零改写。本地化只写覆盖产物（XP3 覆盖包、dataN.pack 覆盖、
   WS2/ARC 重写副本）；生成前后对游戏根做 hash_tree 比对，任何原始档案
   字节变化即失败（krkr/reallive/siglus 的「原始档案零改写」C9/C13/C17）。
+- 资源预处理归属 pc2and 构建期（owner 2026-12-09）。同一阶段承担两件事：
+  ①格式适配——pc2and 维护「CrySirror 支持格式白名单」（图片/音频/文本/字体
+  的可消费格式集，随引擎能力更新）；白名单之外、且有成熟开源工具可转的格式
+  一律在打包时转码为白名单内格式；转换只用成熟开源工具，不自研编解码器；
+  引擎侧不为单一游戏的资源格式新增解码器。②资源压缩——超限大资源压成
+  zstd 资产包（`game.pak`），由宿主首次启动解包（05.11 方案，zip32 4GB
+  上限的既有对策）。两件事共同的不变量：转换/打包清单随构建记录、可复跑；
+  原始数据零改写（产物只进 APK/输出目录）；等价表达，不以转换掩盖操作性
+  资源的语义缺陷；白名单内没有可映射目标的类别（如引擎尚不播放的影片）按
+  「引擎行为基准」降级；格式/体积门槛以构建闸门落地。
 - 覆盖保真。未命中文本条目整条字节原样；译文按原编码族写出（UTF-16LE/
   UTF-8 保持同族与 BOM 态，cp932 仅整文件全命中时晋升 UTF-8 BOM）；
   覆盖产物必须通过交叉读探针，解析失败或字节翻转即红（C6/C7/C8）。
+- 五引擎运行时覆盖（09-localization）。Aoi/Pasture/SRPG Studio/Artemis/
+  Bishop 的文本由只读抽取器进标准表（`--export-table` 导出到游戏目录外，
+  目录内目标按名拒绝）；构建把译文写成暂存游戏根下的 `pc2android-l10n.tsv`
+  （标准表同列 + `build` 抽取指纹），原始档案零改写；运行时挂载是单独步骤
+  （宿主 `Options.translation` 指向该文件），未命中保留原文并按
+  `Status.translation{matched,missed,missing_glyphs}` 计数。`--localization-engine`
+  取值 `aoi|pasture|srpgstudio|artemis|bishop`，`--studio-inspect` 的
+  `localization_engine` 字段与 `studio_options.translation_capable` 同源。
+- 五引擎翻译面口径（D5）。标题、菜单、场景内文本各抽一处；Aoi 与 Pasture 的
+  标题菜单是位图（无文本面），记具名缺口并以「标题后首屏」替代观测，不伪造
+  标题译文；非 gap 面的 key 均须 `matched`、`missed` 不含、`missing_glyphs` 空。
+  `Status.translation.missed` 是会话总量、不逐 key 具名，只随证据回报、不作否决。
+  缺口适用于任一面（faces JSON 里写 `gap`+`observation`+`substitute`；界面为
+  位图、文案为适配器自有、或引擎态不可达即可记，reason 随面走），同一
+  substitute 键可跨多个 gap 面复用（各面 `observation` 须不同），缺口面以
+  substitute 的 key 占位参与断言并落一条具名缺口证据。跨位图面的交互由 faces
+  JSON 的可选 `navigate` 承载（`keyevent`/`tap`/`sleep_ms`，启动后经
+  `adb shell input` 执行，缺省无导航），三面断言以导航后的观测帧为准。
+  交付 harness 的译文构建走同一条路径：设 `PC2A_L10N_FACES` 时克隆游戏树、按同一
+  faces JSON 填表并加 `--localization-engine`+`--localization-source workbook`
+  构建（原始树零改写）；未设时翻译面三处记具名缺口，不把「没挂表」当通过。
+  挂表构建上三处是判定步：本面记录命中且 `missing_glyphs=0` 即通过，未命中或缺字
+  判红，live-delta 只入证据。
+- 设备可读翻译通道（09.2 宿主接线）。`MainActivity.startIfReady` 仅在暂存根
+  存在 `pc2android-l10n.tsv` 时把其绝对路径作为 `translation` 传给
+  `Native.start`（不存在则请求逐字不变）；status 轮询读
+  `Status.translation`，计数变化时写一行 logcat：tag `P2ATranslation`，
+  message `matched=<n> missed=<n> missing_glyphs=<n>`，未挂载表的会话不写行。
+  运行时逐 key 首命中 `log::info!("translation: matched <key>")` 经同一 tag 进
+  logcat（`crysirror-mobile` 在 `Native.initialize` 安装 android_logger，只放行
+  `crysirror_runtime::translation`，总量受运行时 1024 key 预算约束）；harness 只读
+  本次会话窗口（`adb logcat -d --pid=$(pidof <包名>) -s P2ATranslation`，取不到
+  pid 退到本次启动时刻 `-T`），不拿缓冲里上一轮的行凑翻译面。
 
 ## 失败与日志
 
@@ -28,18 +71,30 @@
 - 交付按互动路径验收。路径只看三个面，游玩跨过一个场景即止（owner
   2026-12-08 裁定）：
   - 控制面：方向、确认、取消及其余映射键（以该引擎键位表为准）在实机各
-    操作一次，画面随操作可见变化。
+    操作一次，画面随操作可见变化。操作经宿主虚拟键盘完成（见「输入面（宿主
+    虚拟键盘）」）；`adb input keyevent` 只是第二通道，不作为真实用户可达性
+    证据。
   - 菜单面：打开菜单并完成菜单内操作，优先存/读；其余菜单项（快存/快读、
     回溯、自动、跳过、设置、回标题、选项、翻页）按该游戏实际菜单且在
     验收点位可达者覆盖。被剧情锁定的菜单项记「不可达」并写明原因，不为
     解锁推进游玩。
   - 翻译：标题、菜单文案与场景内文本各抽一处，中文渲染完整（无豆腐/缺字）
-    且译文落位（不是原文残留或乱码）。
+    且译文落位（不是原文残留或乱码）。重写/适配器自有文案（如 Bishop 重写
+    标题）属运行时覆盖不可命面，以具名 gap+替代观测计入证据，不计入 matched。
   - 游玩深度：从标题进入后跨过一个场景（一次场景/地图切换或等价的剧情段
     切换）即视为游玩通过；更深的战斗、经济与多章节推进不在验收路径内。
   路径内可达项全部通过即判验收通过；不可达项具名记入缺口，不计为通过。
+- 控制面取消键（宿主接线）。BACK（keyevent 4）没有 `InputFrame` 位，`MainActivity`
+  在 API 33+ 注册 `OnBackInvokedCallback`（targetSdk 36 默认开 predictive back），
+  每次 BACK 投递一个 `MOUSE_RIGHT`（1<<17）脉冲，脉冲后还原按住掩码，不丢按住
+  的键与触摸；会话未起（未启动或 `Native.start` 失败）时仍交回平台退出。缺这条
+  注册时平台直接结束 Activity，键到不了引擎（2026-12-08 Pasture 四平面实跑：
+  BACK 后 top=launcher、`12-control-cancel-after.png` 为 launcher）。
 - 标题与首句截图不构成验收；证据绑定构建 sha 与日期；未过项与不可达项
-  显式记录（2026-12 交付教训）。
+  显式记录（2026-12 交付教训）。五引擎的 Aoi/Pasture/Artemis 标题位图缺口同样按
+  具名缺口处理（Artemis 的标题按钮即菜单，菜单面同在 click2 链上取替代记录），
+  替代观测点须在证据里写明「标题后首屏」，不得以位图替换
+  或首句截图冒充标题翻译。
 - rgss3 验收门（2026-12，rgss3-onboarding C5/V9）：作弊（`--cheat` 价格取负 /
   经验高位加 1，rvdata2 数值可验，rgss3 属适用引擎、⊘ 静默跳过）与翻译管线
   （`--export-table` → 译文 → `--localization-source workbook|hymt3` 重打包
@@ -48,6 +103,64 @@
   字族，设备中文对话且字形完整）均为硬门，与 V1–V8 同等计入。
 - 确定性。求值不依赖随机顺序；RNG 状态入档、随机环分离；旧档兼容保留
   （qlie-determinism C21–C23）。
+
+## 输入面（宿主虚拟键盘）
+
+触摸屏手机没有硬件键盘，宿主若只收 `onKeyDown/onKeyUp`，真实用户就永远产生不了
+ENTER/DPAD/ESC；2026-12-10 实测缺口是交付 harness 一直用 `adb input keyevent`
+注入，掩盖了「键类操作对真实用户不可达」。真实用户的按键可达性以宿主虚拟键盘
+（on-screen pad）为准，硬件键保留为第二通道：验收的控制面操作在虚拟键盘上完成，
+`input keyevent` 只作辅助复跑。
+
+- 实现：`MainActivity.buildPad` 在全屏视图上叠一层纯 framework 控件（无三方库），
+  默认可见，整体 alpha 0.35；右上角 `KEY` 手柄长按切换键盘显隐，隐藏前先释放
+  键盘自己按住的键位（GONE 的视图收不到 ACTION_UP），不丢硬件键与触摸。
+- 输入路径复用：按下/抬起走与 `onKeyDown/onKeyUp` 同一个 `setKey`（`keyMask` 的
+  位或入/清出 `down` 掩码后发 `{"op":"input","x","y","down"}`）；一次点按 =
+  一个按下帧 + 一个抬起帧，引擎收到的帧与硬件键逐位一致；多指按不同键与按住
+  多个硬件键等价。
+- 键集同步：按钮集必须与 `MainActivity.keyMask` 的位集一一对应；`PAD_KEY_CODES`
+  的注释与 `tests/test_crysirror_host_input.py`（解析 Java 键表）双向钉住。
+  按钮 → keyMask 位：
+
+  | 按钮 | KeyEvent | keyMask 位 |
+  | --- | --- | --- |
+  | UP / DOWN / LEFT / RIGHT | 19 / 20 / 21 / 22 | 1<<4 / 1<<5 / 1<<2 / 1<<3 |
+  | OK | 66（ENTER） | 1<<0 |
+  | ESC | 111（ESCAPE） | 1<<19 |
+  | CTRL | 113（CTRL_LEFT） | 1<<12 |
+  | SHIFT | 59（SHIFT_LEFT） | 1<<11 |
+  | SPACE | 62 | 1<<1 |
+  | TAB | 61 | 1<<6 |
+  | PGUP / PGDN | 92 / 93 | 1<<23 / 1<<24 |
+
+- 几何确定（整数运算；`W×H` 为全屏视图像素，与 `screencap` 一致；`m=min(W,H)`）：
+  `unit=9*m/100`（按钮边长）、`gap=unit/4`、`mx=2*W/100`（左右边距）、
+  `my=3*H/100`（上下边距）、`hs=7*m/100`（手柄边长）。十字键在左下 3×3 网格：
+  `c0=mx`、`c1=mx+unit+gap`、`c2=mx+2*(unit+gap)`；`r0=H-my-3*unit-2*gap`、
+  `r1=r0+unit+gap`、`r2=r0+2*(unit+gap)`；UP=(c1,r0)、DOWN=(c1,r2)、
+  LEFT=(c0,r1)、RIGHT=(c2,r1)。右下：ESC=(W-mx-unit, H-my-unit)、
+  OK=(W-mx-2*unit-gap, H-my-unit)。顶左横排 i=0..5 依次 CTRL、SHIFT、SPACE、
+  TAB、PGUP、PGDN 在 `(mx+i*(unit+gap), my)`。手柄左上角 `(W-mx-hs, my)`。
+  点击点 = 格左上角 + `(unit/2, unit/2)`，手柄点击点 = 左上角 +
+  `(hs/2, hs/2)`，长按即在同一坐标按住（`input swipe x y x y <ms>`）。
+  机器可读形态是 `scripts/crysirror_pad.py` 的 `pad_geometry(W, H)`
+  （单测钉 2400×1080 金值）：2400×1080 时 UP(217,757)、DOWN(217,999)、
+  LEFT(96,878)、RIGHT(338,878)、OK(2182,999)、ESC(2303,999)、CTRL(96,80)、
+  SHIFT(217,80)、SPACE(338,80)、TAB(459,80)、PGUP(580,80)、PGDN(701,80)、
+  手柄(2314,69)。
+- 编译自检：模板在仓库内没有 gradle 工程，Java 面用
+  `javac --release 17 -cp <sdk>/platforms/android-36/android.jar` 编译
+  `MainActivity.java`（`ZstdInputStream` 以同签名桩类替位，`org.json` 在
+  android.jar 内）；编译通过只证明 Java 语法与 API 面成立，设备行为另行
+  实机验证，两者分开记录。
+- 交付 harness 点按通道：验收轮设 `PC2A_PAD_INPUT=1`，控制面步骤的按键
+  改为在虚拟键盘坐标上 `input tap`（一次点按=一对按下/抬起帧），长按形态
+  为同坐标 `input swipe x y x y 800`（按住 800ms 再抬）；pad 无键位的
+  BACK 保持 `input keyevent 4` 注入（每台 Android 设备都有系统导航键）。
+  坐标取 `scripts/crysirror_pad.py::pad_geometry`，W×H 用当步截图尺寸
+  （会话朝向；`wm size` 报自然朝向，竖屏 1080×2400 时不能直接代入），
+  与 Java `layoutPad` 由 `tests/test_crysirror_host_input.py` 双向钉住。  默认关闭只为让保持注入语义的诊断路径原样可跑。
 
 ## 发布与交付
 
@@ -70,3 +183,5 @@ diagnostics，脚本继续；凡影响游玩操作或体验的缺口（翻页/�
 标准表现能力可先以同 duration/交换/等待语义的临时兜底避免中断，但必须
 登记为待修复缺陷并跟进实现，不得记为已接受的降级；脚本/数据语义、未知
 格式/opcode、存档写入与身份守卫仍显式失败；任何失败路径必须留日志。
+资源预处理（格式适配与资源压缩）由 pc2and 构建期承担，见「数据与
+本地化」；引擎侧不为单一游戏的资源格式新增解码器。

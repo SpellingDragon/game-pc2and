@@ -273,4 +273,53 @@ def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_
     return None
 
 
-__all__ = ['EngineAdapter', 'adapter_for', 'CRYSIRROR_TEXT_ENGINES', 'RPGM_ENGINES']
+WRITEBACK_APPROVED_ENGINES = ()
+_WRITEBACK_EVIDENCE_COLUMNS = ('engine', 'unit')
+
+
+def gate_archive_writeback(engine, evidence_path=None):
+    """Refuse the archive-writeback escape route unless its gates are met (09.3).
+
+    The runtime override artifact is the only shipping route. Writing targets
+    back into the original containers requires a named evidence file — one
+    ``engine<TAB>unit`` row per unit whose visible text the override cannot
+    reach (text outside ``TextRun``) — and an engine on
+    ``WRITEBACK_APPROVED_ENGINES``. No engine implements a writer, so the
+    approved list is empty and every call refuses by name; the gate is the one
+    seam a future approval has to pass.
+    """
+    if evidence_path is None:
+        raise RuntimeError(
+            f'{engine} archive writeback is closed: no named evidence file was given')
+    path = Path(evidence_path)
+    if not path.is_file():
+        raise RuntimeError(
+            f'{engine} archive writeback is closed: evidence file {path} does not exist')
+    rows = [line.split('\t') for line in
+            path.read_text(encoding='utf-8').splitlines() if line]
+    if not rows or tuple(rows[0]) != _WRITEBACK_EVIDENCE_COLUMNS:
+        raise RuntimeError(
+            f'{engine} archive writeback evidence {path} must start with the header '
+            'engine<TAB>unit')
+    units = []
+    for row in rows[1:]:
+        if len(row) != 2 or not row[0] or not row[1]:
+            raise RuntimeError(
+                f'{engine} archive writeback evidence row is malformed: {row!r}')
+        if row[0] != engine:
+            raise RuntimeError(
+                f'{engine} archive writeback rejects unknown engine evidence: '
+                f'row names {row[0]!r}')
+        units.append(row[1])
+    if not units:
+        raise RuntimeError(
+            f'{engine} archive writeback evidence {path} lists no units')
+    if engine not in WRITEBACK_APPROVED_ENGINES:
+        raise RuntimeError(
+            f'{engine} archive writeback has no approved writer: only the runtime '
+            'override artifact may ship')
+    return units
+
+
+__all__ = ['EngineAdapter', 'adapter_for', 'gate_archive_writeback',
+           'CRYSIRROR_TEXT_ENGINES', 'RPGM_ENGINES', 'WRITEBACK_APPROVED_ENGINES']

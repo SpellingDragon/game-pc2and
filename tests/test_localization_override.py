@@ -247,6 +247,29 @@ class TestOverrideArtifact(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'build fingerprints'):
             localization_table.read_override_artifact(artifact)
 
+    def test_archive_writeback_gate_stays_closed_without_evidence(self):
+        with self.assertRaisesRegex(RuntimeError, 'closed: no named evidence'):
+            localization_adapters.gate_archive_writeback('aoi')
+        with self.assertRaisesRegex(RuntimeError, 'does not exist'):
+            localization_adapters.gate_archive_writeback(
+                'aoi', self.tmp / 'no-such-evidence.tsv')
+        # 证据在场也只是第一道门：没有引擎在批准名单上，回写仍然拒绝。
+        evidence = self.tmp / 'evidence.tsv'
+        evidence.write_text('engine\tunit\naoi\tpro00.txt#1\n', encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'no approved writer'):
+            localization_adapters.gate_archive_writeback('aoi', evidence)
+
+    def test_archive_writeback_gate_rejects_unknown_engine_evidence(self):
+        evidence = self.tmp / 'foreign-evidence.tsv'
+        evidence.write_text(
+            'engine\tunit\nwillplus\tgame.exe#seg:1000\n', encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'unknown engine evidence'):
+            localization_adapters.gate_archive_writeback('aoi', evidence)
+        no_header = self.tmp / 'headerless.tsv'
+        no_header.write_text('aoi\tpro00.txt#1\n', encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'engine<TAB>unit'):
+            localization_adapters.gate_archive_writeback('aoi', no_header)
+
 
 if __name__ == '__main__':
     unittest.main()

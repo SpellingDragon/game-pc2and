@@ -43,16 +43,24 @@ ENGINE_MODULES = {
     'bishop': 'bishop_localization',
 }
 ENGINE_CONTAINERS = {
-    'aoi': {'pro00.vfs': b'VF\x00\x01\x00'},
-    'pasture': {'game.exe': b'MZ\x90\x00'},
-    'srpgstudio': {'data.dts': b'SDTS\x01\x00\x00\x00'},
+    'aoi': {'AGS.dll': b'MZ\x90\x00', 'pro00.vfs': b'VF\x00\x01\x00'},
+    'pasture': {
+        'game.exe': b'MZ\x90\x00',
+        'system/system.dat': b'Prison\x00',
+        'pic/title.tad': b'\x00\x00\x01\x00',
+    },
+    'srpgstudio': {'data.dts': b'SDTS\x01\x00\x00\x00', 'runtime.rts': b'RTS\x00'},
     'artemis': {
         'root.pfs': b'pf8\x00\x00\x00\x00',
         'root.pfs.000': b'pf8\x00\x00\x00\x00',
         'root.pfs.001': b'pf8\x00\x00\x00\x00',
         'root.pfs.002': b'pf8\x00\x00\x00\x00',
     },
-    'bishop': {'data/bsxx.dat': b'BSXScript 3.3\x00'},
+    'bishop': {
+        'bsxx.ini': b'[Script]\x00',
+        'data/ch01.bsa': b'BSA\x00',
+        'data/bsxx.dat': b'BSXScript 3.3\x00',
+    },
 }
 
 
@@ -199,6 +207,108 @@ class TestCrysirrorTextAdapters(unittest.TestCase):
             'krkr',
             localization_adapters.adapter_for(
                 'crysirror', localization_engine='krkr').name)
+
+    def test_localization_engine_accepts_the_five_crysirror_adapters(self):
+        module = pc2android()
+        for engine in TEXT_ENGINES:
+            root = self.make_root(engine)
+            extractor = types.ModuleType(ENGINE_MODULES[engine])
+            extractor.extract_units = (
+                lambda game_root, engine=engine: [(f'{engine}:unit#1', 'こんにちは')])
+            with mock.patch.dict(sys.modules, {ENGINE_MODULES[engine]: extractor}):
+                # CLI accepts the name and the plan picks that adapter's extract.
+                args = module.parse_args([
+                    '--source', str(root), '--engine', 'crysirror',
+                    '--localization-engine', engine,
+                    '--localization-source', 'hymt3', '--dry-run'])
+                self.assertEqual(engine, args.localization_engine, engine)
+                plan = module.plan_localization(root, args)
+                self.assertEqual(engine, plan['adapter'].name, engine)
+                self.assertEqual('hymt3', plan['route'], engine)
+                self.assertEqual([f'{engine}:unit#1'],
+                                 [entry.key for entry in plan['table'].entries], engine)
+                # The dry-run gate reports the same plan without the model chain.
+                with contextlib.redirect_stdout(io.StringIO()) as output:
+                    self.assertTrue(module.gate_dry_run_localization(args, plan), engine)
+                self.assertIn('将翻译 1 条', output.getvalue(), engine)
+                # --export-table reads the game and writes outside the game root.
+                exported = self.tmp / f'{engine}.tsv'
+                export_args = module.parse_args([
+                    '--source', str(root), '--engine', 'crysirror',
+                    '--localization-engine', engine, '--export-table', str(exported)])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    module.run_pipeline(export_args)
+                table = localization_table.read_table(exported)
+                self.assertEqual([f'{engine}:unit#1'],
+                                 [entry.key for entry in table.entries], engine)
+                # A target inside the game tree would be discovered as a table.
+                with contextlib.redirect_stdout(io.StringIO()):
+                    inside = module.parse_args([
+                        '--source', str(root), '--engine', 'crysirror',
+                        '--localization-engine', engine,
+                        '--export-table', str(root / 'exported.tsv')])
+                    with self.assertRaises(module.LocalizationEngineError, msg=engine):
+                        module.run_pipeline(inside)
+            # The studio payload names the engine and offers the translation option.
+            payload = module.studio_inspect(str(root))
+            self.assertEqual(engine, payload['localization_engine'], engine)
+            self.assertTrue(module.studio_options.translation_capable(
+                {'engine': payload['engine'],
+                 'localization_engine': payload['localization_engine']}), engine)
+            self.assertIn('localization', [option['id'] for option in payload['options']], engine)
+
+    def test_localization_engine_rejects_unknown_adapter_name(self):
+        module = pc2android()
+        root = self.make_root('aoi')
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            module.parse_args([
+                '--source', str(root), '--engine', 'crysirror',
+                '--localization-engine', 'unity'])
+        args = argparse.Namespace(engine='crysirror', localization_source='none',
+                                  localization_engine='unity')
+        plan = module.plan_localization(root, args)
+        self.assertIsNone(plan['adapter'])
+        self.assertEqual('none', plan['route'])
+        with self.assertRaises(module.LocalizationEngineError):
+            module.ensure_hymt3_engine_supported(
+                'crysirror', localization_engine='unity')
+        # The pack-only names still cannot drive a model run.
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            module.parse_args([
+                '--source', str(root), '--engine', 'crysirror',
+                '--localization-engine', 'krkr',
+                '--localization-source', 'hymt3'])
+
+    def test_stage_crysirror_game_writes_the_five_override_artifacts(self):
+        module = pc2android()
+        for engine in TEXT_ENGINES:
+            root = self.make_root(engine)
+            before = hash_tree(root)
+            extractor = types.ModuleType(ENGINE_MODULES[engine])
+            extractor.extract_units = (
+                lambda game_root, engine=engine: [(f'{engine}:unit#1', 'こんにちは')])
+            (self.tmp / 'out').mkdir(exist_ok=True)
+            args = argparse.Namespace(
+                engine='crysirror', localization_source='hymt3',
+                localization_engine=engine, out=str(self.tmp / 'out'), name='game')
+
+            def fake_run(source, rows, args, **kwargs):
+                return {'translations': {'こんにちは': '你好'}, 'cache': None,
+                        'workers': 1, 'target_language': 'zh-Hans', 'model': None,
+                        'report': {'entries': len(rows)}}
+
+            staged = self.tmp / f'{engine}-staged'
+            with mock.patch.dict(sys.modules, {ENGINE_MODULES[engine]: extractor}), \
+                    mock.patch.object(module, 'run_hymt3_translation', side_effect=fake_run), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                result = module.stage_crysirror_game(root, staged, args)
+            self.assertEqual(1, result['translations'], engine)
+            artifact = staged / localization_table.OVERRIDE_NAME
+            table = localization_table.read_override_artifact(artifact)
+            self.assertEqual([f'{engine}:unit#1'],
+                             [entry.key for entry in table.entries], engine)
+            self.assertRegex(table.build, rf'^{engine}:[0-9a-f]{{64}}$', engine)
+            self.assertEqual(before, hash_tree(root), engine)
 
 
 if __name__ == '__main__':
