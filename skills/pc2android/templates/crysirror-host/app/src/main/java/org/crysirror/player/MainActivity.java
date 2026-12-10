@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -15,6 +16,7 @@ import android.view.SurfaceView;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.View;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import com.github.luben.zstd.ZstdInputStream;
@@ -54,6 +56,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean gameReady;
     private boolean resumed;
     private long down;
+    // Bits currently held by the on-screen pad alone, so hiding the pad can
+    // release them (a GONE view delivers no ACTION_UP).
+    private long padDown;
+    private FrameLayout padPanel;
+    private Button padHandle;
+    private Button[] padButtons;
     private float px, py;
     private android.window.OnBackInvokedCallback backCallback;
     // Last translation counters printed to logcat; -1 so the first mounted
@@ -135,6 +143,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         status = new TextView(this);
         status.setText("Loading game data…");
         root.addView(status, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        buildPad(root);
         view.setOnTouchListener((surface, event) -> {
             if (session == 0) return false;
             px = event.getX();
@@ -481,6 +490,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (holder != activeSurface) return;
         surfaceReady = false;
         down = 0;
+        padDown = 0;
         if (session != 0 && generation != 0) {
             Native.detach(session, generation);
             generation = 0;
@@ -524,8 +534,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public boolean onKeyDown(int key, KeyEvent event) {
         long mask = keyMask(key);
         if (session != 0 && mask != 0) {
-            down |= mask;
-            command(object("op", "input", "x", px, "y", py, "down", down));
+            setKey(key, true);
             return true;
         }
         return super.onKeyDown(key, event);
@@ -534,16 +543,155 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public boolean onKeyUp(int key, KeyEvent event) {
         long mask = keyMask(key);
         if (session != 0 && mask != 0) {
-            down &= ~mask;
-            command(object("op", "input", "x", px, "y", py, "down", down));
+            setKey(key, false);
             return true;
         }
         return super.onKeyUp(key, event);
     }
 
+    // Hardware keys (onKeyDown/onKeyUp) and the on-screen pad share this single
+    // press/release path: same keyMask table, same down-mask frame request.
+    void setKey(int key, boolean pressed) {
+        long mask = keyMask(key);
+        if (session == 0 || mask == 0) return;
+        if (pressed) down |= mask;
+        else down &= ~mask;
+        command(object("op", "input", "x", px, "y", py, "down", down));
+    }
+
+    // On-screen keypad. A touch-only phone has no hardware channel for
+    // ENTER/DPAD/ESC, so the pad synthesizes the same per-key down-mask frames
+    // as the physical keys. The button set must track keyMask() bit for bit.
+    // Button -> bit map and the deterministic tap geometry are documented in
+    // skills/pc2android/README.md 「输入面（宿主虚拟键盘）」and mirrored by
+    // scripts/crysirror_pad.py; tests/test_crysirror_host_input.py parses this
+    // file and fails when the two sides drift.
+    static final int[] PAD_KEY_CODES = {
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_ESCAPE,
+        KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_SHIFT_LEFT,
+        KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_TAB,
+        KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+    };
+    static final String[] PAD_LABELS = {
+        "UP", "DOWN", "LEFT", "RIGHT", "OK", "ESC",
+        "CTRL", "SHIFT", "SPACE", "TAB", "PGUP", "PGDN",
+    };
+
+    void buildPad(FrameLayout root) {
+        padButtons = new Button[PAD_KEY_CODES.length];
+        padPanel = new FrameLayout(this);
+        for (int index = 0; index < PAD_KEY_CODES.length; index++) {
+            Button button = new Button(this);
+            final int keyCode = PAD_KEY_CODES[index];
+            button.setText(PAD_LABELS[index]);
+            button.setFocusable(false);
+            button.setSoundEffectsEnabled(false);
+            button.setOnTouchListener((target, event) -> {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    target.setPressed(true);
+                    padPress(keyCode, true);
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    target.setPressed(false);
+                    padPress(keyCode, false);
+                }
+                return true;
+            });
+            padPanel.addView(button, new FrameLayout.LayoutParams(0, 0));
+            padButtons[index] = button;
+        }
+        padPanel.setAlpha(0.35f);
+        padHandle = new Button(this);
+        padHandle.setText("KEY");
+        padHandle.setFocusable(false);
+        padHandle.setSoundEffectsEnabled(false);
+        padHandle.setAlpha(0.35f);
+        padHandle.setOnLongClickListener(target -> {
+            togglePad();
+            return true;
+        });
+        PadLayer layer = new PadLayer(this);
+        layer.addView(padPanel, new FrameLayout.LayoutParams(-1, -1));
+        layer.addView(padHandle, new FrameLayout.LayoutParams(0, 0));
+        root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    // ACTION_DOWN sets the key bit, ACTION_UP/CANCEL clears it, so one tap is a
+    // press frame plus a release frame, exactly like the physical key pair.
+    void padPress(int key, boolean pressed) {
+        long mask = keyMask(key);
+        if (session == 0 || mask == 0) return;
+        if (pressed) padDown |= mask;
+        else padDown &= ~mask;
+        setKey(key, pressed);
+    }
+
+    void releasePadKeys() {
+        if (padDown == 0) return;
+        long held = padDown;
+        padDown = 0;
+        down &= ~held;
+        if (session != 0) command(object("op", "input", "x", px, "y", py, "down", down));
+    }
+
+    void togglePad() {
+        boolean show = padPanel.getVisibility() != View.VISIBLE;
+        if (!show) releasePadKeys();
+        padPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    // Deterministic geometry in view pixels, integer division only: button side
+    // 9% of the short edge, gap 1/4 of that, margins 2% of width / 3% of height.
+    // The harness recomputes tap points from the same fractions (README).
+    void layoutPad(int w, int h) {
+        if (padPanel == null || padButtons == null) return;
+        int m = Math.min(w, h);
+        int unit = 9 * m / 100;
+        int gap = unit / 4;
+        int mx = 2 * w / 100;
+        int my = 3 * h / 100;
+        int c0 = mx, c1 = mx + unit + gap, c2 = mx + 2 * (unit + gap);
+        int r0 = h - my - 3 * unit - 2 * gap, r1 = r0 + unit + gap, r2 = r0 + 2 * (unit + gap);
+        int right = w - mx - unit, bottom = h - my - unit;
+        int[][] cells = {
+            {c1, r0}, {c1, r2}, {c0, r1}, {c2, r1},          // UP DOWN LEFT RIGHT
+            {right - unit - gap, bottom}, {right, bottom},   // OK ESC
+            {mx, my}, {mx + unit + gap, my}, {mx + 2 * (unit + gap), my},
+            {mx + 3 * (unit + gap), my}, {mx + 4 * (unit + gap), my},
+            {mx + 5 * (unit + gap), my},                     // CTRL SHIFT SPACE TAB PGUP PGDN
+        };
+        for (int index = 0; index < padButtons.length; index++) {
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(unit, unit);
+            params.leftMargin = cells[index][0];
+            params.topMargin = cells[index][1];
+            padButtons[index].setLayoutParams(params);
+            padButtons[index].setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 0.28f);
+        }
+        int handleSide = 7 * m / 100;
+        FrameLayout.LayoutParams handle = new FrameLayout.LayoutParams(handleSide, handleSide);
+        handle.leftMargin = w - mx - handleSide;
+        handle.topMargin = my;
+        padHandle.setLayoutParams(handle);
+        padHandle.setTextSize(TypedValue.COMPLEX_UNIT_PX, handleSide * 0.3f);
+    }
+
+    final class PadLayer extends FrameLayout {
+        PadLayer(android.content.Context context) {
+            super(context);
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            layoutPad(w, h);
+        }
+    }
+
     @Override protected void onPause() {
         resumed = false;
         down = 0;
+        padDown = 0;
         command(object("op", "pause", "paused", true));
         super.onPause();
     }
