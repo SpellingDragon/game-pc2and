@@ -71,7 +71,9 @@
 - 交付按互动路径验收。路径只看三个面，游玩跨过一个场景即止（owner
   2026-12-08 裁定）：
   - 控制面：方向、确认、取消及其余映射键（以该引擎键位表为准）在实机各
-    操作一次，画面随操作可见变化。
+    操作一次，画面随操作可见变化。操作经宿主虚拟键盘完成（见「输入面（宿主
+    虚拟键盘）」）；`adb input keyevent` 只是第二通道，不作为真实用户可达性
+    证据。
   - 菜单面：打开菜单并完成菜单内操作，优先存/读；其余菜单项（快存/快读、
     回溯、自动、跳过、设置、回标题、选项、翻页）按该游戏实际菜单且在
     验收点位可达者覆盖。被剧情锁定的菜单项记「不可达」并写明原因，不为
@@ -101,6 +103,57 @@
   字族，设备中文对话且字形完整）均为硬门，与 V1–V8 同等计入。
 - 确定性。求值不依赖随机顺序；RNG 状态入档、随机环分离；旧档兼容保留
   （qlie-determinism C21–C23）。
+
+## 输入面（宿主虚拟键盘）
+
+触摸屏手机没有硬件键盘，宿主若只收 `onKeyDown/onKeyUp`，真实用户就永远产生不了
+ENTER/DPAD/ESC；2026-12-10 实测缺口是交付 harness 一直用 `adb input keyevent`
+注入，掩盖了「键类操作对真实用户不可达」。真实用户的按键可达性以宿主虚拟键盘
+（on-screen pad）为准，硬件键保留为第二通道：验收的控制面操作在虚拟键盘上完成，
+`input keyevent` 只作辅助复跑。
+
+- 实现：`MainActivity.buildPad` 在全屏视图上叠一层纯 framework 控件（无三方库），
+  默认可见，整体 alpha 0.35；右上角 `KEY` 手柄长按切换键盘显隐，隐藏前先释放
+  键盘自己按住的键位（GONE 的视图收不到 ACTION_UP），不丢硬件键与触摸。
+- 输入路径复用：按下/抬起走与 `onKeyDown/onKeyUp` 同一个 `setKey`（`keyMask` 的
+  位或入/清出 `down` 掩码后发 `{"op":"input","x","y","down"}`）；一次点按 =
+  一个按下帧 + 一个抬起帧，引擎收到的帧与硬件键逐位一致；多指按不同键与按住
+  多个硬件键等价。
+- 键集同步：按钮集必须与 `MainActivity.keyMask` 的位集一一对应；`PAD_KEY_CODES`
+  的注释与 `tests/test_crysirror_host_input.py`（解析 Java 键表）双向钉住。
+  按钮 → keyMask 位：
+
+  | 按钮 | KeyEvent | keyMask 位 |
+  | --- | --- | --- |
+  | UP / DOWN / LEFT / RIGHT | 19 / 20 / 21 / 22 | 1<<4 / 1<<5 / 1<<2 / 1<<3 |
+  | OK | 66（ENTER） | 1<<0 |
+  | ESC | 111（ESCAPE） | 1<<19 |
+  | CTRL | 113（CTRL_LEFT） | 1<<12 |
+  | SHIFT | 59（SHIFT_LEFT） | 1<<11 |
+  | SPACE | 62 | 1<<1 |
+  | TAB | 61 | 1<<6 |
+  | PGUP / PGDN | 92 / 93 | 1<<23 / 1<<24 |
+
+- 几何确定（整数运算；`W×H` 为全屏视图像素，与 `screencap` 一致；`m=min(W,H)`）：
+  `unit=9*m/100`（按钮边长）、`gap=unit/4`、`mx=2*W/100`（左右边距）、
+  `my=3*H/100`（上下边距）、`hs=7*m/100`（手柄边长）。十字键在左下 3×3 网格：
+  `c0=mx`、`c1=mx+unit+gap`、`c2=mx+2*(unit+gap)`；`r0=H-my-3*unit-2*gap`、
+  `r1=r0+unit+gap`、`r2=r0+2*(unit+gap)`；UP=(c1,r0)、DOWN=(c1,r2)、
+  LEFT=(c0,r1)、RIGHT=(c2,r1)。右下：ESC=(W-mx-unit, H-my-unit)、
+  OK=(W-mx-2*unit-gap, H-my-unit)。顶左横排 i=0..5 依次 CTRL、SHIFT、SPACE、
+  TAB、PGUP、PGDN 在 `(mx+i*(unit+gap), my)`。手柄左上角 `(W-mx-hs, my)`。
+  点击点 = 格左上角 + `(unit/2, unit/2)`，手柄点击点 = 左上角 +
+  `(hs/2, hs/2)`，长按即在同一坐标按住（`input swipe x y x y <ms>`）。
+  机器可读形态是 `scripts/crysirror_pad.py` 的 `pad_geometry(W, H)`
+  （单测钉 2400×1080 金值）：2400×1080 时 UP(217,757)、DOWN(217,999)、
+  LEFT(96,878)、RIGHT(338,878)、OK(2182,999)、ESC(2303,999)、CTRL(96,80)、
+  SHIFT(217,80)、SPACE(338,80)、TAB(459,80)、PGUP(580,80)、PGDN(701,80)、
+  手柄(2314,69)。
+- 编译自检：模板在仓库内没有 gradle 工程，Java 面用
+  `javac --release 17 -cp <sdk>/platforms/android-36/android.jar` 编译
+  `MainActivity.java`（`ZstdInputStream` 以同签名桩类替位，`org.json` 在
+  android.jar 内）；编译通过只证明 Java 语法与 API 面成立，设备行为另行
+  实机验证，两者分开记录。
 
 ## 发布与交付
 
