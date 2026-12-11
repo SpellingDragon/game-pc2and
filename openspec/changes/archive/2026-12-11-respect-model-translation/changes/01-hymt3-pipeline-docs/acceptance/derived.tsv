@@ -1,0 +1,2 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+hymt3_translation_cache	rows+explicit_terms+model+language+pivot+glossary.CACHE_IDENTITY+HYMT3_PIPELINE_VERSION	prepare_hymt3_catalog	run_hymt3_translation	skills/pc2android/scripts/pc2android.py

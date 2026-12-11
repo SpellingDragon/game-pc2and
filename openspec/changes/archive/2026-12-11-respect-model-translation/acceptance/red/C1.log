@@ -1,0 +1,55 @@
+test_build_respects_model_labels_without_hardcoded_terms (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_build_respects_model_labels_without_hardcoded_terms) ... FAIL
+test_label_failure_falls_back_and_hardcoded_symbols_removed (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_label_failure_falls_back_and_hardcoded_symbols_removed) ... FAIL
+
+======================================================================
+FAIL: test_build_respects_model_labels_without_hardcoded_terms (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_build_respects_model_labels_without_hardcoded_terms)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_no_hardcoding.py", line 42, in test_build_respects_model_labels_without_hardcoded_terms
+    self.assertEqual('【男子】', mapping.get('【男子】'), f'{strategy} rewrote 男子 label')
+AssertionError: '【男子】' != '【男生】'
+- 【男子】
+?   ^
++ 【男生】
+?   ^
+ : rules rewrote 男子 label
+
+======================================================================
+FAIL: test_label_failure_falls_back_and_hardcoded_symbols_removed (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_label_failure_falls_back_and_hardcoded_symbols_removed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_no_hardcoding.py", line 64, in test_label_failure_falls_back_and_hardcoded_symbols_removed
+    self.assertEqual([('【男子】', '【男子】')], first)
+AssertionError: Lists differ: [('【男子】', '【男子】')] != [('【男子】', '【男生】'), ('若旦那', '小少爷'), ('多分', '大概'), ('たぶん[140 chars]完全')]
+
+First differing element 0:
+('【男子】', '【男子】')
+('【男子】', '【男生】')
+
+Second list contains 12 additional elements.
+First extra element 1:
+('若旦那', '小少爷')
+
+- [('【男子】', '【男子】')]
+?              ^   ^
+
++ [('【男子】', '【男生】'),
+?              ^   ^
+
++  ('若旦那', '小少爷'),
++  ('多分', '大概'),
++  ('たぶん', '大概'),
++  ('きっと', '一定'),
++  ('やはり', '果然'),
++  ('やっぱり', '果然'),
++  ('本当に', '真的'),
++  ('すごく', '非常'),
++  ('ちょっと', '稍微'),
++  ('ずっと', '一直'),
++  ('もっと', '更加'),
++  ('全然', '完全')]
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=2)

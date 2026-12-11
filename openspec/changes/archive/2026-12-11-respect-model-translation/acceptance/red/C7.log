@@ -1,0 +1,48 @@
+test_cache_identity_and_pipeline_version_isolate_legacy_v2 (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_cache_identity_and_pipeline_version_isolate_legacy_v2) ... FAIL
+test_interrupted_run_preserves_flushed_batch_and_resumes_only_remaining (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_interrupted_run_preserves_flushed_batch_and_resumes_only_remaining) ... FAIL
+test_legacy_v2_cache_untouched_when_v3_runs (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_legacy_v2_cache_untouched_when_v3_runs) ... [remediation] generated 1 HYMT3 localized text entries from in-memory rows (0 unresolved)
+[remediation] hymt3 run: model=Hy-MT3-1.8B-Q4_K_M.gguf workers=1 target_language=zh-Hans entries=1
+FAIL
+test_streaming_flush_persists_first_batch_before_later_batches_finish (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_streaming_flush_persists_first_batch_before_later_batches_finish) ... FAIL
+
+======================================================================
+FAIL: test_cache_identity_and_pipeline_version_isolate_legacy_v2 (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_cache_identity_and_pipeline_version_isolate_legacy_v2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 391, in test_cache_identity_and_pipeline_version_isolate_legacy_v2
+    self.assertEqual('hy-mt3-single-v3', module.HYMT3_PIPELINE_VERSION)
+AssertionError: 'hy-mt3-single-v3' != 'hy-mt3-single-v2'
+- hy-mt3-single-v3
+?                ^
++ hy-mt3-single-v2
+?                ^
+
+
+======================================================================
+FAIL: test_interrupted_run_preserves_flushed_batch_and_resumes_only_remaining (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_interrupted_run_preserves_flushed_batch_and_resumes_only_remaining)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 368, in test_interrupted_run_preserves_flushed_batch_and_resumes_only_remaining
+    self.assertTrue(cache_path.is_file(), 'first batch cache missing after mid-run interrupt')
+AssertionError: False is not true : first batch cache missing after mid-run interrupt
+
+======================================================================
+FAIL: test_legacy_v2_cache_untouched_when_v3_runs (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_legacy_v2_cache_untouched_when_v3_runs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 453, in test_legacy_v2_cache_untouched_when_v3_runs
+    self.assertNotEqual(legacy_path, Path(run_result['cache']))
+AssertionError: PosixPath('/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-respect-model-9l4axw9b/home-iso/hymt3/cache/hy-mt3-single-v2-f55db26bd21b.json') == PosixPath('/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-respect-model-9l4axw9b/home-iso/hymt3/cache/hy-mt3-single-v2-f55db26bd21b.json')
+
+======================================================================
+FAIL: test_streaming_flush_persists_first_batch_before_later_batches_finish (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_streaming_flush_persists_first_batch_before_later_batches_finish)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 323, in test_streaming_flush_persists_first_batch_before_later_batches_finish
+    self.assertIsNotNone(
+AssertionError: unexpectedly None : first batch was not atomically flushed to cache before second batch finished
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.220s
+
+FAILED (failures=4)

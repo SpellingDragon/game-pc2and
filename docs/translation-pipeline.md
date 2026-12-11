@@ -132,8 +132,8 @@ flowchart LR
     HF --> VER
     VER --> SERVER["llama-server :18080<br/>或 config 指定 server"]
     SERVER --> AUTO["并发评估：w vs w/2<br/>按行/秒取优，平局取小<br/>probe 异常回基线"]
-    AUTO --> TR["逐条翻译<br/>方括号标签/占位符保护 · 术语校验"]
-    TR --> WJ["写翻译缓存 JSON"]
+    AUTO --> TR["有界流式批处理<br/>标签/占位符/自评泄露/假名门控 · 尊重模型输出"]
+    TR --> WJ["首批即原子流式写缓存 JSON<br/>实时进度 · 中断可续跑"]
     WJ --> OUT
 ```
 
@@ -163,10 +163,11 @@ flowchart TD
 | 表回写 | 按 key 定位并校验 source；选项数/行数不符同样拒绝；WillPlus 同时重映射跳转地址 | 该条保留原文并记修复，不静默写错行 | `apply_table`（rpgm / qlie / willplus） |
 | 隧道编码 | WillPlus 目标字 CP932 不可表示时按 VNTextPatch 规则分配隧道码并写 `sjis_ext.bin`；运行时按同一表解码 | 上限或代理字符具名拒绝 | `willplus_localization.SjisTunnel` |
 | 并发数 | w vs w/2 试跑取优，平局取小 | probe 异常回基线 | `hymt3_settings.autotune_workers` |
-| 模型自评泄漏 | 行首 `注：`/`Note:` 等强标记（源文反查排除合法用法）或 ≥2 个弱信号 → 判失败 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
-| 术语自举 | 单标签失败回退原标签；`glossary.build` 的清洗阶段抛错时在内部捕获、**保留已得的规则层术语**、记 `meta['cleaning_failed']=True`，并由外层写 `[remediation] hymt3 glossary cleaning failed ...`；若 `glossary.build` 自身意外抛错则外层捕获、写 `[remediation] hymt3 glossary bootstrap failed ...` 并降级为显式术语 | 继续翻译并写修复记录（不静默）；`meta` 的 `raw_candidates`/`filtered_candidates`/`kept` 区分"没找到"与"全被筛掉" | `glossary.build`、`prepare_hymt3_catalog` |
-| 术语注入 | 主批按本批相关**专名**注入（≤40 条）；重试/修复带全量术语；结构化提示词为本地化角色+风格约束优化版 | 不相关术语不占提示 | `hymt3_structured_prompt` |
-| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid-v2`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
+| 模型自评泄漏与护栏 | 全语言仅校验非空、标记/占位符/换行守恒与 `think_leak.detect` 自评泄露；`zh-Hans` 追加假名残留与提示语泄露；移除语义/语气正则与后置强制改写，尊重模型输出 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
+| 流式批处理与落盘 | 有界在途批次窗口（`max(workers*2, 2)`）完成单批翻译与校验即刻收割；首批完成及每满 `HYMT3_CACHE_FLUSH_ITEMS`（100）条经 `write_json_atomic` 原子落盘并输出速率进度 | 中断退出前自动保护性刷盘已完批次，重跑跳过已落盘条目 | `prepare_hymt3_catalog`、`write_json_atomic` |
+| 术语自举 | 仅提取说话人标签 `【…】` 交模型译出并原样保留（单标签失败回退原标签，无硬编码词表/称谓/停用表）；`glossary.build` 的清洗阶段抛错时在内部捕获、**保留已得的标签层术语**、记 `meta['cleaning_failed']=True`，并由外层写 `[remediation] hymt3 glossary cleaning failed ...`；若 `glossary.build` 自身意外抛错则外层捕获、写 `[remediation] hymt3 glossary bootstrap failed ...` 并降级为显式术语 | 继续翻译并写修复记录（不静默）；`meta` 的 `raw_candidates`/`filtered_candidates`/`kept` 区分"没找到"与"全被筛掉" | `glossary.build`、`prepare_hymt3_catalog` |
+| 术语注入 | 主批按本批相关**结构化专名**注入（≤40 条）；重试/修复带全量术语；术语仅作提示词软引导，不做后置强制改写 | 不相关术语不占提示 | `hymt3_structured_prompt` |
+| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid-v3`）+ 翻译管线版本 `HYMT3_PIPELINE_VERSION`（当前 `hy-mt3-single-v3`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid-v2` / `hy-mt3-single-v2` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
 | 小语种 | `hymt3.pivot_language`：源 → 枢纽 → 目标两趟结构化翻译 | 批长不符整批重试；无效语言按名拒绝 | `prepare_hymt3_catalog` |
 | dry-run | 只报告路线与条数 | 不下载模型、不启动翻译 | `gate_dry_run_localization` |
 
@@ -196,7 +197,7 @@ flowchart TD
 | `plan_localization` | `skills/pc2android/scripts/pc2android.py` | 路线判定（零网络），dry-run 与实跑同源 |
 | `gate_dry_run_localization` | 同上 | dry-run 只报告，不下载不翻译 |
 | `run_hymt3_translation` | 同上 | 每次调用重新解析 settings；模型链、并发评估、缓存 |
-| `prepare_hymt3_catalog` | 同上 | llama-server、术语表、逐条翻译、写缓存 |
+| `prepare_hymt3_catalog` | 同上 | llama-server、术语表、有界流式批处理、首批即原子落盘与实时进度 |
 | `localize_webview_assets` | 同上 | WebView 暂存资产翻译（workbook / hymt3 共用，经 RPGM 适配器） |
 | `stage_crysirror_game` | 同上 | CrySirror 暂存与 pack 本地化（先过 plan 门，经适配器 apply） |
 | `adapter_for` | `skills/pc2android/scripts/localization_adapters.py` | 引擎适配器注册表：extract / apply / post_apply 与 hymt3 能力 |

@@ -97,8 +97,11 @@ class TestTermColumns(unittest.TestCase):
         first, first_report = module.prepare_hymt3_catalog(
             self.tmp, args, rows=['日本語'], translator=lambda text: '日本語です',
             cache=self.tmp / 'first.json', extra_terms=[('日本語', '日语')])
-        self.assertEqual('日语です', first.exact_map()['日本語'])
+        # Model output is respected verbatim without post-rewrite; explicit terms guide prompts and key the cache.
+        self.assertEqual('日本語です', first.exact_map()['日本語'])
         self.assertEqual(1, first_report['terms'])
+        prompt = module.hymt3_structured_prompt(['日本語'], 'zh-Hans', [('日本語', '日语')])
+        self.assertIn('日本語 → 日语', prompt)
         second, second_report = module.prepare_hymt3_catalog(
             self.tmp, args, rows=['日本語'], translator=lambda text: '日本語です',
             cache=self.tmp / 'second.json', extra_terms=[('日本語', '日本语')])

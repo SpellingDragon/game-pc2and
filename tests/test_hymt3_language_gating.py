@@ -1,8 +1,8 @@
 """01-defaults 01.5：HYMT3 提示词按目标语言模板化，中文专用校验按语言门控。
 
 提示词层已知语言集是 `{zh-Hans, en}`，CLI 首版只提供 `zh-Hans`；两层各自拒绝
-未知语言，未知语言在发出任何网络请求之前就被拦下。`HYMT3_NEGATIVE_TARGET` 等
-中文专用校验只在 `zh-Hans` 生效，`en` 只做标记/占位符/行数这类与语言无关的校验，
+未知语言，未知语言在发出任何网络请求之前就被拦下。假名残留与提示语泄露等
+中文专用校验只在 `zh-Hans` 生效，`en` 只做标记/占位符/行数及自评泄露等与语言无关的校验，
 并在报告里标 experimental。测试名按 closure.tsv 冻结，改名 = 重开叶。
 """
 import contextlib
@@ -31,9 +31,6 @@ UNKNOWN_LANGUAGES = ('klingon', 'zh', 'zh-Hant', 'zh-hans', 'ZH-HANS', '', None)
 # (说明, 原文, 译文, confidence 信号键, zh-Hans 下必出现的 reasons 项)：
 # 每一条在 zh-Hans 下被某个中文专用校验拦下，在 en 下通过。
 CHINESE_ONLY_CASES = (
-    ('否定词', '彼は何も持っていない。', 'He does not have anything.', 'semantic_risk', 'negative_or_obligation'),
-    ('义务句', '明日までに返さなければならない。', 'I have to return it by tomorrow.', 'semantic_risk', 'negative_or_obligation'),
-    ('反义词', '隠れた。', '看见了。', 'semantic_risk', 'negative_or_obligation'),
     ('假名残留', '彼は行かない。', '彼は行かない。', 'kana_residue', 'kana_residue'),
     ('输出窜入提示语', 'こんにちは', '修正后译文', 'output_sane', 'output_sanity'),
 )
@@ -92,9 +89,9 @@ class TestHymt3LanguageGating(unittest.TestCase):
             'base': module.hymt3_prompt_for_language(SOURCE, language),
             'strict': module.hymt3_prompt_for_language(SOURCE, language, strict=True),
             'structured': module.hymt3_structured_prompt([SOURCE], language),
-            'retry': module.hymt3_retry_prompt(SOURCE, '参考', True, language),
+            'retry': module.hymt3_retry_prompt(SOURCE, '参考', language),
             'plain': module.hymt3_plain_prompt(SOURCE, language),
-            'repair': module.hymt3_repair_prompt(SOURCE, '当前', '参考', False, '备选', True, language),
+            'repair': module.hymt3_repair_prompt(SOURCE, '当前', '参考', '备选', True, language),
         }
 
     def test_prompts_use_target_language(self):
@@ -189,7 +186,7 @@ class TestHymt3LanguageGating(unittest.TestCase):
 
     def test_chinese_only_validators_gated_by_language(self):
         module = self.module
-        chinese_only_reasons = {'kana_residue', 'negative_or_obligation', 'output_sanity', 'unchanged', 'no_cjk'}
+        chinese_only_reasons = {'kana_residue', 'output_sanity', 'unchanged', 'no_cjk'}
         for label, source, target, signal, reason in CHINESE_ONLY_CASES:
             with self.subTest(case=label):
                 # zh-Hans：该中文专用校验拦下这条译文。
@@ -200,14 +197,13 @@ class TestHymt3LanguageGating(unittest.TestCase):
                 # output_sane 是“健康”信号，zh-Hans 下为 False；其余是风险信号，为 True。
                 self.assertEqual(signal != 'output_sane', chinese['signals'][signal])
                 # en：同一条译文通过，中文专用校验一律不生效。
-                restored, ok, negative = module.hymt3_acceptable(source, target, [], 'en')
+                restored, ok = module.hymt3_acceptable(source, target, [], 'en')
                 self.assertEqual(target, restored)
                 self.assertTrue(ok)
-                self.assertFalse(negative)
                 english = module.hymt3_translation_confidence(source, target, [], language='en')
                 self.assertTrue(chinese_only_reasons.isdisjoint(english['reasons']))
                 self.assertFalse(english['signals']['kana_residue'])
-                self.assertFalse(english['signals']['semantic_risk'])
+                self.assertNotIn('semantic_risk', english['signals'])
                 self.assertTrue(english['signals']['output_sane'])
                 self.assertTrue(english['signals']['valid'])
                 self.assertGreaterEqual(english['score'], chinese['score'])
@@ -215,7 +211,7 @@ class TestHymt3LanguageGating(unittest.TestCase):
         for label, source, target in LANGUAGE_NEUTRAL_CASES:
             with self.subTest(case=label):
                 for language in ('zh-Hans', 'en'):
-                    _, ok, _ = module.hymt3_acceptable(source, target, [], language)
+                    _, ok = module.hymt3_acceptable(source, target, [], language)
                     self.assertFalse(ok, language)
                     report = module.hymt3_translation_confidence(source, target, [], language=language)
                     self.assertFalse(report['signals']['valid'])

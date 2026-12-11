@@ -1,10 +1,11 @@
 """Glossary bootstrap strategies: rules, frequency candidates, model cleaning.
 
-``rules`` keeps the historical high-precision channels: speaker labels
-(``【…】``) translated one by one, names with ``さん`` and a small fixed
-list. ``hybrid`` adds local-specificity term candidates and asks the model
-to keep game-specific terms and give one translation per term in a single
-batched pass. Candidate generation is deterministic; cleaning is one request.
+``rules`` extracts speaker labels (``【…】``) and translates them one by one
+through the model, preserving model output verbatim with no hardcoded term
+lists or post-rewrites. ``hybrid`` adds local-specificity term candidates and
+asks the model to keep game-specific terms and give one translation per term in
+a single batched pass. Candidate generation is deterministic; cleaning is one
+request.
 """
 import bisect
 import json
@@ -20,7 +21,7 @@ MAX_NGRAM = 14
 HINT_MAX_KANJI_LEN = 14
 MAX_CANDIDATES = 150
 TOP_K = MAX_CANDIDATES
-CACHE_IDENTITY = 'glossary=hybrid-v2'
+CACHE_IDENTITY = 'glossary=hybrid-v3'
 CLEAN_CHUNK = 40
 
 # Single-character baseline: ``CHAR_ALPHA`` is the Laplace prior weight and the
@@ -73,7 +74,6 @@ into over under between during before after above below up down out off again
 further once while because until against about around without within
 """.split())
 _LABEL = re.compile(r'【([^】]{1,20})】')
-_NAME = re.compile(r'(?:^|[「『、。！？\s])([\u3040-\u30ff\u3400-\u9fff]{2,6})さん')
 
 # Specificity screening. Short runs (2-6 chars) need a linear share of rows
 # (``DF_FLOOR_RATIO``) so incidental everyday words in a 25k-row script cannot
@@ -359,30 +359,6 @@ def _labels(rows):
     return ['【' + label + '】' for label in labels[:24]]
 
 
-def _names(rows):
-    names = []
-    for source in rows:
-        for match in _NAME.finditer(source):
-            name = match.group(1)
-            if len(name) > 4 or re.search(
-                    r'[をにはがとでものへからまでよりってというなやかねよさしてたりくうすつぬふむゆる]',
-                    name):
-                continue
-            if name not in names:
-                names.append(name)
-    return names[:24]
-
-
-def normalize_labels(text):
-    text = text.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
-    for source, target in (
-        ('男子', '男生'), ('女子', '女生'), ('男性教師', '男教师'),
-        ('女性教師', '女教师'), ('図書委員', '图书委员'), ('数学教師', '数学老师'),
-    ):
-        text = text.replace(source, target)
-    return text
-
-
 def _rules_glossary(rows, translate_label):
     glossary = []
     for label in _labels(rows):
@@ -390,22 +366,7 @@ def _rules_glossary(rows, translate_label):
             target = translate_label(label)
         except Exception:  # noqa: BLE001 — one label must not abort the bootstrap
             target = ''
-        target = normalize_labels(target or label)
         glossary.append((label, target or label))
-    family = {
-        '父さん': '爸爸', '母さん': '妈妈', 'お父さん': '爸爸', 'お母さん': '妈妈',
-        '姉さん': '姐姐', 'お姉さん': '姐姐', '兄さん': '哥哥', 'お兄さん': '哥哥',
-        '弟さん': '弟弟', '妹さん': '妹妹', '親御さん': '家长', 'みんなさん': '各位',
-    }
-    roles = {'先生', '教師', '作者', '大人', '方々', 'みんな', 'あなた', '私', '僕', '俺', '君'}
-    for name in _names(rows):
-        term = name + 'さん'
-        glossary.append((term, family.get(term, name + '同学' if name not in roles else name)))
-    glossary.extend({
-        '若旦那': '小少爷', '多分': '大概', 'たぶん': '大概', 'きっと': '一定',
-        'やはり': '果然', 'やっぱり': '果然', '本当に': '真的', 'すごく': '非常',
-        'ちょっと': '稍微', 'ずっと': '一直', 'もっと': '更加', '全然': '完全',
-    }.items())
     return glossary
 
 
@@ -745,13 +706,6 @@ def build(rows, strategy, translate_label, request, language):
 
 
 
-PROPER_NOUN_STOPLIST = frozenset({
-    '自分', '状態', '時間', '本当', '同じ', '感じ', '見え', '持ち', '気持ち', '今日',
-    '最高', '彼女', '完全', '身体', '瞬間', '言葉', '普通', '全部', '一番', '最後',
-    '最初', '名前', '理由', '意味', '大丈夫', '無理', '可能', '必要', '多分', '全部',
-})
-
-
 _KANJI_ONLY = re.compile(r'[\u3400-\u9fff]+')
 _KATAKANA = re.compile(r'[\u30a1-\u30fa\u30fd-\u30ff]')
 
@@ -761,13 +715,11 @@ def _is_kanji_only(text):
 
 
 def is_hint_term(source):
-    """Return True when a glossary source is a proper noun worth pinning a translation to."""
+    """Return True when a glossary source matches proper-noun structural shape."""
     if not source:
         return False
-    if source.startswith('【') or source.endswith('さん'):
+    if source.startswith('【') and source.endswith('】') and len(source) >= 3:
         return True
-    if source in PROPER_NOUN_STOPLIST:
-        return False
     length = len(source)
     if length < 2 or length > HINT_MAX_KANJI_LEN:
         return False
@@ -794,4 +746,4 @@ def hint_terms(terms):
 __all__ = ['CACHE_IDENTITY', 'CLEAN_CHUNK', 'DEFAULT_STRATEGY', 'HINT_MAX_KANJI_LEN',
            'MAX_CANDIDATES', 'MAX_NGRAM', 'STRATEGIES', 'TOP_K', 'build',
            'clean_with_model', 'frequency_candidates', 'hint_terms', 'is_hint_term',
-           'normalize_labels', 'unigram_baseline']
+           'unigram_baseline']

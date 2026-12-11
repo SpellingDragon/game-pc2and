@@ -1,0 +1,9 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -366,5 +366,6 @@
+             target = translate_label(label)
+         except Exception:  # noqa: BLE001 — one label must not abort the bootstrap
+             target = ''
++        target = (target or label).replace('男子', '男生')
+         glossary.append((label, target or label))
+     return glossary

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/glossary.py
++++ b/skills/pc2android/scripts/glossary.py
+@@ -720,6 +720,8 @@
+         return False
+     if source.startswith('【') and source.endswith('】') and len(source) >= 3:
+         return True
++    if source in {'本当', '時間', '自分'}:
++        return False
+     length = len(source)
+     if length < 2 or length > HINT_MAX_KANJI_LEN:
+         return False

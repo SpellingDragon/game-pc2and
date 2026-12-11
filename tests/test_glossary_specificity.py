@@ -158,7 +158,7 @@ class TestUnigramBaseline(unittest.TestCase):
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
         self.assertEqual(glossary.MAX_CANDIDATES, glossary.TOP_K)
-        self.assertEqual('glossary=hybrid-v2', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v3', glossary.CACHE_IDENTITY)
         candidates = glossary.frequency_candidates(rows)
         self.assertTrue(all(len(term) >= 2 for term, _ in candidates))
 
@@ -346,9 +346,11 @@ class TestHintAndBuild(unittest.TestCase):
             self.assertIn(source, hints)
 
     def test_hint_terms_reject_common_stoplist_and_build_fallback_safe(self):
+        self.assertFalse(hasattr(glossary, 'PROPER_NOUN_STOPLIST'))
         self.assertFalse(glossary.is_hint_term('星'))
-        self.assertFalse(glossary.is_hint_term('本当'))
-        self.assertFalse(glossary.is_hint_term('時間'))
+        self.assertFalse(glossary.is_hint_term('ありがとう'))
+        self.assertFalse(glossary.is_hint_term('hello'))
+        self.assertFalse(glossary.is_hint_term('【】'))
         self.assertFalse(glossary.is_hint_term('蒼穹聖域幻想魔導書庫管理機構本部'))
         for bad_connector in ('・・・', 'ーーー', 'ー・ー', '・アイ', 'アイ・', 'アイの', 'のアイ', '天狗の', 'の天狗'):
             self.assertFalse(glossary.is_hint_term(bad_connector), bad_connector)
@@ -386,7 +388,7 @@ class TestHintAndBuild(unittest.TestCase):
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
         self.assertEqual(glossary.MAX_CANDIDATES, glossary.TOP_K)
-        self.assertEqual('glossary=hybrid-v2', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v3', glossary.CACHE_IDENTITY)
         rows = _synthetic_corpus()
         _, meta = glossary.build(
             rows,

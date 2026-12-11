@@ -1,0 +1,33 @@
+test_build_drops_unknown_cleaned_sources_and_keeps_label_on_error (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_build_drops_unknown_cleaned_sources_and_keeps_label_on_error) ... FAIL
+test_cache_identity_v3_and_cleaning_fallback_preserves_labels (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_cache_identity_v3_and_cleaning_fallback_preserves_labels) ... FAIL
+
+======================================================================
+FAIL: test_build_drops_unknown_cleaned_sources_and_keeps_label_on_error (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_build_drops_unknown_cleaned_sources_and_keeps_label_on_error)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_no_hardcoding.py", line 152, in test_build_drops_unknown_cleaned_sources_and_keeps_label_on_error
+    self.assertEqual('【男子】', mapping.get('【男子】'))
+AssertionError: '【男子】' != '【男生】'
+- 【男子】
+?   ^
++ 【男生】
+?   ^
+
+
+======================================================================
+FAIL: test_cache_identity_v3_and_cleaning_fallback_preserves_labels (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_cache_identity_v3_and_cleaning_fallback_preserves_labels)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_no_hardcoding.py", line 108, in test_cache_identity_v3_and_cleaning_fallback_preserves_labels
+    self.assertEqual('glossary=hybrid-v3', glossary.CACHE_IDENTITY)
+AssertionError: 'glossary=hybrid-v3' != 'glossary=hybrid-v2'
+- glossary=hybrid-v3
+?                  ^
++ glossary=hybrid-v2
+?                  ^
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=2)

@@ -1,0 +1,13 @@
+# Audit Envelope: round-3 (F-Stage Independent Final Verification & Code Review)
+
+- changed: skills/pc2android/scripts/glossary.py、skills/pc2android/scripts/pc2android.py（HYMT3 翻译管线段）、tests/test_glossary_no_hardcoding.py、tests/test_glossary_strategy.py、tests/test_glossary_specificity.py、tests/test_hymt3_respect_model.py、tests/test_hymt3_translation.py、tests/test_hymt3_language_gating.py、tests/test_hymt3_terms_pivot.py、AGENTS.md、skills/pc2android/README.md、docs/glossary-strategy.md、docs/translation-pipeline.md、docs/auto-translation.md 及 openspec/changes/respect-model-translation/ 全部验收台账与 C1-C9 变异补丁
+- invariants:
+  - a 术语层零硬编码与结构化 hint（C1-C3）：glossary.py 彻底移除 normalize_labels、_names、_NAME、PROPER_NOUN_STOPLIST、硬编码词表/称谓映射与さん特判；_rules_glossary 仅对【…】调用模型并原样保留译文，单标签失败回退原标签；is_hint_term 收敛为纯结构化形态与长度守卫；CACHE_IDENTITY 升级为 [K1] 且清洗异常内捕保留标签层并丢弃未知源词
+  - b 翻译管线零后置改写、零语义正则与默认模型锁定（C4-C6）：pc2android.py 彻底移除 enforce_hymt3_glossary、normalize_hymt3_labels、HYMT3_NEGATIVE_*、HYMT3_OBLIGATION_*、hymt3_source_negative、hymt3_tone_sensitive、反义词特判及置信度称谓/若旦那/semantic_risk/tone_sensitive 特判；默认模型保持 Hy-MT3-1.8B-Q4_K_M.gguf；hymt3_acceptable 返回二元组并按语言门控守卫格式/占位符/换行/自评泄露与中文假名/提示语泄露；症状直译锚 C4 串联真实 glossary.build 全绿且 HEAD 回滚可复现变红
+  - c 有界流式批处理、增量原子落盘与双维缓存隔离（C7-C8）：prepare_hymt3_catalog 按有界在途窗口流式执行，首批完成及每满 HYMT3_CACHE_FLUSH_ITEMS（100）条即时经 write_json_atomic 原子落盘并输出进度；同轮完成集合先合入全部无异常批次，中断或异常退出前在 finally 保护性刷盘并取消未启动 future；重跑跳过已落盘批次；HYMT3_PIPELINE_VERSION 升级为 [K2]，两处入口共同消费 [K1] 与 [K2] 隔离旧版 v2 缓存且不修改旧缓存字节
+  - d 规则文档同步与既有契约回归（C9）：AGENTS.md、skills/pc2android/README.md、docs/glossary-strategy.md、docs/translation-pipeline.md 与 docs/auto-translation.md 均已同步尊重模型输出、默认模型、零硬编码/零后置改写/零语义正则、流式原子落盘与新版缓存/管线身份，清除过期硬编码与 enforce 现行描述，且不破坏既有文档聚合评估与零外部词典契约
+  - e 机判门禁与变异击杀完备：validate.sh review、constants、两域 closure、leaf status、wave 与 CLAIMS_SRC=skills/pc2android/scripts validate.sh claims ... f（含 C1-C9 全绿、首日红日志、require/forbid 与 9 条变异补丁击杀）均 exit 0，7 叶台账 acceptance/ledger.tsv 真实可复跑
+  - f 白名单边界与代码/并发健壮性：改动严格限于两域白名单 14 个代码/测试/文档文件及本变更目录，零触碰 openspec/changes/unsupported-engines/、requirements.txt 与在途外部构建；独立只读审者在隔离目录 /tmp/respect-model-translation-grill-r3/ 针对公共入口执行边界/异常/并发中断/恢复自建探针无 blocker、无假绿与无安全缺陷
+- exclusions: 真机 APK 打包、真实 llama-server 推理模型权重下载、在途 kyuujin-out-w11 构建任务及历史研究报告 docs/auto-localization-methodology.md 均在 S1 显式裁剪范围内；本次审校不执行 git commit 或 openspec archive（留待 F4 用户明示）
+- probe-budget: 针对 a-f 六项不变量，每项最多 3 个代表性公共入口探针（边界、并发/中断/恢复时序、拒绝/降级路径），在 /tmp/respect-model-translation-grill-r3/ 只读运行并在结束后清理临时脚本；不得修改仓库内任何文件
+- stop: 六项不变量 a-f 全部逐条给出实测凭据 ∧ 全部机判命令实跑并记录 exit 码 ∧ 独立隔离探针实测无阻断 ∧ prior-root-causes=closed ∧ frontier（空则写空）∧ observations 分类明确 ∧ verdict 裁决

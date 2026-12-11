@@ -1,0 +1,30 @@
+test_post_rewrite_symbols_removed_and_default_model_preserved (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_post_rewrite_symbols_removed_and_default_model_preserved) ... FAIL
+test_symptom_e2e_respects_model_output_without_hardcoded_rewrites (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_symptom_e2e_respects_model_output_without_hardcoded_rewrites) ... [remediation] generated 2 HYMT3 localized text entries from in-memory rows (0 unresolved)
+FAIL
+
+======================================================================
+FAIL: test_post_rewrite_symbols_removed_and_default_model_preserved (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_post_rewrite_symbols_removed_and_default_model_preserved)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 138, in test_post_rewrite_symbols_removed_and_default_model_preserved
+    self.assertFalse(hasattr(module, 'enforce_hymt3_glossary'), 'enforce_hymt3_glossary must be removed')
+AssertionError: True is not false : enforce_hymt3_glossary must be removed
+
+======================================================================
+FAIL: test_symptom_e2e_respects_model_output_without_hardcoded_rewrites (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_symptom_e2e_respects_model_output_without_hardcoded_rewrites)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 96, in test_symptom_e2e_respects_model_output_without_hardcoded_rewrites
+    self.assertEqual(expected, catalog.exact_map())
+AssertionError: {'【男子】「日高さんが来た。」': '【男子】「日高先生来了。」', '若旦那、多分大丈夫です。': '少东家，多半没问题。'} != {'【男子】「日高さんが来た。」': '【男生】「日高同学来了。」', '若旦那、多分大丈夫です。': '少东家，多半没问题。'}
+- {'【男子】「日高さんが来た。」': '【男子】「日高先生来了。」', '若旦那、多分大丈夫です。': '少东家，多半没问题。'}
+?                       ^    ^^
+
++ {'【男子】「日高さんが来た。」': '【男生】「日高同学来了。」', '若旦那、多分大丈夫です。': '少东家，多半没问题。'}
+?                       ^    ^^
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.062s
+
+FAILED (failures=2)

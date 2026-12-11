@@ -9722,12 +9722,7 @@ HYMT3_STYLE_GUIDE = (
     '5. 数组内相邻文本可能属于同一场景，可利用前后文理解语气、人物关系和指代，但输出仍逐条对应。\n'
     '6. 拟声词按语境自然处理，不机械音译；比喻、夸张、反问必须保留，不得改成平铺直叙。\n'
 )
-HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v2'
-HYMT3_NEGATIVE_SOURCE = re.compile(r'ない|なし|なく(?!ちゃ|ては|なり|ほしい|て|ても)|(?<![しち])まい|ありません|ないで|なくて|ずに|否定|拒否')
-HYMT3_NEGATIVE_TARGET = re.compile(r'不|没|無|无|未|别|非|勿|绝|毫|难以|不愿|不肯|只能|只有|仅仅|仅|唯独|不去|不做|不说|不看|不听|不感|不觉得|不相信|不想要|不需要|不必要|无法|不能|不可|不要|不再|从不|毫无|毫不|并非|并没有|并不意味着')
-HYMT3_OBLIGATION_SOURCE = re.compile(r'なければ|なくちゃ|なきゃ|ないと(?:いけない|ならない|だめ|ダメ|駄目)|ないと(?![\u4e00-\u9fff])')
-HYMT3_OBLIGATION_TARGET = re.compile(r'必须|务必|应当|应该|不可|绝不能|一定要|得')
-HYMT3_OBLIGATION_BAD_TARGET = re.compile(r'违背|违反|破坏|打破|忘记|忘掉|欠下|落下|失败')
+HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v3'
 # The prompt layer knows two target languages; the CLI only offers the first
 # one for now. Anything outside this set is rejected before a prompt is built
 # and by argparse, so an unknown language never reaches the model.
@@ -9740,12 +9735,12 @@ HYMT3_EXPERIMENTAL_LANGUAGES = frozenset({'en'})
 # Instruction fragments kept verbatim from the official Hy-MT3 templates
 # (Tencent-Hunyuan/Hy-MT3 README, "Translation Task Instruction Examples").
 HYMT3_DELIMITERS_RULE = '你必须在译文中保留等量的分隔符，绝对不可遗漏、转义或翻译该符号，并注意分隔符的位置。'
-HYMT3_NEGATIVE_EXTRA = '特别注意日语否定形式，准确表达“不、没、无法、不能”等含义，绝对不可译反；“隐藏/看不见”不可译成“露出/看见”。'
 # Inference bounds from the same README: max_tokens 4096 with max_context 8192.
 # Batch bounds keep one request plus its answer inside that context.
 HYMT3_MAX_TOKENS = 4096
 HYMT3_BATCH_ITEMS = 8
 HYMT3_BATCH_CHARS = 3000
+HYMT3_CACHE_FLUSH_ITEMS = 100
 # Official sampling for 1.8B/7B. The 30B-A3B entry instead recommends
 # temperature 0.7, top_p 1.0, top_k -1, repetition_penalty 1.0; a 30B model
 # passed through this pipeline keeps the values below, so adjust this table
@@ -9834,7 +9829,6 @@ def hymt3_output_sane(text):
     if any(marker in lowered for marker in (
         '{"source"', '"corrected"', 'source":', 'draft":', '修正后译文',
         '%e3%', '%e6%', '\\u4e', '\\u6', '["', '"]',
-        '特别注意日语否定形式', '准确表达“不、没、无法、不能”', '隐藏/看不见',
         '参考下面的翻译', '【日文原文】', '【当前译文】', '请输出修正后的简体中文译文',
         '注意只需要输出翻译后的结果', '保留等量的分隔符',
     )):
@@ -9858,59 +9852,10 @@ def prepare_hymt3_source(text):
     return re.sub(r'\[rb,([^,\]]+),[^\]]+\]', r'\1', text)
 
 
-def hymt3_source_negative(text):
-    probe = re.sub(r'(?:ん)?じゃない(?:かな|か|だろう|だろうか)?', '', prepare_hymt3_source(text))
-    # 「〜ではないか」 is rhetorical (must be rendered as a statement, not a
-    # negation), same exclusion as 「じゃない」.
-    probe = re.sub(r'(?:の)?ではない(?:かな|か|だろう|だろうか)?', '', probe)
-    return bool(HYMT3_NEGATIVE_SOURCE.search(probe))
-
-
-def hymt3_tone_sensitive(text):
-    prepared = prepare_hymt3_source(text)
-    if len(prepared) < 12:
-        return False
-    if re.search(r'とほほ|トホホ|あはは|ふふふ|くすくす|わっはっは|えへへ|てへへ', prepared):
-        return True
-    if re.search(
-        r'星|月|空|海|風|光|影|闇|夢|記憶|運命|約束|祈|輝|揺|溶|流|染|照|涙|瞳|香り|花|雪',
-        prepared,
-    ) and len(prepared) >= 20:
-        return True
-    if re.search(r'[…！？!?]|――|——', prepared) and len(prepared) >= 20:
-        return True
-    return bool(re.search(
-        r'何の|わけ|ほど|ばかり|さえ|こそ|まさか|もし|なら|たら|ならば',
-        prepared,
-    ) and len(prepared) >= 20)
-
-
 def hymt3_plain_kana(text):
     # U+30FB (・) is punctuation kept by Chinese renderings; see KANA_RE in
     # localization_table.
     return bool(re.search(r'[\u3040-\u30fa\u30fc-\u30ff]', re.sub(r'\[[^\]]+\]', '', text)))
-
-
-def normalize_hymt3_labels(text):
-    text = text.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
-    for source, target in (
-        ('男子', '男生'), ('女子', '女生'), ('男性教師', '男教师'),
-        ('女性教師', '女教师'), ('図書委員', '图书委员'), ('数学教師', '数学老师'),
-    ):
-        text = text.replace(source, target)
-    return text
-
-
-def enforce_hymt3_glossary(text, glossary):
-    for source, target in glossary:
-        if source.endswith('さん'):
-            name = source[:-2]
-            text = re.sub(rf'{re.escape(name)}(?:先生|女士|小姐|同学|老师|姑娘)', target, text)
-        elif source.startswith('【'):
-            continue
-        else:
-            text = text.replace(source, target)
-    return normalize_hymt3_labels(text)
 
 
 def hymt3_max_tokens(text):
@@ -10005,22 +9950,19 @@ def hymt3_structured_prompt(batch, language=studio_options.DEFAULT_TARGET_LANGUA
     )
 
 
-def hymt3_retry_prompt(text, terms, negative=False, language=studio_options.DEFAULT_TARGET_LANGUAGE):
+def hymt3_retry_prompt(text, terms, language=studio_options.DEFAULT_TARGET_LANGUAGE):
     name = hymt3_language_name(language)
-    prompt = (
+    return (
         f'参考下面的翻译：\n{terms}\n'
         f'{hymt3_instruction(text, name)}\n\n{text}'
     )
-    if negative:
-        prompt += f'\n\n【补充要求】\n{HYMT3_NEGATIVE_EXTRA}'
-    return prompt
 
 
 def hymt3_plain_prompt(text, language=studio_options.DEFAULT_TARGET_LANGUAGE):
     return hymt3_prompt_for_language(text, language)
 
 
-def hymt3_repair_prompt(source, target, terms, negative=False, alternate=None, style=False,
+def hymt3_repair_prompt(source, target, terms, alternate=None, style=False,
                         language=studio_options.DEFAULT_TARGET_LANGUAGE):
     name = hymt3_language_name(language)
     prepared = prepare_hymt3_source(source)
@@ -10037,34 +9979,21 @@ def hymt3_repair_prompt(source, target, terms, negative=False, alternate=None, s
     )
     if hymt3_markup_tokens(prepared):
         prompt += f'\n{HYMT3_DELIMITERS_RULE}'
-    if negative:
-        prompt += f'\n\n【补充要求】\n{HYMT3_NEGATIVE_EXTRA}'
     return prompt
 
 
-def hymt3_acceptable(source, target, glossary, language=studio_options.DEFAULT_TARGET_LANGUAGE):
+def hymt3_acceptable(source, target, glossary=(), language=studio_options.DEFAULT_TARGET_LANGUAGE):
     prepared = prepare_hymt3_source(source)
-    target = enforce_hymt3_glossary(
-        restore_hymt3_markup(prepared, clean_hymt3_output(target)),
-        glossary,
-    )
+    target = restore_hymt3_markup(prepared, clean_hymt3_output(target))
     valid = validate_hymt3_translation(prepared, target)[0]
     # Self-commentary about the translation itself is never part of the game
     # text; source reverse-checks inside the detector keep legitimate 注/
     # "note" dialogue from being flagged.
     valid = valid and not think_leak.detect(target, prepared).leaked
     if language != 'zh-Hans':
-        # Only markup, placeholder and line-count checks are language neutral;
-        # the Chinese-specific semantic guards below would misread other scripts.
-        return target, valid, False
+        return target, valid
     valid = valid and not hymt3_plain_kana(target) and hymt3_output_sane(target)
-    negative = hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(target)
-    obligation = bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(target)
-    if HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(target) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', target):
-        obligation = True
-    antonym = bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', target))
-    negative = negative or obligation or antonym
-    return target, valid and not negative, negative
+    return target, valid
 
 
 def hymt3_translation_agreement(first, second):
@@ -10079,39 +10008,20 @@ def hymt3_translation_agreement(first, second):
 def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agreement=None,
                                  language=studio_options.DEFAULT_TARGET_LANGUAGE):
     prepared = prepare_hymt3_source(source)
-    restored = enforce_hymt3_glossary(
-        restore_hymt3_markup(prepared, clean_hymt3_output(target)),
-        glossary,
-    )
+    restored = restore_hymt3_markup(prepared, clean_hymt3_output(target))
     valid, reason = validate_hymt3_translation(prepared, restored)
     leak = think_leak.detect(restored, prepared).leaked
     chinese_only = language == 'zh-Hans'
     kana_residue = chinese_only and hymt3_plain_kana(restored)
     output_sane = (not chinese_only) or hymt3_output_sane(restored)
-    negative = chinese_only and hymt3_source_negative(prepared) and not HYMT3_NEGATIVE_TARGET.search(restored)
-    obligation = chinese_only and bool(HYMT3_OBLIGATION_SOURCE.search(prepared)) and not HYMT3_OBLIGATION_TARGET.search(restored)
-    if chinese_only and HYMT3_OBLIGATION_SOURCE.search(prepared) and HYMT3_OBLIGATION_BAD_TARGET.search(restored) and not re.search(r'不|绝|勿|别|不可|不能|不得|不要', restored):
-        obligation = True
-    antonym = chinese_only and bool(re.search(r'隠|見えなく|見えない', prepared)) and bool(re.search(r'露出|露出来|看见|看到', restored))
-    semantic_risk = negative or obligation or antonym
     source_kana = bool(re.search(r'[\u3040-\u30fa\u30fc-\u30ff]', prepared))
-    tone_sensitive = hymt3_tone_sensitive(prepared)
     unchanged = restored == prepared
     length_ratio = len(restored) / max(len(prepared), 1)
     has_cjk = bool(re.search(r'[\u3400-\u9fff]', restored))
     label_mismatch = len(re.findall(r'【[^】]+】', prepared)) != len(re.findall(r'【[^】]+】', restored))
     glossary_variant = False
     for term, expected in glossary:
-        if term.endswith('さん'):
-            name = term[:-2]
-            if name in prepared and expected not in restored and re.search(rf'{re.escape(name)}(?:先生|女士|小姐|同学|老师|姑娘|君|酱|さま)', restored):
-                glossary_variant = True
-                break
-        elif term == '若旦那':
-            if term in prepared and expected not in restored and '旦那' in restored:
-                glossary_variant = True
-                break
-        elif term in prepared and expected not in restored and term in restored:
+        if term in prepared and expected not in restored and term in restored:
             glossary_variant = True
             break
     digit_map = str.maketrans('０１２３４５６７８９', '0123456789')
@@ -10136,9 +10046,6 @@ def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agree
         if leak:
             score -= 0.45
             reasons.append('think_leak')
-        if semantic_risk:
-            score -= 0.40
-            reasons.append('negative_or_obligation')
         if unchanged and source_kana and chinese_only:
             score -= 0.45
             reasons.append('unchanged')
@@ -10179,14 +10086,12 @@ def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agree
             'valid': valid,
             'kana_residue': kana_residue,
             'output_sane': output_sane,
-            'semantic_risk': semantic_risk,
             'unchanged': unchanged,
             'length_ratio': round(length_ratio, 3),
             'has_cjk': has_cjk,
             'speaker_label_mismatch': label_mismatch,
             'glossary_variant': glossary_variant,
             'numeric_mismatch': numeric_mismatch,
-            'tone_sensitive': tone_sensitive,
             'agreement': round(agreement, 3) if agreement is not None else None,
         },
     }
@@ -10320,7 +10225,7 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                           cache=None, target_language=None, server=None, model_url=None,
                           adapter='qlie', extra_terms=None):
     from collections import Counter
-    from concurrent.futures import ThreadPoolExecutor, as_completed
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
     import subprocess
     import time
 
@@ -10371,12 +10276,9 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
     )
     if pending and translator is not None:
         for text in pending:
-            translations[text] = enforce_hymt3_glossary(
-                restore_hymt3_markup(
-                    prepare_hymt3_source(text),
-                    clean_hymt3_output(translator(text)),
-                ),
-                glossary,
+            translations[text] = restore_hymt3_markup(
+                prepare_hymt3_source(text),
+                clean_hymt3_output(translator(text)),
             )
         pending = []
     elif pending:
@@ -10468,17 +10370,15 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
 
         def process_one(text, target):
             counters = Counter()
-            negative = False
             if target is None:
-                target, ok, negative = hymt3_acceptable(
+                target, ok = hymt3_acceptable(
                     text,
                     request_or_none(
                         target_server,
                         hymt3_retry_prompt(
                             prepare_hymt3_source(text),
                             terms,
-                            hymt3_source_negative(text),
-                            language,
+                            language=language,
                         ),
                         hymt3_max_tokens(text),
                     ),
@@ -10487,18 +10387,17 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                 )
                 counters[label + '_single'] += 1
             else:
-                target, ok, negative = hymt3_acceptable(text, target, glossary, language)
+                target, ok = hymt3_acceptable(text, target, glossary, language)
             if not ok:
                 counters['retry'] += 1
-                target, ok, negative = hymt3_acceptable(
+                target, ok = hymt3_acceptable(
                     text,
                     request_or_none(
                         target_server,
                         hymt3_retry_prompt(
                             prepare_hymt3_source(text),
                             terms,
-                            hymt3_source_negative(text) or negative,
-                            language,
+                            language=language,
                         ),
                         hymt3_max_tokens(text),
                     ),
@@ -10507,7 +10406,7 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                 )
             if not ok:
                 counters['repair'] += 1
-                target, ok, negative = hymt3_acceptable(
+                target, ok = hymt3_acceptable(
                     text,
                     request_or_none(
                         target_server,
@@ -10515,7 +10414,6 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                             text,
                             target,
                             terms,
-                            hymt3_source_negative(text) or negative,
                             language=language,
                         ),
                         hymt3_max_tokens(text),
@@ -10525,7 +10423,7 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                 )
             if not ok:
                 counters['plain'] += 1
-                target, ok, negative = hymt3_acceptable(
+                target, ok = hymt3_acceptable(
                     text,
                     request_or_none(
                         target_server,
@@ -10538,37 +10436,73 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
             if not ok:
                 counters['unresolved'] += 1
                 target = text
-            return text, enforce_hymt3_glossary(target, glossary), counters
+            return text, target, counters
 
-        batches = hymt3_batch_split(group)
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            batch_futures = {
-                pool.submit(batch_translate, batch, target_server): batch
-                for batch in batches
-            }
-            item_futures = []
-            for future in as_completed(batch_futures):
-                batch = batch_futures[future]
+        def translate_batch(batch):
+            batch_failed = 0
+            try:
+                _, data = batch_translate(batch, target_server)
+            except Exception:
+                batch_failed = len(batch)
+                data = [None] * len(batch)
+            results = [process_one(text, target) for text, target in zip(batch, data)]
+            return batch_failed, results
+
+        batches = iter(hymt3_batch_split(group))
+        max_in_flight = max(workers * 2, 2)
+        flushed = 0
+        in_flight = set()
+
+        def flush_progress():
+            nonlocal flushed
+            write_json_atomic(cache, translations)
+            flushed = completed
+            print(
+                f'HYMT3: {completed}/{len(pending)} translated '
+                f'({completed / max(time.time() - started, 0.001):.2f}/s)',
+                flush=True,
+            )
+
+        def submit_more(pool):
+            while len(in_flight) < max_in_flight:
                 try:
-                    batch, data = future.result()
-                except Exception:
-                    stats[label + '_batch_failed'] += len(batch)
-                    data = [None] * len(batch)
-                for text, target in zip(batch, data):
-                    item_futures.append(pool.submit(process_one, text, target))
-            for future in as_completed(item_futures):
-                text, target, counters = future.result()
-                stats.update(counters)
-                translations[text] = target
-                completed += 1
-                if completed % 100 == 0:
+                    batch = next(batches)
+                except StopIteration:
+                    break
+                in_flight.add(pool.submit(translate_batch, batch))
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            try:
+                submit_more(pool)
+                while in_flight:
+                    done, in_flight = wait(in_flight, return_when=FIRST_COMPLETED)
+                    pending_error = None
+                    batch_merged = False
+                    for future in done:
+                        try:
+                            batch_failed, results = future.result()
+                        except BaseException as error:
+                            if pending_error is None:
+                                pending_error = error
+                            continue
+                        if batch_failed:
+                            stats[label + '_batch_failed'] += batch_failed
+                        for text, target, counters in results:
+                            stats.update(counters)
+                            translations[text] = target
+                            completed += 1
+                        batch_merged = True
+                    if batch_merged and (flushed == 0 or completed - flushed >= HYMT3_CACHE_FLUSH_ITEMS):
+                        flush_progress()
+                    if pending_error is not None:
+                        raise pending_error
+                    submit_more(pool)
+            finally:
+                for future in in_flight:
+                    future.cancel()
+                if completed > flushed:
                     write_json_atomic(cache, translations)
-                    print(
-                        f'HYMT3: {completed}/{len(pending)} translated '
-                        f'({completed / max(time.time() - started, 0.001):.2f}/s)',
-                        flush=True,
-                    )
-        write_json_atomic(cache, translations)
+                    flushed = completed
 
     try:
         if pending:
@@ -10582,7 +10516,7 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                 process.kill()
 
     for text in sources:
-        translations.setdefault(text, enforce_hymt3_glossary(text, glossary))
+        translations.setdefault(text, text)
     catalog = LocalizationCatalog.from_exact_map(
         {text: translations[text] for text in sources},
         adapter,

@@ -1,21 +1,20 @@
 # Capability Spec: glossary-pipeline-eval
 
-### Requirement: 翻译缓存身份单一真源与旧版隔离 [C7]
+### Requirement: 翻译缓存身份与管线版本双维隔离
 
-`skills/pc2android/scripts/pc2android.py` 中 `prepare_hymt3_catalog` 与 `run_hymt3_translation` MUST 统一引用 `glossary_lib.CACHE_IDENTITY`（`[K3]`）作为术语管线缓存身份。
-两处构造代码 MUST NOT 保留旧硬编码身份字面量，从而与旧 6-gram 管线产出的缓存路径隔离且不覆盖旧缓存文件。
+`skills/pc2android/scripts/pc2android.py` 中 `HYMT3_PIPELINE_VERSION` MUST 升级为 `hy-mt3-single-v3`，`prepare_hymt3_catalog` 与 `run_hymt3_translation` MUST 共同引用 `glossary_lib.CACHE_IDENTITY`（`glossary=hybrid-v3`）与 `HYMT3_PIPELINE_VERSION`（`hy-mt3-single-v3`）派生缓存路径与内容键，与旧版 `glossary=hybrid` / `glossary=hybrid-v2` / `hy-mt3-single-v2` 缓存路径严格隔离且 MUST NOT 修改旧缓存文件字节。
 
-#### Scenario: 两处入口共用单一真源缓存身份
+#### Scenario: 两处入口生成一致新版缓存路径并与旧 v2 缓存隔离
 
-- Given 相同源文本与模型/语言配置分别传入 `prepare_hymt3_catalog` 与 `run_hymt3_translation`
-- When 计算翻译缓存身份键
-- Then 两者计算出的缓存路径与内容键完全一致，且与使用旧 `'glossary=hybrid'` 字符串计算出的键严格不同
+- Given 相同源文本、模型与语言配置以及预先写入的旧版 `hy-mt3-single-v2` / `glossary=hybrid-v2` 缓存文件
+- When 分别经 `prepare_hymt3_catalog` 与 `run_hymt3_translation` 执行翻译
+- Then 两处入口生成完全一致的 `content_key` 与以 `hy-mt3-single-v3` 为前缀的缓存路径，`report['pipeline']` 等于 `hy-mt3-single-v3`，且旧版缓存文件字节哈希零变化
 
 #### Scenario: 源码无遗留硬编码旧缓存身份
 
 - Given 生产源码 `skills/pc2android/scripts/pc2android.py`
 - When 检查缓存身份构造代码
-- Then 不存在裸字面量 `'glossary=hybrid'`，且当 `glossary_lib.CACHE_IDENTITY` 变更时两处键同步变化
+- Then 不存在裸字面量 `'glossary=hybrid'` 或 `'glossary=hybrid-v2'`，且当 `glossary_lib.CACHE_IDENTITY` 变更时两处键同步变化
 
 ### Requirement: 离线评测输出候选精度与长词统计 [C8]
 
@@ -33,15 +32,15 @@
 - When 分别调用 `score(...)` 与读取不存在表文件
 - Then 空金标返回 `candidate_precision == 0.0` 不抛错；不存在表文件抛出 `FileNotFoundError`
 
-### Requirement: 策略与流程文档同步且零外部依赖声明 [C9]
+### Requirement: 开发规则与策略流程文档同步
 
-`docs/glossary-strategy.md` 与 `docs/translation-pipeline.md` MUST 同步记录单字词频基线、纯项目本地特异性筛选、升级后的缓存身份以及仓外两套评测集的前后聚合对比，且 MUST NOT 引入外部词典依赖声明或泄露任何游戏原词/金标词条。
+`AGENTS.md`、`skills/pc2android/README.md`、`docs/glossary-strategy.md`、`docs/translation-pipeline.md` 与 `docs/auto-translation.md` MUST 明确记载「保持默认模型 `Hy-MT3-1.8B-Q4_K_M.gguf`、禁止硬编码词表/称谓映射/停用词表/语义正则与后置强制改写、尊重模型输出、流式原子落盘及新版缓存身份 `glossary=hybrid-v3` / 管线版本 `hy-mt3-single-v3`」原则，并同步保留单字词频基线、纯项目本地特异性筛选与仓外两套评测集的前后聚合对比；MUST NOT 继续将后置 `enforce`、`PROPER_NOUN_STOPLIST` 或 `…さん` 规则映射描述为现行生产行为，且 MUST NOT 引入外部词典依赖声明或泄露任何游戏原词/金标词条。
 
-#### Scenario: 文档涵盖纯本地特异性与仓外聚合对比
+#### Scenario: 规则与策略文档同步到位且清除过期硬编码声明
 
-- Given 更新后的 `docs/glossary-strategy.md` 与 `docs/translation-pipeline.md`
-- When 检查文档契约覆盖
-- Then 文档包含单字词频基线、特异性筛选说明、仓外两套集聚合对比数字以及同步后的缓存身份说明
+- Given 更新后的 `AGENTS.md`、`skills/pc2android/README.md`、`docs/glossary-strategy.md`、`docs/translation-pipeline.md` 与 `docs/auto-translation.md`
+- When 检查原则条款、新版身份与现行生产行为描述
+- Then 五份文档均同步尊重模型输出与禁止硬编码原则，README 与流程文档记载流式落盘说明，策略与流程文档同步 `glossary=hybrid-v3`/`hy-mt3-single-v3` 及单字词频基线与仓外聚合对比，且不再声称现行管线使用 `PROPER_NOUN_STOPLIST` 或后置 `enforce` 改写译文
 
 #### Scenario: 文档不引入外部词典依赖
 

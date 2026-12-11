@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -9985,6 +9985,7 @@
+ def hymt3_acceptable(source, target, glossary=(), language=studio_options.DEFAULT_TARGET_LANGUAGE):
+     prepared = prepare_hymt3_source(source)
+     target = restore_hymt3_markup(prepared, clean_hymt3_output(target))
++    target = target.replace('男子', '男生').replace('日高先生', '日高同学')
+     valid = validate_hymt3_translation(prepared, target)[0]
+     # Self-commentary about the translation itself is never part of the game
+     # text; source reverse-checks inside the detector keep legitimate 注/

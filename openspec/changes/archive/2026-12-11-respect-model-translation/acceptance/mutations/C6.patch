@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -9992,7 +9992,7 @@
+     valid = valid and not think_leak.detect(target, prepared).leaked
+     if language != 'zh-Hans':
+         return target, valid
+-    valid = valid and not hymt3_plain_kana(target) and hymt3_output_sane(target)
++    valid = valid and hymt3_output_sane(target)
+     return target, valid
+ 
+ 

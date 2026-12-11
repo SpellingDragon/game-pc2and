@@ -1,0 +1,23 @@
+test_is_hint_term_rejects_malformed_and_overlong_shapes (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_is_hint_term_rejects_malformed_and_overlong_shapes) ... FAIL
+test_is_hint_term_uses_structural_rules_without_stoplist (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_is_hint_term_uses_structural_rules_without_stoplist) ... FAIL
+
+======================================================================
+FAIL: test_is_hint_term_rejects_malformed_and_overlong_shapes (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_is_hint_term_rejects_malformed_and_overlong_shapes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_no_hardcoding.py", line 105, in test_is_hint_term_rejects_malformed_and_overlong_shapes
+    self.assertFalse(glossary.is_hint_term(invalid), f'invalid shape accepted: {invalid}')
+AssertionError: True is not false : invalid shape accepted: 【】
+
+======================================================================
+FAIL: test_is_hint_term_uses_structural_rules_without_stoplist (tests.test_glossary_no_hardcoding.TestGlossaryNoHardcoding.test_is_hint_term_uses_structural_rules_without_stoplist)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glossary_no_hardcoding.py", line 71, in test_is_hint_term_uses_structural_rules_without_stoplist
+    self.assertFalse(hasattr(glossary, 'PROPER_NOUN_STOPLIST'), 'PROPER_NOUN_STOPLIST must be removed')
+AssertionError: True is not false : PROPER_NOUN_STOPLIST must be removed
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=2)

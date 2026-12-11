@@ -69,59 +69,42 @@ class HyMt3TranslationTests(unittest.TestCase):
             pc2android.prepare_hymt3_source('かたわらに、[rb,付箋,ふせん]とメモ帳。'),
             'かたわらに、付箋とメモ帳。',
         )
-        glossary = [('日高さん', '日高同学')]
-        self.assertEqual(
-            pc2android.enforce_hymt3_glossary('日高先生が歩いた。', glossary),
-            '日高同学が歩いた。',
-        )
+        self.assertFalse(hasattr(pc2android, 'enforce_hymt3_glossary'))
+        self.assertFalse(hasattr(pc2android, 'normalize_hymt3_labels'))
+        prompt = pc2android.hymt3_structured_prompt(['星辰盤が光る。'], 'zh-Hans', [('星辰盤', '星辰盘')])
+        self.assertIn('星辰盤 → 星辰盘', prompt)
 
     def test_negative_and_obligation_checks_avoid_common_false_positives(self):
         glossary = []
-        target, ok, negative = pc2android.hymt3_acceptable(
-            '何をしたのか全部しゃべること、という約束は、破らなければならない。',
-            '必须遵守“把所做的一切都说出来”这一约定，绝不可违背。',
-            glossary,
-        )
-        self.assertTrue(ok)
-        self.assertFalse(negative)
-        target, ok, negative = pc2android.hymt3_acceptable(
-            'その彼女に、催眠術をかけることができたら……驚いてくれるんじゃないかな。',
-            '如果能对她施展催眠术的话……大家应该也会更加惊讶吧。',
-            glossary,
-        )
-        self.assertTrue(ok)
-        self.assertFalse(negative)
-        # 「〜ではないか」 is rhetorical; 「しまいます」 is completive, not まい.
-        target, ok, negative = pc2android.hymt3_acceptable(
-            'お前達の知りたい事は多い、その全てに答えてやろうではないか',
-            '你们想知道的事情很多，就让我来一一回答吧',
-            glossary,
-        )
-        self.assertTrue(ok)
-        self.assertFalse(negative)
-        target, ok, negative = pc2android.hymt3_acceptable(
-            '\u3000大きな声を出したら……お父さんの部下が来てしまいます……♪」',
-            '要是大声嚷嚷……爸爸的手下会过来的……♪」',
-            glossary,
-        )
-        self.assertTrue(ok)
-        self.assertFalse(negative)
-        # 「ちまう」 is a colloquial completive, not the まい conjecture;
-        # 「〜ないと＋引用動詞」 quotes a wish, it is not an obligation.
-        target, ok, negative = pc2android.hymt3_acceptable(
-            '\u3000また不覚を取っちまいましたよぉ……',
-            '又栽了个跟头啊……',
-            glossary,
-        )
-        self.assertTrue(ok)
-        self.assertFalse(negative)
-        target, ok, negative = pc2android.hymt3_acceptable(
-            '「だってサンプル様、俺の話は聞きたくもないと仰いますし……',
-            '“因为塞雷斯大人也说了，根本不想看我这个……',
-            glossary,
-        )
-        self.assertTrue(ok)
-        self.assertFalse(negative)
+        for source, target in (
+            (
+                '何をしたのか全部しゃべること、という約束は、破らなければならない。',
+                '必须遵守“把所做的一切都说出来”这一约定，绝不可违背。',
+            ),
+            (
+                'その彼女に、催眠術をかけることができたら……驚いてくれるんじゃないかな。',
+                '如果能对她施展催眠术的话……大家应该也会更加惊讶吧。',
+            ),
+            (
+                'お前達の知りたい事は多い、その全てに答えてやろうではないか',
+                '你们想知道的事情很多，就让我来一一回答吧',
+            ),
+            (
+                '\u3000大きな声を出したら……お父さんの部下が来てしまいます……♪」',
+                '要是大声嚷嚷……爸爸的手下会过来的……♪」',
+            ),
+            (
+                '\u3000また不覚を取っちまいましたよぉ……',
+                '又栽了个跟头啊……',
+            ),
+            (
+                '「だってサンプル様、俺の話は聞きたくもないと仰いますし……',
+                '“因为塞雷斯大人也说了，根本不想看我这个……',
+            ),
+        ):
+            restored, ok = pc2android.hymt3_acceptable(source, target, glossary)
+            self.assertEqual(target, restored)
+            self.assertTrue(ok)
 
     def test_confidence_classifies_selective_upgrade_candidates(self):
         glossary = []
@@ -134,9 +117,13 @@ class HyMt3TranslationTests(unittest.TestCase):
         kana = pc2android.hymt3_translation_confidence('ひらがな', 'ひらがな', glossary)
         self.assertTrue(kana['upgrade'])
         self.assertIn('kana_residue', kana['reasons'])
-        negative = pc2android.hymt3_translation_confidence('何もない', '有什么', glossary)
-        self.assertTrue(negative['upgrade'])
-        self.assertIn('negative_or_obligation', negative['reasons'])
+        leaked = pc2android.hymt3_translation_confidence('こんにちは', '注：这是译文', glossary)
+        self.assertTrue(leaked['upgrade'])
+        self.assertIn('think_leak', leaked['reasons'])
+        free_neg = pc2android.hymt3_translation_confidence('何もない', '空荡荡的', glossary)
+        self.assertNotIn('negative_or_obligation', free_neg['reasons'])
+        self.assertNotIn('semantic_risk', free_neg['signals'])
+        self.assertFalse(free_neg['upgrade'])
         proper_name = pc2android.hymt3_translation_confidence('【柳】', '【柳】', glossary)
         self.assertFalse(proper_name['upgrade'])
         short = pc2android.hymt3_translation_confidence('日本語のテキストです。', '中', glossary)
@@ -148,7 +135,7 @@ class HyMt3TranslationTests(unittest.TestCase):
         chinese_number = pc2android.hymt3_translation_confidence('４人', '四个人', glossary)
         self.assertFalse(chinese_number['upgrade'])
         glossary_variant = pc2android.hymt3_translation_confidence(
-            '若旦那', '年轻旦那', [('若旦那', '小少爷')],
+            '星辰盤が光る。', '星辰盤发光了。', [('星辰盤', '星辰盘')],
         )
         self.assertTrue(glossary_variant['upgrade'])
         self.assertIn('glossary_variant', glossary_variant['reasons'])
@@ -169,7 +156,7 @@ class HyMt3TranslationTests(unittest.TestCase):
             glossary,
             agreement=0.80,
         )
-        self.assertTrue(tone['signals']['tone_sensitive'])
+        self.assertNotIn('tone_sensitive', tone['signals'])
         self.assertFalse(tone['upgrade'])
 
     def test_repair_prompt_can_include_second_reference(self):
@@ -208,12 +195,12 @@ class HyMt3TranslationTests(unittest.TestCase):
         marked = pc2android.hymt3_prompt_for_language('[c]こんにちは[/c]', 'zh-Hans')
         self.assertIn('保留等量的分隔符，绝对不可遗漏、转义或翻译该符号', marked)
         self.assertTrue(marked.endswith('[c]こんにちは[/c]'))
-        retry = pc2android.hymt3_retry_prompt('[c]こんにちは[/c]', '参考', False, 'zh-Hans')
+        retry = pc2android.hymt3_retry_prompt('[c]こんにちは[/c]', '参考', 'zh-Hans')
         self.assertIn('保留等量的分隔符', retry)
         self.assertNotIn('【补充要求】', retry)
-        negative = pc2android.hymt3_retry_prompt('こんにちは', '参考', True, 'zh-Hans')
-        self.assertIn('【补充要求】', negative)
-        self.assertIn('参考下面的翻译', negative.split('【补充要求】')[0])
+        plain_retry = pc2android.hymt3_retry_prompt('こんにちは', '参考', 'zh-Hans')
+        self.assertIn('参考下面的翻译', plain_retry)
+        self.assertNotIn('【补充要求】', plain_retry)
 
     def test_structured_prompt_injects_history_before_data(self):
         prompt = pc2android.hymt3_structured_prompt(
@@ -256,7 +243,8 @@ class HyMt3TranslationTests(unittest.TestCase):
             self.assertEqual(len(catalog.units), 2)
             self.assertEqual(catalog.exact_map(), {'日本語': '中文', '同じ': '相同'})
             self.assertEqual(report['engine'], 'hymt3')
-            self.assertEqual(report['pipeline'], 'hy-mt3-single-v2')
+            self.assertEqual(report['pipeline'], pc2android.HYMT3_PIPELINE_VERSION)
+            self.assertEqual(report['pipeline'], 'hy-mt3-single-v3')
             self.assertEqual(report['entries'], 2)
             self.assertEqual(report['localization']['schema_version'], 1)
             self.assertEqual(report['localization']['adapter'], 'qlie')

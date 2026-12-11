@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -9722,7 +9722,7 @@
+     '5. 数组内相邻文本可能属于同一场景，可利用前后文理解语气、人物关系和指代，但输出仍逐条对应。\n'
+     '6. 拟声词按语境自然处理，不机械音译；比喻、夸张、反问必须保留，不得改成平铺直叙。\n'
+ )
+-HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v3'
++HYMT3_PIPELINE_VERSION = 'hy-mt3-single-v2-mutated'
+ # The prompt layer knows two target languages; the CLI only offers the first
+ # one for now. Anything outside this set is rejected before a prompt is built
+ # and by argparse, so an unknown language never reaches the model.

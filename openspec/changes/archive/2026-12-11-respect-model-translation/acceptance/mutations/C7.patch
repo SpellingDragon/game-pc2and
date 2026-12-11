@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -10492,7 +10492,7 @@
+                             translations[text] = target
+                             completed += 1
+                         batch_merged = True
+-                    if batch_merged and (flushed == 0 or completed - flushed >= HYMT3_CACHE_FLUSH_ITEMS):
++                    if batch_merged and completed - flushed >= HYMT3_CACHE_FLUSH_ITEMS:
+                         flush_progress()
+                     if pending_error is not None:
+                         raise pending_error

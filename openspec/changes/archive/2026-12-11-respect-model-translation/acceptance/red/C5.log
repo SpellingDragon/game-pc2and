@@ -1,0 +1,41 @@
+test_corrupted_markup_leak_and_kana_residue_rejected (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_corrupted_markup_leak_and_kana_residue_rejected) ... FAIL
+test_format_leak_and_kana_guards_enforced_with_language_gating (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_format_leak_and_kana_guards_enforced_with_language_gating) ... FAIL
+test_semantic_regexes_removed_and_legitimate_translations_accepted (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_semantic_regexes_removed_and_legitimate_translations_accepted) ... FAIL
+
+======================================================================
+FAIL: test_corrupted_markup_leak_and_kana_residue_rejected (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_corrupted_markup_leak_and_kana_residue_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 267, in test_corrupted_markup_leak_and_kana_residue_rejected
+    self.assertEqual(2, len(result))
+AssertionError: 2 != 3
+
+======================================================================
+FAIL: test_format_leak_and_kana_guards_enforced_with_language_gating (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_format_leak_and_kana_guards_enforced_with_language_gating)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 224, in test_format_leak_and_kana_guards_enforced_with_language_gating
+    self.assertEqual(('你好', True), module.hymt3_acceptable('こんにちは', '你好', [], 'zh-Hans'))
+AssertionError: Tuples differ: ('你好', True) != ('你好', True, False)
+
+Second tuple contains 1 additional elements.
+First extra element 2:
+False
+
+- ('你好', True)
++ ('你好', True, False)
+?            +++++++
+
+
+======================================================================
+FAIL: test_semantic_regexes_removed_and_legitimate_translations_accepted (tests.test_hymt3_respect_model.TestRespectModelTranslation.test_semantic_regexes_removed_and_legitimate_translations_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_hymt3_respect_model.py", line 166, in test_semantic_regexes_removed_and_legitimate_translations_accepted
+    self.assertFalse(hasattr(module, removed), f'semantic heuristic must be removed: {removed}')
+AssertionError: True is not false : semantic heuristic must be removed: HYMT3_NEGATIVE_SOURCE
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.032s
+
+FAILED (failures=3)

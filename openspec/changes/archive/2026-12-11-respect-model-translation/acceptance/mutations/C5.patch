@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -9993,6 +9993,8 @@
+     if language != 'zh-Hans':
+         return target, valid
+     valid = valid and not hymt3_plain_kana(target) and hymt3_output_sane(target)
++    if 'ない' in prepared and '不' not in target:
++        return target, False
+     return target, valid
+ 
+ 

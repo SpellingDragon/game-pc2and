@@ -55,6 +55,14 @@
   `crysirror_runtime::translation`，总量受运行时 1024 key 预算约束）；harness 只读
   本次会话窗口（`adb logcat -d --pid=$(pidof <包名>) -s P2ATranslation`，取不到
   pid 退到本次启动时刻 `-T`），不拿缓冲里上一轮的行凑翻译面。
+- 翻译尊重模型输出与流式落盘：本地翻译默认模型保持 `Hy-MT3-1.8B-Q4_K_M.gguf`，
+  严禁在术语自举或翻译管线中加入硬编码词表、称谓映射、停用词表、语义/语气正则
+  与后置强制改写；说话人标签与纯本地特异性候选均由模型产出译名并仅作提示词软
+  引导，护栏仅保留控制标签/占位符/换行、`think_leak` 自评泄露与 `zh-Hans` 假名
+  残留/提示语泄露；`prepare_hymt3_catalog` 采用有界在途批次窗口流式执行，首批
+  完成及每累计 `HYMT3_CACHE_FLUSH_ITEMS`（100）条即时经 `write_json_atomic` 原子
+  落盘并打印进度（中断退出前自动保护性补刷未落盘批次），缓存键由
+  `glossary.CACHE_IDENTITY` 与 `HYMT3_PIPELINE_VERSION` 双维隔离。
 
 ## 失败与日志
 
