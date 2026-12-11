@@ -185,7 +185,8 @@ class Step:
 
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
-                 log_probe=(), log_scope='step', counters=False, bg_edges=False):
+                 log_probe=(), log_scope='step', counters=False, bg_edges=False,
+                 counters_hold=False, story_hold=False, story_band=None):
         self.sid = sid
         self.label = label
         self.action = action
@@ -213,6 +214,9 @@ class Step:
         # (its click waits complete through the Lua CLICK path, not the native
         # `@` arm).
         self.counters = counters
+        self.counters_hold = counters_hold
+        self.story_hold = story_hold
+        self.story_band = story_band
         # `bg_edges`: the run-window log must name the step's own target sheet
         # (the string form, e.g. `bg17a`) and show at least two distinct
         # `image/bg/...` sheets. `True` keeps the older "any two sheets" form
@@ -711,6 +715,38 @@ def pasture_steps():
         context='游戏内',
         note='技能页关闭盒/右键双路径（0x41f5f0 族）；BACK 关屏使会话停在剧情屏')
     steps += [commissions, commissions_close, network, network_close, skills, skills_close]
+
+    # 四面契约·菜单与模态浮层闭环（远端 df7afa5 口径的 harness 落地）：空白非穿透
+    # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
+    modal_occupied = Step(
+        'modal-occupied-slot', '菜单面 占用槽 → 保存动作（SaveOverwrite 嵌套确认留证）',
+        ('seq', [('tap', 1200, 650), ('tap', 1085, 908)]),
+        min_delta=0.001, settle=2.0, plane='menu')
+    modal_occupied.note = (
+        '存窗由 save 步留在屏上；占用行点击（(1200,650)=逻辑 (640,433)，row3 行带内）'
+        '出现动作条（保存 ACTION_X 563，y 570..640）；点保存动作 (1085,908) 置 '
+        'DataDialog::SaveOverwrite（0x424060 分支）——after 截图即嵌套覆盖确认框，交人工审图')
+    modal_confirm = Step(
+        'modal-confirm-write', '菜单面 确认覆盖（内联确认写盘）',
+        ('tap', 1560, 650), min_delta=0.001, settle=2.0, plane='menu')
+    modal_confirm.note = (
+        '对话框确认钮 (1560,650)=逻辑 (880,433)：CONFIRM_X 880、行 y±19 内，index 0 = '
+        'confirm() 写盘（save_overwrite 分支）；after 为写后帧（写后窗仍开），与上一帧的'
+        '确认框差异即证据')
+    modal_blank = Step(
+        'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
+        ('tap', 1200, 180),
+        counters=True, counters_hold=True, story_hold=True,
+        story_band=(250, 520, 1400, 1000), settle=2.0, plane='menu')
+    modal_blank.note = (
+        '窗开→窗开的前后对比：写后窗已留屏（前一帧即开窗帧），点窗内标题带的空白处 '
+        '(1200,180)=逻辑 (640,120)，不落在槽位/动作/关闭钮上；剧情带前后差必须 <0.004'
+        '（穿透=红）。窗的进离不在本步发生，带区只含窗与剧情同态帧')
+    order = [step.sid for step in steps]
+    at = order.index('save') + 1
+    # The chain ends with the window open on purpose: `load` opens with the
+    # close-box tap and expects the written window on screen.
+    steps[at:at] = [modal_occupied, modal_confirm, modal_blank]
     return steps
 
 
@@ -992,31 +1028,70 @@ def aoi_steps():
                         'office_step），故 force-stop + am start 取第二趟标题；存档挂载在 '
                         'files/ 下。09.4 面表的 navigate 以 75 s 等标题，取 90 s 余量')
     steps = [
-        control_step('up', ('key', KEY_UP), f'{title_key} → 具名「无变化」缺口'),
-        control_step('down', ('key', KEY_DOWN), f'{title_key} → 具名「无变化」缺口'),
-        control_step('left', ('key', KEY_LEFT),
-                     '键位表无 LEFT：DPAD_LEFT 落 host bit2，AGS 位表只在 bits4..7 认方向'
-                     '（docs/native-api/aoi.md §Input bit table），bit2/3 无行，'
-                     'host→AGS 只搬 MOUSE_LEFT（vm.rs:3135-3137）→ 键到不了引擎'),
-        control_step('right', ('key', KEY_RIGHT),
-                     '键位表无 RIGHT：DPAD_RIGHT 落 host bit3，AGS 位表 bit2/3 无行 → '
-                     '键到不了引擎'),
+        control_step('up', ('key', KEY_UP), min_delta=0.0005,
+                     note=('Port-declared 标题键盘选择（PORT_TITLE_BACK = UP/LEFT 行）：'
+                           'UP 移选一行，选框 > SELECT 随选中行移动（共享文本面，'
+                           'TITLE_MARKER_VISUAL_ID；aoi_title_arrows_move_the_menu_'
+                           'selection 与 aoi_title_selection_marker_follows_the_arrows 钉住）')),
+        control_step('down', ('key', KEY_DOWN), min_delta=0.0005,
+                     note='PORT_TITLE_FORWARD（DOWN/RIGHT 行）：DOWN 移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）'),
+        control_step('left', ('key', KEY_LEFT), min_delta=0.0005,
+                     note=('LEFT 落 AGS bit6（a58a286a 位表修正）；PORT_TITLE_BACK 含该行，'
+                           '移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）')),
+        control_step('right', ('key', KEY_RIGHT), min_delta=0.0005,
+                     note='RIGHT 落 AGS bit7；PORT_TITLE_FORWARD 含该行，移选一行并重绘 > SELECT 选框（TITLE_MARKER_VISUAL_ID）'),
         enter,
         title_point,
         scene_point,
         menu_point,
         backlog,
         backlog_close,
-        control_step('escape', ('key', KEY_ESCAPE),
-                     'ESCAPE(111) 落 host bit19 → AGS bit19 = F4（bits16.. = F1...），'
-                     '0x1403/0x1002 都不含 bit19 → 无消费方；AGS 的取消是 bit12 = Esc，'
-                     '由 control-cancel（CTRL）覆盖',
-                     context='游戏内'),
         enter_key,
         cancel,
         restart,
     ]
     steps += aoi_menu_steps()
+
+    # 四面契约·菜单与模态浮层闭环（远端 df7afa5 口径的 harness 落地）：空白非穿透
+    # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
+    modal_blank = Step(
+        'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
+        ('seq', [('tap', 570, 358), ('tap', 1200, 300), ('key', KEY_CTRL)]),
+        counters=True, counters_hold=True, story_hold=True,
+        story_band=(100, 700, 2300, 1050), settle=2.0, plane='menu')
+    modal_blank.note = (
+        '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
+        'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
+    modal_window = Step(
+        'modal-save-window', '菜单面 存窗打开（槽位缩略图=写后即时刷新证据）',
+        ('tap', 570, 358), min_delta=0.001, settle=2.0, plane='menu')
+    modal_window.note = (
+        '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
+        'after 截图交审图，窗保持打开供下一步')
+    modal_escape = Step(
+        'control-escape', '控制面 ESC 关存窗（AGS Esc 行在位表内）', ('key', KEY_ESCAPE),
+        min_delta=0.01, settle=2.0, plane='control', context='游戏内')
+    modal_escape.note = (
+        'ESC 落 host bit19 → AGS bit12 = Esc 行（a58a286a 的键表映射）；存窗只认 '
+        '_AgsKeyTrg & 0x1002（含 bit12）：上一段留下的存窗被 ESC 关闭，窗口精灵离帧回 '
+        'Office（aoi_escape_closes_the_save_window 钉住）')
+    modal_occupied = Step(
+        'modal-occupied-slot', '菜单面 占用槽直写（本引擎无覆盖对话框，留证）',
+        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142)]),
+        min_delta=0.01, settle=2.0, plane='menu')
+    modal_occupied.note = (
+        'c02 重开存窗，slot 0（已占用，save 步写入）首按选中、次按直写：SaveTask 的 '
+        'select-then-confirm 没有覆盖对话框（引擎自身的表单语义，无嵌套确认面）；'
+        'after=写后窗口帧，两帧交审图，行为类别（直覆）由审图确认')
+    order = [step.sid for step in steps]
+    at = order.index('window-return') + 1
+    modal_dismiss = Step(
+        'modal-dismiss-window', '菜单面 关存窗（写后离开浮层）', ('key', KEY_CTRL),
+        min_delta=0.01, settle=2.0, plane='menu')
+    modal_dismiss.note = (
+        '写后窗口留在屏上（上一步止于开窗帧），CTRL 以 0x1002 返回掩码关窗：窗口离帧回 '
+        'Office，after=剧情帧')
+    steps[at:at] = [modal_blank, modal_window, modal_escape, modal_occupied, modal_dismiss]
     return steps
 
 
@@ -1384,6 +1459,11 @@ def bishop_steps():
         elif step.sid == 'quickload':
             step.absent = ('无快读：读档只有标题 读取（首确认列首个槽、次确认载入，'
                            'title_scene.rs:300-328）；游戏内 RestoreCommonData 无调用方')
+    modal_gap = Step('modal-overlay', 'modal-overlay', None, plane='menu')
+    modal_gap.gap = ('四面契约的菜单与模态浮层闭环在本台不适用：存档由重写层承载'
+                     '（schema-1 夹具，SATD-bishop-entry-rewrite），重写侧没有原生'
+                     '存档浮层 → 覆盖确认/非穿透语义无承载面，按具名不可达记')
+    steps.append(modal_gap)
     return steps
 
 
@@ -1501,6 +1581,15 @@ def artemis_steps():
         '（keyconfig.lua:161、442-450）或 btn[name].key 行，而 ttl1 的键行只有 '
         'exit/EXIT（csv_android.tbl:597），title_cursor 的激活体被注释'
         '（title.lua:115-116）')
+    config_close = Step(
+        'config-close', '菜单面 关 conf（close_ui → title_init 重建标题按钮）',
+        ('tap', 1911, 1012),
+        log_probe=('P2ALyc', 'file=pa/ui/title/start'), settle=4.0,
+        plane='menu', context='标题',
+        note='conf 的 bt_end（csv.ui_config1：sy.9 = 1058,634,112x82，中心 (1114,675) → '
+             '(1114*1.5+240, 675*1.5) = (1911, 1012)）exec="close_ui"：adv.lua:108 的 '
+             'close_ui 在标题上走 ReturnStack + fn.push("uic",{close, title_init})——title_init '
+             '重建 500.bt.* 按钮集并 jump title1_next；开屏日志边沿 = 标题 start 按钮层重出')
     enter = Step(
         'enter', '菜单面 进入（标题 bt_start）', ('tap', 850, 991),
         min_delta=0.01, plane='menu', context='标题',
@@ -1570,6 +1659,15 @@ def artemis_steps():
              '（csv_android.tbl:302）→ 这正是 exkey 等的那次按压，sysshow 把消息窗放回'
              '（ui.asb:139-143）；与 control-escape 构成一次藏/现对，观测窗由 play 步'
              '留下。标题上 BACK 同为 ui=EXIT（无 exit 标签）→ 只在游戏内按')
+    config = Step(
+        'config', '菜单面 设置（标题 bt_config → conf 页开屏，日志边沿判据）',
+        ('tap', 1419, 992),
+        log_probe=('P2ALyc', 'file=pa/ui/conf/btn01'), settle=8.0, plane='menu', context='标题',
+        note='bt_config（csv_android.tbl:589：706,628,160x67，画布中心 (786,661)）→ '
+             '(786*1.5+240, 661*1.5) = (1419, 992)：title_click 的 bt_config 分支 '
+             'se_ok()+adv_config() → open_ui(\'conf\')；conf 是瞬态屏——fn.pop 的 [return] '
+             '随即回标题（artemis_conf_round_trip 钉住往返），2s settle 帧必回标题同态，'
+             '故判据取开屏日志边沿（conf 层集 500.bt.* 建屏行），帧差只作记录')
     steps = [
         control_step('up', ('key', KEY_UP), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
         control_step('down', ('key', KEY_DOWN), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
@@ -1579,6 +1677,8 @@ def artemis_steps():
         control_step('right', ('key', KEY_RIGHT),
                      f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 RIGHT 行是 '
                      'QLOAD（csv_android.tbl:235），目标 ui.asb 无 qload 标签 → 不按'),
+        config,
+        config_close,
         enter,
         scene_point,
         enter_key,
@@ -1589,6 +1689,9 @@ def artemis_steps():
         cancel,
     ]
     gaps = {
+        'modal-overlay': ('四面契约的菜单与模态浮层闭环在本台不适用：标题只有读取且 '
+                          'ui.asb 无 load 标签（存档面不可达），游戏内存档链为 '
+                          'SATD-artemis-native-save 具名拒绝 → 无实存读浮层可闭环'),
         'save': ('标题只有 读取（bt_load → adv_load → open_ui(\'load\')）：载入屏在 '
                  'ui.asb 没有 load 标签；游戏内存档键 F7=118 不在手机 keyMask'
                  '（模板只映 ENTER/SPACE/DPAD/TAB/PAGE/CTRL/ESC）；原生存档容器 '
@@ -1608,8 +1711,6 @@ def artemis_steps():
                  'keyMask → 手机上没有入口 → 不可达'),
         'skip': ('F4=115（adv=SKIP → adv_skipstart，需 scr.areadflag 或 conf.messkip=1）'
                  '不在 keyMask → 手机上没有入口 → 不可达'),
-        'config': ('标题 bt_config → adv_config → open_ui(\'conf\')；config 界面（conf 标签/'
-                   '位图面板）未证，手机也没有对应键（F2=113 不在 keyMask）→ 不可达'),
         'return_title': ('go_title 标签存在（ui.asb:133：alldelete/saving/syssave/reset），'
                          '但没有已证的输入接线：key 表里 MENU/EXIT 落 open_ui(\'menu\')/'
                          'close_ui，不经 go_title → 不可达'),
@@ -1839,6 +1940,9 @@ def srpgstudio_steps():
                  '（scene-title.js:495-505），而 demo 因 root.openMap 答 false 降级为 '
                  'NotEnter（host_api.rs:1133）→ 没有可跳过的流'),
         'config': '无设置：标题菜单三条不含设置，ConfigScreen 在本路径没有输入路由',
+        'modal-overlay': ('四面契约的菜单与模态浮层闭环在本台不适用：続きから始める '
+                          'Disabled（无存档、端口不写原生档）且游戏内无存档菜单 '
+                          '→ 覆盖确认/非穿透语义无承载面，按具名不可达记'),
         'return_title': ('无回标题：场景栈只到 BATTLESETUP，newGame 是单向的，没有回标题'
                          '入口'),
         'choice': ('无选项：第一个事件页只有 MessageShow 正文（09.4 导出两条 #rec），'
@@ -2198,6 +2302,36 @@ def rendered(image, mask_rects=()):
                                            or (len(seen) >= 2 and lit_fraction >= 0.0002))
 
 
+def region_delta(before, after, rect, budget=8000):
+    """frame_delta restricted to one rectangle (x0, y0, x1, y1) in image pixels.
+
+    The modal non-passthrough gate compares the dialogue band before entering
+    an overlay and after leaving it: the story line must be the same one. The
+    band keeps overlay chrome (menus, bars) out of the number.
+    """
+    width_a, height_a, bpp_a, data_a = frames.read_png(str(before))
+    width_b, height_b, bpp_b, data_b = frames.read_png(str(after))
+    if (width_a, height_a) != (width_b, height_b):
+        return 1.0
+    x0, y0, x1, y1 = rect
+    x1 = min(x1, width_a)
+    y1 = min(y1, height_a)
+    sample = max(1, ((x1 - x0) * (y1 - y0)) // budget)
+    moved = 0
+    total = 0
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            index = y * width_a + x
+            if index % sample:
+                continue
+            offset = index * bpp_a
+            other = index * bpp_b
+            total += 1
+            if abs(data_a[offset] - data_b[other]) + abs(data_a[offset+1] - data_b[other+1]) \
+                    + abs(data_a[offset+2] - data_b[other+2]) > 24:
+                moved += 1
+    return moved / max(1, total)
+
 def text_bounds(device, label):
     """Centre of an accessibility node whose text contains `label`, or None.
 
@@ -2418,6 +2552,8 @@ class TestDeliveryPath(unittest.TestCase):
         device.screenshot(after)
         ambient_value = frame_delta(before1, before2)
         change_value = frame_delta(before2, after)
+        band_change = (region_delta(before2, after, step.story_band)
+                       if getattr(step, 'story_band', None) else None)
         log = ''
         if step.bg_edges:
             output = device.run('logcat', *logcat_window(device.pid(),
@@ -2444,6 +2580,7 @@ class TestDeliveryPath(unittest.TestCase):
             'counters_after': last_translation_counts(device) if step.counters else None,
             'ambient_value': ambient_value,
             'change_value': change_value,
+            'band_change': band_change,
             'ambient': f'{ambient_value:.4f}',
             'change': f'{change_value:.4f}',
             'failure': status_failure(device.ui_texts()),
@@ -2469,11 +2606,32 @@ class TestDeliveryPath(unittest.TestCase):
                         '未到达步骤指定的跨场景')
             return ('passed',
                     f'标题进入后跨场景（目标 {wanted or "背景边沿"}）：本轮背景 sheet = {sheets[:4]}')
+        if getattr(step, 'story_hold', False):
+            band = numbers.get('band_change')
+            if band is None:
+                return 'failed', '对白带区域差未计算（story_band 缺失）'
+            before = numbers.get('counters_before')
+            after = numbers.get('counters_after')
+            detail = (f'对白带前后差 change={band:.4f}（阈值 {LINE_DELTA}；'
+                      f'浮层计数只作旁证 before={before} after={after}）')
+            if band >= LINE_DELTA:
+                return ('failed',
+                        f'浮层未拦住按压：进出浮层前后对白带不一致 {detail}'
+                        '（对白前进=红，空白区不得驱动剧情）')
+            return ('passed', f'浮层空白非穿透：进出浮层对白一致 {detail}')
         if step.counters:
             before = numbers.get('counters_before')
             after = numbers.get('counters_after')
             if before is None or after is None:
                 return 'failed', '翻译计数行不可读（P2ATranslation），按压效果不可观测'
+            if getattr(step, 'counters_hold', False):
+                if sum(after) > sum(before):
+                    return ('failed',
+                            f'浮层未拦住按压：底层剧情前进 before={before} after={after}'
+                            '（穿透=红，浮层空白区域不得驱动对白）')
+                return ('passed',
+                        f'浮层空白非穿透：计数保持 before={before} after={after}'
+                        '（底层对白未推进）')
             if sum(after) <= sum(before):
                 return ('failed',
                         f'按压后翻译计数未动：before={before} after={after}'
@@ -3404,11 +3562,11 @@ class TestDeliveryPlanes(unittest.TestCase):
     # ---- Aoi：AGS 键面、Office c-bar 存读往返、pro00 跨段与三面译文 ----
 
     def test_aoi_control_presses_are_the_ags_key_table(self):
-        """控制面：四方向/ESC 是具名缺口，ENTER 是 OP 窗的可见变化，cancel 是按住 Ctrl。
+        """控制面：四方向/ESC 是断言步（端口声明选框/存窗关闭），ENTER 可见变化，cancel 按住 Ctrl。
 
-        反例：把 up 改成断言步、把 control-enter 改成缺口、把 cancel 换回零时长对，本用例
-        即红。标题是位图面板且轮询只读指针 + 0x1403（native.rs TitleTask::tick 的 Poll
-        分支），没有可移动的高亮行。
+        反例：把方向改回缺口（选框已可见）、把 ESC 换回标题无消费缺口、把 control-enter
+        改成缺口、把 cancel 换回零时长对，本用例即红。标题轮询本身只读指针 + 0x1403，
+        键盘选择是端口声明层（PORT_TITLE_FORWARD/BACK，选框 TITLE_MARKER_VISUAL_ID）。
         """
         steps = {step.sid: step for step in aoi_steps()}
         for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
@@ -3416,19 +3574,17 @@ class TestDeliveryPlanes(unittest.TestCase):
             with self.subTest(step=sid):
                 step = steps[sid]
                 self.assertEqual(('key', code), step.action)
-                self.assertTrue(step.gap, f'{sid} 必须是具名缺口')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
+                self.assertEqual('', step.gap, f'{sid} 已有可见消费方')
                 self.assertEqual('标题', step.context)
-        for sid in ('control-up', 'control-down'):
-            self.assertIn('指针', steps[sid].gap, '方向键缺口须点名标题轮询的指针命中断言')
-            self.assertIn('0x1403', steps[sid].gap)
-        for sid in ('control-left', 'control-right'):
-            self.assertIn('bit2', steps[sid].gap)
+                self.assertEqual(0.0005, step.min_delta,
+                                 '选框移动实测 0.0008（ambient 0.0000），档取 0.0005')
+                self.assertIn('SELECT', step.note)
         escape = steps['control-escape']
-        self.assertEqual(('key', KEY_ESCAPE), escape.action)
-        self.assertTrue(escape.gap)
+        self.assertEqual(('key', KEY_ESCAPE), escape.action,
+                         'ESC 在模态链里关闭上一段留下的存窗')
+        self.assertEqual('', escape.gap)
         self.assertEqual('游戏内', escape.context)
-        self.assertIn('F4', escape.gap)
+        self.assertIn('0x1002', escape.note)
         enter = steps['control-enter']
         self.assertEqual(('key', KEY_ENTER), enter.action)
         self.assertEqual('control', enter.plane, 'play 面由第二趟会话的 choice 承担')
@@ -3478,7 +3634,13 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertLess(order.index('load-window'), order.index('load'))
         pressing = [step.sid for step in steps if step.action is not None and not step.absent]
         self.assertEqual('load', pressing[-1],
-                         'load 必须是最后一个按压步：载入后的消息窗无已证的回 c-bar 出口')
+                         'load 仍是该会话的最后一个剧情按压步')
+        self.assertEqual(
+            ['modal-blank-nonpassthrough', 'modal-save-window', 'control-escape',
+             'modal-occupied-slot', 'modal-dismiss-window'],
+            order[order.index('window-return') + 1:order.index('window-return') + 6],
+            '模态链紧跟存窗会话：非穿透→开窗留证→ESC 关窗（控面）→占用槽直写（菜单面），'
+            '此时脚本未 halt、Office 轮询在跑，存窗才真正可开')
         self.assertNotIn('save', [step.sid for step in steps if step.absent])
         self.assertNotIn('load', [step.sid for step in steps if step.absent])
 
