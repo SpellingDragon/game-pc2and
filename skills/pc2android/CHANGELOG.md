@@ -1,6 +1,14 @@
 # Changelog
 
-> 版本号与仓库发布 tag 一致（当前 v2.7.0）。SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
+> 版本号与仓库发布 tag 一致（当前 v2.8.1）。SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
+
+## 2.8.1 — 五引擎交付收口、翻译尊重模型输出与计划归档
+
+- 内容：① 五引擎真机交付收口（unsupported-engines 归档）：五台以同件四平面验收全部零失败——Dragon（Aoi）28/30、被隔离的人们（Pasture）30/30、新説魔法少女（SRPG Studio）6/27、黒の教室（Bishop）14/26、七人の孕女（Artemis）11/27；交付件在 `~/Downloads`，证据绑 source/artifact/installed sha256 与日期。引擎修复随上游五张单引擎 PR（资产清洗、零售 gated 套件绿）：Pasture 的 DATA 窗容器美术（sys/ward/map/item.tad 逐 quad）与屏幕态输入门 `ui_owns`；Artemis 的 `uitrans adv` 词表与标题 config 往返链（`close_ui→title_init` 重建）、基调用帧与音频回执；Bishop 标题体测量与消息走查两相确认；Aoi 的 AGS 键表行/标题选框/存窗返回掩码；SRPG 的零售名摘要钉。② 交付 harness 判据：Pasture 模态链改为占用→覆盖确认→窗内空白（开→开同态对比，链尾留窗供 load 关闭盒）；Artemis config 以 conf 层建屏日志边沿判定（瞬态屏），并加 `config-close` 步（bt_end 的 `close_ui` 触发 `title_init` 重建标题按钮）。③ 翻译尊重模型输出（respect-model-translation 归档）：移除硬编码词表/称谓映射/停用词表/语义与语气正则及后置强制改写，术语仅提示词软引导，护栏保留格式/占位符/换行、`think_leak` 与 `zh-Hans` 假名残留校验；HYMT3 改有界流式并发、首批与每 100 条增量原子落盘（中断亦冲刷），缓存身份与管线版本 v3 隔离旧缓存。④ OpenSpec 归档：主 spec 合并 +4 added / ~3 modified（启动门/波次解锁语义/收口门按新计划契约替换）。
+- 影响范围：`tests/test_delivery_path.py`（模态链/conf 判据）；`skills/pc2android/scripts/{glossary.py,pc2android.py}` 与相关 docs/tests（尊重模型输出，77ea4c8）；`openspec/specs/orchestration/spec.md` 与 `openspec/changes/archive/2026-12-11-{unsupported-engines,respect-model-translation}/`；CrySirror fork 集成线五 crate 修复批（随 PR 提交，非本仓）。默认模型保持 `Hy-MT3-1.8B-Q4_K_M.gguf` 不变。
+- 触发条件：翻译走 `hymt3`/`workbook` 路线（语言门与护栏生效）；交付验收走 `PC2A_DEVICE_TEST=1` 四平面 harness（`PC2A_PAD_INPUT=1` 虚拟键盘驱动、`PC2A_DELIVERY_APK_<ENGINE>` 预构建件通道）。
+- 失败日志关键字：`delivery_path=<engine>:<n>/<m>:<首红>`；`浮层未拦住按压`；`可见状态未按预期变化`；`日志边沿命中`；`kana_residue`；`think_leak`；`translation: matched`；`matched=… missed=… missing_glyphs=…`。
+- 自查方法：`python3 -m unittest discover -s tests`（660 测，38 具名设备跳）；交付 harness `python3 -m unittest tests.test_delivery_path -k <engine> -v`；fork 侧 `cargo test --release -p crysirror-{aoi,pasture,srpgstudio,artemis,bishop}`（零售拷贝 gated）；`grep -n "^## 2.8.1" skills/pc2android/CHANGELOG.md`。
 
 ## 2.7.0 — 五引擎 CrySirror 适配器、运行时覆盖翻译与资源预处理
 
