@@ -718,38 +718,35 @@ def pasture_steps():
 
     # 四面契约·菜单与模态浮层闭环（远端 df7afa5 口径的 harness 落地）：空白非穿透
     # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
-    modal_blank = Step(
-        'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
-        ('seq', [('key', KEY_BACK), ('tap', 2050, 694), ('tap', 400, 400),
-                 ('key', KEY_BACK)]),
-        counters=True, counters_hold=True, story_hold=True,
-        story_band=(250, 520, 1400, 1000), settle=2.0, plane='menu')
-    modal_blank.note = (
-        '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
-        'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
-    modal_window = Step(
-        'modal-save-window', '菜单面 存窗打开（槽位缩略图=写后即时刷新证据）',
-        ('tap', 2050, 694), min_delta=0.001, settle=2.0, plane='menu')
-    modal_window.note = (
-        '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
-        'after 截图交审图，窗保持打开供下一步')
     modal_occupied = Step(
         'modal-occupied-slot', '菜单面 占用槽 → 保存动作（SaveOverwrite 嵌套确认留证）',
         ('seq', [('tap', 1200, 650), ('tap', 1085, 908)]),
         min_delta=0.001, settle=2.0, plane='menu')
     modal_occupied.note = (
-        '占用行点击（(1200,650)=逻辑 (640,433)，row3 行带内）出现动作条（保存 '
-        'ACTION_X 563，y 570..640）；点保存动作 (1085,908) 置 DataDialog::SaveOverwrite '
-        '（0x424060 分支）——after 截图即嵌套覆盖确认框，交人工审图')
+        '存窗由 save 步留在屏上；占用行点击（(1200,650)=逻辑 (640,433)，row3 行带内）'
+        '出现动作条（保存 ACTION_X 563，y 570..640）；点保存动作 (1085,908) 置 '
+        'DataDialog::SaveOverwrite（0x424060 分支）——after 截图即嵌套覆盖确认框，交人工审图')
     modal_confirm = Step(
         'modal-confirm-write', '菜单面 确认覆盖（内联确认写盘）',
         ('tap', 1560, 650), min_delta=0.001, settle=2.0, plane='menu')
     modal_confirm.note = (
         '对话框确认钮 (1560,650)=逻辑 (880,433)：CONFIRM_X 880、行 y±19 内，index 0 = '
-        'confirm() 写盘（save_overwrite 分支）；after 为写后帧，与上一帧的确认框差异即证据')
+        'confirm() 写盘（save_overwrite 分支）；after 为写后帧（写后窗仍开），与上一帧的'
+        '确认框差异即证据')
+    modal_blank = Step(
+        'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
+        ('tap', 1200, 180),
+        counters=True, counters_hold=True, story_hold=True,
+        story_band=(250, 520, 1400, 1000), settle=2.0, plane='menu')
+    modal_blank.note = (
+        '窗开→窗开的前后对比：写后窗已留屏（前一帧即开窗帧），点窗内标题带的空白处 '
+        '(1200,180)=逻辑 (640,120)，不落在槽位/动作/关闭钮上；剧情带前后差必须 <0.004'
+        '（穿透=红）。窗的进离不在本步发生，带区只含窗与剧情同态帧')
     order = [step.sid for step in steps]
     at = order.index('save') + 1
-    steps[at:at] = [modal_blank, modal_window, modal_occupied, modal_confirm]
+    # The chain ends with the window open on purpose: `load` opens with the
+    # close-box tap and expects the written window on screen.
+    steps[at:at] = [modal_occupied, modal_confirm, modal_blank]
     return steps
 
 
@@ -1584,6 +1581,15 @@ def artemis_steps():
         '（keyconfig.lua:161、442-450）或 btn[name].key 行，而 ttl1 的键行只有 '
         'exit/EXIT（csv_android.tbl:597），title_cursor 的激活体被注释'
         '（title.lua:115-116）')
+    config_close = Step(
+        'config-close', '菜单面 关 conf（close_ui → title_init 重建标题按钮）',
+        ('tap', 1911, 1012),
+        log_probe=('P2ALyc', 'file=pa/ui/title/start'), settle=4.0,
+        plane='menu', context='标题',
+        note='conf 的 bt_end（csv.ui_config1：sy.9 = 1058,634,112x82，中心 (1114,675) → '
+             '(1114*1.5+240, 675*1.5) = (1911, 1012)）exec="close_ui"：adv.lua:108 的 '
+             'close_ui 在标题上走 ReturnStack + fn.push("uic",{close, title_init})——title_init '
+             '重建 500.bt.* 按钮集并 jump title1_next；开屏日志边沿 = 标题 start 按钮层重出')
     enter = Step(
         'enter', '菜单面 进入（标题 bt_start）', ('tap', 850, 991),
         min_delta=0.01, plane='menu', context='标题',
@@ -1654,14 +1660,14 @@ def artemis_steps():
              '（ui.asb:139-143）；与 control-escape 构成一次藏/现对，观测窗由 play 步'
              '留下。标题上 BACK 同为 ui=EXIT（无 exit 标签）→ 只在游戏内按')
     config = Step(
-        'config', '菜单面 设置（标题 bt_config → conf 页往返）',
-        ('taps', [(1419, 992), (1419, 992)]),
-        min_delta=0.01, plane='menu', context='标题',
+        'config', '菜单面 设置（标题 bt_config → conf 页开屏，日志边沿判据）',
+        ('tap', 1419, 992),
+        log_probe=('P2ALyc', 'file=pa/ui/conf/btn01'), settle=8.0, plane='menu', context='标题',
         note='bt_config（csv_android.tbl:589：706,628,160x67，画布中心 (786,661)）→ '
              '(786*1.5+240, 661*1.5) = (1419, 992)：title_click 的 bt_config 分支 '
-             'se_ok()+adv_config() → sysvo("open_config")/open_ui(\'conf\') → fn.push 至 '
-             'popfunc02 → conf_init 建 csv.ui_config1 第 1 页（500.sy.* 层）——conf 整屏换帧；'
-             '基调用帧修复后 fn.pop 的 [return] 回到标题（artemis_conf_round_trip 钉住）')
+             'se_ok()+adv_config() → open_ui(\'conf\')；conf 是瞬态屏——fn.pop 的 [return] '
+             '随即回标题（artemis_conf_round_trip 钉住往返），2s settle 帧必回标题同态，'
+             '故判据取开屏日志边沿（conf 层集 500.bt.* 建屏行），帧差只作记录')
     steps = [
         control_step('up', ('key', KEY_UP), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
         control_step('down', ('key', KEY_DOWN), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
@@ -1672,6 +1678,7 @@ def artemis_steps():
                      f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 RIGHT 行是 '
                      'QLOAD（csv_android.tbl:235），目标 ui.asb 无 qload 标签 → 不按'),
         config,
+        config_close,
         enter,
         scene_point,
         enter_key,
