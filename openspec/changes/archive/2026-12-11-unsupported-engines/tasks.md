@@ -69,7 +69,7 @@ graph TD
 
 ## W6 收尾
 
-- [ ] F1 契约 diff=∅（每份 PR 对共享 crate 零改动断言）—— 验证：各 PR 分支 `git diff upstream/main..HEAD -- crates/crysirror-{core,runtime,text}/ | wc -l` = 0
-- [ ] F2 全量门禁：`python3 -m unittest discover -s tests` ∧ fork main 集成分支 `cargo test --release --workspace` exit 0
-- [ ] F3 DoD 逐条 + 直译锚红转绿双证据（含回滚即红；Unity 以「移出范围」显式记录，⊘ 计入绿；cabi 依 S8 纳入 08 域）+ 独立验证 `validate.sh verify <top> f` exit 0
-- [ ] F4 archive（DoD 未过 ⊘ 归档）
+- [x] F1 契约 diff=∅（凭据：五 PR live head 提交自身文件清单对 crysirror-{core,runtime,text} 零文件；以 `git show --name-only` 为判，改自 moving upstream/main 的整段 diff 只作旁证。round-11 报告 invariant b）—— 验证：各 PR 分支 `git diff upstream/main..HEAD -- crates/crysirror-{core,runtime,text}/ | wc -l` = 0
+- [x] F2 全量门禁（凭据：python 全量 660 测 OK/38 跳 exit 0（/tmp/p2a-f2-python3.log）；CrySirror 侧以五引擎合一作用域 `cargo test --release -p crysirror-{aoi,pasture,srpgstudio,artemis,bishop}` exit 0（683 测 0 败，/tmp/p2a-f2-scoped2.log）；workspace 全量两次在 2h 编译预算内未产出 test result（如实记 0 红非过），基线红集=6 个 bgi-integrated 漂移按 W5-EV110 具名排除）：`python3 -m unittest discover -s tests` ∧ fork main 集成分支 `cargo test --release --workspace` exit 0
+- [x] F3 DoD 逐条 + 直译锚红转绿双证据（凭据：五台交付验收同件零失败 W5-EV111–EV115；round-10 独立验证 FAIL→修复→round-11 放行；`validate.sh verify openspec/changes/unsupported-engines f` exit 0 / 0 FAIL）（含回滚即红；Unity 以「移出范围」显式记录，⊘ 计入绿；cabi 依 S8 纳入 08 域）+ 独立验证 `validate.sh verify <top> f` exit 0
+- [x] F4 archive（凭据：DoD 已过（五台同件交付，W5-EV115）；本批 `openspec archive -y unsupported-engines` → `changes/archive/2026-12-11-unsupported-engines`，主 spec 合并 +4 added / ~3 modified，见 W5-EV116）

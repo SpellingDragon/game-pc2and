@@ -2,7 +2,7 @@
 
 一级仅编排契约：域实现契约下沉各 `changes/<NN-domain>/specs/<capability>/spec.md`。
 
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: 启动门
 
@@ -36,6 +36,25 @@ W1 启动门 MUST 满足：W0 各探针叶全部回收并经 Ω 复验，Ω 在�
 - When 代理准备改 `pc2android.py` 的引擎检测表
 - Then 该改动不在其白名单内，代理上报 Ω，由 W4 接线单实现
 
+### Requirement: 收口门
+
+F3 收口 MUST 含：各游戏症状直译锚红→绿双证据、回滚即红验证、独立验证报告末轮 frontier 空 + verdict 放行、`runtime-evidence.tsv` 经 `validate.sh runtime-evidence` exit 0、各份独立 PR 已向上游发出。
+
+#### Scenario: 缺真机证据不得归档
+
+- Given 域测试全绿但某游戏的 APK 截图未确认标题画面
+- When Ω 试图收口
+- Then F3 判失败，补齐该游戏的端到端证据后重走收口
+
+#### Scenario: 契约面被动
+
+- Given 任一 CrySirror 域改动了共享 crate
+- When F1 执行契约 diff 断言
+- Then `git diff upstream/main..HEAD -- crates/crysirror-{core,runtime,text}/` 非空，F1 判失败并回退该改动
+
+
+## ADDED Requirements
+
 ### Requirement: 注册行接线契约
 
 各适配器 PR 各自 MUST 自含宿主注册，形态对齐上游先例 `883f732e`：`crates/crysirror-launch/src/core.rs` 追加 `crysirror_<engine>::adapter::register(&mut registry)?;` 与对应 `Config::validate` 分支；`src/detect.rs` 追加 `mod <engine>;` 与 `if let Some(plan) = <engine>::detect(dir,&names,&name)? {return Ok(plan);}`；`Cargo.toml` 追加依赖。各 PR 之间在这些文件上的相邻行冲突 MUST 由 Ω 在上游合并时序上顺序 rebase 消解，MUST NOT 通过让某份 PR 依赖另一份来规避。
@@ -61,22 +80,6 @@ W1 启动门 MUST 满足：W0 各探针叶全部回收并经 Ω 复验，Ω 在�
 - Given 探针需要确认某操作码语义
 - When 代理选择分析手段
 - Then 只读字节与导出表；⊘ 用 Wine/虚拟机运行 `game.exe` 取证
-
-### Requirement: 收口门
-
-F3 收口 MUST 含：各游戏症状直译锚红→绿双证据、回滚即红验证、独立验证报告末轮 frontier 空 + verdict 放行、`runtime-evidence.tsv` 经 `validate.sh runtime-evidence` exit 0、各份独立 PR 已向上游发出。
-
-#### Scenario: 缺真机证据不得归档
-
-- Given 域测试全绿但某游戏的 APK 截图未确认标题画面
-- When Ω 试图收口
-- Then F3 判失败，补齐该游戏的端到端证据后重走收口
-
-#### Scenario: 契约面被动
-
-- Given 任一 CrySirror 域改动了共享 crate
-- When F1 执行契约 diff 断言
-- Then `git diff upstream/main..HEAD -- crates/crysirror-{core,runtime,text}/` 非空，F1 判失败并回退该改动
 
 ### Requirement: 降级回报不变量
 
