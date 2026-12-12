@@ -90,21 +90,21 @@
 - When autotune_workers
 - Then 返回基线且修复记录含 "auto-tune"
 
-### Requirement: 目标语言与格式/泄露/假名护栏按语言门控
+### Requirement: 目标语言与格式/泄露/目标语脚本护栏
 
-`--target-language` 默认 MUST 为 `zh-Hans`；提示词 MUST 使用目标语言；格式/标记/占位符/换行完整性校验与 `think_leak.detect` 模型自评泄露校验 MUST 在全部已知目标语言下生效；中文专属校验（`hymt3_plain_kana` 假名残留与 `hymt3_output_sane` 提示语泄露，以及置信度层的 `unchanged`/`no_cjk`）MUST 仅在 `zh-Hans` 生效，其他已知目标语言（如 `en`）MUST 放行并在报告中标记 `experimental`。
+`--target-language` 默认 MUST 为 `zh-Hans`；提示词 MUST 使用目标语言且 MUST NOT 预设特定源语言（如硬编码“日文/假名”）；格式/标记/占位符/换行完整性校验、`think_leak.detect` 模型自评泄露校验、`hymt3_output_sane` 提示语泄露校验以及基于目标语允许书写系统的非目标语脚本未译残留校验（`foreign_script`，由 `localization_table.has_foreign_script` 单点定义：`zh-Hans` 允许 CJK+LATIN、`en` 允许 LATIN；置信度层同步以 `foreign_script`/`unchanged`/`no_target_script` 按目标语脚本判定）MUST 在全部已知目标语言下生效；未开放到 CLI 的目标语言（如 `en`）在报告中标记 `experimental`。
 
-#### Scenario: 提示词带目标语言
+#### Scenario: 提示词带目标语言且源语言无关
 
-- Given language=en
-- When 生成翻译提示词
-- Then 文本含目标语言名且不含“简体中文”
+- Given language=en 或 language=zh-Hans
+- When 生成全部翻译与重试提示词
+- Then 文本含目标语言名、不含无关目标语言名且不含“日文游戏/日文原文/日文假名”等源语言硬编码
 
-#### Scenario: 格式损坏、自评泄露与中文假名/提示语泄露按语言门控生效
+#### Scenario: 格式损坏、自评泄露、提示语泄露与目标语脚本残留全语言生效
 
-- Given 缺失占位符/换行不一致/模型自评泄露样例（全语言必拦）与含假名残留/提示语泄露样例（仅 `zh-Hans` 必拦）
+- Given 缺失占位符/换行不一致/模型自评泄露/提示语泄露样例与含非目标语脚本残留样例（如 `zh-Hans` 下含假名/谚文/西里尔/泰文，`en` 下含日/中/韩/西里尔）
 - When 分别在 `zh-Hans` 与 `en` 下调用 `hymt3_acceptable` 与 `hymt3_translation_confidence`
-- Then 全语言护栏在 `zh-Hans` 与 `en` 下均拦截损坏输出，中文专属护栏仅在 `zh-Hans` 下拦截并在 `en` 下放行
+- Then 损坏与非目标语脚本残留输出均被拦下，合法目标语译文（含 `zh-Hans` 中合理拉丁借词与间隔号 `・`、`en` 中纯拉丁译文）放行
 
 ### Requirement: 尊重模型输出与零后置改写（直译症状锚）
 
@@ -147,6 +147,34 @@
 - Given 第一批次完成并原子落盘后，后续批次触发中断异常
 - When 以同一缓存路径重新调用 `prepare_hymt3_catalog`
 - Then 磁盘缓存保持合法 JSON 含首批译文，重跑时仅发送剩余未译批次请求且最终产出全量正确译文
+
+### Requirement: 失败译文负例重试、按引擎换行保护与缓存零毒化
+
+本地模型换行校验 MUST 跟随引擎适配器语义（由 `localization_adapters.requires_exact_newlines` 唯一声明）：仅按行回写校验行数的引擎（如 `rpgm`）要求 `target.count('\n') == source.count('\n')` 并在主批提示词锁定等量换行；单串折行或单行引擎（如 `willplus`/`krkr`/`rgss3`/`qlie`/CrySirror 运行时覆盖表）采用上限校验 `target.count('\n') <= source.count('\n')`（单行原文仍严格禁止变为多行，多行原文允许跨语序自然少换行但禁止凭空新增超出原文数量的换行）；`hymt3_structured_prompt` 仅在当前批次实际含 `\n` 时按需注入第 5 条换行约束，避免在纯单行批次引入多余多行格式规则。对源文固有的首尾换行外框 MUST 剥离保护后还原，避免输出清理误删尾随换行；单句重试与负例修复 MUST 仅注入当前句命中的相关术语（上限 40 条），不得向单句塞入全量无关术语；批处理整批异常且批长大于 1 时 MUST 先折半重试再退单条。任一条目未通过 `hymt3_validation_issues` 校验时，MUST 将失败译文及具体失败原因（含完整非目标语脚本未译残留词段）作为负例传入后续重试（明确标示为不可采用负例并放松重试采样，绝不称其为参考译文；`exact_newlines` 引擎多行换行失败时以不冲突分隔符占位符经官方 Delimiters 路径保护并还原，且首尾游离占位符不得伪造换行数；持续非目标语脚本未译残留时由同一本地模型在源语言无关的原文语境下自译残留词段，首轮复读原词时回退无语境官方词译，再经官方术语模板软引导重翻整句，零硬编码词表、零特定源语言规则干涉与零后置改写；遇提示语/自评泄露则切无负例洁净重翻逃逸）；主轮结束后对有界数量的剩余未解决条目 MUST 携跨轮累积负例（跳过多余无负例批翻）执行最多 `HYMT3_MAX_RECOVERY_PASSES`（2）轮尾轮回炉。最终仍未通过校验的条目（`unresolved`）MUST NOT 写入持久化缓存 JSON；真实模型路线加载既有缓存时 MUST 经 `hymt3_validation_issues` 按当前引擎换行语义与目标语脚本复验当前输入行，将未成功翻译或损坏的旧缓存条目剔除并自动重新排队（非原文坏译文同步作为初始负例），纯目标语脚本或标点等通过校验的合法条目则直接命中跳过。
+
+#### Scenario: 未通过校验的译文作为带词段原因负例重试且仅带本句相关术语
+
+- Given 一条含非目标语脚本未译残留或换行问题的待译句子与包含无关词条的术语表，模型首轮返回带未译残留的错误译文、第二轮返回合法目标语译文
+- When 经 `prepare_hymt3_catalog` 执行翻译
+- Then 第二轮重试提示词将首轮失败译文标注为不可采用负例并附带完整残留词段原因，仅包含本句命中的术语，且最终采用第二轮合法译文
+
+#### Scenario: 按引擎语义区分多行换行护栏与外框换行保护
+
+- Given 一条含内部换行的多行台词（模型译文跨语序自然少换行或超出原文换行数）与一条带尾随 `\r\n` 的台词
+- When 分别在 `adapter='rpgm'` 与 `adapter='willplus'` 下经 `prepare_hymt3_catalog` 与 `hymt3_acceptable` 执行翻译与校验
+- Then `rpgm` 严格要求等量换行并在合并换行时启用 `[n]` 分隔符保护且拒绝句末游离标记；`willplus` 直接放行少于或等于原文换行数的自然译文，同时拦截单行新增换行与多行超额换行；尾随 `\r\n` 在两类引擎下均经外框保护完整保留
+
+#### Scenario: 引号内顽固未译词段经同模型语境自译软引导重翻通过
+
+- Given 一条含引号未译词（如含非目标语混合字符的复合词段）的台词，批翻与首轮负例修复均残留完整词段
+- When 经 `prepare_hymt3_catalog` 进入第二步重试
+- Then 失败原因点名完整词段，由同一本地模型在源语言无关的原文语境下自译该词段（若复读原词则自动回退无语境官方词译）并经官方术语模板软引导重翻整句通过，不经硬编码词表、特定源语言规则或后置改写
+
+#### Scenario: 未解决条目不污染磁盘缓存且旧缓存未译条目重跑自动识别重译
+
+- Given 一条连续失败的未解决条目与一份包含未译残留和合法目标语条目的旧缓存文件
+- When 经 `prepare_hymt3_catalog` 执行翻译与二次重跑
+- Then 未解决条目仅在内存目录兜底原文而不写入磁盘缓存 JSON，且尾轮回炉有界执行最多 `HYMT3_MAX_RECOVERY_PASSES`（2）轮并跳过重复无负例批翻；加载旧缓存时未译/损坏条目被自动剔除并重排（`cache_rejected > 0`），合法目标语条目直接缓存命中不重发请求
 
 ### Requirement: 依赖接线 [C12]
 

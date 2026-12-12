@@ -16,25 +16,25 @@
 - When 调用 `glossary.unigram_baseline(rows)` 与 `glossary.frequency_candidates(rows)`
 - Then 两者均正常返回空结果，不抛出除零或空序列异常
 
-### Requirement: 扩展至 [K1] 的多语种候选切分与内部连接符 [C2]
+### Requirement: 扩展至 [K1] 的全多语种候选切分与语料自适应边缘抑制 [C2]
 
-`glossary.frequency_candidates(rows)` MUST 支持长度 `2..[K1]` 的候选抽取，在禁止首尾边界为语法助词的前提下允许专名内部包含连接符（如 `の`、`・`、`ー`），并支持拉丁词元短语（总长不超过 `[K1]`）；对超过 `[K1]` 的长串或异常超长行 MUST 有界处理且不产出越界候选。
+`glossary.frequency_candidates(rows)` MUST 支持长度 `2..[K1]` 的源语言无关候选抽取：无空白连续书写系统（`CONTINUOUS_SCRIPTS`）按字符切分并允许内部通用连接符，空白分词书写系统按 1–4 词元短语切分（总长不超过 `[K1]`）；MUST 在候选准入阶段执行纯数学重复退化过滤（`_is_degenerate_repetition`）剔除单字连复与高占比叠字拟声/叹词串；MUST NOT 内置任何特定源语言的语法助词表、动词功能串表、拟声词表或停用词表，而在大语料（`>= BLOCK_MIN_ROWS`）上通过单字/词元跨块均匀度与文档覆盖率自动识别并抑制高频均匀边缘功能单位；对超过 `[K1]` 的长串或异常超长行 MUST 有界处理且不产出越界候选。
 
-#### Scenario: 7 至 [K1] 长专名与内部连接符完整保留
+#### Scenario: 7 至 [K1] 长专名与多语种专名完整保留
 
-- Given 包含超过 6 字的纯汉字复合名、片假名中点长名、含内部 `の` 的地名专名以及拉丁多词专名（各出现至少 2 行且上下文多变）的样本
+- Given 包含超过 6 字的复合专名、含内部连接符长名以及拉丁/西里尔/韩文等多语种专名（各出现至少 2 行且上下文多变）的样本
 - When 调用 `glossary.frequency_candidates(rows)`
-- Then 上述长专名均以完整形式进入候选列表，不被截断在 6 字符
+- Then 上述长专名与多语种专名均以完整形式进入候选列表，不被截断在 6 字符
 
-#### Scenario: 边界助词与越界长度被拒绝
+#### Scenario: 通用连接符边界、高频均匀边缘与越界长度被拒绝
 
-- Given 包含首尾带助词片段、连续动词功能串及超长连续字符（长度远超 `[K1]`）的样本
+- Given 包含首尾连接符/标点、大语料高频均匀功能词边缘及超长连续字符（长度远超 `[K1]`）的样本
 - When 调用 `glossary.frequency_candidates(rows)`
-- Then 输出中不含首尾为边界助词的候选，且任意候选长度均在 `2..[K1]` 范围内
+- Then 输出中不含首尾通用连接符与大语料高频均匀边缘功能单位，且任意候选长度均在 `2..[K1]` 范围内
 
 ### Requirement: 症状直译锚——纯本地特异性筛选替代硬截断 [C3]
 
-`glossary.frequency_candidates(rows)` MUST 基于单字词频基线、内部凝聚度、左右邻接熵、C-value 嵌套独立性与分块突发性进行特异性筛选：在包含长专名、常规专名、全篇均匀高频日常词、长专名截断残片与固定重复整句的端到端样本上，完整长专名与真实专名 MUST 保留在前列，截断残片与全篇均匀高频日常词 MUST 被筛除或显著压低，且候选数由特异性筛选决定（在安全上限 `[K2]` 内，不强制凑满）。左右邻接熵计量口径：CJK/假名通道按候选左右紧邻字符（含标点与行首/行尾哨兵）计熵；拉丁/空格分词通道跳过空白分隔符，按左右相邻词元或标点/行首行尾哨兵计熵。嵌套语义裁决：C-value 统一扣减独立文档频次不足的寄生子串（含内部连接符 `の` 复合专名内无独立出现的子串），不设连接符特例后门。条件边界：全作仅出现 1 次的孤词，或与全篇均匀高频日常词完全同形且无分布/上下文差异的 2 字词不作统计可分保证，仍交规则层与清洗层兜底。
+`glossary.frequency_candidates(rows)` MUST 基于单字词频基线、内部凝聚度、左右邻接熵、纯统计单邻锁死/自延展边界检查（`_is_boundary_locked_fragment`：`SAME_SCRIPT_LOCK_RATIO=0.90` 与 `SELF_EXTEND_RATIO=0.50`，前置到寄生扣减之前执行）、C-value 嵌套独立性与分块突发性进行特异性筛选：在包含长专名、常规专名、全篇均匀高频日常词、长专名截断残片与固定重复整句的端到端样本上，完整长专名与真实专名 MUST 保留在前列，截断残片与全篇均匀高频日常词 MUST 被筛除或显著压低，且候选数由特异性筛选决定（在安全上限 `[K2]` 内，不强制凑满）。左右邻接熵计量口径：连续书写通道按候选左右紧邻字符（含标点与行首/行尾哨兵）计熵；空白分词通道跳过空白分隔符，按左右相邻词元或标点/行首行尾哨兵计熵。嵌套语义裁决：C-value 统一扣减独立文档频次不足的寄生子串，不设连接符特例后门。条件边界：全作仅出现 1 次的孤词，或与全篇均匀高频日常词完全同形且无分布/上下文差异的 2 字词不作统计可分保证，仍交规则层与清洗层兜底。
 
 #### Scenario: 长专名保留且残片与均匀高频日常词被筛出
 
@@ -74,31 +74,31 @@
 - When 调用 `glossary.build(['【男子】こんにちは'], 'rules', ...)` 并检查模块导出与源码
 - Then 返回 `[('【男子】', '【男子】')]` 不崩溃，且 `glossary` 模块不再定义或导出 `normalize_labels`
 
-### Requirement: hint_terms 纯结构化形态与长度守卫
+### Requirement: hint_terms 源语言无关纯结构化形态与长度守卫
 
-`glossary.is_hint_term(source)` MUST 仅依据结构化字形、连接符与长度守卫判定 hint 资格——放行说话人标签 `【…】`、长度 `2..HINT_MAX_KANJI_LEN` 的纯汉字串、长度 `3..HINT_MAX_KANJI_LEN` 的含片假名串、含内部连接符（`の`/`・`/`ー`）的汉字/片假名复合串以及 TitleCase 拉丁专名；MUST NOT 维护或使用硬编码日语常用词停用表（`PROPER_NOUN_STOPLIST`）或 `さん` 称谓后缀特判；MUST 继续拒绝空串、单字、纯平假名、首尾或连续连接符、全小写拉丁及超长串。
+`glossary.is_hint_term(source)` MUST 仅依据通用 Unicode 结构化形态与长度守卫判定 hint 资格——放行说话人标签 `【…】` 与长度 `2..HINT_MAX_KANJI_LEN`、首尾非标点/空白/控制符（且首字符非 `Lm`）、无连续标点/空白、含实质字母的合法词条（有大小写的字母书写系统如拉丁/西里尔/希腊要求长度 `>= 3` 且含大写字母）；MUST NOT 维护或使用任何特定源语言的停用词表（`PROPER_NOUN_STOPLIST`）、平假名/助词排除特判或称谓后缀特判；MUST 继续拒绝空串、单字、首尾或连续标点/连接符、全小写有大小写字母词及超长串。
 
-#### Scenario: 无停用词表且按结构化形态放行合法专名与汉字词
+#### Scenario: 无停用词表且按通用结构化形态放行多语种合法词条
 
-- Given 长汉字专名、连接符复合专名、片假名专名、TitleCase 拉丁专名、说话人标签以及此前被 `PROPER_NOUN_STOPLIST` 硬拦的 2 字汉字词
+- Given 长汉字专名、连接符复合专名、片假名/韩文/西里尔专名、TitleCase 拉丁专名、说话人标签以及此前被 `PROPER_NOUN_STOPLIST` 硬拦的 2 字汉字词
 - When 调用 `glossary.is_hint_term(source)` 并检查模块属性
-- Then 上述符合结构化形态的条目均返回 `True`，且 `glossary` 不再包含 `PROPER_NOUN_STOPLIST`
+- Then 上述符合结构化形态的条目均返回 `True`，且 `glossary` 不再包含 `PROPER_NOUN_STOPLIST` 或特定源语言词表
 
 #### Scenario: 结构非法与越界片段继续被拒绝
 
-- Given 空串、单字、纯平假名、首尾或连续连接符串、全小写拉丁词及超过 `HINT_MAX_KANJI_LEN` 长度的串
+- Given 空串、单字、首尾或连续标点/连接符串、全小写拉丁/西里尔词及超过 `HINT_MAX_KANJI_LEN` 长度的串
 - When 调用 `glossary.is_hint_term(source)`
 - Then 全部返回 `False`
 
 ### Requirement: 单一真源缓存身份升级与清洗降级容错
 
-`glossary.CACHE_IDENTITY` MUST 升级为 `glossary=hybrid-v3` 以隔离旧管线缓存，同时继续导出 `MAX_NGRAM`、`HINT_MAX_KANJI_LEN`、`MAX_CANDIDATES` 与 `TOP_K`；`build()` MUST 在 `meta` 中记录确定性统计摘要（`max_ngram`、`unigram_vocab`、`raw_candidates`、`filtered_candidates`），且当 `clean_with_model` 抛出异常时 `glossary.build()` MUST 在内部捕获异常、标记 `meta['cleaning_failed']` 为 `True` 并保留模型翻译的说话人标签层与发现统计摘要返回，同时 MUST 丢弃清洗输出中不在候选集内的未知 `source`。
+`glossary.CACHE_IDENTITY` MUST 升级为 `glossary=hybrid-v4` 以隔离旧管线缓存，同时继续导出 `MAX_NGRAM`、`HINT_MAX_KANJI_LEN`、`MAX_CANDIDATES`、`TOP_K`、`SAME_SCRIPT_LOCK_RATIO` 与 `SELF_EXTEND_RATIO`；`build()` MUST 在 `meta` 中记录确定性统计摘要（`max_ngram`、`unigram_vocab`、`raw_candidates`、`filtered_candidates`），且当 `clean_with_model` 抛出异常时 `glossary.build()` MUST 在内部捕获异常、标记 `meta['cleaning_failed']` 为 `True` 并保留模型翻译的说话人标签层与发现统计摘要返回，同时 MUST 丢弃清洗输出中不在候选集内的未知 `source` 以及未通过目标语主书写系统正交性护栏（`_is_valid_cleaned_target`，拒绝含非目标语脚本残留或对含非目标语脚本原词输出无目标语主脚本的罗马音译名）的条目。
 
 #### Scenario: 导出新版缓存身份且清洗抛错时保留模型标签层
 
 - Given 包含说话人标签与可发现候选的样本以及抛出 `RuntimeError` 的模型清洗回调
 - When 读取 `glossary.CACHE_IDENTITY` 并调用 `glossary.build(rows, 'hybrid', ...)`
-- Then `CACHE_IDENTITY` 等于 `glossary=hybrid-v3`，`meta` 包含确定性统计摘要，清洗异常不崩溃且 `meta['cleaning_failed']` 为 `True`，返回结果保留模型译出的说话人标签且无硬编码词条
+- Then `CACHE_IDENTITY` 等于 `glossary=hybrid-v4`，`meta` 包含确定性统计摘要，清洗异常不崩溃且 `meta['cleaning_failed']` 为 `True`，返回结果保留模型译出的说话人标签且无硬编码词条
 
 #### Scenario: 清洗返回的未知源词被丢弃且异常后重跑一致
 

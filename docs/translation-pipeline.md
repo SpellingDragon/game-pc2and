@@ -132,7 +132,7 @@ flowchart LR
     HF --> VER
     VER --> SERVER["llama-server :18080<br/>或 config 指定 server"]
     SERVER --> AUTO["并发评估：w vs w/2<br/>按行/秒取优，平局取小<br/>probe 异常回基线"]
-    AUTO --> TR["有界流式批处理<br/>标签/占位符/自评泄露/假名门控 · 尊重模型输出"]
+    AUTO --> TR["有界流式批处理<br/>标签/占位符/自评泄露/目标语脚本门控 · 尊重模型输出"]
     TR --> WJ["首批即原子流式写缓存 JSON<br/>实时进度 · 中断可续跑"]
     WJ --> OUT
 ```
@@ -163,11 +163,11 @@ flowchart TD
 | 表回写 | 按 key 定位并校验 source；选项数/行数不符同样拒绝；WillPlus 同时重映射跳转地址 | 该条保留原文并记修复，不静默写错行 | `apply_table`（rpgm / qlie / willplus） |
 | 隧道编码 | WillPlus 目标字 CP932 不可表示时按 VNTextPatch 规则分配隧道码并写 `sjis_ext.bin`；运行时按同一表解码 | 上限或代理字符具名拒绝 | `willplus_localization.SjisTunnel` |
 | 并发数 | w vs w/2 试跑取优，平局取小 | probe 异常回基线 | `hymt3_settings.autotune_workers` |
-| 模型自评泄漏与护栏 | 全语言仅校验非空、标记/占位符/换行守恒与 `think_leak.detect` 自评泄露；`zh-Hans` 追加假名残留与提示语泄露；移除语义/语气正则与后置强制改写，尊重模型输出 | 进入 重试 → 修复 → plain 链；全败保留原文 | `think_leak.detect`、`hymt3_acceptable` |
-| 流式批处理与落盘 | 有界在途批次窗口（`max(workers*2, 2)`）完成单批翻译与校验即刻收割；首批完成及每满 `HYMT3_CACHE_FLUSH_ITEMS`（100）条经 `write_json_atomic` 原子落盘并输出速率进度 | 中断退出前自动保护性刷盘已完批次，重跑跳过已落盘条目 | `prepare_hymt3_catalog`、`write_json_atomic` |
-| 术语自举 | 仅提取说话人标签 `【…】` 交模型译出并原样保留（单标签失败回退原标签，无硬编码词表/称谓/停用表）；`glossary.build` 的清洗阶段抛错时在内部捕获、**保留已得的标签层术语**、记 `meta['cleaning_failed']=True`，并由外层写 `[remediation] hymt3 glossary cleaning failed ...`；若 `glossary.build` 自身意外抛错则外层捕获、写 `[remediation] hymt3 glossary bootstrap failed ...` 并降级为显式术语 | 继续翻译并写修复记录（不静默）；`meta` 的 `raw_candidates`/`filtered_candidates`/`kept` 区分"没找到"与"全被筛掉" | `glossary.build`、`prepare_hymt3_catalog` |
-| 术语注入 | 主批按本批相关**结构化专名**注入（≤40 条）；重试/修复带全量术语；术语仅作提示词软引导，不做后置强制改写 | 不相关术语不占提示 | `hymt3_structured_prompt` |
-| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid-v3`）+ 翻译管线版本 `HYMT3_PIPELINE_VERSION`（当前 `hy-mt3-single-v3`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid-v2` / `hy-mt3-single-v2` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
+| 模型自评泄漏与护栏 | 全目标语统一校验非空、标记/占位符、按引擎语义的换行护栏（`rpgm` 严格等行数，其余单串折行/单行引擎禁止超出原文换行数；首尾外框换行保护）、`think_leak.detect` 自评泄露、`hymt3_output_sane` 提示语泄露与基于目标语允许书写系统的非目标语脚本未译残留（`foreign_script`，由 `localization_table.has_foreign_script` 单点定义）；移除语义/语气正则、源语言专属规则与后置强制改写，尊重模型输出 | 失败译文带词段级原因作为负例进入 负例修正 → 按根因分流（持续非目标语脚本残留由同模型在源语言无关的原文语境下自译词段并经官方术语模板软引导重翻、泄露或等行换行失败走 Delimiters/`[n]` 洁净重翻、其余走二次累积负例）→ 单条结构化终局重试（放松采样，尾批携累积负例跳过多余批翻最多回炉 `HYMT3_MAX_RECOVERY_PASSES`=2 轮）；全败仅内存保留原文、不写持久化缓存 | `localization_adapters.requires_exact_newlines`、`localization_table.has_foreign_script`、`think_leak.detect`、`hymt3_validation_issues`、`hymt3_acceptable` |
+| 流式批处理与落盘 | 有界在途批次窗口（`max(workers*2, 2)`）完成单批翻译与校验即刻收割（整批异常先折半再退单条）；首批完成及每满 `HYMT3_CACHE_FLUSH_ITEMS`（100）条经 `write_json_atomic` 原子落盘并输出速率进度 | 中断退出前自动保护性刷盘已完批次；磁盘缓存只存已通过校验译文，重跑时自动复验并剔除旧缓存中未译/损坏条目重排 | `prepare_hymt3_catalog`、`write_json_atomic` |
+| 术语自举 | 仅提取说话人标签 `【…】` 交模型译出并原样保留（单标签失败回退原标签，无硬编码词表/称谓/停用表）；词频层叠加纯数学重复退化过滤、单邻锁死/自延展截断片过滤与大语料均匀边缘抑制；清洗层附加基于目标语主书写系统（`TARGET_PRIMARY_SCRIPTS`）的正交性护栏，丢弃罗马音音译与残留回显；`glossary.build` 清洗抛错时在内部捕获、**保留已得的标签层术语**、记 `meta['cleaning_failed']=True`，并由外层写 `[remediation] hymt3 glossary cleaning failed ...`；若 `glossary.build` 自身意外抛错则外层捕获、写 `[remediation] hymt3 glossary bootstrap failed ...` 并降级为显式术语 | 继续翻译并写修复记录（不静默）；`meta` 的 `raw_candidates`/`filtered_candidates`/`kept` 区分"没找到"与"全被筛掉" | `glossary.build`、`_is_degenerate_repetition`、`_is_boundary_locked_fragment`、`_is_valid_cleaned_target`、`prepare_hymt3_catalog` |
+| 术语注入 | 主批按本批相关**结构化专名**注入（≤40 条），且第 5 条换行约束仅在批次实际含 `\n` 时按需注入；单句重试与负例修复同样按本句相关性过滤注入（≤40 条）；术语仅作提示词软引导，不做后置强制改写 | 不相关术语不占提示；纯单行批次不受多余多行换行规则干扰 | `hymt3_structured_prompt`、`_relevant_terms_text` |
+| 缓存身份 | 行内容 + 显式术语 + 模型 + 目标语言 + 枢纽 + 术语管线身份 `glossary.CACHE_IDENTITY`（当前 `glossary=hybrid-v4`）+ 翻译管线版本 `HYMT3_PIPELINE_VERSION`（当前 `hy-mt3-single-v4`，两处入口共用同一常量） | 切换任一维度即换缓存；身份升级后键落到新路径，旧 `glossary=hybrid-v2` / `glossary=hybrid-v3` / `hy-mt3-single-v2` / `hy-mt3-single-v3` 缓存文件保持原样不被覆盖 | `run_hymt3_translation`、`prepare_hymt3_catalog` |
 | 小语种 | `hymt3.pivot_language`：源 → 枢纽 → 目标两趟结构化翻译 | 批长不符整批重试；无效语言按名拒绝 | `prepare_hymt3_catalog` |
 | dry-run | 只报告路线与条数 | 不下载模型、不启动翻译 | `gate_dry_run_localization` |
 
@@ -178,7 +178,7 @@ flowchart TD
 | 配置键 | 类型 | 作用 | 缺省 |
 |---|---|---|---|
 | `hymt3.localization_source` | `auto` / `none` / `workbook` / `hymt3` | 翻译路线 | `auto` |
-| `hymt3.target_language` | 字符串 | 目标语言（CLI 目前仅开放 `zh-Hans`；`en` 为实验性，仅标记/占位符校验） | `zh-Hans` |
+| `hymt3.target_language` | 字符串 | 目标语言（CLI 目前仅开放 `zh-Hans`；`en` 为实验性，同样启用格式/泄露与目标语脚本护栏） | `zh-Hans` |
 | `hymt3.model` | 字符串 | 模型文件路径 | `~/.pc2android/hymt3/Hy-MT3-1.8B-Q4_K_M.gguf` |
 | `hymt3.model_url` | 字符串 | 自定义下载地址（优先于内置链） | 内置双源链 |
 | `hymt3.server` | 字符串 | 复用已有 llama-server 地址 | 自动启动本地 server |

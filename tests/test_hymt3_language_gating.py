@@ -28,10 +28,12 @@ from tests.test_studio_options_symptom import pc2android  # noqa: E402
 SOURCE = 'こんにちは'
 SERVER = 'http://127.0.0.1:18080'
 UNKNOWN_LANGUAGES = ('klingon', 'zh', 'zh-Hant', 'zh-hans', 'ZH-HANS', '', None)
-# (说明, 原文, 译文, confidence 信号键, zh-Hans 下必出现的 reasons 项)：
-# 每一条在 zh-Hans 下被某个中文专用校验拦下，在 en 下通过。
-CHINESE_ONLY_CASES = (
-    ('假名残留', '彼は行かない。', '彼は行かない。', 'kana_residue', 'kana_residue'),
+# (说明, 原文, 译文, confidence 信号键, 必出现的 reasons 项)：
+# 目标语脚本残留与提示语泄露对全部已知目标语言均生效。
+SCRIPT_AND_SANITY_CASES = (
+    ('非目标语脚本残留', '彼は行かない。', '彼は行かない。', 'foreign_script', 'foreign_script'),
+    ('韩文脚本残留', '안녕하세요', '你好안녕하세요', 'foreign_script', 'foreign_script'),
+    ('西里尔脚本残留', 'Артефакт', '神器Артефакт', 'foreign_script', 'foreign_script'),
     ('输出窜入提示语', 'こんにちは', '修正后译文', 'output_sane', 'output_sanity'),
 )
 # 与语言无关的校验：两种目标语言下都必须拦下。
@@ -186,27 +188,25 @@ class TestHymt3LanguageGating(unittest.TestCase):
 
     def test_chinese_only_validators_gated_by_language(self):
         module = self.module
-        chinese_only_reasons = {'kana_residue', 'output_sanity', 'unchanged', 'no_cjk'}
-        for label, source, target, signal, reason in CHINESE_ONLY_CASES:
+        # All prompt sites remain source-language neutral (no hardcoded Japanese wording)
+        for language in ('zh-Hans', 'en'):
+            for site_name, prompt in self.prompt_sites(language).items():
+                self.assertNotIn('日文游戏', prompt, f'{language}/{site_name}')
+                self.assertNotIn('日文原文', prompt, f'{language}/{site_name}')
+        for label, source, target, signal, reason in SCRIPT_AND_SANITY_CASES:
             with self.subTest(case=label):
-                # zh-Hans：该中文专用校验拦下这条译文。
-                self.assertEqual(target, module.hymt3_acceptable(source, target, [], 'zh-Hans')[0])
-                self.assertFalse(module.hymt3_acceptable(source, target, [], 'zh-Hans')[1])
-                chinese = module.hymt3_translation_confidence(source, target, [], language='zh-Hans')
-                self.assertIn(reason, chinese['reasons'])
-                # output_sane 是“健康”信号，zh-Hans 下为 False；其余是风险信号，为 True。
-                self.assertEqual(signal != 'output_sane', chinese['signals'][signal])
-                # en：同一条译文通过，中文专用校验一律不生效。
-                restored, ok = module.hymt3_acceptable(source, target, [], 'en')
-                self.assertEqual(target, restored)
-                self.assertTrue(ok)
-                english = module.hymt3_translation_confidence(source, target, [], language='en')
-                self.assertTrue(chinese_only_reasons.isdisjoint(english['reasons']))
-                self.assertFalse(english['signals']['kana_residue'])
-                self.assertNotIn('semantic_risk', english['signals'])
-                self.assertTrue(english['signals']['output_sane'])
-                self.assertTrue(english['signals']['valid'])
-                self.assertGreaterEqual(english['score'], chinese['score'])
+                for language in ('zh-Hans', 'en'):
+                    self.assertEqual(target, module.hymt3_acceptable(source, target, [], language)[0])
+                    self.assertFalse(module.hymt3_acceptable(source, target, [], language)[1], language)
+                    conf = module.hymt3_translation_confidence(source, target, [], language=language)
+                    self.assertIn(reason, conf['reasons'], language)
+                    # output_sane 是“健康”信号，泄露时为 False；其余是风险信号，为 True。
+                    self.assertEqual(signal != 'output_sane', conf['signals'][signal], language)
+                    self.assertTrue(conf['signals']['valid'], language)
+        # 合法目标语译文放行（zh-Hans 放行中文及合理拉丁借词，en 放行纯英文；en 拦截中文残留）
+        self.assertTrue(module.hymt3_acceptable('こんにちは', '你好 HP', [], 'zh-Hans')[1])
+        self.assertTrue(module.hymt3_acceptable('こんにちは', 'Hello World', [], 'en')[1])
+        self.assertFalse(module.hymt3_acceptable('你好世界', 'Hello 世界', [], 'en')[1])
         # 与语言无关的校验不随语言放宽。
         for label, source, target in LANGUAGE_NEUTRAL_CASES:
             with self.subTest(case=label):

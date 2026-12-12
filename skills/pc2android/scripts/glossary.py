@@ -2,15 +2,19 @@
 
 ``rules`` extracts speaker labels (``【…】``) and translates them one by one
 through the model, preserving model output verbatim with no hardcoded term
-lists or post-rewrites. ``hybrid`` adds local-specificity term candidates and
-asks the model to keep game-specific terms and give one translation per term in
-a single batched pass. Candidate generation is deterministic; cleaning is one
-request.
+lists or post-rewrites. ``hybrid`` adds source-language-agnostic
+local-specificity term candidates and asks the model to keep game-specific
+terms and give one translation per term in a single batched pass. Candidate
+generation is deterministic; cleaning is one request.
 """
 import bisect
+from collections import Counter
 import json
 import math
 import re
+import unicodedata
+
+import localization_table
 
 STRATEGIES = ('rules', 'hybrid')
 DEFAULT_STRATEGY = 'rules'
@@ -21,7 +25,7 @@ MAX_NGRAM = 14
 HINT_MAX_KANJI_LEN = 14
 MAX_CANDIDATES = 150
 TOP_K = MAX_CANDIDATES
-CACHE_IDENTITY = 'glossary=hybrid-v3'
+CACHE_IDENTITY = 'glossary=hybrid-v4'
 CLEAN_CHUNK = 40
 
 # Single-character baseline: ``CHAR_ALPHA`` is the Laplace prior weight and the
@@ -36,43 +40,23 @@ BLOCK_ROWS_PER_BLOCK = 8
 BLOCK_MIN_ROWS = 40
 NEUTRAL_UNIFORMITY = 0.5
 
-_RUN = re.compile(r'[\u3040-\u30ff\u3400-\u9fff\u30fb\u30fc]{2,}')
-_KANJI_KATAKANA = re.compile(r'[\u30a1-\u30fa\u30fd-\u30ff\u3400-\u9fff]')
-# Characters the single-character baseline profiles: kana, CJK ideographs, the
-# two CJK connectors and latin alphanumerics. Punctuation is excluded on
-# purpose — it carries no term signal and would only flatten the distribution.
-_BASELINE_CHAR = re.compile(r'[\u3040-\u30ff\u3400-\u9fff\u30fb\u30fc0-9A-Za-z]')
-_PARTICLES = frozenset(
-    'のにはがをとでもへやかねよなだわぞぜさしすてたきくうつぬふむゆるれらりるせるさせる'
-    'からまでよりなどのでのにけどけれどながらたりしたいないますですってという')
-# A term may not start or end with a grammatical particle or a connector: those
-# are sentence glue, so an edge hit means the string is a slice of a longer
-# phrase. The connector characters are only barred at the edges — inside a proper
-# noun they are legitimate joiners (``天狗の回廊``, ``・`` in katakana names).
-_EDGE_BANNED = _PARTICLES | frozenset('・ー')
-_CONNECTORS = frozenset('の・ー')
-# Sentence-final / conjugational runs that mark a verb phrase rather than a name.
-# Their presence anywhere inside the candidate means the string straddles a
-# predicate, so it is a slice of a sentence and not a term.
-_INNER_BANNED = ('ている', 'てる', 'ておく', 'ます', 'です', 'けど', 'けれど',
-                 'から', 'まで', 'ので', 'のに', 'した', 'しない', 'ない',
-                 'って', 'という', 'ながら', 'ました', 'でした', 'でしょう', 'ですか')
-# Latin/space channel: whole regions of latin words plus the token limits that
-# keep multi-word proper nouns (``Silver Crown``) without admitting sentences.
-_LATIN_REGION = re.compile(r"[A-Za-z][A-Za-z0-9'\u2019-]*(?:[ \t\u3000]+[A-Za-z][A-Za-z0-9'\u2019-]*)*")
-_LATIN_ONLY = re.compile(r"[A-Za-z][A-Za-z0-9'\u2019 -]*")
-_LATIN_MIN_TOKENS = 1
-_LATIN_MAX_TOKENS = 4
-_LATIN_MIN_LENGTH = 3
-_LATIN_STOPWORDS = frozenset("""
-a an the and or but if then than that this these those of to in on at by for with
-from as is are was were be been being it its he she they we you i me him her them
-us my your his their our not no do does did have has had will would can could
-should may might must there here what which who whom whose when where why how all
-any both each few more most other some such only own same so too very just also
-into over under between during before after above below up down out off again
-further once while because until against about around without within
-""".split())
+# Data-driven boundary function-unit thresholds (active when row_count >=
+# BLOCK_MIN_ROWS): any character or whitespace-delimited token that saturates
+# the script evenly across blocks is barred at candidate edges while still
+# allowed inside compound terms. Zero hardcoded per-language stopword lists.
+EDGE_FUNC_DF = 0.12
+EDGE_FUNC_UNIFORMITY = 0.65
+EDGE_UNIFORM_DF = 0.06
+EDGE_UNIFORM_UNIFORMITY = 0.75
+
+# Universal non-letter joiners allowed inside compounds, never at edges or
+# doubled. Space-delimited token phrases support every non-continuous Unicode
+# script (Latin with diacritics, Cyrillic, Hangul, Greek, Arabic, Devanagari…).
+_INTERNAL_JOINERS = frozenset('・')
+_TOKEN_INNER_PUNCT = frozenset("'\u2019-")
+_SPACED_MIN_TOKENS = 1
+_SPACED_MAX_TOKENS = 4
+_SPACED_MIN_LENGTH = 3
 _LABEL = re.compile(r'【([^】]{1,20})】')
 
 # Specificity screening. Short runs (2-6 chars) need a linear share of rows
@@ -91,6 +75,8 @@ LONG_DF_FLOOR_CAP = 16
 COHESION_FLOOR = 0.4
 ENTROPY_MIN_DF = 4
 ENTROPY_FLOOR = 0.15
+SAME_SCRIPT_LOCK_RATIO = 0.90
+SELF_EXTEND_RATIO = 0.50
 PARASITE_RATIO = 0.25
 # A string that shows up in a large share of all rows is background vocabulary,
 # not a name; the ramp keeps ordinary recurring nouns untouched and only bites
@@ -108,7 +94,130 @@ SPECIFICITY_RATIO = 0.45
 NEUTRAL_BURST = 0.5
 _SENTINELS = ('^', '$')
 _SLOT_CHARS = frozenset('「『【（("\'')
-_CASE_PARTICLES = frozenset('はがをにへとでもやのからまでより')
+
+
+def _is_baseline_char(char):
+    category = unicodedata.category(char)
+    return category[0] in ('L', 'N') or char in _INTERNAL_JOINERS
+
+
+def _is_continuous_char(char):
+    return localization_table.is_continuous_script(char)
+
+
+def _is_spaced_letter(char):
+    script = localization_table.char_script(char)
+    return script is not None and not localization_table.is_continuous_script(char)
+
+
+def _is_spaced_token_char(char):
+    if _is_spaced_letter(char):
+        return True
+    category = unicodedata.category(char)
+    return category in ('Nd', 'Mn', 'Mc') or char in _TOKEN_INNER_PUNCT
+
+
+def _is_cased_letter(char):
+    return char.lower() != char.upper()
+
+
+def _has_substantive_letter(text):
+    return any(unicodedata.category(char) in ('Lu', 'Ll', 'Lt', 'Lo') for char in text)
+
+
+def _is_auto_edge_unit(df_ratio, uniformity):
+    return (
+        (df_ratio >= EDGE_FUNC_DF and uniformity >= EDGE_FUNC_UNIFORMITY)
+        or (df_ratio >= EDGE_UNIFORM_DF and uniformity >= EDGE_UNIFORM_UNIFORMITY)
+    )
+
+
+def _is_degenerate_repetition(text):
+    chars = [char.casefold() for char in text if not char.isspace()]
+    if len(chars) < 2 or len(set(chars)) <= 1:
+        return True
+    run = 1
+    for index in range(1, len(chars)):
+        if chars[index] == chars[index - 1]:
+            run += 1
+            if run >= 3:
+                return True
+        else:
+            run = 1
+    if len(chars) >= 4:
+        most = Counter(chars).most_common(1)[0][1]
+        if most * 3 >= len(chars) * 2:
+            return True
+    return False
+
+
+def _is_boundary_locked_fragment(candidate, lefts, rights):
+    if _is_spaced_phrase(candidate):
+        return False
+    for side, edge_char in ((lefts, candidate[0]), (rights, candidate[-1])):
+        edge_script = localization_table.char_script(edge_char)
+        if edge_script is None:
+            continue
+        total = sum(side.values())
+        if not total:
+            continue
+        if side.get(edge_char, 0) / total >= SELF_EXTEND_RATIO:
+            return True
+        top_char, top_count = max(side.items(), key=lambda item: item[1])
+        if (
+            top_count / total >= SAME_SCRIPT_LOCK_RATIO
+            and localization_table.char_script(top_char) == edge_script
+        ):
+            return True
+    return False
+
+
+def _has_script_run(text, scripts, min_len=2):
+    run = 0
+    for char in text:
+        if localization_table.char_script(char) in scripts:
+            run += 1
+            if run >= min_len:
+                return True
+        else:
+            run = 0
+    return False
+
+
+def _is_valid_cleaned_target(source, target, language):
+    if not target or '\n' in target or '\r' in target:
+        return False
+    lang_code = localization_table.canonical_language(language)
+    if lang_code is None:
+        return True
+    allowed = localization_table.allowed_scripts_for(lang_code)
+    if allowed is not None and localization_table.has_foreign_script(target, lang_code):
+        return False
+    primary = localization_table.TARGET_PRIMARY_SCRIPTS.get(lang_code)
+    secondary = (allowed - primary) if (allowed and primary) else frozenset()
+    source_has_secondary = bool(
+        secondary and any(localization_table.char_script(char) in secondary for char in source)
+    )
+    if primary is not None and not localization_table.has_target_script(target, lang_code):
+        if not source_has_secondary:
+            return False
+    if secondary and not source_has_secondary and _has_script_run(target, secondary, min_len=2):
+        return False
+    return True
+
+
+def _is_spaced_phrase(candidate):
+    if not candidate:
+        return False
+    has_spaced = False
+    for char in candidate:
+        if char == ' ':
+            continue
+        if _is_spaced_letter(char):
+            has_spaced = True
+        elif not _is_spaced_token_char(char):
+            return False
+    return has_spaced
 
 
 def _rarity_spread(char_info, char_tf):
@@ -176,12 +285,11 @@ def _entropy(counter):
 def _split_points(candidate):
     """``(left, right)`` pairs a min-cut may fall between.
 
-    A CJK/kana run has no delimiters, so every interior offset is a candidate
-    cut. A latin phrase is space-separated tokens, so only token boundaries are:
-    cutting mid-token would compare a stem against a stem and report a cohesion
-    the phrase never had.
+    Continuous scripts have no whitespace delimiters, so every interior offset
+    is a candidate cut. Space-delimited phrases cut only on token boundaries:
+    cutting mid-token would compare stems and misreport phrase cohesion.
     """
-    if _LATIN_ONLY.fullmatch(candidate):
+    if _is_spaced_phrase(candidate):
         return [(candidate[:index], candidate[index + 1:])
                 for index, char in enumerate(candidate) if char == ' ']
     return [(candidate[:index], candidate[index:]) for index in range(1, len(candidate))]
@@ -199,9 +307,10 @@ def _cohesion(candidate, counts, char_df, row_count):
     df = counts.get(candidate, 0)
     if not df:
         return 0.0
-    if _LATIN_ONLY.fullmatch(candidate) and ' ' not in candidate:
-        # A single latin word is an atomic token with no inter-token boundary to
-        # splice accidentally; it still faces rarity, entropy and burstiness.
+    if _is_spaced_phrase(candidate) and ' ' not in candidate:
+        # A single space-delimited word is an atomic token with no inter-token
+        # boundary to splice accidentally; it still faces rarity, entropy and
+        # burstiness.
         return 1.0
     denominator = -math.log2(df / row_count)
     if denominator <= 0:
@@ -246,28 +355,18 @@ def _burst(row_indexes, row_count):
 
 
 def _shape(candidate, lefts, rights):
-    """Glyph and slot evidence that a string names something, in ``[0, 1]``.
-
-    Katakana runs, inner connectors, TitleCase latin and long kanji compounds are
-    proper-noun shapes; a left neighbour that opens a quote or a label is where a
-    game script puts names, and case particles on the right are noun-position
-    evidence. Each cue is weak on its own, hence the small weight in the
-    composite and the saturating sum here.
-    """
+    """Language-agnostic structural and slot evidence, in ``[0, 1]``."""
     evidence = 0.0
-    if any('\u30a0' <= char <= '\u30ff' for char in candidate):
-        evidence += 0.35
-    if any(char in _CONNECTORS for char in candidate):
+    if any(char in _INTERNAL_JOINERS for char in candidate) or ' ' in candidate:
         evidence += 0.25
     if len(candidate) >= 5:
         evidence += 0.20
-    if candidate[:1].isascii() and candidate[:1].isupper():
+    if candidate[:1].isupper():
         evidence += 0.35
     total = sum(lefts.values()) + sum(rights.values())
     if total:
         quoted = sum(count for char, count in lefts.items() if char in _SLOT_CHARS)
-        particles = sum(count for char, count in rights.items() if char in _CASE_PARTICLES)
-        evidence += 0.30 * min(1.0, (quoted + particles) / total)
+        evidence += 0.30 * min(1.0, quoted / total)
     return _clamp(evidence)
 
 
@@ -300,7 +399,7 @@ def unigram_baseline(rows):
     for source in rows:
         seen = set()
         for char in source:
-            if not _BASELINE_CHAR.match(char):
+            if not _is_baseline_char(char):
                 continue
             total_chars += 1
             char_tf[char] = char_tf.get(char, 0) + 1
@@ -370,61 +469,77 @@ def _rules_glossary(rows, translate_label):
     return glossary
 
 
-def _cjk_term_like(candidate):
-    """Return True when a CJK/kana string has term shape.
-
-    Edges must not be glue, connectors are licensed only *inside* the string and
-    never doubled, sentence-final runs are refused outright, and at least one
-    kanji or katakana character is required so pure hiragana phrases never
-    qualify.
-    """
-    if not _KANJI_KATAKANA.search(candidate):
-        return False
-    if candidate[0] in _EDGE_BANNED or candidate[-1] in _EDGE_BANNED:
-        return False
-    if any(candidate[index] in _CONNECTORS and candidate[index + 1] in _CONNECTORS
-           for index in range(len(candidate) - 1)):
-        return False
-    if any(piece in candidate for piece in _INNER_BANNED):
-        return False
-    return True
+_MAX_RUN_CHARS = 2048
+_MAX_SPACED_TOKENS = 256
 
 
-def _latin_windows(source):
-    """Yield ``(phrase, left, right)`` for every latin token phrase of ``source``.
-
-    A phrase is 1 to 4 whitespace-separated tokens (3..``MAX_NGRAM`` characters),
-    must carry an upper-case letter as proper-noun shape, and may not begin or end
-    with a common English function word — those edges are exactly where a window
-    slid across a sentence boundary. Left and right neighbours skip the spaces
-    that separate tokens and fall back to the adjacent punctuation character or a
-    begin/end-of-row sentinel, so a latin name in running text keeps a varied
-    context distribution instead of a locked "space on both sides".
-    """
+def _iter_continuous_runs(source):
     length = len(source)
-    for match in _LATIN_REGION.finditer(source):
-        tokens = match.group(0).split()[:_MAX_LATIN_TOKENS]
-        index = match.start()
-        while index > 0 and source[index - 1].isspace():
-            index -= 1
-        leading = source[index - 1] if index > 0 else _SENTINELS[0]
-        index = match.end()
-        while index < length and source[index].isspace():
+    index = 0
+    while index < length:
+        if _is_continuous_char(source[index]) or source[index] in _INTERNAL_JOINERS:
+            end = index + 1
+            while end < length and (_is_continuous_char(source[end]) or source[end] in _INTERNAL_JOINERS):
+                end += 1
+            if end - index >= 2:
+                yield index, source[index:min(end, index + _MAX_RUN_CHARS)]
+            index = end
+        else:
             index += 1
-        trailing = source[index] if index < length else _SENTINELS[1]
+
+
+def _iter_spaced_regions(source):
+    """Yield ``(tokens, leading, trailing)`` for contiguous spaced-script spans."""
+    length = len(source)
+    index = 0
+    while index < length:
+        if not _is_spaced_token_char(source[index]):
+            index += 1
+            continue
+        start = index
+        tokens = []
+        while index < length and len(tokens) < _MAX_SPACED_TOKENS:
+            tok_start = index
+            while index < length and _is_spaced_token_char(source[index]):
+                index += 1
+            raw_tok = source[tok_start:index].strip("'\u2019-")
+            if raw_tok and any(_is_spaced_letter(char) for char in raw_tok):
+                tokens.append(raw_tok)
+            sep_start = index
+            while index < length and source[index] in (' ', '\t', '\u3000'):
+                index += 1
+            if index == sep_start or index >= length or not _is_spaced_token_char(source[index]):
+                end = sep_start
+                break
+        else:
+            end = index
+        if not tokens:
+            continue
+        left_idx = start
+        while left_idx > 0 and source[left_idx - 1].isspace():
+            left_idx -= 1
+        leading = source[left_idx - 1] if left_idx > 0 else _SENTINELS[0]
+        right_idx = end
+        while right_idx < length and source[right_idx].isspace():
+            right_idx += 1
+        trailing = source[right_idx] if right_idx < length else _SENTINELS[1]
+        yield tokens, leading, trailing
+
+
+def _spaced_windows(source, auto_edge_tokens=frozenset()):
+    """Yield ``(phrase, left, right)`` for every spaced-script token phrase."""
+    for tokens, leading, trailing in _iter_spaced_regions(source):
         for start in range(len(tokens)):
-            for count in range(_LATIN_MIN_TOKENS, _LATIN_MAX_TOKENS + 1):
+            for count in range(_SPACED_MIN_TOKENS, _SPACED_MAX_TOKENS + 1):
                 window = tokens[start:start + count]
                 if len(window) != count:
                     break
                 phrase = ' '.join(window)
-                if not _LATIN_MIN_LENGTH <= len(phrase) <= MAX_NGRAM:
+                if not _SPACED_MIN_LENGTH <= len(phrase) <= MAX_NGRAM:
                     continue
-                if window[0].lower() in _LATIN_STOPWORDS:
+                if window[0].lower() in auto_edge_tokens or window[-1].lower() in auto_edge_tokens:
                     continue
-                if window[-1].lower() in _LATIN_STOPWORDS:
-                    continue
-                if not any(char.isupper() for char in phrase):
+                if any(_is_cased_letter(char) for char in phrase) and not any(char.isupper() for char in phrase):
                     continue
                 left = tokens[start - 1] if start else leading
                 tail = start + count
@@ -432,16 +547,11 @@ def _latin_windows(source):
                 yield phrase, left, right
 
 
-_MAX_RUN_CHARS = 2048
-_MAX_LATIN_TOKENS = 256
-
-
-def _latin_raw_phrases(source):
-    """Yield every 1..4-token latin span up to ``MAX_NGRAM`` chars for cohesion DF."""
-    for match in _LATIN_REGION.finditer(source):
-        tokens = match.group(0).split()[:_MAX_LATIN_TOKENS]
+def _spaced_raw_phrases(source):
+    """Yield every 1..4-token spaced-script span up to ``MAX_NGRAM`` chars."""
+    for tokens, _leading, _trailing in _iter_spaced_regions(source):
         for start in range(len(tokens)):
-            for count in range(_LATIN_MIN_TOKENS, _LATIN_MAX_TOKENS + 1):
+            for count in range(_SPACED_MIN_TOKENS, _SPACED_MAX_TOKENS + 1):
                 window = tokens[start:start + count]
                 if len(window) != count:
                     break
@@ -451,19 +561,98 @@ def _latin_raw_phrases(source):
                 yield phrase
 
 
-def _substring_counts(rows):
-    """Document frequency of every admissible substring/phrase of ``rows``.
+def _auto_edge_tokens(rows):
+    """Data-driven high-coverage uniform edge tokens for space-delimited scripts."""
+    row_count = len(rows)
+    if row_count < BLOCK_MIN_ROWS:
+        return frozenset()
+    blocks = _block_count(row_count)
+    spans = [index * blocks // row_count for index in range(row_count)]
+    tok_tf = {}
+    tok_df = {}
+    per_block = {}
+    for source, span in zip(rows, spans):
+        row_toks = {}
+        for tokens, _leading, _trailing in _iter_spaced_regions(source):
+            for token in tokens:
+                key = token.lower()
+                row_toks[key] = row_toks.get(key, 0) + 1
+        for key, count in row_toks.items():
+            tok_tf[key] = tok_tf.get(key, 0) + count
+            tok_df[key] = tok_df.get(key, 0) + 1
+            buckets = per_block.get(key)
+            if buckets is None:
+                buckets = [0] * blocks
+                per_block[key] = buckets
+            buckets[span] += count
+    auto = set()
+    for key, df in tok_df.items():
+        df_ratio = df / row_count
+        if df_ratio < min(EDGE_FUNC_DF, EDGE_UNIFORM_DF):
+            continue
+        buckets = per_block[key]
+        mean = tok_tf[key] / blocks
+        if not mean:
+            continue
+        variance = sum((value - mean) ** 2 for value in buckets) / blocks
+        presence = sum(1 for value in buckets if value) / blocks
+        uniformity = presence / (1 + math.sqrt(variance) / mean)
+        if _is_auto_edge_unit(df_ratio, uniformity):
+            auto.add(key)
+    return frozenset(auto)
 
-    Every CJK/kana substring from 2 to ``MAX_NGRAM`` characters and every raw
-    1..4-token latin span up to ``MAX_NGRAM`` characters is counted, including
-    strings that later fail candidate filters: ``_cohesion`` needs their DF at
-    split points (e.g. ``Sword of``, ``of Light``, ``Dr``).
-    """
+
+def _continuous_term_like(candidate, auto_edge_chars=frozenset()):
+    """Language-agnostic structural + data-driven edge guard for continuous scripts."""
+    if not 2 <= len(candidate) <= MAX_NGRAM:
+        return False
+    if candidate[0] in _INTERNAL_JOINERS or candidate[-1] in _INTERNAL_JOINERS:
+        return False
+    if unicodedata.category(candidate[0]) == 'Lm':
+        return False
+    if any(candidate[index] in _INTERNAL_JOINERS and candidate[index + 1] in _INTERNAL_JOINERS
+           for index in range(len(candidate) - 1)):
+        return False
+    if not _has_substantive_letter(candidate):
+        return False
+    if _is_degenerate_repetition(candidate):
+        return False
+    if candidate[0] in auto_edge_chars or candidate[-1] in auto_edge_chars:
+        return False
+    return True
+
+
+def _spaced_term_like(candidate, auto_edge_tokens=frozenset()):
+    if not _SPACED_MIN_LENGTH <= len(candidate) <= MAX_NGRAM:
+        return False
+    if not _is_spaced_phrase(candidate):
+        return False
+    tokens = candidate.split()
+    if not _SPACED_MIN_TOKENS <= len(tokens) <= _SPACED_MAX_TOKENS:
+        return False
+    if tokens[0].lower() in auto_edge_tokens or tokens[-1].lower() in auto_edge_tokens:
+        return False
+    if any(_is_cased_letter(char) for char in candidate) and not any(char.isupper() for char in candidate):
+        return False
+    if _is_degenerate_repetition(candidate):
+        return False
+    return True
+
+
+def _is_candidate(candidate, auto_edge_chars=frozenset(), auto_edge_tokens=frozenset()):
+    if not 2 <= len(candidate) <= MAX_NGRAM:
+        return False
+    if _is_spaced_phrase(candidate):
+        return _spaced_term_like(candidate, auto_edge_tokens)
+    return _continuous_term_like(candidate, auto_edge_chars)
+
+
+def _substring_counts(rows):
+    """Document frequency of every admissible substring/phrase of ``rows``."""
     counts = {}
     for source in rows:
         seen = set()
-        for match in _RUN.finditer(source):
-            run = match.group(0)[:_MAX_RUN_CHARS]
+        for _base, run in _iter_continuous_runs(source):
             length = len(run)
             for start in range(length):
                 stop = min(MAX_NGRAM, length - start)
@@ -473,7 +662,7 @@ def _substring_counts(rows):
                         continue
                     seen.add(piece)
                     counts[piece] = counts.get(piece, 0) + 1
-        for phrase in _latin_raw_phrases(source):
+        for phrase in _spaced_raw_phrases(source):
             if phrase in seen:
                 continue
             seen.add(phrase)
@@ -481,16 +670,14 @@ def _substring_counts(rows):
     return counts
 
 
-def _candidate_evidence(rows, wanted):
+def _candidate_evidence(rows, wanted, auto_edge_tokens=frozenset()):
     """Row sets and left/right context counters for every candidate in ``wanted``."""
     rows_of = {candidate: set() for candidate in wanted}
     lefts = {candidate: {} for candidate in wanted}
     rights = {candidate: {} for candidate in wanted}
     for index, source in enumerate(rows):
         source_len = len(source)
-        for match in _RUN.finditer(source):
-            base = match.start()
-            run = match.group(0)[:_MAX_RUN_CHARS]
+        for base, run in _iter_continuous_runs(source):
             length = len(run)
             for start in range(length):
                 stop = min(MAX_NGRAM, length - start)
@@ -505,7 +692,7 @@ def _candidate_evidence(rows, wanted):
                     right = source[right_pos] if right_pos < source_len else _SENTINELS[1]
                     lefts[piece][left] = lefts[piece].get(left, 0) + 1
                     rights[piece][right] = rights[piece].get(right, 0) + 1
-        for phrase, left, right in _latin_windows(source):
+        for phrase, left, right in _spaced_windows(source, auto_edge_tokens):
             if phrase not in wanted:
                 continue
             rows_of[phrase].add(index)
@@ -515,14 +702,7 @@ def _candidate_evidence(rows, wanted):
 
 
 def _drop_parasites(order, rows_of):
-    """Keep a short string only when enough of its rows are its own.
-
-    A substring whose every row also carries a longer kept candidate is a slice
-    of that candidate, not a term of its own; a substring that also stands alone
-    (a family name used on its own) survives next to its longer compound. The
-    rule is applied uniformly, including inside ``の`` compounds, so a connector
-    never grants a fragment an exemption.
-    """
+    """Keep a short string only when enough of its rows are its own."""
     kept = []
     for candidate in order:
         own = rows_of[candidate]
@@ -535,25 +715,6 @@ def _drop_parasites(order, rows_of):
             continue
         kept.append((candidate, own))
     return kept
-
-
-def _latin_term_like(candidate):
-    if not _LATIN_MIN_LENGTH <= len(candidate) <= MAX_NGRAM:
-        return False
-    if not _LATIN_ONLY.fullmatch(candidate):
-        return False
-    tokens = candidate.split()
-    if not _LATIN_MIN_TOKENS <= len(tokens) <= _LATIN_MAX_TOKENS:
-        return False
-    if tokens[0].lower() in _LATIN_STOPWORDS or tokens[-1].lower() in _LATIN_STOPWORDS:
-        return False
-    return any(char.isupper() for char in candidate)
-
-
-def _is_candidate(candidate):
-    if not 2 <= len(candidate) <= MAX_NGRAM:
-        return False
-    return _latin_term_like(candidate) or _cjk_term_like(candidate)
 
 
 def _df_floor(candidate_len, row_count):
@@ -571,13 +732,23 @@ def _discover(rows, top_k=TOP_K):
         return [], baseline, 0
     char_df = baseline['char_df']
     char_info = baseline['char_self_info']
+    char_uniformity = baseline['char_uniformity']
     spread = _rarity_spread(char_info, baseline['char_tf'])
+    if row_count >= BLOCK_MIN_ROWS:
+        auto_edge_chars = frozenset(
+            char for char, df in char_df.items()
+            if _is_auto_edge_unit(df / row_count, char_uniformity.get(char, 0.0))
+        )
+        auto_edge_tokens = _auto_edge_tokens(rows)
+    else:
+        auto_edge_chars = frozenset()
+        auto_edge_tokens = frozenset()
     counts = _substring_counts(rows)
     short_floor = _df_floor(2, row_count)
     long_floor = _df_floor(LONG_TERM_LEN, row_count)
     pool = [candidate for candidate, count in counts.items()
             if count >= (long_floor if len(candidate) >= LONG_TERM_LEN else short_floor)
-            and _is_candidate(candidate)]
+            and _is_candidate(candidate, auto_edge_chars, auto_edge_tokens)]
     raw_count = len(pool)
     if not pool:
         return [], baseline, 0
@@ -589,13 +760,14 @@ def _discover(rows, top_k=TOP_K):
             cohesion[candidate] = value
     if not cohesion:
         return [], baseline, raw_count
-    rows_of, lefts, rights = _candidate_evidence(rows, set(cohesion))
+    rows_of, lefts, rights = _candidate_evidence(rows, set(cohesion), auto_edge_tokens)
     # Filter boundary-locked candidates before parasite pruning so a dead
     # locked sentence never absorbs an independent shorter term inside it.
     boundary_ok = [
         candidate for candidate in cohesion
         if not (counts[candidate] >= ENTROPY_MIN_DF
-                and min(_entropy(lefts[candidate]), _entropy(rights[candidate])) < ENTROPY_FLOOR)
+                and (min(_entropy(lefts[candidate]), _entropy(rights[candidate])) < ENTROPY_FLOOR
+                     or _is_boundary_locked_fragment(candidate, lefts[candidate], rights[candidate])))
     ]
     if not boundary_ok:
         return [], baseline, raw_count
@@ -639,10 +811,10 @@ def clean_with_model(candidates, request, language, chunk=CLEAN_CHUNK):
         prompt = (
             f'以下是游戏文本中的候选术语（每行一条，括号内为出现次数）。只保留游戏专有名词、'
             f'人名/称谓、地名或需要固定译法的词。优先剔除：高频日常通用词（几乎每逢对话都出现的'
-            f'普通名词、代词与寒暄语）、普通动词/形容词/副词、助词、被更长专名截断的残片与'
-            f'首尾残缺的片段、整句或半句。同时出现的更完整专名与其残片只能保留完整者。'
+            f'普通名词、代词与寒暄语）、普通动词/形容词/副词、助词、拟声词/拟态词/语气叹词、'
+            f'被更长专名截断的残片与首尾残缺的片段、整句或半句。同时出现的更完整专名与其残片只能保留完整者。'
             f'按重要性保留，最多 {MAX_CANDIDATES} 条。'
-            f'为保留项给出{language}译名。输出 JSON 数组，元素为 '
+            f'为保留项给出自然{language}译名（不要把拟声词或残片音译成无意义字母串）。输出 JSON 数组，元素为 '
             f'{{"source": "...", "target": "...", "keep": true}}，不要解释。\n'
             + '\n'.join(block))
         schema = {
@@ -664,7 +836,10 @@ def clean_with_model(candidates, request, language, chunk=CLEAN_CHUNK):
             if item.get('keep') and source and target:
                 kept.append((source, target))
     known = {source for source, _ in candidates}
-    return [(source, target) for source, target in kept if source in known]
+    return [
+        (source, target) for source, target in kept
+        if source in known and _is_valid_cleaned_target(source, target, language)
+    ]
 
 
 def build(rows, strategy, translate_label, request, language):
@@ -706,44 +881,44 @@ def build(rows, strategy, translate_label, request, language):
 
 
 
-_KANJI_ONLY = re.compile(r'[\u3400-\u9fff]+')
-_KATAKANA = re.compile(r'[\u30a1-\u30fa\u30fd-\u30ff]')
-
-
-def _is_kanji_only(text):
-    return bool(_KANJI_ONLY.fullmatch(text))
-
-
 def is_hint_term(source):
-    """Return True when a glossary source matches proper-noun structural shape."""
-    if not source:
+    """Language-agnostic structural and length guard for glossary hints."""
+    if not isinstance(source, str) or not source or '\n' in source or '\r' in source:
         return False
-    if source.startswith('【') and source.endswith('】') and len(source) >= 3:
-        return True
+    if source.startswith('【') and source.endswith('】'):
+        return len(source) >= 3 and bool(source[1:-1].strip())
     length = len(source)
     if length < 2 or length > HINT_MAX_KANJI_LEN:
         return False
-    if source[0] in _CONNECTORS or source[-1] in _CONNECTORS:
+    first_cat = unicodedata.category(source[0])
+    last_cat = unicodedata.category(source[-1])
+    if first_cat[0] in ('P', 'S', 'Z', 'C') or first_cat == 'Lm':
         return False
-    if any(source[index] in _CONNECTORS and source[index + 1] in _CONNECTORS
-           for index in range(length - 1)):
+    if last_cat[0] in ('P', 'S', 'Z', 'C'):
         return False
-    if _is_kanji_only(source):
-        return True
-    if _KATAKANA.search(source):
-        return length >= 3
-    if _LATIN_ONLY.fullmatch(source):
-        return length >= _LATIN_MIN_LENGTH and any(char.isupper() for char in source)
-    if any(char in _CONNECTORS for char in source):
-        return length >= _LATIN_MIN_LENGTH and bool(_KANJI_KATAKANA.search(source))
-    return False
+    if any(
+        unicodedata.category(source[index])[0] in ('P', 'S', 'Z')
+        and unicodedata.category(source[index + 1])[0] in ('P', 'S', 'Z')
+        for index in range(length - 1)
+    ):
+        return False
+    if not _has_substantive_letter(source):
+        return False
+    if _is_degenerate_repetition(source):
+        return False
+    letters = [char for char in source if unicodedata.category(char)[0] == 'L']
+    if letters and all(_is_cased_letter(char) for char in letters):
+        return length >= _SPACED_MIN_LENGTH and any(char.isupper() for char in letters)
+    return True
 
 
 def hint_terms(terms):
     return [(source, target) for source, target in terms if is_hint_term(source)]
 
 
-__all__ = ['CACHE_IDENTITY', 'CLEAN_CHUNK', 'DEFAULT_STRATEGY', 'HINT_MAX_KANJI_LEN',
-           'MAX_CANDIDATES', 'MAX_NGRAM', 'STRATEGIES', 'TOP_K', 'build',
-           'clean_with_model', 'frequency_candidates', 'hint_terms', 'is_hint_term',
-           'unigram_baseline']
+__all__ = ['CACHE_IDENTITY', 'CLEAN_CHUNK', 'DEFAULT_STRATEGY', 'EDGE_FUNC_DF',
+           'EDGE_FUNC_UNIFORMITY', 'EDGE_UNIFORM_DF', 'EDGE_UNIFORM_UNIFORMITY',
+           'HINT_MAX_KANJI_LEN', 'MAX_CANDIDATES', 'MAX_NGRAM',
+           'SAME_SCRIPT_LOCK_RATIO', 'SELF_EXTEND_RATIO', 'STRATEGIES',
+           'TOP_K', 'build', 'clean_with_model', 'frequency_candidates',
+           'hint_terms', 'is_hint_term', 'unigram_baseline']

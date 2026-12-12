@@ -7,9 +7,11 @@ source check. TSV keeps the table reviewable in a spreadsheet while every row
 stays a single physical line: tabs, newlines and backslashes are escaped, and
 no quoting rules are involved.
 """
+import functools
 import hashlib
 import os
 import re
+import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -24,10 +26,30 @@ REQUIRED_COLUMNS = ('key', 'source', 'target')
 OVERRIDE_NAME = 'pc2android-l10n.tsv'
 OVERRIDE_COLUMNS = TABLE_COLUMNS + ('build',)
 BUILD_RE = re.compile(r'[0-9a-f]{64}')
-# U+30FB (katakana middle dot) is punctuation, not kana: Chinese lines
-# carrying it must not read as kana residue.
-KANA_RE = re.compile(r'[\u3040-\u30fa\u30fc-\u30ff]')
 MARKUP_RE = re.compile(r'\[[^\]]+\]')
+_SEGMENT_RE = re.compile(
+    r'[^\s\u3000、。，．,.！？!?：:；;「」『』“”‘’"\'（）()【】\[\]<>《》…—\-]+'
+)
+TARGET_ALLOWED_SCRIPTS = {
+    'zh-Hans': frozenset({'CJK', 'LATIN'}),
+    'en': frozenset({'LATIN'}),
+}
+TARGET_PRIMARY_SCRIPTS = {
+    'zh-Hans': frozenset({'CJK'}),
+    'en': frozenset({'LATIN'}),
+}
+TARGET_LANGUAGE_ALIASES = {
+    '简体中文': 'zh-Hans',
+    'english': 'en',
+}
+# Continuous scripts write words without whitespace delimiters.
+CONTINUOUS_SCRIPTS = frozenset({
+    'CJK', 'KANA', 'THAI', 'KHMER', 'LAO', 'MYANMAR', 'TIBETAN',
+})
+# Logographic/syllabic code points carry a full morpheme or syllable on their
+# own; alphabetic scripts require 2+ adjacent letters so single cross-language
+# math/kaomoji symbols (α, β, Ω, ω, Д) are not flagged as untranslated text.
+SYLLABIC_OR_LOGOGRAPHIC_SCRIPTS = frozenset({'CJK', 'KANA', 'HANGUL'})
 
 REMEDIATION = []
 
@@ -37,20 +59,149 @@ def record_remediation(message):
     print(f'[remediation] {message}', flush=True)
 
 
-def target_leaks_source_language(source, target):
-    """True = a target still carries Japanese kana (outside markup), or is
-    the untranslated kana source itself.
+@functools.lru_cache(maxsize=8192)
+def char_script(char):
+    """Return the coarse Unicode script family for a letter, or None."""
+    category = unicodedata.category(char)
+    if not category.startswith('L'):
+        return None
+    name = unicodedata.name(char, '')
+    if not name:
+        return None
+    for prefix in ('FULLWIDTH ', 'HALFWIDTH '):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    head = name.split()[0]
+    if head in ('CJK', 'IDEOGRAPHIC', 'KANGXI'):
+        return 'CJK'
+    if head in ('HIRAGANA', 'KATAKANA', 'KATAKANA-HIRAGANA'):
+        return 'KANA'
+    if head == 'LATIN' or 'LATIN ' in name:
+        return 'LATIN'
+    if head == 'GREEK' or 'GREEK ' in name:
+        return 'GREEK'
+    if head == 'CYRILLIC' or 'CYRILLIC ' in name:
+        return 'CYRILLIC'
+    if head == 'HANGUL':
+        return 'HANGUL'
+    if head in (
+        'MODIFIER', 'MATHEMATICAL', 'LETTERLIKE', 'SUPERSCRIPT',
+        'SUBSCRIPT', 'DOUBLE-STRUCK', 'BLACK-LETTER', 'SCRIPT',
+    ):
+        return 'LATIN' if 'LETTER' in name else None
+    return head
 
-    Engine-neutral workbook gate shared by rgss3 and the CrySirror text
-    engines. It mirrors the hymt3 gate's ``kana_residue``/``unchanged``
-    checks at the character-class level: kanji-only Japanese is
-    indistinguishable from Chinese by code point and is not covered here.
-    """
+
+@functools.lru_cache(maxsize=4096)
+def _combining_script(char):
+    category = unicodedata.category(char)
+    if category not in ('Mn', 'Mc'):
+        return None
+    name = unicodedata.name(char, '')
+    if not name:
+        return None
+    head = name.split()[0]
+    if head == 'COMBINING':
+        return 'COMBINING'
+    if head in ('HIRAGANA', 'KATAKANA', 'KATAKANA-HIRAGANA'):
+        return 'KANA'
+    return head
+
+
+def is_continuous_script(char):
+    return char_script(char) in CONTINUOUS_SCRIPTS
+
+
+def canonical_language(language):
+    if not isinstance(language, str):
+        return None
+    if language in TARGET_ALLOWED_SCRIPTS:
+        return language
+    return TARGET_LANGUAGE_ALIASES.get(language.strip().lower())
+
+
+def allowed_scripts_for(language):
+    return TARGET_ALLOWED_SCRIPTS.get(language)
+
+
+def foreign_script_runs(text, language='zh-Hans'):
+    """Return unique contiguous runs of scripts disallowed for ``language``."""
+    allowed = allowed_scripts_for(language)
+    if not text or allowed is None:
+        return []
+    plain = MARKUP_RE.sub('', text)
+    runs = []
+    cur_script = None
+    cur_chars = []
+    letter_count = 0
+
+    def flush():
+        nonlocal cur_script, cur_chars, letter_count
+        if cur_script is not None:
+            min_len = 1 if cur_script in SYLLABIC_OR_LOGOGRAPHIC_SCRIPTS else 2
+            if letter_count >= min_len:
+                token = ''.join(cur_chars)
+                if token not in runs:
+                    runs.append(token)
+        cur_script = None
+        cur_chars = []
+        letter_count = 0
+
+    for ch in plain:
+        script = char_script(ch)
+        if script is not None:
+            if script in allowed:
+                flush()
+            elif script == cur_script:
+                cur_chars.append(ch)
+                letter_count += 1
+            else:
+                flush()
+                cur_script = script
+                cur_chars = [ch]
+                letter_count = 1
+            continue
+        mark = _combining_script(ch)
+        if cur_script is not None and mark in (cur_script, 'COMBINING'):
+            cur_chars.append(ch)
+        else:
+            flush()
+    flush()
+    return runs
+
+
+def foreign_script_segments(text, language='zh-Hans'):
+    """Return unique punctuation-bounded segments carrying foreign scripts."""
+    allowed = allowed_scripts_for(language)
+    if not text or allowed is None:
+        return []
+    plain = MARKUP_RE.sub('', text)
+    chunks = []
+    for match in _SEGMENT_RE.findall(plain):
+        if foreign_script_runs(match, language) and match not in chunks:
+            chunks.append(match)
+    if not chunks:
+        chunks.extend(foreign_script_runs(plain, language))
+    return chunks
+
+
+def has_foreign_script(text, language='zh-Hans'):
+    return bool(foreign_script_runs(text, language))
+
+
+def has_target_script(text, language='zh-Hans'):
+    primary = TARGET_PRIMARY_SCRIPTS.get(language)
+    if primary is None:
+        return True
+    plain = MARKUP_RE.sub('', text or '')
+    return any(char_script(ch) in primary for ch in plain)
+
+
+def target_leaks_source_language(source, target, language='zh-Hans'):
+    """True when ``target`` (outside markup) carries scripts outside ``language``."""
     if not target:
         return False
-    if KANA_RE.search(MARKUP_RE.sub('', target)):
-        return True
-    return target == source and bool(KANA_RE.search(source or ''))
+    return has_foreign_script(target, language)
 
 
 def _escape(text):
@@ -220,8 +371,8 @@ def write_override_artifact(staged_root, table, *, engine, recompute=None):
     Layout: ``pc2android-l10n.tsv`` — the standard columns plus ``build``
     (the extraction-time fingerprint, ``<engine>:<sha256>``). Only rows with
     a target are written, deduplicated by source; every key must carry this
-    engine's prefix. The language gate clears targets that still carry
-    source-language kana and fails by name when nothing survives. The
+    engine's prefix. The language gate clears targets carrying scripts outside
+    the target language and fails by name when nothing survives. The
     original game bytes must stay untouched: an existing artifact of the
     same name, a staged fingerprint different from ``build``, or any tree
     digest change across the write is a named failure and leaves no
@@ -248,14 +399,15 @@ def write_override_artifact(staged_root, table, *, engine, recompute=None):
                 f'override artifact fingerprint drift for {engine}: '
                 f'table build {build} != staged tree {staged_build}')
     rejected = 0
+    language = table.locale or 'zh-Hans'
     for entry in table.entries:
-        if entry.target and target_leaks_source_language(entry.source, entry.target):
+        if entry.target and target_leaks_source_language(entry.source, entry.target, language):
             entry.target = ''
             rejected += 1
     if rejected:
         record_remediation(
             f'{engine} override language gate cleared {rejected} target(s) '
-            'still carrying source-language kana')
+            f'carrying scripts outside {language}')
     rows = []
     by_source = {}
     for entry in table.entries:
@@ -433,6 +585,10 @@ def find_table(source):
     return best[1], best[2]
 
 
-__all__ = ['LocalizationTable', 'TableEntry', 'find_table', 'read_table', 'write_table',
-           'OVERRIDE_NAME', 'read_override_artifact', 'target_leaks_source_language',
-           'write_override_artifact']
+__all__ = ['CONTINUOUS_SCRIPTS', 'LocalizationTable', 'OVERRIDE_NAME',
+           'SYLLABIC_OR_LOGOGRAPHIC_SCRIPTS', 'TARGET_ALLOWED_SCRIPTS',
+           'TARGET_PRIMARY_SCRIPTS', 'TableEntry', 'allowed_scripts_for',
+           'char_script', 'find_table', 'foreign_script_runs',
+           'foreign_script_segments', 'has_foreign_script', 'has_target_script',
+           'is_continuous_script', 'read_override_artifact', 'read_table',
+           'target_leaks_source_language', 'write_override_artifact', 'write_table']

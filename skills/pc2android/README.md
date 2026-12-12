@@ -56,13 +56,28 @@
   本次会话窗口（`adb logcat -d --pid=$(pidof <包名>) -s P2ATranslation`，取不到
   pid 退到本次启动时刻 `-T`），不拿缓冲里上一轮的行凑翻译面。
 - 翻译尊重模型输出与流式落盘：本地翻译默认模型保持 `Hy-MT3-1.8B-Q4_K_M.gguf`，
-  严禁在术语自举或翻译管线中加入硬编码词表、称谓映射、停用词表、语义/语气正则
-  与后置强制改写；说话人标签与纯本地特异性候选均由模型产出译名并仅作提示词软
-  引导，护栏仅保留控制标签/占位符/换行、`think_leak` 自评泄露与 `zh-Hans` 假名
-  残留/提示语泄露；`prepare_hymt3_catalog` 采用有界在途批次窗口流式执行，首批
-  完成及每累计 `HYMT3_CACHE_FLUSH_ITEMS`（100）条即时经 `write_json_atomic` 原子
-  落盘并打印进度（中断退出前自动保护性补刷未落盘批次），缓存键由
-  `glossary.CACHE_IDENTITY` 与 `HYMT3_PIPELINE_VERSION` 双维隔离。
+  严禁在术语自举或翻译管线中加入硬编码词表、称谓映射、停用词表、源语言专属语法/
+  词形规则、语义/语气正则与后置强制改写；说话人标签与纯本地特异性候选（含纯数学
+  重复退化过滤、单邻锁死/自延展截断片过滤及清洗阶段目标语主书写系统正交性护栏）
+  均由模型产出译名并仅作提示词软引导，主批仅在批次含 `\n` 时按需注入换行约束；
+  护栏仅保留控制标签/占位符/换行、`think_leak` 自评泄
+  露、提示语泄露及基于目标语允许书写系统的非目标语脚本未译残留校验（`foreign_script`，
+  由 `localization_table.has_foreign_script` 单点定义，全目标语生效，不预设特定源
+  语言）；换行校验按引擎适配器语义区分（由 `localization_adapters.requires_exact_newlines`
+  唯一声明：仅 `rpgm` 按行回写强制等量换行并启用 `[n]` 分隔符保护，`willplus`/`krkr`/
+  `rgss3`/`qlie`/CrySirror 运行时覆盖表采用上限校验 `target <= source`，单行仍严
+  禁多生换行），并对源文首尾换行外框做保护；单句重试仅带本句相关术语，批处理异
+  常先折半重试再退单条；未通过校验的译文携带完整残留词段/具体失败原因作为显式
+  负例进入异构重试链（词段级负例修正 → 按根因分流：持续非目标语脚本未译残留由
+  同模型在源语言无关的原文语境下自译残留词段并经官方术语模板软引导重翻、提示语
+  泄露或等行换行失败切洁净 Delimiters 逃逸、其余走二次累积负例 → 单条结构化终
+  局重试，放松重试采样并在主轮结束后对有界剩余未解决条目携累积负例跳过多余批翻
+  执行最多 `HYMT3_MAX_RECOVERY_PASSES`（2）轮尾轮回炉）；`prepare_hymt3_catalog`
+  采用有界在途批次窗口流式执行，首批完成及每累计 `HYMT3_CACHE_FLUSH_ITEMS`（100）
+  条即时经 `write_json_atomic` 原子落盘并打印进度（中断退出前自动保护性补刷未落盘
+  批次），且 `unresolved` 条目不写入持久化缓存，真实模型路线加载既有缓存时自动复
+  验并剔除未译/损坏条目重排，缓存键由 `glossary.CACHE_IDENTITY` 与
+  `HYMT3_PIPELINE_VERSION` 双维隔离。
 
 ## 失败与日志
 
@@ -109,8 +124,8 @@
 - rgss3 验收门（2026-12，rgss3-onboarding C5/V9）：作弊（`--cheat` 价格取负 /
   经验高位加 1，rvdata2 数值可验，rgss3 属适用引擎、⊘ 静默跳过）与翻译管线
   （`--export-table` → 译文 → `--localization-source workbook|hymt3` 重打包
-  `Game.rgss3a`；workbook 回写前过语言门——目标带假名残留或原样未译的日文源
-  即拒绝并记修复，与 hymt3 的 kana_residue 口径一致；fontSub 须指向覆盖译文的
+  `Game.rgss3a`；workbook 回写前过目标语脚本语言门——目标带非目标语脚本未译残留
+  即拒绝并记修复，与 hymt3 的 `foreign_script` 口径一致；fontSub 须指向覆盖译文的
   字族，设备中文对话且字形完整）均为硬门，与 V1–V8 同等计入。
 - 确定性。求值不依赖随机顺序；RNG 状态入档、随机环分离；旧档兼容保留
   （qlie-determinism C21–C23）。

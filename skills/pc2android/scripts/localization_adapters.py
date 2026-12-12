@@ -47,6 +47,7 @@ class EngineAdapter:
     apply: Callable
     post_apply: Optional[Callable] = None
     fingerprint: Optional[Callable] = None
+    exact_newlines: bool = False
 
     @property
     def can_extract(self) -> bool:
@@ -241,7 +242,7 @@ def _crysirror_adapter(engine):
     )
 
 
-_RPGM = EngineAdapter('rpgm', _rpgm_extract, _rpgm_apply, _rpgm_post_apply)
+_RPGM = EngineAdapter('rpgm', _rpgm_extract, _rpgm_apply, _rpgm_post_apply, exact_newlines=True)
 _RGSS3 = EngineAdapter('rgss3', _rgss3_extract, _rgss3_apply, _rgss3_post_apply)
 _QLIE = EngineAdapter('qlie', _qlie_extract, _qlie_apply)
 _WILLPLUS = EngineAdapter('willplus', _willplus_extract, _willplus_apply)
@@ -251,6 +252,17 @@ _PACK = {
     for engine in localization_dispatch.ENGINES
 }
 _CRYSIRROR_TEXT = {engine: _crysirror_adapter(engine) for engine in CRYSIRROR_TEXT_ENGINES}
+_ADAPTERS_BY_NAME = {
+    adapter.name: adapter
+    for adapter in (_RPGM, _RGSS3, _QLIE, _WILLPLUS, _KRKR,
+                    *_PACK.values(), *_CRYSIRROR_TEXT.values())
+}
+
+
+def requires_exact_newlines(adapter_name):
+    """Return True only when the adapter's write-back contract requires exact line counts."""
+    adapter = _ADAPTERS_BY_NAME.get(adapter_name)
+    return bool(adapter.exact_newlines) if adapter is not None else False
 
 
 def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_engine=None):
@@ -321,5 +333,5 @@ def gate_archive_writeback(engine, evidence_path=None):
     return units
 
 
-__all__ = ['EngineAdapter', 'adapter_for', 'gate_archive_writeback',
+__all__ = ['EngineAdapter', 'adapter_for', 'gate_archive_writeback', 'requires_exact_newlines',
            'CRYSIRROR_TEXT_ENGINES', 'RPGM_ENGINES', 'WRITEBACK_APPROVED_ENGINES']

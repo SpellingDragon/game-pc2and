@@ -75,22 +75,23 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
             'ヴァルプルギス・ナイト',
             '天狗の回廊跡',
             'Silver Crown',
+            'Орден Зари',
+            '은빛 왕관',
+            'Anna',
+            'ナナミ',
+            'アリア',
             '本当',
             '時間',
             '自分',
         ):
             self.assertTrue(glossary.is_hint_term(valid), f'structural term rejected: {valid}')
-        self.assertFalse(
-            glossary.is_hint_term('日高さん'),
-            'honorific suffix さん must not have a hardcoded hint exemption',
-        )
 
     def test_is_hint_term_rejects_malformed_and_overlong_shapes(self):
         for invalid in (
             '',
             '星',
-            'ありがとう',
             'hello',
+            'привет',
             'a',
             '【】',
             '蒼穹聖域幻想魔導書庫管理機構本部',
@@ -99,13 +100,21 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
             'ー・ー',
             '・アイ',
             'アイ・',
-            '天狗の',
-            'の天狗',
+            'ー星辰',
+            'Silver  Crown',
+            'ぬぬ',
+            'るるる',
+            'ぺぺぺ',
+            'ぽぺぺぺ',
+            'ぬぽぬぬ',
+            '星見ぬぬぬぬ',
+            'Goooal',
+            'AAA',
         ):
             self.assertFalse(glossary.is_hint_term(invalid), f'invalid shape accepted: {invalid}')
 
     def test_cache_identity_v3_and_cleaning_fallback_preserves_labels(self):
-        self.assertEqual('glossary=hybrid-v3', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
         self.assertEqual(14, glossary.MAX_NGRAM)
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
@@ -151,6 +160,45 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
         self.assertEqual('星辰盘', mapping.get('星辰盤'))
         self.assertEqual('【男子】', mapping.get('【男子】'))
         self.assertFalse(meta.get('cleaning_failed', False))
+
+    def test_clean_with_model_enforces_target_script_orthogonality(self):
+        candidates = [
+            ('星辰盤', 12),
+            ('ぼぬ', 10),
+            ('プヌ', 10),
+            ('ゾルム', 10),
+            ('メノラ', 10),
+            ('Silver Crown', 8),
+            ('ビタミンA', 8),
+        ]
+
+        def zh_cleaner(prompt, max_tokens, schema):
+            return (
+                '[{"source":"星辰盤","target":"星辰盘","keep":true},'
+                '{"source":"ぼぬ","target":"bonu","keep":true},'
+                '{"source":"プヌ","target":"闪punu","keep":true},'
+                '{"source":"ゾルム","target":"zorumu","keep":true},'
+                '{"source":"メノラ","target":"メノラ","keep":true},'
+                '{"source":"Silver Crown","target":"Silver Crown","keep":true},'
+                '{"source":"ビタミンA","target":"维生素A","keep":true}]'
+            )
+
+        kept_zh = dict(glossary.clean_with_model(candidates, zh_cleaner, '简体中文'))
+        self.assertEqual('星辰盘', kept_zh.get('星辰盤'))
+        self.assertEqual('Silver Crown', kept_zh.get('Silver Crown'))
+        self.assertEqual('维生素A', kept_zh.get('ビタミンA'))
+        for dropped in ('ぼぬ', 'プヌ', 'ゾルム', 'メノラ'):
+            self.assertNotIn(dropped, kept_zh, f'invalid script target survived zh cleaning: {dropped}')
+
+        def en_cleaner(prompt, max_tokens, schema):
+            return (
+                '[{"source":"星辰盤","target":"Star Dial","keep":true},'
+                '{"source":"メノラ","target":"星辰盤","keep":true},'
+                '{"source":"ゾルム","target":"...","keep":true}]'
+            )
+
+        kept_en = dict(glossary.clean_with_model(candidates, en_cleaner, 'English'))
+        self.assertEqual({'星辰盤': 'Star Dial'}, kept_en)
 
 
 if __name__ == '__main__':

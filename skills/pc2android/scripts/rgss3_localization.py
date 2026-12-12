@@ -23,10 +23,11 @@ KEY_RE = re.compile(r'^rpgvx:([^#]+)#(\d+)$')
 
 
 def reject_invalid_targets(table):
-    """Clear workbook targets that would publish source-language characters."""
+    """Clear workbook targets carrying scripts outside the target language."""
     rejected = 0
+    language = table.locale or 'zh-Hans'
     for entry in table.entries:
-        if target_leaks_source_language(entry.source, entry.target):
+        if target_leaks_source_language(entry.source, entry.target, language):
             entry.target = ''
             rejected += 1
     return rejected

@@ -158,7 +158,7 @@ class TestUnigramBaseline(unittest.TestCase):
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
         self.assertEqual(glossary.MAX_CANDIDATES, glossary.TOP_K)
-        self.assertEqual('glossary=hybrid-v3', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
         candidates = glossary.frequency_candidates(rows)
         self.assertTrue(all(len(term) >= 2 for term, _ in candidates))
 
@@ -226,8 +226,6 @@ class TestCandidateGeneration(unittest.TestCase):
         rows = [
             f'昨日、{overlong}へ向かった。星辰盤が光る。',
             f'朝に{overlong}を調べた。星辰盤を拾う。',
-            '昨日、の天狗の周辺で歩いている人を見ました。確認です。',
-            '朝にの天狗の広場で歩いている姿を見ました。確認です。',
             '夕方に・星辰・という文字とー星辰の印を見た。',
             '夜に・星辰・という記号とー星辰の紋を見た。',
         ]
@@ -239,10 +237,18 @@ class TestCandidateGeneration(unittest.TestCase):
         for term in terms:
             self.assertLessEqual(len(term), glossary.MAX_NGRAM)
             self.assertGreaterEqual(len(term), 2)
-            self.assertNotIn(term[0], ('の', 'は', 'が', 'を', 'に', '・', 'ー'))
-            self.assertNotIn(term[-1], ('の', 'は', 'が', 'を', 'に', '・', 'ー'))
-        for forbidden_phrase in ('歩いている', '見ました', '確認です', 'の天狗', '天狗の', '・星辰', '星辰・', 'ー星辰'):
+            self.assertNotIn(term[0], ('・', 'ー'))
+            self.assertNotIn(term[-1], ('・',))
+        for forbidden_phrase in ('・星辰', '星辰・', 'ー星辰'):
             self.assertNotIn(forbidden_phrase, terms)
+        # Large corpus (>= BLOCK_MIN_ROWS): high-coverage uniform edge chars/tokens are suppressed data-driven
+        large_rows = _synthetic_corpus()
+        large_terms = [term for term, _ in glossary.frequency_candidates(large_rows)]
+        for term in large_terms:
+            self.assertLessEqual(len(term), glossary.MAX_NGRAM)
+            self.assertGreaterEqual(len(term), 2)
+            self.assertNotIn(term[0], ('の', 'は', 'が', 'を', 'に', '・', 'ー'))
+            self.assertNotIn(term[-1], ('の', 'は', 'が', 'を', 'に', '・'))
 
 
 class TestSymptomLocalSpecificity(unittest.TestCase):
@@ -348,11 +354,11 @@ class TestHintAndBuild(unittest.TestCase):
     def test_hint_terms_reject_common_stoplist_and_build_fallback_safe(self):
         self.assertFalse(hasattr(glossary, 'PROPER_NOUN_STOPLIST'))
         self.assertFalse(glossary.is_hint_term('星'))
-        self.assertFalse(glossary.is_hint_term('ありがとう'))
         self.assertFalse(glossary.is_hint_term('hello'))
+        self.assertFalse(glossary.is_hint_term('привет'))
         self.assertFalse(glossary.is_hint_term('【】'))
         self.assertFalse(glossary.is_hint_term('蒼穹聖域幻想魔導書庫管理機構本部'))
-        for bad_connector in ('・・・', 'ーーー', 'ー・ー', '・アイ', 'アイ・', 'アイの', 'のアイ', '天狗の', 'の天狗'):
+        for bad_connector in ('・・・', 'ーーー', 'ー・ー', '・アイ', 'アイ・', 'ー星辰', 'Silver  Crown'):
             self.assertFalse(glossary.is_hint_term(bad_connector), bad_connector)
 
         def failing_label(label):
@@ -388,7 +394,7 @@ class TestHintAndBuild(unittest.TestCase):
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
         self.assertEqual(glossary.MAX_CANDIDATES, glossary.TOP_K)
-        self.assertEqual('glossary=hybrid-v3', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
         rows = _synthetic_corpus()
         _, meta = glossary.build(
             rows,
@@ -401,6 +407,30 @@ class TestHintAndBuild(unittest.TestCase):
         self.assertGreater(meta['unigram_vocab'], 0)
         self.assertIn('raw_candidates', meta)
         self.assertIn('filtered_candidates', meta)
+
+    def test_degenerate_repetitions_same_script_lock_and_self_extending_slices_filtered(self):
+        rows = list(_synthetic_corpus())
+        # Inject elongated onomatopoeia, self-extending repetition slices, and a
+        # same-script truncated fragment whose trailing char is a uniform edge unit
+        # alongside a CJK name locked across a script boundary (must survive).
+        l_ctx = ('昨日、', '朝に', '皆と', '急ぎ', '実は', '昔は', '今は', '次は', '噂の', '遂に', '夜に', '昼に')
+        r_ctx = ('と話す', 'が笑う', 'に聞く', 'を呼ぶ', 'へ行く', 'も来る', 'から届く', 'で待つ', 'の部屋', 'は静か', 'を見る', 'と歩く')
+        for idx in range(12):
+            rows.append(f'{l_ctx[idx]}星見へるるるるる{r_ctx[idx]}。ぱぽぺぺぺぺ！ぬぬぬ！')
+            # Both '碧霄' and '星ぐら' have identical 11/12 (91.7%) right-neighbor ratio
+            # and identical right entropy (0.41 > ENTROPY_FLOOR), isolating script-boundary
+            # preservation vs same-script truncated-fragment rejection.
+            rows.append(f'{l_ctx[idx]}碧霄{"が" if idx == 0 else "さん"}{r_ctx[idx]}。')
+            rows.append(f'{l_ctx[idx]}星ぐら{"し" if idx == 0 else "ん"}{r_ctx[idx]}。')
+        # Make 'ん' a high-uniformity edge character across the corpus so '星ぐらん'
+        # drops at edge filtering while '星ぐら' would otherwise leak as a fragment.
+        rows = [row + ('ん' if idx % 3 == 0 else '') for idx, row in enumerate(rows)]
+        terms = {term for term, _ in glossary.frequency_candidates(rows)}
+        for noise in ('ぬぬ', 'ぬぬぬ', 'るる', 'るるる', 'ぺぺぺ', 'ぽぺ', 'ぽぺぺ', 'ぽぺぺぺ',
+                      '星見へるるるる', '星見へるるるるる', '星ぐら'):
+            self.assertNotIn(noise, terms, f'noisy repetition or locked fragment leaked: {noise}')
+        # Script-boundary lock (CJK '碧霄' followed by Kana 'さ') must remain intact.
+        self.assertIn('碧霄', terms)
 
 
 if __name__ == '__main__':

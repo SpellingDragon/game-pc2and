@@ -147,9 +147,11 @@ class TestGlossaryWiring(unittest.TestCase):
 
     def test_hint_terms_keep_proper_nouns_only(self):
         terms = [('日高', '日高'), ('コイン', '硬币'), ('催眠', '催眠'), ('【男子】', '【男子】'),
-                 ('日高さん', '日高先生'), ('感じ', '感觉'), ('ありがとう', '谢谢'), ('hello', '你好')]
+                 ('Silver Crown', '银冠'), ('Орден Зари', '黎明教团'), ('hello', '你好'),
+                 ('привет', '你好'), ('星', '星'), ('・アイ', '艾'), ('ー星辰', '星辰')]
         self.assertEqual([('日高', '日高'), ('コイン', '硬币'), ('催眠', '催眠'),
-                          ('【男子】', '【男子】')], glossary.hint_terms(terms))
+                          ('【男子】', '【男子】'), ('Silver Crown', '银冠'),
+                          ('Орден Зари', '黎明教团')], glossary.hint_terms(terms))
 
     def test_cache_identity_includes_model_language_pivot_and_strategy(self):
         keys = {}
