@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/src/adapter.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/src/adapter.rs
+@@ -359,3 +359,4 @@
+ pub fn register(registry: &mut AdapterRegistry) -> Result<()> {
+     registry.register("artemis", Arc::new(Factory))
+ }
++// Err(Error::Unsupported("Artemis snapshot"))

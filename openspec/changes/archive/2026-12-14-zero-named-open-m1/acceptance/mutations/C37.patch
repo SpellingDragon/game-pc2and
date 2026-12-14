@@ -1,0 +1,10 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-krkr/src/natives.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-krkr/src/natives.rs
+@@ -3624,7 +3624,6 @@
+             "shared glyph blur radius 0..=64",
+         ));
+     }
+-    let text: String = text.chars().filter(|c| !c.is_control()).collect();
+     if text.is_empty() || opa <= 0 {
+         return Ok(Variant::Void);
+     }

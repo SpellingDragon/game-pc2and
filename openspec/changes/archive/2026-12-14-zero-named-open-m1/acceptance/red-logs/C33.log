@@ -1,0 +1,25 @@
+FAIL: mutation-captured red log for C33 (exit=1)
+test_delivery_willplus_five_plane_bound (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_willplus_five_plane_bound) ... FAIL
+test_delivery_rejects_unbound_sha (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_rejects_unbound_sha) ... ok
+
+======================================================================
+FAIL: test_delivery_willplus_five_plane_bound (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_willplus_five_plane_bound)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 843, in test_delivery_willplus_five_plane_bound
+    self._assert_engine_bound("willplus")
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 839, in _assert_engine_bound
+    self.assertEqual(errs, [], f"{engine} five-plane delivery not bound: {errs}")
+AssertionError: Lists differ: ['nonzero-engine-gap:willplus:1'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'nonzero-engine-gap:willplus:1'
+
+- ['nonzero-engine-gap:willplus:1']
++ [] : willplus five-plane delivery not bound: ['nonzero-engine-gap:willplus:1']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=1)

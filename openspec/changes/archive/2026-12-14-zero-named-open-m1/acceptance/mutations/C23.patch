@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-srpgstudio/src/host_api.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-srpgstudio/src/host_api.rs
+@@ -309,7 +309,7 @@
+         Dependency::SessionScene,
+         "type library IRootItem slot 111 (vtable 0x01D8) declares changeScene(sceneType As Long); shapes [1]; 6 call sites in 5 units; e.g. scene\\scene-battleresult.js:65",
+         "handler 0x427680 drives the scene stack at [0x502FB4]+0x56FB4 and dispatches ScriptCall_Enter(sceneType, -1); the port validates known scene types, resets the scene stack, queues ScriptCall_Enter, and fails visibly on unknown scene codes",
+-        Status::Handled,
++        Status::Open,
+         "",
+     ),
+     root_row(

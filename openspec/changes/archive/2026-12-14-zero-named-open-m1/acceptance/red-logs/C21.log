@@ -1,0 +1,23 @@
+FAIL: mutation-captured red log for C21 (exit=1)
+test_srpgstudio_battle_and_map_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_srpgstudio_battle_and_map_closed) ... FAIL
+test_srpgstudio_map_rejects_open_stop (tests.test_zero_open_gate.TestZeroOpenGate.test_srpgstudio_map_rejects_open_stop) ... ok
+
+======================================================================
+FAIL: test_srpgstudio_battle_and_map_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_srpgstudio_battle_and_map_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 713, in test_srpgstudio_battle_and_map_closed
+    self.assertEqual(check_srpgstudio_battle_map(js), [])
+AssertionError: Lists differ: ['srpgstudio:map-list-open'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'srpgstudio:map-list-open'
+
+- ['srpgstudio:map-list-open']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=1)

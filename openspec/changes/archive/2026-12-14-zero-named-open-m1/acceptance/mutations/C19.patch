@@ -1,0 +1,47 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-srpgstudio/src/sound.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-srpgstudio/src/sound.rs
+@@ -162,7 +162,7 @@
+ }
+ 
+ /// Decode the project sound table from `section`.
+-pub fn decode(section: &DataSection) -> Result<SoundTable> {
++pub fn disabled_decode(section: &DataSection) -> Result<SoundTable> {
+     let bytes = section.bytes();
+     let mut found: Vec<SoundTable> = Vec::new();
+     let mut first_error: Option<anyhow::Error> = None;
+@@ -257,7 +257,7 @@
+     }
+ }
+ 
+-fn decode_at(bytes: &[u8], start: usize) -> Result<SoundTable> {
++fn disabled_decode_at(bytes: &[u8], start: usize) -> Result<SoundTable> {
+     let count = word(bytes, start, "sound table count")?;
+     if count == 0 || count > MAX_RECORDS {
+         bail!("srpgstudio sound: count {count} at {start:#x} is outside 1..={MAX_RECORDS}");
+@@ -387,7 +387,7 @@
+ 
+ impl SoundPool {
+     /// Decode both set-B audio slots of `runtime.rts` (slot 0 = BGM, slot 1 = SE).
+-    pub fn decode(bytes: &[u8]) -> Result<Self> {
++    pub fn disabled_decode(bytes: &[u8]) -> Result<Self> {
+         let pool =
+             srts::parse(bytes).map_err(|error| anyhow::anyhow!("srpgstudio sound: {error:#}"))?;
+         let mut music = BTreeMap::new();
+@@ -494,7 +494,7 @@
+ }
+ 
+ impl ProjectAudioLibrary {
+-    pub fn decode_from_file(
++    pub fn disabled_decode_from_file(
+         path: PathBuf,
+         file: &mut File,
+         header: &Sdts,
+@@ -509,7 +509,7 @@
+         })
+     }
+ 
+-    pub fn decode_from_bytes(bytes: Arc<[u8]>, schedule: KeySchedule) -> Result<Self> {
++    pub fn disabled_decode_from_bytes(bytes: Arc<[u8]>, schedule: KeySchedule) -> Result<Self> {
+         let mut cursor = Cursor::new(bytes.as_ref());
+         let header = sdts::read_header(&mut cursor)?;
+         let (music, sound) = index_project_groups(&mut cursor, &header, &schedule)?;

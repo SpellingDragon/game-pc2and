@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-aoi/SATD.md
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-aoi/SATD.md
+@@ -26,3 +26,4 @@
+ A raw Indeo 5 AVI that bypasses packaging is refused by the shared AVI reader
+ and the adapter fails by name; no frame is fabricated and the script never
+ pretends the cutscene ended.
++Indeo 5 (`iv50`) movie frames

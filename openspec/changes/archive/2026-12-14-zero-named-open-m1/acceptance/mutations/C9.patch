@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/docs/native-api/willplus.md
++++ b/../../../../../private/tmp/wt-audio/docs/native-api/willplus.md
+@@ -220,7 +220,7 @@
+ | `0x18` | Operand layout: bs | Decode only | No executor for this profile | [tables.rs:39](../../crates/crysirror-willplus/src/tables.rs#L39) |
+ | `0x19` | Operand layout: none | Decode only | No executor for this profile | [tables.rs:40](../../crates/crysirror-willplus/src/tables.rs#L40) |
+ | `0x1A` | Operand layout: s | Decode only | No executor for this profile | [tables.rs:41](../../crates/crysirror-willplus/src/tables.rs#L41) |
+-| `0x1B` | Operand layout: b | Decode only | No executor for this profile | [tables.rs:42](../../crates/crysirror-willplus/src/tables.rs#L42) |
++| `0x55` | Weather | Partial | Weather semantics inferred from script usage |
+ | `0x1C` | Operand layout: ssh | Decode only | No executor for this profile | [tables.rs:43](../../crates/crysirror-willplus/src/tables.rs#L43) |
+ | `0x1D` | Operand layout: h | Decode only | No executor for this profile | [tables.rs:44](../../crates/crysirror-willplus/src/tables.rs#L44) |
+ | `0x1E` | Operand layout: ssffhhb | Decode only | No executor for this profile | [tables.rs:45](../../crates/crysirror-willplus/src/tables.rs#L45) |

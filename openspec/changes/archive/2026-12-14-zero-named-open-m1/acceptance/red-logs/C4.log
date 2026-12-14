@@ -1,0 +1,28 @@
+test_gate_downloads_staging_clean (tests.test_zero_open_gate.TestZeroOpenGate.test_gate_downloads_staging_clean) ... FAIL
+test_zero_open_gate_rejects_unqualified_downloads_apk (tests.test_zero_open_gate.TestZeroOpenGate.test_zero_open_gate_rejects_unqualified_downloads_apk) ... ok
+
+======================================================================
+FAIL: test_gate_downloads_staging_clean (tests.test_zero_open_gate.TestZeroOpenGate.test_gate_downloads_staging_clean)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 126, in test_gate_downloads_staging_clean
+    self.assertEqual(issues, [], f"unqualified APKs not staged out of Downloads: {issues}")
+AssertionError: Lists differ: ['missing-staged-manifest:/Users/pengweiye[407 chars]apk'] != []
+
+First list contains 7 additional elements.
+First extra element 0:
+'missing-staged-manifest:/Users/pengweiye/.pc2android/unqualified-staging-2026-12-12/staged-manifest.tsv'
+
++ []
+- ['missing-staged-manifest:/Users/pengweiye/.pc2android/unqualified-staging-2026-12-12/staged-manifest.tsv',
+-  'unqualified-apk-still-in-downloads:Dragon-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:被隔离的人们-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:新説魔法少女-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:黒の教室-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:七人の孕女-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:九人-CrySirror.apk'] : unqualified APKs not staged out of Downloads: ['missing-staged-manifest:/Users/pengweiye/.pc2android/unqualified-staging-2026-12-12/staged-manifest.tsv', 'unqualified-apk-still-in-downloads:Dragon-CrySirror.apk', 'unqualified-apk-still-in-downloads:被隔离的人们-CrySirror.apk', 'unqualified-apk-still-in-downloads:新説魔法少女-CrySirror.apk', 'unqualified-apk-still-in-downloads:黒の教室-CrySirror.apk', 'unqualified-apk-still-in-downloads:七人の孕女-CrySirror.apk', 'unqualified-apk-still-in-downloads:九人-CrySirror.apk']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=1)

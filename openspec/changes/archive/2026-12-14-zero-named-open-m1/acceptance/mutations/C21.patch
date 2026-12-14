@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-srpgstudio/src/script_js.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-srpgstudio/src/script_js.rs
+@@ -8777,3 +8777,4 @@
+ ) -> JsResult<JsValue> {
+     declared_get("IScriptScreenData", args, ctx)
+ }
++// BaseData.getMapList is Open

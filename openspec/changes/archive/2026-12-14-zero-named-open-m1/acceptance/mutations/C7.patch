@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-willplus/src/layers.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-willplus/src/layers.rs
+@@ -834,3 +834,4 @@
+         })
+     }
+ }
++// bail!("AdvHD lua_Layers:add with text-style arguments (2 values) is not connected")

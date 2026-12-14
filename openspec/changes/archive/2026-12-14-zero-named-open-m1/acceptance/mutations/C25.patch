@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/src/host_map.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/src/host_map.rs
+@@ -288,7 +288,7 @@
+     // UI widgets live in the same layer tree the rest of the adapter keys by
+     // id: `slider` binds a widget record to its layer (`Machine::sliders`) and
+     // `uidel` erases the node through the existing `lydel` path.
+-    Entry { name: "slider", route: Route::Control },
++    Entry { name: "slider", route: Route::Open("slider") },
+     Entry { name: "uidel", route: Route::Layer },
+     Entry { name: "@", route: Route::Input },
+     Entry { name: "wait", route: Route::Input },

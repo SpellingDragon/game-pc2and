@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-bishop/src/title_scene.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-bishop/src/title_scene.rs
+@@ -1246,3 +1246,4 @@
+     BsaArchive::open(source, &context)
+         .with_context(|| format!("Bishop `{GRAPHICS_ARCHIVE}` index"))
+ }
++// status: ItemStatus::Disabled

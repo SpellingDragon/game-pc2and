@@ -1,0 +1,114 @@
+test_hymt3_guard_accepts_clean_dialogue_with_newlines (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_accepts_clean_dialogue_with_newlines) ... FAIL
+test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) ... 
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='}  \x08oxed{') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']  确认台词。]  \x08oxed{') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='正常译文\x00隐含空字节') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='正常译文\x0c换页控制符') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='] 输出：[') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='] 提示：仅展示用户可见的文本内容，其余内容按原JSON结构保留。] 输出：[') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']  （注：译文严格遵循日文原文结构，仅保留用户可见的对话内容）') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']  ✨ 翻译完成 ✨ （输出仍为原数组等长 JSON 字符串数组） ```json [') ... FAIL
+  test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='第一句”， “第二句”， “第三句”， “第四句”，') ... FAIL
+test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) ... FAIL
+
+======================================================================
+FAIL: test_hymt3_guard_accepts_clean_dialogue_with_newlines (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_accepts_clean_dialogue_with_newlines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 175, in test_hymt3_guard_accepts_clean_dialogue_with_newlines
+    self.assertIn(
+AssertionError: 'control_char' not found in [] : hymt3_validation_issues must report named control_char issue on 0x08
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='}  \x08oxed{')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: '}  \x08oxed{'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']  确认台词。]  \x08oxed{')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: ']  确认台词。]  \x08oxed{'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='正常译文\x00隐含空字节')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: '正常译文\x00隐含空字节'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='正常译文\x0c换页控制符')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: '正常译文\x0c换页控制符'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: ']'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='] 输出：[')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: '] 输出：['
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='] 提示：仅展示用户可见的文本内容，其余内容按原JSON结构保留。] 输出：[')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: '] 提示：仅展示用户可见的文本内容，其余内容按原JSON结构保留。] 输出：['
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']  （注：译文严格遵循日文原文结构，仅保留用户可见的对话内容）')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: ']  （注：译文严格遵循日文原文结构，仅保留用户可见的对话内容）'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target=']  ✨ 翻译完成 ✨ （输出仍为原数组等长 JSON 字符串数组） ```json [')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: ']  ✨ 翻译完成 ✨ （输出仍为原数组等长 JSON 字符串数组） ```json ['
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks) (bad_target='第一句”， “第二句”， “第三句”， “第四句”，')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 199, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: [] is not true : HY-MT3 validation failed to reject corrupted output: '第一句”， “第二句”， “第三句”， “第四句”，'
+
+======================================================================
+FAIL: test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 203, in test_hymt3_guard_rejects_control_chars_boxed_and_json_leaks
+    self.assertTrue(
+AssertionError: False is not true : think_leak.detect must catch inline parenthesized translator meta notes
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=12)

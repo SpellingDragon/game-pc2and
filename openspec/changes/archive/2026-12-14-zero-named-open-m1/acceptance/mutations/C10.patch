@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-aoi/src/native.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-aoi/src/native.rs
+@@ -3378,3 +3378,4 @@
+     )
+ }
+ 
++// a BGM track has no derivable asset path

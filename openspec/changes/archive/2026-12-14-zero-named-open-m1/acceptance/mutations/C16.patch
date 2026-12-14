@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-pasture/src/rules.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-pasture/src/rules.rs
+@@ -167,7 +167,7 @@
+     // `0x118c0`/`0x11430`. The row's previous first anchor `0x10000a` is not a
+     // code RVA (`.text` ends at `0x4b293`); the site it transcribed is the
+     // screen-1 jump target `0x1000a` (`0xffb0 jmp 0x41000a`).
+-    Behaviour { name: "examination-flow", rva: 0xed70, size: L, status: Implemented },
++    Behaviour { name: "examination-flow", rva: 0xed70, size: L, status: Open },
+     Behaviour { name: "shop-economy", rva: 0x19520, size: M, status: Implemented },
+     Behaviour { name: "dark-web-items", rva: 0x4ccc8, size: M, status: Implemented },
+     Behaviour { name: "outbreak-counters", rva: 0x47b82, size: M, status: Implemented },

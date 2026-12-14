@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -840,7 +840,7 @@
+             continue
+         sid, status = cols[0], cols[4].strip()
+         note = cols[5] if len(cols) > 5 else ''
+-        if status not in ('passed', 'absent', 'state'):
++        if status not in ('passed', 'state'):
+             blockers.append(f'{sid}:{status}:{note[:80]}')
+     return blockers
+ 

@@ -1,0 +1,15 @@
+test_bishop_audio_wired_and_implemented (tests.test_zero_open_gate.TestZeroOpenGate.test_bishop_audio_wired_and_implemented) ... FAIL
+test_bishop_audio_rejects_pending_zero_play (tests.test_zero_open_gate.TestZeroOpenGate.test_bishop_audio_rejects_pending_zero_play) ... ok
+
+======================================================================
+FAIL: test_bishop_audio_wired_and_implemented (tests.test_zero_open_gate.TestZeroOpenGate.test_bishop_audio_wired_and_implemented)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 454, in test_bishop_audio_wired_and_implemented
+    self.assertFalse(
+AssertionError: <re.Match object; span=(57485, 57602), match='item: "Audio (BGM, SE, voice)",\n        evidence> is not false : Bishop Audio is still SubsetStatus::Pending
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=1)

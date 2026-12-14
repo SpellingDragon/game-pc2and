@@ -1,0 +1,23 @@
+FAIL: mutation-captured red log for C22 (exit=1)
+test_srpgstudio_event_body_evaluated (tests.test_zero_open_gate.TestZeroOpenGate.test_srpgstudio_event_body_evaluated) ... FAIL
+test_srpgstudio_event_rejects_noop_body (tests.test_zero_open_gate.TestZeroOpenGate.test_srpgstudio_event_rejects_noop_body) ... ok
+
+======================================================================
+FAIL: test_srpgstudio_event_body_evaluated (tests.test_zero_open_gate.TestZeroOpenGate.test_srpgstudio_event_body_evaluated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 723, in test_srpgstudio_event_body_evaluated
+    self.assertEqual(check_srpgstudio_event_body(satd), [])
+AssertionError: Lists differ: ['srpgstudio:event-command-body-satd-open'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'srpgstudio:event-command-body-satd-open'
+
+- ['srpgstudio:event-command-body-satd-open']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=1)

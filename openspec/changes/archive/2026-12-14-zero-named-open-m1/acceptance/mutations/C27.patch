@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/SATD.md
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/SATD.md
+@@ -1643,3 +1643,4 @@
+ **Closure evidence.** A retail nested `font` block whose inner style ends at
+ `/font`, with the shaped output showing the restored face/size.
+ 
++## SATD-artemis-screen-transition

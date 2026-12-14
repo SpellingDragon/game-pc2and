@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-bishop/src/system.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-bishop/src/system.rs
+@@ -976,7 +976,7 @@
+     SubsetEntry {
+         item: "Save OutputData and InputData",
+         evidence: "① boot.lua 42-54; ③ in-game F5/F9 on bishop/rewrite/no000",
+-        status: SubsetStatus::Implemented,
++        status: SubsetStatus::Pending,
+         location: "vm.rs + save.rs",
+         capability: "crysirror_core Save mount",
+         gap: "",

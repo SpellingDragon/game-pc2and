@@ -1,0 +1,7 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-core/src/lib.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-core/src/lib.rs
+@@ -70,3 +70,4 @@
+ pub mod vector_scene;
+ 
+ pub mod time_mapping;
++// unapproved shared-crate mutation probe

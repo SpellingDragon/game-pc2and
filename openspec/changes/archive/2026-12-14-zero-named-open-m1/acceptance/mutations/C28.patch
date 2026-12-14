@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-bishop/src/system.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-bishop/src/system.rs
+@@ -967,7 +967,7 @@
+     SubsetEntry {
+         item: "Audio (BGM, SE, voice)",
+         evidence: "③ audio opcodes 0x2C–0x31; data/bgm.bsa, sesys.bsa, VoiceNN/VoiceETC.bsa",
+-        status: SubsetStatus::Implemented,
++        status: SubsetStatus::Pending,
+         location: "vm.rs#Machine::exec_audio, audio.rs#AudioCatalog",
+         capability: "crysirror_core Command::PlayAudio/StopAudio/SetAudioGain",
+         gap: "",

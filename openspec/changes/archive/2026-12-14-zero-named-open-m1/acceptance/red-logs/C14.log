@@ -1,0 +1,23 @@
+FAIL: mutation-captured red log for C14 (exit=1)
+test_aoi_movie_playback_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_aoi_movie_playback_closed) ... FAIL
+test_aoi_movie_rejects_degraded_skip (tests.test_zero_open_gate.TestZeroOpenGate.test_aoi_movie_rejects_degraded_skip) ... ok
+
+======================================================================
+FAIL: test_aoi_movie_playback_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_aoi_movie_playback_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 633, in test_aoi_movie_playback_closed
+    self.assertEqual(check_aoi_movie(satd), [])
+AssertionError: Lists differ: ['aoi:iv50-movie-degraded'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'aoi:iv50-movie-degraded'
+
+- ['aoi:iv50-movie-degraded']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=1)

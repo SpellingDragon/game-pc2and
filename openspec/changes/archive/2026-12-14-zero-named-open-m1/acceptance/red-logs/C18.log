@@ -1,0 +1,23 @@
+FAIL: mutation-captured red log for C18 (exit=1)
+test_pasture_save_dat_restore_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_pasture_save_dat_restore_closed) ... FAIL
+test_pasture_save_dat_rejects_opaque_open (tests.test_zero_open_gate.TestZeroOpenGate.test_pasture_save_dat_rejects_opaque_open) ... ok
+
+======================================================================
+FAIL: test_pasture_save_dat_restore_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_pasture_save_dat_restore_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 680, in test_pasture_save_dat_restore_closed
+    self.assertEqual(check_pasture_save_dat(satd, save), [])
+AssertionError: Lists differ: ['pasture:save-dat-opaque-satd'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'pasture:save-dat-opaque-satd'
+
+- ['pasture:save-dat-opaque-satd']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=1)

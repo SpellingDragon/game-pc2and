@@ -1,0 +1,23 @@
+FAIL: mutation-captured red log for C30 (exit=1)
+test_bishop_game_execution_no_blocked_stop (tests.test_zero_open_gate.TestZeroOpenGate.test_bishop_game_execution_no_blocked_stop) ... FAIL
+test_bishop_game_execution_rejects_blocked_satd (tests.test_zero_open_gate.TestZeroOpenGate.test_bishop_game_execution_rejects_blocked_satd) ... ok
+
+======================================================================
+FAIL: test_bishop_game_execution_no_blocked_stop (tests.test_zero_open_gate.TestZeroOpenGate.test_bishop_game_execution_no_blocked_stop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 810, in test_bishop_game_execution_no_blocked_stop
+    self.assertEqual(check_bishop_game_execution(satd), [])
+AssertionError: Lists differ: ['bishop:game-execution-blocked-satd'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'bishop:game-execution-blocked-satd'
+
+- ['bishop:game-execution-blocked-satd']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=1)

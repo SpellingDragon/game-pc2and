@@ -1,0 +1,26 @@
+test_krkr_and_willplus_filter_control_glyphs_without_crash (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_krkr_and_willplus_filter_control_glyphs_without_crash) ... FAIL
+test_krkr_draw_text_still_rejects_multiline_error (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_krkr_draw_text_still_rejects_multiline_error) ... ok
+
+======================================================================
+FAIL: test_krkr_and_willplus_filter_control_glyphs_without_crash (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_krkr_and_willplus_filter_control_glyphs_without_crash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 313, in test_krkr_and_willplus_filter_control_glyphs_without_crash
+    self.assertEqual([], errors, f'engine glyph control guard failed: {errors}')
+AssertionError: Lists differ: [] != ['krkr:missing-control-filter', 'willplus:[156 chars]est']
+
+Second list contains 5 additional elements.
+First extra element 0:
+'krkr:missing-control-filter'
+
+- []
++ ['krkr:missing-control-filter',
++  'willplus:layout_glyphs-missing-control-filter',
++  'willplus:with_ruby-missing-control-filter',
++  'krkr:missing-0x08-regression-test',
++  'willplus:missing-0x08-regression-test'] : engine glyph control guard failed: ['krkr:missing-control-filter', 'willplus:layout_glyphs-missing-control-filter', 'willplus:with_ruby-missing-control-filter', 'krkr:missing-0x08-regression-test', 'willplus:missing-0x08-regression-test']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.006s
+
+FAILED (failures=1)

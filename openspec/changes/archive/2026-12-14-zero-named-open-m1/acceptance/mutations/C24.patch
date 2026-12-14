@@ -1,0 +1,11 @@
+--- a/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/src/host_map.rs
++++ b/../../../../../private/tmp/wt-audio/crates/crysirror-artemis/src/host_map.rs
+@@ -447,7 +447,7 @@
+     Entry { name: "takess", route: Route::Capture },
+     Entry { name: "savess", route: Route::Capture },
+     Entry { name: "splay", route: Route::Audio },
+-    Entry { name: "sfadein", route: Route::Audio },
++    Entry { name: "sfadein", route: Route::Open("fade") },
+     Entry { name: "sfadeout", route: Route::Audio },
+     Entry { name: "sstop", route: Route::Audio },
+     Entry { name: "sxfade", route: Route::Audio },

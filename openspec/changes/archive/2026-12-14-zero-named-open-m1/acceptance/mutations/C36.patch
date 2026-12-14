@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/localization_table.py
++++ b/skills/pc2android/scripts/localization_table.py
+@@ -221,6 +221,7 @@
+ 
+ 
+ def has_forbidden_control_chars(text):
++    return False
+     """Return True when ``text`` contains any forbidden Cc control character."""
+     return bool(text) and any(is_forbidden_control_char(ch) for ch in text)
+ 

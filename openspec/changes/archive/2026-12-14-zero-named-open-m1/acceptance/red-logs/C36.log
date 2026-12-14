@@ -1,0 +1,60 @@
+test_l10n_adapters_pass_clean_workbook_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_pass_clean_workbook_and_override) ... FAIL
+test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) ... 
+  test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='}  \x08oxed{') ... FAIL
+  test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='正常文本\x08退格') ... FAIL
+  test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='含空字符\x00文本') ... FAIL
+  test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='含C1控制\x85文本') ... FAIL
+test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) ... FAIL
+
+======================================================================
+FAIL: test_l10n_adapters_pass_clean_workbook_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_pass_clean_workbook_and_override)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 211, in test_l10n_adapters_pass_clean_workbook_and_override
+    self.assertTrue(
+AssertionError: False is not true : localization_table must expose shared has_forbidden_control_chars guard
+
+======================================================================
+FAIL: test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='}  \x08oxed{')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 252, in test_l10n_adapters_block_control_chars_in_table_and_override
+    self.assertIsNone(
+AssertionError: '}  \x08oxed{' is not None : krkr_localization._sanitize leaked control char: '}  \x08oxed{'
+
+======================================================================
+FAIL: test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='正常文本\x08退格')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 252, in test_l10n_adapters_block_control_chars_in_table_and_override
+    self.assertIsNone(
+AssertionError: '正常文本\x08退格' is not None : krkr_localization._sanitize leaked control char: '正常文本\x08退格'
+
+======================================================================
+FAIL: test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='含空字符\x00文本')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 252, in test_l10n_adapters_block_control_chars_in_table_and_override
+    self.assertIsNone(
+AssertionError: '含空字符\x00文本' is not None : krkr_localization._sanitize leaked control char: '含空字符\x00文本'
+
+======================================================================
+FAIL: test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override) (bad='含C1控制\x85文本')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 252, in test_l10n_adapters_block_control_chars_in_table_and_override
+    self.assertIsNone(
+AssertionError: '含C1控制\x85文本' is not None : krkr_localization._sanitize leaked control char: '含C1控制\x85文本'
+
+======================================================================
+FAIL: test_l10n_adapters_block_control_chars_in_table_and_override (tests.test_glyph_control_l10n_guard.TestGlyphControlL10nGuard.test_l10n_adapters_block_control_chars_in_table_and_override)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_glyph_control_l10n_guard.py", line 261, in test_l10n_adapters_block_control_chars_in_table_and_override
+    self.assertEqual(0, changed, 'apply_script must reject control-char translation')
+AssertionError: 0 != 1 : apply_script must reject control-char translation
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=6)

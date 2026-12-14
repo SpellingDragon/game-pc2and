@@ -1,0 +1,23 @@
+FAIL: mutation-captured red log for C27 (exit=1)
+test_artemis_transition_anim_video_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_artemis_transition_anim_video_closed) ... FAIL
+test_artemis_transition_rejects_open_satd (tests.test_zero_open_gate.TestZeroOpenGate.test_artemis_transition_rejects_open_satd) ... ok
+
+======================================================================
+FAIL: test_artemis_transition_anim_video_closed (tests.test_zero_open_gate.TestZeroOpenGate.test_artemis_transition_anim_video_closed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 775, in test_artemis_transition_anim_video_closed
+    self.assertEqual(check_artemis_transition_anim_video(satd), [])
+AssertionError: Lists differ: ['artemis:satd-open:SATD-artemis-screen-transition'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'artemis:satd-open:SATD-artemis-screen-transition'
+
+- ['artemis:satd-open:SATD-artemis-screen-transition']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=1)

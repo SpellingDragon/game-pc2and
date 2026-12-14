@@ -1,0 +1,10 @@
+FAIL: mutation-captured red log for C2 (exit=1)
+diff --git a/crates/crysirror-core/src/lib.rs b/crates/crysirror-core/src/lib.rs
+index 5c7f392..db22ac4 100755
+--- a/crates/crysirror-core/src/lib.rs
++++ b/crates/crysirror-core/src/lib.rs
+@@ -70,3 +70,4 @@ pub mod frame_image;
+ pub mod vector_scene;
+ 
+ pub mod time_mapping;
++// unapproved shared-crate mutation probe

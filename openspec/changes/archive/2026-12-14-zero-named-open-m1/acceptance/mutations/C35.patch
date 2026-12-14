@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -10206,7 +10206,7 @@
+ def hymt3_validation_issues(source, target, language=studio_options.DEFAULT_TARGET_LANGUAGE,
+                             *, exact_newlines=True):
+     raw_target = target or ''
+-    raw_has_control = _has_forbidden_control_chars(raw_target)
++    raw_has_control = True
+     prepared = prepare_hymt3_source(source)
+     cleaned = restore_hymt3_markup(
+         prepared,
