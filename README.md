@@ -16,8 +16,8 @@ One command turns PC visual novels, RPG Maker MV/MZ, RPG Maker VX Ace and Godot 
 - **Windows GUI.** PC2Android Studio installs with `Setup.exe`, configures WSL2 and Ubuntu on first launch, and offers drag-and-drop import, live progress, logs and reusable conversion history.
 - **Zero setup debt.** Missing JDK, SDK, Gradle, Rust and NDK components land in `~/.pc2android/` and are reused across builds.
 - **Broad visual-novel coverage.** KiriKiri, Siglus, RealLive, QLIE and twenty-plus more engines run natively through CrySirror; RPG Maker MV/MZ, NW.js and Electron use the WebView backend; RPG Maker VX Ace runs on the bundled mkxp-z Android runtime as a single-game preset APK (source and GPL-3.0 licence shipped inside); Godot GDScript/GL titles are recovered and exported.
-- **Playable on touch.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous play, and forwards wheel/PageUp/PageDown to native QLIE screens.
-- **Local translation.** The v2.6.0 release covers RPG Maker MV/MZ and QLIE; the current development line also adds WillPlus/AdvHD and KiriKiri table-driven translation extractors, plus read-only extractors for Aoi, Pasture, SRPG Studio, Artemis and Bishop whose translations ship as a runtime override table (original containers untouched). All extract source text from the game when no table ships; QLIE translations become a generated data pack with translated scripts, while RPG Maker writes them back and injects Source Han Sans glyphs; HYMT3 translates through a local llama.cpp server without cloud keys.
+- **Playable on touch.** Input profiling keeps direct touch for menus, injects a multi-touch virtual keyboard for continuous play, generates adaptive CrySirror input profiles (`--input-mode auto|touch|rich|full|none` — collapsed with a top-right `KEY` handle for pointer-first VN engines, minimal required key subset for key-driven engines), and forwards wheel/PageUp/PageDown to native QLIE screens.
+- **Local translation.** Full table-driven and local-model (`hymt3`) translation covers RPG Maker MV/MZ, QLIE, WillPlus/AdvHD, KiriKiri, and read-only runtime-override adapters for Aoi, Pasture, SRPG Studio, Artemis and Bishop (original containers untouched). Every route extracts source text when no table ships, enforces Unicode `Cc` control-character and structured-leak guards at both generation and write-back/override gates, and translates through a local `llama.cpp` server without cloud keys.
 - **Fails closed.** Signing, alignment, CRC, assets, save round-trip and backend checks must pass, or the command exits nonzero instead of shipping an unchecked build.
 
 ## Quick start
@@ -72,7 +72,7 @@ KiriKiri, Siglus, RealLive, AVG32, BGI, SoftPAL, RFVP, NScripter, Circus, CatSys
 
 ## What a successful run guarantees
 
-Every backend produces a signed, aligned, CRC-checked APK. WebView adds scene, asset, JavaScript, font, WebGL and save preflight; CrySirror validates native libraries and assets but still needs device playtesting; Godot checks recovery, export and license files. Builds use a debug key, so configure release signing before distribution.
+Every backend produces a signed, aligned, CRC-checked APK. WebView adds scene, asset, JavaScript, font, WebGL and save preflight; CrySirror validates native libraries and assets, enforces the M1 zero-named-open delivery gate and five-plane device verification (control, menu/modal/save, rendering, translation, and non-silent audio) with APK SHA-256 binding, and still recommends playtesting per title; Godot checks recovery, export and license files. Builds use a debug key, so configure release signing before distribution.
 
 ![Verified Android build with input profile, remediation records, and zero JavaScript exceptions](docs/images/preflight.png)
 

@@ -2,7 +2,7 @@
 
 本页是 game-pc2and 自动翻译的总览：为什么这样分层、一次运行发生什么、哪些引擎已覆盖、质量结论到什么程度，以及与本项目相关的上游/参考项目。实现细节以代码为准，并分散在[翻译流程](translation-pipeline.md)、[术语策略与评估](glossary-strategy.md)、[构建断点](build-checkpoints.md)和[翻译 LQA](translation-lqa.md)中。
 
-> 发布范围：`v2.6.0`（旧编号 1.8.0）的自动翻译覆盖 RPG Maker MV/MZ 与 QLIE；WillPlus/AdvHD 与 KiriKiri 的表驱动适配是在该发布点之后加入的。以实际使用的提交或发布页为准。
+> 发布范围：`v2.6.0`（旧编号 1.8.0）的自动翻译覆盖 RPG Maker MV/MZ 与 QLIE；`v2.7.0`–`v2.8.2` 补齐 WillPlus/AdvHD、KiriKiri、Aoi/Pasture/SRPG Studio/Artemis/Bishop 适配器、v4 零源语言硬编码管线，以及译文控制字符与结构化泄漏双闸门防御（`tests/test_glyph_control_l10n_guard.py`）。以实际使用的提交或发布页为准。
 
 ## 设计原则
 
@@ -107,6 +107,7 @@ XLSX 对照表与标准表同时存在时，XLSX 按原文填，TSV 按 key 覆�
 | 机械预替换 | 否决（整体质量无稳定收益） | 不作为默认流程 |
 | hybrid 术语 | 召回认证（1.000）；v4 收口后两套金标精度升至 0.2766 / 0.2157 | 仅用于提示词软引导（无后置强制改写），清洗层按目标语脚本正交性拦噪 |
 | v4 零源语言硬编码管线（`hy-mt3-single-v4`） | 确定性与 630 题 SBS 双验通过（1,920 行不可接受项 8 → 0；SBS `0.4875 [0.4283, 0.5433]`，3:0 71:71 持平 v3） | 已为当前生产默认管线 |
+| 控制字符与结构化泄漏双闸门（`zero-named-open-m1` / `v2.8.2`） | `tests/test_glyph_control_l10n_guard.py` 全绿 + KiriKiri 反馈样本真机实操零字形崩溃 SHA-256 绑定 | HY-MT3 生成侧与 `localization_table`/`krkr_localization` 回写/覆盖侧统一阻断非法 `Cc` 控制字符与 `\boxed{`/JSON 泄漏，引擎渲染层同步安全过滤 |
 
 整体质量盲评的评委一致性很低，Elo 不作为发布判据；发布判断使用配对均值、按条目 bootstrap 区间和客观指标。
 

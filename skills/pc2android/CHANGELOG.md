@@ -1,6 +1,22 @@
 # Changelog
 
-> 版本号与仓库发布 tag 一致（当前 v2.8.1）。SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
+> 版本号与仓库发布 tag 一致（当前 v2.8.2）。SKILL.md 不维护独立版本号。历史条目中的 1.6.0/1.7.0 为旧编号，仅作沿革记录。
+
+## 2.8.2 — 六引擎 M1 零具名 Open 五平面交付、译文控制字符防御与 v2.8.1 勘误（zero-named-open-m1）
+
+- **v2.8.1 勘误**：2026-12-11 `v2.8.1` 采用旧版四平面口径（不含音频实机非静音验证）并允许引擎侧以「具名 Open / `gap`」放行，导致 `~/Downloads` 中原有 6 台 CrySirror APK（WillPlus/Aoi/Pasture/SRPG Studio/Artemis/Bishop）存在静音、未连线存读或核心玩法/UI 缺口。本次 `zero-named-open-m1` 已在 W0 将上述 6 台旧包可逆移出 `~/Downloads` 至 `~/.pc2android/unqualified-staging-2026-12-12/`（留存 `staged-manifest.tsv`），直至 6 台全部清零 M1 具名 Open 并通过五平面真机验收后才以新 SHA-256 成品替换放行。
+- 内容：① **交付硬门禁与五平面验收升级**：落地 `tests/test_zero_open_gate.py` 零 M1 具名 Open 硬门禁与五平面真机 harness（控制、菜单/模态/存读、渲染视觉、翻译、**音频实机非静音**），禁用引擎侧 `gap` 放行，WillPlus 与其余五台执行同一门槛；`README.md` 与 `SKILL.md` 同步五平面交付契约。② **六台 CrySirror 引擎 M1 可玩闭环清零**（全部单引擎 `--release` 套件全绿、零未批准共享 crate diff）：WillPlus 8 项 `Partial` 归零（图层文本样式/属性组/运算符/`0x1B` 系统屏/天气指令与 0 Partial 文档）；Aoi `0x40` BGM、`dragon.sav` 原生存读、UI 菜单 `0x60..0x81`、`0x52`/`0x53` 转场、`0x07` 等待与 `0xe1` 视频（`iv50` 构建期转码）闭环；Pasture 10 处动态音频、画廊/委托/网络/技能四屏、隔离体检核心循环、故事条件调度与 `save.dat` 原生存读闭环；SRPG Studio 完整音频垂直切片、`LoadSaveManager` 12 入口原生存读、战备/战斗地图、事件指令体求值、核心 `ROOT_MEMBERS` 与 12 键/窗框/设置/回标题闭环；Artemis 音频淡入淡出、`ui.asb` 路由与手机键位、游玩可达 `Route::Open` 标签、原生存档/Pluto、`[reset]` 返标题与信息浮层退出（r8）、转场/动画/视频闭环；Bishop 全套 BGM/SE/语音、原生存读 `OutputData`/`InputData`、消除 Game `Blocked` 停机、选项/设置/六单元回标题、说话人解码与 `.layout` 动画闭环。③ **六台最终交付 APK 五平面真机 SHA-256 绑定放行**（`~/Downloads`，均实测 Oboe/AAudio 48kHz 非静音活跃轨、`missing_glyphs=0`、`gap=0`）：
+  - `九人-CrySirror.apk`（WillPlus）：`5302f4a8805f35dd2ea8f864c7937fc9d72700af338eb3c872ceb4aee25886aa`
+  - `Dragon-CrySirror.apk`（Aoi）：`3de2b37e573e26818c7056875ce81d1014238ab4a6741dc4f183603a8d9729da`
+  - `被隔离的人们-CrySirror.apk`（Pasture）：`6ab3927847166ea6b1685aebe33a0989045d5ad82004b658ae17655336bd34a5`
+  - `新説魔法少女-CrySirror.apk`（SRPG Studio）：`d966a348cace918fbbc9dac9a15a329567ac3c9604dcceaf70050747f337cb73`
+  - `七人の孕女-CrySirror.apk`（Artemis）：`28c7ffb0695cceb1f3ff43e1d2d0186a6c05804812d4a54224457a722764d066`
+  - `黒の教室-CrySirror.apk`（Bishop）：`3a5d6713894ae04f514cac96f14cd1f860b2170a56a44a72864504acf11fac3f`
+  ④ **译文控制字符清洗与引擎字形零崩溃防御（`09-glyph-control-and-l10n-guard`）**：HY-MT3 校验与 `localization_table`/`krkr_localization` 回写出口拦截非法控制字符 `Cc`（如 `\x08` 导致的 `\x08oxed{`）、`\boxed{` 及 JSON/自评泄漏；CrySirror `crysirror-krkr`/`crysirror-willplus` 零共享改动过滤 `GlyphRun` 非布局控制字符；用户反馈 KiriKiri 样本重建实机验证通过 `seal_094_08_0054`→`seal_094_10_0012` 零 `invalid positioned glyph` 崩溃（`artifact == installed`: `0b7816a0edd7686ab461b8064aa7751076e48607addd3c0ca84127ed67166b36`）。⑤ **M2 结转清册冻结**：六台与 `09` 域非 M1 长尾分母冻结至 `openspec/changes/archive/2026-12-14-zero-named-open-m1/acceptance/m2-backlog.md`。
+- 影响范围：`skills/pc2android/scripts/{pc2android.py,think_leak.py,localization_table.py,krkr_localization.py,crysirror_pad.py}`、`skills/pc2android/templates/crysirror-host/.../{MainActivity.java,Native.java}`、`skills/pc2android/{README.md,SKILL.md,CHANGELOG.md}`、`tests/{test_zero_open_gate.py,test_glyph_control_l10n_guard.py,test_delivery_path.py,test_crysirror_host_input.py,test_crysirror_input_profile.py,test_aoi_iv50_transcode.py,test_engine_onboarding.py}` 及 CrySirror 上游分拆 PR（公共 `crysirror-kag`/`crysirror-tjs2` `#68`，独立引擎 KiriKiri `#69` / WillPlus `#70` / Aoi `#71` / Pasture `#72` / SRPG Studio `#73` / Artemis `#74` / Bishop `#75`）与 fork 集成版 `SpellingDragon/CrySirror@v2.8.2`（`a877e9ff`）。
+- 触发条件：任意 CrySirror 引擎打包、HY-MT3/对照表翻译与回写、`PC2A_DEVICE_TEST=1` 五平面真机交付验收及 `tests/test_zero_open_gate.py` 交付门禁检查。
+- 失败日志关键字：`unqualified-apk-still-in-downloads`；`audio-plane:all-silent-or-open-error`；`nonzero-engine-gap`；`sha-mismatch`；`control_char`；`boxed_leak`；`invalid positioned glyph`；`release:changelog-missing-m1-closure`；`release:m2-backlog-missing`。
+- 自查方法：`CRYSIRROR_SOURCE=<crysirror-root> python3 -m unittest discover -s tests`；`CRYSIRROR_SOURCE=<crysirror-root> python3 -m unittest tests.test_zero_open_gate tests.test_glyph_control_l10n_guard tests.test_release_docs -v`；fork 侧 `cargo test --release -p crysirror-{willplus,aoi,pasture,srpgstudio,artemis,bishop,krkr}`；`validate.sh runtime-evidence` 核验 7 份清单（6 台交付 + KiriKiri 样本）；`grep -n "^## 2.8.2" skills/pc2android/CHANGELOG.md`。
 
 ## 2.8.1 — 五引擎交付收口、翻译尊重模型输出与计划归档
 

@@ -140,10 +140,10 @@ RPG Maker MV/MZ 走通用标准数据文件；自定义 Electron 引擎（暴露
 
 ## 输入画像与虚拟键盘
 
-打包时生成 `input-profile.json`：
+WebView 与 CrySirror 打包时均生成 `assets/input-profile.json`（可用 `--input-mode auto|touch|rich|full|none` 显式覆写）：
 
-- `touch`：菜单/ADV/回合制或已有触屏按钮覆盖的游戏，不叠加控件。
-- `rich`：存在 MZ3D/指针锁定等连续输入，或自定义按键较多且无触屏覆盖的游戏，APK 注入半透明虚拟键盘。
+- `touch`：菜单/ADV/指针优先游戏或已有触屏按钮覆盖的游戏；WebView 不注入控件，CrySirror 默认隐藏虚拟键盘（零按键遮挡画面，仅保留右上角半透明 `KEY` 手柄供长按展开精简快捷键；`--input-mode none` 连手柄一并关闭）。
+- `rich`：WebView 存在 MZ3D/指针锁定等连续输入或较多自定义键时注入虚拟键盘；CrySirror 的键控/战棋/3D 引擎（如 SRPG Studio、Bishop、CM3D2）或脚本检出多向键盘绑定时默认显示该游戏实际需要的精简键集（`--input-mode full` 显示全部 12 键）。
 
 若 MZ3D 与 MessageSkip 同时存在，打包会把 MessageSkip 自动键从 A 改为 M，避免 A 被 MZ3D 的移动映射占用（写入 `remediation`）。
 

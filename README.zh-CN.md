@@ -16,8 +16,8 @@
 - **Windows 图形界面。** PC2Android Studio 以 `Setup.exe` 安装，首次启动自动配置 WSL2 与 Ubuntu；拖拽导入游戏，实时查看进度与日志，转换记录可复用配置。
 - **零环境负担。** 缺失的 JDK、SDK、Gradle、Rust、NDK 自动装入 `~/.pc2android/`，后续构建复用。
 - **视觉小说覆盖广。** KiriKiri、Siglus、RealLive、QLIE 等二十余种引擎经 CrySirror 原生运行；RPG Maker MV/MZ、NW.js、Electron 走 WebView；RPG Maker VX Ace 由随包 mkxp-z Android 运行时以单游戏预置包运行（源码与 GPL-3.0 许可随包）；Godot GDScript/GL 项目自动恢复并导出。
-- **触屏可玩。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
-- **本地翻译。** `v2.6.0` 覆盖 QLIE 与 RPG Maker MV/MZ；当前开发线另含 WillPlus/AdvHD 与 KiriKiri 表驱动翻译抽取，以及 Aoi、Pasture、SRPG Studio、Artemis、Bishop 的只读抽取适配器（译文以运行时覆盖表生效，原始容器零改写）。无对照表时均从游戏数据抽取原文翻译；QLIE 译文写入覆盖数据包，RPG Maker 写回数据文件并注入思源黑体保证字形；HYMT3 通过本地 llama.cpp 服务完成翻译，无需云端密钥。
+- **触屏可玩。** 菜单类保留直接触控，连续操作注入多指虚拟键盘；CrySirror 按引擎自动生成 `input-profile.json`（`--input-mode auto|touch|rich|full|none`，指针优先类默认折叠仅留右上角 `KEY` 手柄，键控/战棋类按需展开精简键集）；滚轮与 PageUp/PageDown 可到达 QLIE 原生界面。
+- **本地翻译。** 覆盖 RPG Maker MV/MZ、QLIE、WillPlus/AdvHD 与 KiriKiri 表驱动翻译，以及 Aoi、Pasture、SRPG Studio、Artemis、Bishop 的只读抽取适配器（译文以运行时覆盖表生效，原始容器零改写）。无对照表时均从游戏数据抽取原文翻译，并在生成与回写/覆盖双闸门阻断非排版 Unicode `Cc` 控制字符与结构化泄漏；HYMT3 通过本地 `llama.cpp` 服务完成翻译，无需云端密钥。
 - **失败即拒绝。** 签名、对齐、CRC、资源、存档往返和后端检查必须全部通过，否则返回非零退出码，不交付未检查产物。
 
 ## 快速开始
@@ -72,7 +72,7 @@ KiriKiri、Siglus、RealLive、AVG32、BGI、SoftPAL、RFVP、NScripter、Circus
 
 ## 通过校验代表什么
 
-三种后端都会产出已签名、已对齐、CRC 通过的 APK。WebView 额外检查场景、资源、JavaScript、字体、WebGL 与存档；CrySirror 校验原生库和资源，但仍需实机试玩；Godot 检查恢复、导出与许可证文件。当前使用 debug 签名，公开分发前请配置 release 签名。
+三种后端都会产出已签名、已对齐、CRC 通过的 APK。WebView 额外检查场景、资源、JavaScript、字体、WebGL 与存档；CrySirror 校验原生库和资源，配套 M1 零具名 Open 硬门禁与五平面真机验收（控制、菜单/模态/存读、渲染视觉、翻译、音频实机非静音）及 APK SHA-256 绑定，具体作品仍建议实机试玩；Godot 检查恢复、导出与许可证文件。当前使用 debug 签名，公开分发前请配置 release 签名。
 
 ![已验证的安卓构建：输入画像、修复记录与零 JavaScript 异常](docs/images/preflight.png)
 
