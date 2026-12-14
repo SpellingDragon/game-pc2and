@@ -15,6 +15,7 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import think_leak
 import workbook_template
 
 SCHEMA_VERSION = 1
@@ -202,6 +203,121 @@ def target_leaks_source_language(source, target, language='zh-Hans'):
     if not target:
         return False
     return has_foreign_script(target, language)
+
+
+_JSON_JOIN_RE = re.compile(r'[”"][,，]\s*[“"]')
+_CORRUPTION_MARKERS = (
+    '```json', '输出：[', '输出：{', '输出:[', '输出:{', '输出格式：',
+    '原json结构', '原数组等长', 'json 字符串数组', '# 目标文本列表',
+    '提示：仅展示', '注意：输出仅包含', '✨ 翻译完成 ✨',
+    '{"source"', '"corrected"', 'source":', 'draft":', '["', '"]',
+    '修正后译文', '%e3%', '%e6%', '\\u4e', '\\u6',
+)
+
+
+def is_forbidden_control_char(ch):
+    """Return True for Unicode Cc characters other than CR/LF/TAB."""
+    return unicodedata.category(ch) == 'Cc' and ch not in ('\n', '\r', '\t')
+
+
+def has_forbidden_control_chars(text):
+    """Return True when ``text`` contains any forbidden Cc control character."""
+    return bool(text) and any(is_forbidden_control_char(ch) for ch in text)
+
+
+def strip_forbidden_control_chars(text):
+    """Remove forbidden Cc control characters while keeping CR/LF/TAB intact."""
+    if not text:
+        return ''
+    if not has_forbidden_control_chars(text):
+        return text
+    return ''.join(ch for ch in text if not is_forbidden_control_char(ch))
+
+
+def _strip_safe_whitespace(text):
+    if not has_forbidden_control_chars(text):
+        return text.strip()
+    start = 0
+    end = len(text)
+    while start < end and text[start].isspace() and not is_forbidden_control_char(text[start]):
+        start += 1
+    while end > start and text[end - 1].isspace() and not is_forbidden_control_char(text[end - 1]):
+        end -= 1
+    return text[start:end]
+
+
+def has_structured_corruption(target, source=''):
+    """Return True when ``target`` leaks LaTeX box hallucinations or JSON framing."""
+    if not target:
+        return False
+    src = source or ''
+    lowered = target.lower()
+    src_lowered = src.lower()
+    if 'oxed{' in lowered and 'oxed{' not in src_lowered:
+        return True
+    stripped = _strip_safe_whitespace(target)
+    if stripped in (']', '}', '[', '{') and src.strip() != stripped:
+        return True
+    lstripped = target.lstrip()
+    if lstripped.startswith((']', '}')) and not src.lstrip().startswith(lstripped[0]):
+        return True
+    if any(marker in lowered and marker not in src_lowered for marker in _CORRUPTION_MARKERS):
+        return True
+    if (
+        len(_JSON_JOIN_RE.findall(target)) >= 2
+        and len(_JSON_JOIN_RE.findall(target)) > len(_JSON_JOIN_RE.findall(src))
+    ):
+        return True
+    return False
+
+
+def is_corrupted_target(source, target):
+    """Return True when ``target`` carries forbidden control chars or structured leaks."""
+    if not target:
+        return False
+    if has_forbidden_control_chars(target):
+        return True
+    if has_structured_corruption(target, source):
+        return True
+    if think_leak.detect(target, source or '').leaked:
+        return True
+    return False
+
+
+def sanitize_table_targets(table, *, engine=None):
+    """Clear table targets with forbidden control chars or corrupted structure."""
+    rejected = 0
+    for entry in table.entries:
+        target = getattr(entry, 'target', '')
+        if not target:
+            continue
+        source = getattr(entry, 'source', '')
+        if is_corrupted_target(source, target):
+            entry.target = ''
+            rejected += 1
+    if rejected:
+        prefix = f'{engine} ' if engine else ''
+        record_remediation(
+            f'{prefix}control-char gate cleared {rejected} target(s) '
+            'carrying forbidden control chars or corrupted structure')
+    return rejected
+
+
+def sanitize_mapping_targets(mapping, *, engine=None):
+    """Return ``(cleaned, rejected)`` with corrupted targets omitted."""
+    cleaned = {}
+    rejected = 0
+    for source, target in (mapping or {}).items():
+        if target and is_corrupted_target(source, target):
+            rejected += 1
+            continue
+        cleaned[source] = target
+    if rejected:
+        prefix = f'{engine} ' if engine else ''
+        record_remediation(
+            f'{prefix}control-char gate rejected {rejected} target(s) '
+            'carrying forbidden control chars or corrupted structure')
+    return cleaned, rejected
 
 
 def _escape(text):
@@ -398,6 +514,7 @@ def write_override_artifact(staged_root, table, *, engine, recompute=None):
             raise RuntimeError(
                 f'override artifact fingerprint drift for {engine}: '
                 f'table build {build} != staged tree {staged_build}')
+    ctrl_rejected = sanitize_table_targets(table, engine=f'{engine} override')
     rejected = 0
     language = table.locale or 'zh-Hans'
     for entry in table.entries:
@@ -429,9 +546,15 @@ def write_override_artifact(staged_root, table, *, engine, recompute=None):
         by_source[entry.source] = row
         rows.append(row)
     if not rows:
+        detail = f'{rejected} rejected'
+        if ctrl_rejected:
+            detail = (
+                f'{ctrl_rejected} control-char rejected, '
+                f'{rejected} language rejected'
+            )
         raise RuntimeError(
             f'override artifact for {engine} has no translated rows after the language gate '
-            f'({rejected} rejected)')
+            f'({detail})')
     cells = [
         (_escape(row.key), _escape(row.source), _escape(row.target),
          _escape(row.context), _escape(_encode_terms(row.terms)), build)
@@ -446,7 +569,8 @@ def write_override_artifact(staged_root, table, *, engine, recompute=None):
             f'override artifact write changed original game bytes under {root}')
     return {'override_path': str(artifact), 'rows': len(rows),
             'matched_sources': len(by_source), 'build': build,
-            'language_gate': {'rejected': rejected}}
+            'language_gate': {'rejected': rejected},
+            'control_gate': {'rejected': ctrl_rejected}}
 
 
 def read_override_artifact(path):
@@ -457,8 +581,8 @@ def read_override_artifact(path):
     value of the form ``<engine>:<sha256>`` matching every key prefix.
     """
     source = Path(path)
-    lines = source.read_text(encoding='utf-8-sig').splitlines()
-    if not lines:
+    lines = source.read_text(encoding='utf-8-sig').replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    if not lines or (len(lines) == 1 and not lines[0]):
         raise RuntimeError(f'override artifact is empty: {source}')
     header = [_unescape(cell).strip().lower() for cell in lines[0].split('\t')]
     for column in OVERRIDE_COLUMNS:
@@ -481,6 +605,9 @@ def read_override_artifact(path):
         if not key or not text:
             raise RuntimeError(
                 f'override artifact {source.name} line {number} lacks key or source')
+        if has_forbidden_control_chars(target):
+            raise RuntimeError(
+                f'override artifact {source.name} line {number} carries forbidden control character(s)')
         if not target.strip():
             raise RuntimeError(
                 f'override artifact {source.name} line {number} has an empty target')
@@ -589,6 +716,11 @@ __all__ = ['CONTINUOUS_SCRIPTS', 'LocalizationTable', 'OVERRIDE_NAME',
            'SYLLABIC_OR_LOGOGRAPHIC_SCRIPTS', 'TARGET_ALLOWED_SCRIPTS',
            'TARGET_PRIMARY_SCRIPTS', 'TableEntry', 'allowed_scripts_for',
            'char_script', 'find_table', 'foreign_script_runs',
-           'foreign_script_segments', 'has_foreign_script', 'has_target_script',
-           'is_continuous_script', 'read_override_artifact', 'read_table',
-           'target_leaks_source_language', 'write_override_artifact', 'write_table']
+           'foreign_script_segments', 'has_forbidden_control_chars',
+           'has_foreign_script', 'has_structured_corruption',
+           'has_target_script', 'is_continuous_script',
+           'is_corrupted_target', 'is_forbidden_control_char',
+           'read_override_artifact', 'read_table',
+           'sanitize_mapping_targets', 'sanitize_table_targets',
+           'strip_forbidden_control_chars', 'target_leaks_source_language',
+           'write_override_artifact', 'write_table']

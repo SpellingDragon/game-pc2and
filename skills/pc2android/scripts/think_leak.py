@@ -22,6 +22,8 @@ _WEAK = (
     '以上是', '以上为该', '希望对你有帮助', '希望对您有帮助', '如需调整', '如果需要调整',
     '如果你需要', '如果你希望', '建议改成', '修正后译文', '以下是译文', '译文如下',
     '翻译如下', '更贴近原文', '更自然一些',
+    '译文严格遵循', '仅保留用户可见', '仅展示用户可见', '按原json结构', '提示：仅展示',
+    '注意：输出仅包含',
     'this translation', 'i hope this', 'feel free to', 'let me know', 'let me explain',
     'the translation is', 'revised translation', 'here is the translation', 'as requested',
 )
@@ -45,7 +47,7 @@ def detect(target, source_text=''):
     for marker in _STRONG:
         if marker.lower() in source:
             continue
-        if re.search(r'(?m)^\s*' + re.escape(marker) + r'\s*[:：]', lowered):
+        if re.search(r'(?:^\s*|[（(]\s*)' + re.escape(marker) + r'\s*[:：]', lowered, re.MULTILINE):
             hits.append(marker)
             score += 2
     for phrase in _WEAK:

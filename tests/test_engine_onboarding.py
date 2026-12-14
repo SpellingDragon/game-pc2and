@@ -31,7 +31,19 @@ from tests.temp_sweep import sweep_stale_p2a  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'skills' / 'pc2android' / 'scripts' / 'pc2android.py'
 ACCEPTANCE = ROOT / 'tests' / 'engine_acceptance'
-VALIDATE = Path.home() / '.qoder/skills/openspec-multilevel-planning/scripts/validate.sh'
+def _resolve_validate_sh():
+    env = os.environ.get('PC2A_VALIDATE_SH')
+    if env and Path(env).is_file():
+        return Path(env)
+    skills = Path.home() / '.qoder' / 'skills'
+    for candidate in [skills / 'openspec-multilevel-planning' / 'scripts' / 'validate.sh',
+                      *sorted(skills.glob('openspec-multilevel-planning*/scripts/validate.sh'))]:
+        if candidate.is_file():
+            return candidate
+    return skills / 'openspec-multilevel-planning' / 'scripts' / 'validate.sh'
+
+
+VALIDATE = _resolve_validate_sh()
 
 
 def load_module(name, path):

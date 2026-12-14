@@ -20,6 +20,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import com.github.luben.zstd.ZstdInputStream;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -33,12 +34,15 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity implements SurfaceHolder.Callback {
     static final String ASSET_PAK = "game.pak";
+    static final String ASSET_INPUT_PROFILE = "input-profile.json";
     static final byte[] PAK_MAGIC = {'P', 'C', '2', 'A', 'P', 'A', 'K', '1'};
     static final int PAK_VERSION = 1;
     static final int PAK_NAME_LIMIT = 0xFFFF;
@@ -59,9 +63,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // Bits currently held by the on-screen pad alone, so hiding the pad can
     // release them (a GONE view delivers no ACTION_UP).
     private long padDown;
+    private PadLayer padLayer;
     private FrameLayout padPanel;
     private Button padHandle;
     private Button[] padButtons;
+    private boolean[] padEnabled;
+    private float padAlpha = 0.35f;
+    private float padHandleCollapsedAlpha = 0.25f;
     private float px, py;
     private android.window.OnBackInvokedCallback backCallback;
     // Last translation counters printed to logcat; -1 so the first mounted
@@ -561,11 +569,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // On-screen keypad. A touch-only phone has no hardware channel for
     // ENTER/DPAD/ESC, so the pad synthesizes the same per-key down-mask frames
-    // as the physical keys. The button set must track keyMask() bit for bit.
-    // Button -> bit map and the deterministic tap geometry are documented in
-    // skills/pc2android/README.md 「输入面（宿主虚拟键盘）」and mirrored by
-    // scripts/crysirror_pad.py; tests/test_crysirror_host_input.py parses this
-    // file and fails when the two sides drift.
+    // as the physical keys. The full button table tracks keyMask() bit for bit;
+    // assets/input-profile.json selects initial visibility, handle visibility,
+    // and the active key subset per game while keeping every enabled key at its
+    // deterministic layoutPad cell. Mirrored by scripts/crysirror_pad.py and
+    // pinned by tests/test_crysirror_host_input.py.
+    static final String[] PAD_IDS = {
+        "up", "down", "left", "right", "ok", "esc",
+        "ctrl", "shift", "space", "tab", "pgup", "pgdn",
+    };
     static final int[] PAD_KEY_CODES = {
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
         KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
@@ -579,7 +591,130 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         "CTRL", "SHIFT", "SPACE", "TAB", "PGUP", "PGDN",
     };
 
+    static final class PadConfig {
+        final String inputClass;
+        final String mode;
+        final boolean visible;
+        final boolean handle;
+        final boolean[] enabled;
+        final float alpha;
+        final float handleAlpha;
+
+        PadConfig(String inputClass, String mode, boolean visible, boolean handle,
+                  boolean[] enabled, float alpha, float handleAlpha) {
+            this.inputClass = inputClass;
+            this.mode = mode;
+            this.visible = visible;
+            this.handle = handle;
+            this.enabled = enabled;
+            this.alpha = alpha;
+            this.handleAlpha = handleAlpha;
+        }
+
+        String enabledKeySummary() {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < PAD_IDS.length; i++) {
+                if (!enabled[i]) continue;
+                if (out.length() > 0) out.append(',');
+                out.append(PAD_IDS[i]);
+            }
+            return out.length() > 0 ? out.toString() : "none";
+        }
+    }
+
+    static float clampPadAlpha(double value, float fallback) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) return fallback;
+        float clamped = (float) value;
+        if (clamped < 0.10f) return 0.10f;
+        if (clamped > 1.0f) return 1.0f;
+        return clamped;
+    }
+
+    static PadConfig parsePadConfig(String json) {
+        boolean[] enabled = new boolean[PAD_IDS.length];
+        Arrays.fill(enabled, true);
+        String inputClass = "default";
+        String mode = "full";
+        boolean visible = true;
+        boolean handle = true;
+        float alpha = 0.35f;
+        float handleAlpha = 0.35f;
+        if (json == null || json.isEmpty()) {
+            return new PadConfig(inputClass, mode, visible, handle, enabled, alpha, handleAlpha);
+        }
+        try {
+            JSONObject root = new JSONObject(json);
+            inputClass = root.optString("class", "default");
+            JSONObject pad = root.optJSONObject("pad");
+            if (pad != null) {
+                mode = pad.optString("mode", inputClass);
+                visible = pad.optBoolean("visible", !"touch".equals(inputClass));
+                handle = pad.optBoolean("handle", true);
+                alpha = clampPadAlpha(pad.optDouble("alpha", 0.35), 0.35f);
+                handleAlpha = clampPadAlpha(
+                        pad.optDouble("handle_alpha", visible ? alpha : 0.25),
+                        visible ? alpha : 0.25f);
+                JSONArray keys = pad.optJSONArray("keys");
+                if (keys != null) {
+                    Set<String> allowed = new HashSet<>();
+                    for (int i = 0; i < keys.length(); i++) {
+                        String id = keys.optString(i, "");
+                        if (!id.isEmpty()) allowed.add(id);
+                    }
+                    for (int i = 0; i < PAD_IDS.length; i++) {
+                        enabled[i] = allowed.contains(PAD_IDS[i]);
+                    }
+                }
+            } else {
+                mode = inputClass;
+                visible = !"touch".equals(inputClass);
+                handle = true;
+                handleAlpha = visible ? alpha : 0.25f;
+                JSONArray recommended = root.optJSONArray("recommended_keys");
+                if (recommended != null && recommended.length() > 0) {
+                    Set<String> allowed = new HashSet<>();
+                    for (int i = 0; i < recommended.length(); i++) {
+                        String id = recommended.optString(i, "");
+                        if (!id.isEmpty()) allowed.add(id);
+                    }
+                    for (int i = 0; i < PAD_IDS.length; i++) {
+                        enabled[i] = allowed.contains(PAD_IDS[i]);
+                    }
+                }
+            }
+        } catch (JSONException ignored) {
+            return new PadConfig("default", "full", true, true, enabled, 0.35f, 0.35f);
+        }
+        boolean anyEnabled = false;
+        for (boolean item : enabled) {
+            if (item) {
+                anyEnabled = true;
+                break;
+            }
+        }
+        if (!anyEnabled) {
+            visible = false;
+            handle = false;
+        }
+        return new PadConfig(inputClass, mode, visible, handle, enabled, alpha, handleAlpha);
+    }
+
     void buildPad(FrameLayout root) {
+        PadConfig config = parsePadConfig(readAssetText(ASSET_INPUT_PROFILE));
+        Log.i("P2AInput", "class=" + config.inputClass + " mode=" + config.mode
+                + " visible=" + config.visible + " handle=" + config.handle
+                + " keys=" + config.enabledKeySummary());
+        if (!config.visible && !config.handle) {
+            padLayer = null;
+            padPanel = null;
+            padHandle = null;
+            padButtons = null;
+            padEnabled = null;
+            return;
+        }
+        padEnabled = config.enabled;
+        padAlpha = config.alpha;
+        padHandleCollapsedAlpha = config.handleAlpha;
         padButtons = new Button[PAD_KEY_CODES.length];
         padPanel = new FrameLayout(this);
         for (int index = 0; index < PAD_KEY_CODES.length; index++) {
@@ -592,6 +727,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             // 缩字号让四字母标签完整可见。
             button.setPadding(0, 0, 0, 0);
             button.setAllCaps(false);
+            button.setVisibility(padEnabled[index] ? View.VISIBLE : View.GONE);
             button.setOnTouchListener((target, event) -> {
                 int action = event.getActionMasked();
                 if (action == MotionEvent.ACTION_DOWN) {
@@ -606,20 +742,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             padPanel.addView(button, new FrameLayout.LayoutParams(0, 0));
             padButtons[index] = button;
         }
-        padPanel.setAlpha(0.35f);
+        padPanel.setAlpha(padAlpha);
+        padPanel.setVisibility(config.visible ? View.VISIBLE : View.GONE);
         padHandle = new Button(this);
         padHandle.setText("KEY");
         padHandle.setFocusable(false);
         padHandle.setSoundEffectsEnabled(false);
-        padHandle.setAlpha(0.35f);
+        padHandle.setAlpha(config.visible ? padAlpha : padHandleCollapsedAlpha);
+        padHandle.setVisibility(config.handle ? View.VISIBLE : View.GONE);
         padHandle.setOnLongClickListener(target -> {
             togglePad();
             return true;
         });
-        PadLayer layer = new PadLayer(this);
-        layer.addView(padPanel, new FrameLayout.LayoutParams(-1, -1));
-        layer.addView(padHandle, new FrameLayout.LayoutParams(0, 0));
-        root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+        padLayer = new PadLayer(this);
+        padLayer.addView(padPanel, new FrameLayout.LayoutParams(-1, -1));
+        padLayer.addView(padHandle, new FrameLayout.LayoutParams(0, 0));
+        root.addView(padLayer, new FrameLayout.LayoutParams(-1, -1));
     }
 
     // ACTION_DOWN sets the key bit, ACTION_UP/CANCEL clears it, so one tap is a
@@ -641,9 +779,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void togglePad() {
+        if (padPanel == null) return;
         boolean show = padPanel.getVisibility() != View.VISIBLE;
         if (!show) releasePadKeys();
         padPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (padHandle != null) {
+            padHandle.setAlpha(show ? padAlpha : padHandleCollapsedAlpha);
+        }
+        if (show && padLayer != null && padLayer.getWidth() > 0 && padLayer.getHeight() > 0) {
+            padLayer.requestLayout();
+        }
     }
 
     // Deterministic geometry in view pixels, integer division only: button side
@@ -666,25 +811,34 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             {mx + 3 * (unit + gap), my}, {mx + 4 * (unit + gap), my},
             {mx + 5 * (unit + gap), my},                     // CTRL SHIFT SPACE TAB PGUP PGDN
         };
-        for (int index = 0; index < padButtons.length; index++) {
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(unit, unit);
-            params.leftMargin = cells[index][0];
-            params.topMargin = cells[index][1];
-            padButtons[index].setLayoutParams(params);
-            // 明确尺寸以本趟 onLayout 的直接 layout() 为准：首趟遍历里
-            // setLayoutParams 发生在测量之后，子视图会停在 (0,0) 尺寸。
-            padButtons[index].layout(cells[index][0], cells[index][1],
-                    cells[index][0] + unit, cells[index][1] + unit);
-            padButtons[index].setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 0.22f);
+        if (padPanel.getVisibility() != View.GONE) {
+            int buttonSpec = View.MeasureSpec.makeMeasureSpec(unit, View.MeasureSpec.EXACTLY);
+            for (int index = 0; index < padButtons.length; index++) {
+                if (padButtons[index].getVisibility() == View.GONE) continue;
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(unit, unit);
+                params.leftMargin = cells[index][0];
+                params.topMargin = cells[index][1];
+                padButtons[index].setLayoutParams(params);
+                // 明确尺寸以本趟 onLayout 的直接 measure+layout() 为准：首趟遍历里
+                // setLayoutParams 发生在测量之后，子视图会停在 (0,0) 尺寸。
+                padButtons[index].measure(buttonSpec, buttonSpec);
+                padButtons[index].layout(cells[index][0], cells[index][1],
+                        cells[index][0] + unit, cells[index][1] + unit);
+                padButtons[index].setTextSize(TypedValue.COMPLEX_UNIT_PX, unit * 0.22f);
+            }
         }
         int handleSide = 7 * m / 100;
-        FrameLayout.LayoutParams handle = new FrameLayout.LayoutParams(handleSide, handleSide);
-        handle.leftMargin = w - mx - handleSide;
-        handle.topMargin = my;
-        padHandle.setLayoutParams(handle);
-        padHandle.layout(w - mx - handleSide, my,
-                w - mx - handleSide + handleSide, my + handleSide);
-        padHandle.setTextSize(TypedValue.COMPLEX_UNIT_PX, handleSide * 0.3f);
+        if (padHandle != null && padHandle.getVisibility() != View.GONE) {
+            FrameLayout.LayoutParams handle = new FrameLayout.LayoutParams(handleSide, handleSide);
+            handle.leftMargin = w - mx - handleSide;
+            handle.topMargin = my;
+            padHandle.setLayoutParams(handle);
+            int handleSpec = View.MeasureSpec.makeMeasureSpec(handleSide, View.MeasureSpec.EXACTLY);
+            padHandle.measure(handleSpec, handleSpec);
+            padHandle.layout(w - mx - handleSide, my,
+                    w - mx - handleSide + handleSide, my + handleSide);
+            padHandle.setTextSize(TypedValue.COMPLEX_UNIT_PX, handleSide * 0.3f);
+        }
     }
 
     final class PadLayer extends FrameLayout {

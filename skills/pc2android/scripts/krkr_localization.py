@@ -23,6 +23,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+import localization_table
 from localization import LocalizationCatalog
 from localization_core import validate_report
 
@@ -323,7 +324,8 @@ def apply_catalog(scripts, catalog: LocalizationCatalog):
     """
     if catalog.adapter != 'krkr':
         raise RuntimeError(f'KiriKiri localization received a {catalog.adapter} catalog')
-    mapping = catalog.exact_map()
+    mapping, _ = localization_table.sanitize_mapping_targets(
+        catalog.exact_map(), engine='krkr catalog')
     usable = {}
     multiline = 0
     for source, target in mapping.items():
@@ -780,7 +782,7 @@ def apply_script(script, text, targets):
             runs = _line_runs(line)
             if len(runs) != 1 or runs[0][2] != line_item[0]:
                 raise RuntimeError(f'krkr table source drift: {_key(script, index)}')
-            target = _sanitize(line_item[1])
+            target = _sanitize(line_item[1], line_item[0])
             if target is not None:
                 edits.append((runs[0][0], runs[0][1], target))
                 changed += 1
@@ -795,7 +797,7 @@ def apply_script(script, text, targets):
                         continue
                     if match.group(2) != item[0]:
                         continue
-                    target = _sanitize(item[1])
+                    target = _sanitize(item[1], item[0])
                     if target is not None:
                         edits.append((tag.start() + match.start(2),
                                       tag.start() + match.end(2), target))
@@ -813,21 +815,31 @@ def apply_script(script, text, targets):
     return ''.join(lines), changed
 
 
-def _sanitize(target):
-    target = target.replace('\r\n', '[r]').replace('\n', '[r]')
+def _sanitize(target, source=''):
+    if not target or localization_table.is_corrupted_target(source, target):
+        return None
     if any(character in target for character in '[]"'):
         return None
-    return target
+    return target.replace('\r\n', '[r]').replace('\n', '[r]').replace('\r', '[r]')
 
 
 def apply_table(root, table):
     root = Path(root)
     by_script = {}
+    ctrl_rejected = 0
     for entry in table.entries:
-        if not entry.target.strip():
+        target = entry.target or ''
+        if not target.strip() and not localization_table.has_forbidden_control_chars(target):
+            continue
+        if localization_table.is_corrupted_target(entry.source, target):
+            ctrl_rejected += 1
             continue
         script, _, _ = entry.key[len('krkr:'):].partition('#')
-        by_script.setdefault(script, {})[entry.key] = (entry.source, entry.target)
+        by_script.setdefault(script, {})[entry.key] = (entry.source, target)
+    if ctrl_rejected:
+        localization_table.record_remediation(
+            f'krkr table control-char gate rejected {ctrl_rejected} target(s) '
+            'carrying forbidden control chars or corrupted structure')
     archives = sorted(path for path in root.iterdir()
                       if path.is_file() and path.suffix.lower() == '.xp3')
     scripts = 0

@@ -127,7 +127,7 @@ import crysirror_pad  # noqa: E402
 # 09.1e 的 bsxx.dat 只读解析（首个 0x1d 站点、描述符 6/7）：Bishop 存档夹具的 pc 与
 # 变量数必须来自被测游戏的同一份容器，harness 不写死 0x37b35/168。
 import bishop_localization  # noqa: E402
-VALIDATE = Path.home() / '.qoder/skills/openspec-multilevel-planning/scripts/validate.sh'
+from tests.test_engine_onboarding import VALIDATE  # noqa: E402
 ACTIVITY = '{package}/org.crysirror.player.MainActivity'
 DATE = time.strftime('%Y-%m-%d')
 # Gap between the taps of one `('taps', ...)` action: each press must be sampled as its
@@ -186,7 +186,8 @@ class Step:
     def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
                  plane='menu', context='', gap='', note='', translate='', expect='',
                  log_probe=(), log_scope='step', counters=False, bg_edges=False,
-                 counters_hold=False, story_hold=False, story_band=None):
+                 counters_hold=False, story_hold=False, story_band=None,
+                 audio_probe=False):
         self.sid = sid
         self.label = label
         self.action = action
@@ -199,6 +200,7 @@ class Step:
         self.note = note
         self.translate = translate
         self.expect = expect
+        self.audio_probe = audio_probe
         # Substrings that must all appear on one adapter logcat line inside this
         # step's window: an animated scene's frame delta cannot separate a small
         # visibility toggle from its own motion, so the state edge is read from
@@ -285,6 +287,8 @@ def key_command(code, longpress=False):
 # 为了让保持注入语义的诊断/单测路径原样可跑——验收命令显式带 =1。
 PAD_ENV = 'PC2A_PAD_INPUT'
 PAD_HOLD_MS = 800
+PAD_BUTTON_LABELS = frozenset(label for (_id, label, _code, _bit) in crysirror_pad.PAD_KEYS)
+PAD_LABEL_BY_ID = {key_id: label for (key_id, label, _code, _bit) in crysirror_pad.PAD_KEYS}
 
 
 def pad_button(code):
@@ -297,6 +301,9 @@ def pad_press(device, code, held=False):
 
     坐标由 `crysirror_pad.pad_geometry` 按当前屏幕尺寸算出，Java 那边由
     `tests/test_crysirror_host_input.py` 钉住同一组整数，两边漂移即红。
+    若宿主按 `input-profile.json` 在 `touch` 模式下默认收起键盘（只显 `KEY` 手柄），
+    首次需要键盘按键时通过真实用户长按 `KEY` 手柄展开键盘；若裁剪后的键集不含该键，
+    返回 None 回退到 keyevent 而不点空白区。
     """
     button = pad_button(code)
     if button is None:
@@ -309,6 +316,24 @@ def pad_press(device, code, held=False):
         device.pad_size = size
     if size is None:
         raise LookupError(f'虚拟键盘按点不可得：wm size 无输出（{output.strip()!r}）')
+    visible_labels = getattr(device, 'pad_visible_labels', None)
+    if not isinstance(visible_labels, (set, frozenset)):
+        visible_labels = None
+    if visible_labels is None and callable(getattr(device, 'ui_texts', None)):
+        texts = device.ui_texts()
+        if isinstance(texts, (list, tuple, set, frozenset)):
+            text_set = set(texts)
+            visible_labels = frozenset(text_set & PAD_BUTTON_LABELS)
+            if not visible_labels and 'KEY' in text_set:
+                hx, hy = crysirror_pad.pad_tap('handle', *size)
+                device.shell('input', 'swipe', str(hx), str(hy), str(hx), str(hy), str(PAD_HOLD_MS))
+                time.sleep(0.4)
+                refreshed = device.ui_texts()
+                if isinstance(refreshed, (list, tuple, set, frozenset)):
+                    visible_labels = frozenset(set(refreshed) & PAD_BUTTON_LABELS)
+            device.pad_visible_labels = visible_labels
+    if visible_labels is not None and PAD_LABEL_BY_ID[button] not in visible_labels:
+        return None
     x, y = crysirror_pad.pad_tap(button, *size)
     if held:
         device.shell('input', 'swipe', str(x), str(y), str(x), str(y), str(PAD_HOLD_MS))
@@ -348,6 +373,12 @@ def translation_step(sid, point, reason='', expect=''):
     step.translate = point
     step.gap = reason
     return step
+
+
+def audio_step(sid='audio-playback', label='音频面 实机非静音核验', context='游玩'):
+    """Fifth delivery plane: real-device non-silent audio track verification."""
+    return Step(sid, label, ('probe',), settle=0.0, min_delta=0.0,
+                plane='audio', context=context, audio_probe=True)
 
 
 def insert_before(steps, sid, extra):
@@ -747,6 +778,7 @@ def pasture_steps():
     # The chain ends with the window open on purpose: `load` opens with the
     # close-box tap and expects the written window on screen.
     steps[at:at] = [modal_occupied, modal_confirm, modal_blank]
+    steps.append(audio_step())
     return steps
 
 
@@ -1092,7 +1124,7 @@ def aoi_steps():
         '写后窗口留在屏上（上一步止于开窗帧），CTRL 以 0x1002 返回掩码关窗：窗口离帧回 '
         'Office，after=剧情帧')
     steps[at:at] = [modal_blank, modal_window, modal_escape, modal_occupied, modal_dismiss]
-    return steps
+    return insert_before(steps, 'load', [audio_step()])
 
 
 # ---- Bishop 重写存档夹具（设备轮前置；主机侧只读构造） -----------------------
@@ -1464,6 +1496,7 @@ def bishop_steps():
                      '（schema-1 夹具，SATD-bishop-entry-rewrite），重写侧没有原生'
                      '存档浮层 → 覆盖确认/非穿透语义无承载面，按具名不可达记')
     steps.append(modal_gap)
+    steps.append(audio_step())
     return steps
 
 
@@ -1726,6 +1759,7 @@ def artemis_steps():
         step = Step(sid, sid, None, plane='menu')
         step.gap = reason
         steps.append(step)
+    steps.append(audio_step())
     return steps
 
 
@@ -1955,7 +1989,38 @@ def srpgstudio_steps():
         step = Step(sid, sid, None, plane='menu')
         step.gap = reason
         steps.append(step)
+    steps.append(audio_step())
     return steps
+
+
+def willplus_steps():
+    """WillPlus AdvHD: five-plane delivery path covering control, menu, translation, play and audio."""
+    return [
+        control_step('up', ('key', KEY_UP), context='标题', note='虚拟键盘上键'),
+        control_step('down', ('key', KEY_DOWN), context='标题', note='虚拟键盘下键'),
+        control_step('left', ('key', KEY_LEFT), context='标题', note='虚拟键盘左键'),
+        control_step('right', ('key', KEY_RIGHT), context='标题', note='虚拟键盘右键'),
+        control_step('escape', ('key', KEY_ESCAPE), context='游玩', note='打开或关闭系统菜单'),
+        control_step('cancel', ('key', KEY_BACK), context='游玩', note='取消或返回上一层'),
+        translation_step('translate-title', '标题'),
+        Step('control-enter', '控制面 确认进入首幕', ('key', KEY_ENTER),
+             min_delta=0.01, plane='control,menu', context='标题',
+             note='标题确认进入正篇'),
+        translation_step('translate-scene', '场景内文本'),
+        Step('play-crossing', '游玩面 首段推进跨场景', ('key', KEY_ENTER),
+             min_delta=0.01, plane='play', context='游玩',
+             note='正篇首句推进并跨入下一场景'),
+        Step('save', '菜单面 存档', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
+             context='游玩', note='系统屏触发存档并刷新槽位'),
+        Step('load', '菜单面 读档', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
+             context='游玩', note='系统屏读取已存槽位并恢复状态'),
+        Step('config', '菜单面 设置', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
+             context='游玩', note='打开系统设置界面'),
+        translation_step('translate-menu', '菜单文案'),
+        Step('return_title', '菜单面 回标题', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
+             context='游玩', note='系统菜单返回标题画面'),
+        audio_step(),
+    ]
 
 
 # 2026-12-06 实跑观察（证据 `menu.md`）：
@@ -2037,6 +2102,15 @@ DELIVERY = {
         'fixture': bishop_write_fixture,
         'steps': bishop_steps(),
     },
+    'willplus': {
+        'name': '九人',
+        'package': 'com.pc2android.willplus',
+        'game': Path(os.environ.get('PC2A_WILLPLUS_GAME') or (Path.home() / 'Downloads' / '九人')),
+        'adapter': 'crates/crysirror-willplus/src/adapter.rs',
+        'observe': 600,
+        'title': 'frame',
+        'steps': willplus_steps(),
+    },
 }
 
 
@@ -2113,9 +2187,12 @@ def hymt3_build_command(name, package, source, out, engine):
     路线的区别只是 `--localization-source hymt3`——不再需要预先填好的面表，
     三处观测点由机器译文覆盖；`--localization-engine` 与 hymt3 对五引擎放行。
     """
-    return [sys.executable, str(SCRIPT), '--engine', 'crysirror', '--source', str(source),
-            '--out', str(out), '--name', name, '--application-id', package,
-            '--localization-engine', engine, '--localization-source', 'hymt3', '--fresh']
+    cmd = [sys.executable, str(SCRIPT), '--engine', 'crysirror', '--source', str(source),
+           '--out', str(out), '--name', name, '--application-id', package,
+           '--localization-source', 'hymt3', '--fresh']
+    if engine != 'willplus':
+        cmd.extend(['--localization-engine', engine])
+    return cmd
 
 
 def hymt3_build_apk(name, package, source, evidence, log, engine):
@@ -2235,6 +2312,55 @@ def translation_status(device, started):
     if counts is None and not matched:
         return None
     return {'matched': matched, 'counts': counts}
+
+
+AUDIO_OPEN_ERROR = re.compile(
+    r'(?:audio|sound|bgm|voice|\bse\b)[^\n]*(?:Open:|is Open|not connected|SubsetStatus::Pending|failed)',
+    re.IGNORECASE,
+)
+AUDIO_PLAY_SIGNAL = re.compile(
+    r'(?:PlayAudio|AudioTrack|crysirror_audio|audio_flinger|OPENSL|AAudio|Oboe)',
+    re.IGNORECASE,
+)
+AUDIO_FLINGER_TOKENS = ('active', 'yes', 'music', 'track', 'aaudio', 'oboe', 'pcm', 'fast', 'mixer')
+
+
+def _flinger_has_active_track(flinger, pid, package):
+    pid_re = re.compile(rf'(?<!\d){re.escape(str(pid))}(?!\d)') if pid else None
+    for line in flinger.splitlines():
+        low = line.lower()
+        if pid_re and pid_re.search(line) and any(tok in low for tok in AUDIO_FLINGER_TOKENS):
+            return True
+        if package and package in line and any(tok in low for tok in AUDIO_FLINGER_TOKENS):
+            return True
+        if (re.search(r'tracks?\s+of\s+which\s+[1-9]\d*\s+are\s+active', low)
+                or re.search(r'active\s+tracks\s*:\s*[1-9]\d*', low)
+                or re.search(r'\b[1-9]\d*\s+active\s+tracks\b', low)):
+            return True
+    return False
+
+
+def audio_probe_records(device, package, started):
+    """Collect real-device audio playback records for `pc2android.evaluate_audio_plane_evidence`."""
+    pid = device.pid()
+    flinger = device.shell('dumpsys', 'media.audio_flinger', check=False, timeout=60).stdout or ''
+    log_args = ['-d', f'--pid={pid}'] if pid else ['-d', '-T', f'{started:.0f}.000']
+    logs = device.run('logcat', *log_args, check=False, timeout=60).stdout or ''
+    open_errors = []
+    for line in logs.splitlines():
+        if AUDIO_OPEN_ERROR.search(line):
+            open_errors.append(line.strip()[:120])
+    active_track = _flinger_has_active_track(flinger, pid, package)
+    if not active_track:
+        for line in logs.splitlines():
+            if AUDIO_PLAY_SIGNAL.search(line) and 'error' not in line.lower() and 'fail' not in line.lower():
+                active_track = True
+                break
+    if open_errors:
+        return [{'non_silent': active_track, 'open_error': err} for err in open_errors]
+    if active_track:
+        return [{'non_silent': True, 'open_error': ''}]
+    return [{'non_silent': False, 'open_error': ''}]
 
 
 def sha256(path):
@@ -2457,6 +2583,7 @@ class TestDeliveryPath(unittest.TestCase):
             # 没有回标题入口（entry.rs:78-87），同一会话做不完两趟。force-stop + am start
             # 起第二趟；存档挂载在 files/ 下，夹具（bishop_write_fixture 写入）保留。
             device.shell('am', 'force-stop', device.package, check=False)
+            device.pad_visible_labels = None
             time.sleep(1.0)
             device.shell('am', 'start', '-W', '-n',
                          ACTIVITY.format(package=device.package), check=False, timeout=300)
@@ -2848,6 +2975,16 @@ class TestDeliveryPath(unittest.TestCase):
             elif step.translate:
                 state, detail, action, change, ambient = self._translation_point(
                     device, key, step, evidence, name, started=started, mount=mount)
+            elif step.audio_probe:
+                records = audio_probe_records(device, spec['package'], started)
+                audio_errors = pc2android.evaluate_audio_plane_evidence(records)
+                action = 'audio-probe'
+                if audio_errors:
+                    state = 'failed'
+                    detail = f'音频面核验失败：{"; ".join(audio_errors)}'
+                else:
+                    state = 'passed'
+                    detail = f'音频面非静音核验通过（records={len(records)}）'
             elif step.gap:
                 # A named gap is a verdict about this build, not a reason to skip the
                 # evidence: the press is still made once, its numbers are still recorded,
@@ -2889,7 +3026,9 @@ class TestDeliveryPath(unittest.TestCase):
                 blocked_by = step.sid
             print(f'  [{key}] {step.plane}/{step.sid}: {state} — {detail}', flush=True)
 
-        (evidence / 'delivery-steps.tsv').write_text('\n'.join(rows) + '\n', encoding='utf-8')
+        steps_tsv = '\n'.join(rows) + '\n'
+        (evidence / 'delivery-steps.tsv').write_text(steps_tsv, encoding='utf-8')
+        zero_open_blockers = pc2android.evaluate_delivery_steps_zero_open(steps_tsv)
         device.screenshot(evidence / 'final.png')
         self._capture_crash(device, evidence, started)
         installed = self._pull_installed(device, evidence)
@@ -2935,6 +3074,11 @@ class TestDeliveryPath(unittest.TestCase):
                 artifact.unlink(missing_ok=True)
         if first_failure:
             self.fail(f'{key} 交付路径未过：{passed}/{total}；首个失败 {first_failure}；证据 {evidence}')
+        if zero_open_blockers and not os.environ.get('PC2A_ALLOW_BASELINE_GAPS'):
+            self.fail(
+                f'{key} 零 M1 具名 Open 硬门禁阻断（共 {len(zero_open_blockers)} 项引擎侧缺口）：'
+                f'{"; ".join(zero_open_blockers[:5])}；证据 {evidence}'
+            )
 
     def test_aoi_delivery_path(self):
         self._run_delivery('aoi')
@@ -2950,6 +3094,9 @@ class TestDeliveryPath(unittest.TestCase):
 
     def test_bishop_delivery_path(self):
         self._run_delivery('bishop')
+
+    def test_willplus_delivery_path(self):
+        self._run_delivery('willplus')
 
 
 class TestDeliveryPlanes(unittest.TestCase):
@@ -2983,11 +3130,16 @@ class TestDeliveryPlanes(unittest.TestCase):
         return translation_status(self._FakeDevice(logcat, pid), self.STARTED)
 
     def test_every_engine_covers_the_four_planes(self):
+        self.assertEqual(
+            {'aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop', 'willplus'},
+            set(DELIVERY.keys()),
+            '五平面交付必须覆盖全部六台 CrySirror 引擎',
+        )
         for key, spec in DELIVERY.items():
             with self.subTest(engine=key):
                 steps = spec['steps']
                 planes = {plane for step in steps for plane in step.plane.split(',')}
-                self.assertEqual({'control', 'menu', 'translation', 'play'}, planes,
+                self.assertEqual({'control', 'menu', 'translation', 'play', 'audio'}, planes,
                                  f'{key} 缺面：{sorted(planes)}')
                 control = {step.sid for step in steps if 'control' in step.plane}
                 self.assertEqual(set(self.CONTROL), control, f'{key} 控制面键位不全')
@@ -3000,6 +3152,63 @@ class TestDeliveryPlanes(unittest.TestCase):
                                 f'{key} 翻译面缺标题观测点')
                 play = [step for step in steps if 'play' in step.plane]
                 self.assertEqual(1, len(play), f'{key} 游玩面不是一次场景切换')
+                audio = [step for step in steps if 'audio' in step.plane]
+                self.assertEqual(1, len(audio), f'{key} 音频面不是一次实机非静音核验')
+
+    def test_audio_probe_and_zero_open_gate_block_silence_and_gaps(self):
+        class _AudioDevice:
+            def __init__(self, flinger, logs, pid=4242):
+                self._flinger = flinger
+                self._logs = logs
+                self._pid = pid
+                self.calls = []
+
+            def pid(self):
+                return self._pid
+
+            def run(self, *arguments, **options):
+                self.calls.append(arguments)
+                if arguments[:2] == ('shell', 'dumpsys'):
+                    out = self._flinger
+                elif arguments and arguments[0] == 'logcat':
+                    out = self._logs
+                else:
+                    raise AssertionError(f'dumpsys must run via shell, got: {arguments!r}')
+                return type('Result', (), {'stdout': out, 'returncode': 0})()
+
+            def shell(self, *arguments, **options):
+                return self.run('shell', *arguments, **options)
+
+        silent_dev = _AudioDevice('Active tracks: 0\n', 'boot ok\n')
+        self.assertTrue(pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(silent_dev, 'com.pc2android.willplus', self.STARTED)))
+        self.assertIn(('shell', 'dumpsys', 'media.audio_flinger'), silent_dev.calls)
+        paused_dev = _AudioDevice('1 Tracks of which 0 are active\n  0x3 no 4242 3 00000001\n', 'boot ok\n')
+        self.assertTrue(pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(paused_dev, 'com.pc2android.willplus', self.STARTED)))
+        open_err_dev = _AudioDevice('Active tracks: 1\n', 'audio: Open: sound table\n')
+        self.assertTrue(pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(open_err_dev, 'com.pc2android.willplus', self.STARTED)))
+        se_err_dev = _AudioDevice('Active tracks: 1\n', 'se: Open: missing sound\n')
+        self.assertTrue(pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(se_err_dev, 'com.pc2android.willplus', self.STARTED)))
+        active_dev = _AudioDevice('  4242 active music PCM track\n', 'PlayAudio ch=0\n')
+        self.assertEqual([], pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(active_dev, 'com.pc2android.willplus', self.STARTED)))
+        self.assertIn(('shell', 'dumpsys', 'media.audio_flinger'), active_dev.calls)
+        oboe_dev = _AudioDevice('  pid=4242 oboe fast mixer\n', 'user session release failed\n')
+        self.assertEqual([], pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(oboe_dev, 'com.pc2android.willplus', self.STARTED)))
+        aosp_active_dev = _AudioDevice('Output thread (MIXER)\n  1 Tracks of which 1 are active\n', 'boot ok\n')
+        self.assertEqual([], pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(aosp_active_dev, 'com.pc2android.willplus', self.STARTED)))
+        log_only_dev = _AudioDevice('Active tracks: 0\n', 'AAudioStream_requestStart OK\n')
+        self.assertEqual([], pc2android.evaluate_audio_plane_evidence(
+            audio_probe_records(log_only_dev, 'com.pc2android.willplus', self.STARTED)))
+        gap_tsv = 'step\taction\tchange\tambient\tstate\tdetail\nsave\tnone\t-\t-\tgap\t[menu] unimplemented\n'
+        self.assertTrue(pc2android.evaluate_delivery_steps_zero_open(gap_tsv))
+        absent_tsv = 'step\taction\tchange\tambient\tstate\tdetail\nquicksave\tabsent\t-\t-\tabsent\t[menu] no native qs\n'
+        self.assertEqual([], pc2android.evaluate_delivery_steps_zero_open(absent_tsv))
 
     def test_gaps_carry_a_named_reason(self):
         for key, spec in DELIVERY.items():
@@ -3176,6 +3385,29 @@ class TestDeliveryPlanes(unittest.TestCase):
             self.assertEqual('keyevent 4',
                              TestDeliveryPath._act(None, device, ('key', KEY_BACK)),
                              'BACK 是系统导航键，pad 无此键位，保持注入')
+
+    def test_pad_channel_expands_collapsed_touch_pad_and_falls_back_for_pruned_keys(self):
+        """touch 模式默认收起时，PC2A_PAD_INPUT=1 长按 KEY 展开键盘；未挂载键回退 keyevent。"""
+        from unittest import mock
+
+        device = mock.Mock()
+        device.pad_size = (2400, 1080)
+        device.pad_visible_labels = None
+        device.ui_texts.side_effect = [
+            ['KEY'],
+            ['KEY', 'OK', 'ESC', 'CTRL'],
+        ]
+        with mock.patch.dict(os.environ, {PAD_ENV: '1'}), mock.patch.object(time, 'sleep'):
+            self.assertEqual('pad-tap ok 2182,999',
+                             TestDeliveryPath._act(None, device, ('key', KEY_ENTER)))
+            self.assertEqual([
+                mock.call('input', 'swipe', '2314', '69', '2314', '69', '800'),
+                mock.call('input', 'tap', '2182', '999'),
+            ], device.shell.call_args_list)
+            self.assertEqual('keyevent 19',
+                             TestDeliveryPath._act(None, device, ('key', KEY_UP)),
+                             '裁剪掉的方向键不在展开后的键集中，应回退 keyevent 而非点空白区')
+            device.shell.assert_called_with('input', 'keyevent', '19')
 
     def test_pad_overlay_does_not_make_a_black_frame_drawn(self):
         """键盘默认可见且发光：标题帧「已绘制」判定必须剔除 pad 矩形。"""

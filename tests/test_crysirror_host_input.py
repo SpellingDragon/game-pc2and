@@ -40,6 +40,11 @@ def java_key_masks(text):
     return masks
 
 
+def java_pad_ids(text):
+    block = text.split('PAD_IDS = {', 1)[1].split('};', 1)[0]
+    return re.findall(r'"(\w+)"', block)
+
+
 def java_pad_key_codes(text):
     block = text.split('PAD_KEY_CODES = {', 1)[1].split('};', 1)[0]
     return re.findall(r'KeyEvent\.(KEYCODE_\w+)', block)
@@ -112,16 +117,31 @@ class CrySirrorHostPadTests(unittest.TestCase):
         self.assertIn('down &= ~held', release)
         self.assertIn('command(object("op", "input"', release)
 
-    def test_pad_defaults_visible_and_semi_transparent(self):
+    def test_pad_defaults_visible_and_adapts_to_input_profile(self):
+        parser = self.text.split('static PadConfig parsePadConfig', 1)[1].split('void buildPad', 1)[0]
+        self.assertIn('Arrays.fill(enabled, true);', parser)
+        self.assertIn('boolean visible = true;', parser)
+        self.assertIn('boolean handle = true;', parser)
+        self.assertIn('float alpha = 0.35f;', parser)
+        self.assertIn('float handleAlpha = 0.35f;', parser)
+        self.assertIn('root.optJSONObject("pad")', parser)
         build = self.text.split('void buildPad', 1)[1].split('void padPress', 1)[0]
-        self.assertNotIn('setVisibility', build)
-        self.assertIn('padPanel.setAlpha(0.35f)', build)
-        self.assertIn('padHandle.setAlpha(0.35f)', build)
+        self.assertIn('parsePadConfig(readAssetText(ASSET_INPUT_PROFILE))', build)
+        self.assertIn('if (!config.visible && !config.handle)', build)
+        self.assertIn('button.setVisibility(padEnabled[index] ? View.VISIBLE : View.GONE)', build)
+        self.assertIn('padPanel.setAlpha(padAlpha)', build)
+        self.assertIn('padPanel.setVisibility(config.visible ? View.VISIBLE : View.GONE)', build)
+        self.assertIn('padHandle.setAlpha(config.visible ? padAlpha : padHandleCollapsedAlpha)', build)
+        self.assertIn('padHandle.setVisibility(config.handle ? View.VISIBLE : View.GONE)', build)
         self.assertIn('setOnLongClickListener', build)
+        toggle = self.text.split('void togglePad', 1)[1].split('void layoutPad', 1)[0]
+        self.assertIn('padLayer.requestLayout()', toggle)
 
     def test_python_registry_tracks_the_java_key_table(self):
+        ids = java_pad_ids(self.text)
         codes = java_pad_key_codes(self.text)
         masks = java_key_masks(self.text)
+        self.assertEqual(ids, [key_id for key_id, _, _, _ in self.pad.PAD_KEYS])
         self.assertEqual([ANDROID_KEY_CODES[code] for code in codes],
                          [code for _, _, code, _ in self.pad.PAD_KEYS])
         self.assertEqual([masks[code].bit_length() - 1 for code in codes],

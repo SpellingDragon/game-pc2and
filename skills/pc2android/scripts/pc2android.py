@@ -29,6 +29,7 @@ import tempfile
 import threading
 import time
 import types
+import unicodedata
 import urllib.parse
 import urllib.request
 import zipfile
@@ -39,6 +40,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 from localization import LocalizationCatalog
+import crysirror_pad
 import font_fallback
 import glossary as glossary_lib
 import hymt3_settings
@@ -826,6 +828,35 @@ def game_root(source):
 
 def detect_crysirror_engine(source):
     return 'crysirror' if crysirror_signature(game_root(source)) else None
+
+
+def evaluate_delivery_steps_zero_open(tsv_text):
+    """Gate rule (zero-named-open-m1): verified absent is allowed; engine gap blocks delivery."""
+    blockers = []
+    lines = [line for line in tsv_text.splitlines() if line.strip()]
+    for line in lines[1:]:
+        cols = line.split('\t')
+        if len(cols) < 5:
+            continue
+        sid, status = cols[0], cols[4].strip()
+        note = cols[5] if len(cols) > 5 else ''
+        if status not in ('passed', 'absent', 'state'):
+            blockers.append(f'{sid}:{status}:{note[:80]}')
+    return blockers
+
+
+def evaluate_audio_plane_evidence(audio_records):
+    """Fifth plane gate: requires non-silent playback evidence and zero audio Open errors."""
+    errors = []
+    if not audio_records:
+        return ['audio-plane:missing-playback-evidence']
+    played = [rec for rec in audio_records if rec.get('non_silent') and not rec.get('open_error')]
+    if not played:
+        errors.append('audio-plane:all-silent-or-open-error')
+    for rec in audio_records:
+        if rec.get('open_error'):
+            errors.append(f"audio-plane:open-error:{rec.get('open_error')}")
+    return errors
 
 
 TEXT_ENGINE_SIGNATURES = {
@@ -9041,6 +9072,12 @@ def analyze_input_profile(assets, engine):
     }
 
 
+def analyze_crysirror_input_profile(source, signature=None, mode='auto'):
+    root = game_root(Path(source))
+    detected = signature or crysirror_signature(root)
+    return crysirror_pad.analyze_input_profile(root, signature=detected, mode=mode)
+
+
 VIRTUAL_KEYS_TEMPLATE = r'''(() => {
   'use strict';
   if (window.__pc2aVirtualKeysInstalled) return;
@@ -9198,6 +9235,11 @@ def write_project(workdir, args, engine):
     entry = entry_path(app / 'src/main/assets', engine)
     fix_message_skip_conflicts(app / 'src/main/assets')
     profile = getattr(args, 'input_profile', None) or analyze_input_profile(app / 'src/main/assets', engine)
+    input_mode = getattr(args, 'input_mode', 'auto')
+    if input_mode in ('touch', 'none') and profile['class'] != 'touch':
+        profile = {**profile, 'class': 'touch', 'evidence': [*profile.get('evidence', []), f'override={input_mode}']}
+    elif input_mode in ('rich', 'full') and profile['class'] != 'rich':
+        profile = {**profile, 'class': 'rich', 'evidence': [*profile.get('evidence', []), f'override={input_mode}']}
     args.input_profile = profile
     assets_dir = app / 'src/main/assets'
     (assets_dir / 'input-profile.json').write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -9877,17 +9919,40 @@ def restore_hymt3_markup(source, target):
     return ''.join(output)
 
 
+_HYMT3_JSON_JOIN_RE = re.compile(r'[”"][,，]\s*[“"]')
+
+
+def _is_forbidden_control_char(ch):
+    return localization_table.is_forbidden_control_char(ch)
+
+
+def _has_forbidden_control_chars(text):
+    return localization_table.has_forbidden_control_chars(text)
+
+
+def _strip_safe_whitespace(text):
+    if not _has_forbidden_control_chars(text):
+        return text.strip()
+    start = 0
+    end = len(text)
+    while start < end and text[start].isspace() and not _is_forbidden_control_char(text[start]):
+        start += 1
+    while end > start and text[end - 1].isspace() and not _is_forbidden_control_char(text[end - 1]):
+        end -= 1
+    return text[start:end]
+
+
 def clean_hymt3_output(text):
-    text = text.strip()
+    text = _strip_safe_whitespace(text)
     if text.startswith('```') and text.endswith('```'):
-        text = text[3:-3].strip()
+        text = _strip_safe_whitespace(text[3:-3])
     for prefix in ('译文：', '翻译：'):
         if text.startswith(prefix):
-            text = text[len(prefix):].strip()
+            text = _strip_safe_whitespace(text[len(prefix):])
     return text
 
 
-def hymt3_output_sane(text):
+def hymt3_output_sane(text, source=''):
     lowered = text.lower()
     if any(marker in lowered for marker in (
         '{"source"', '"corrected"', 'source":', 'draft":', '修正后译文',
@@ -9903,12 +9968,41 @@ def hymt3_output_sane(text):
         return False
     if ('http://' in lowered or 'https://' in lowered) and '原文' not in text:
         return False
+    src = source or ''
+    src_lowered = src.lower()
+    if 'oxed{' in lowered and 'oxed{' not in src_lowered:
+        return False
+    stripped = _strip_safe_whitespace(text)
+    src_stripped = src.strip()
+    if stripped in (']', '}', '[', '{') and src_stripped != stripped:
+        return False
+    lstripped = text.lstrip()
+    src_lstripped = src.lstrip()
+    if lstripped.startswith((']', '}')) and not src_lstripped.startswith(lstripped[0]):
+        return False
+    if any(marker in lowered and marker not in src_lowered for marker in (
+        '```json', '输出：[', '输出：{', '输出:[', '输出:{', '输出格式：',
+        '原json结构', '原数组等长', 'json 字符串数组', '# 目标文本列表',
+        '提示：仅展示', '注意：输出仅包含', '✨ 翻译完成 ✨',
+    )):
+        return False
+    if any(marker in text and marker not in src for marker in ('”]', '’]')):
+        return False
+    if any(ord(ch) > 0xFFFF for ch in text) and not any(ord(ch) > 0xFFFF for ch in src):
+        return False
+    if (
+        len(_HYMT3_JSON_JOIN_RE.findall(text)) >= 2
+        and len(_HYMT3_JSON_JOIN_RE.findall(text)) > len(_HYMT3_JSON_JOIN_RE.findall(src))
+    ):
+        return False
     return True
 
 
 def validate_hymt3_translation(source, target, *, exact_newlines=True):
     if not target:
         return False, 'empty'
+    if _has_forbidden_control_chars(target):
+        return False, 'control_char'
     if hymt3_markup_tokens(source) != hymt3_markup_tokens(target):
         return False, 'markup'
     if exact_newlines:
@@ -10111,16 +10205,20 @@ def hymt3_repair_prompt(source, target, terms, alternate=None, style=False,
 
 def hymt3_validation_issues(source, target, language=studio_options.DEFAULT_TARGET_LANGUAGE,
                             *, exact_newlines=True):
+    raw_target = target or ''
+    raw_has_control = _has_forbidden_control_chars(raw_target)
     prepared = prepare_hymt3_source(source)
     cleaned = restore_hymt3_markup(
         prepared,
-        _restore_edge_newlines(prepared, clean_hymt3_output(target)),
+        _restore_edge_newlines(prepared, clean_hymt3_output(raw_target)),
     )
     issues = []
     valid, reason = validate_hymt3_translation(prepared, cleaned, exact_newlines=exact_newlines)
     if not valid:
         if reason == 'empty':
             issues.append(('empty', '译文为空'))
+        elif reason == 'control_char':
+            issues.append(('control_char', '包含非法控制字符（请直接输出纯文本译文）'))
         elif reason == 'markup':
             expected = ' '.join(hymt3_markup_tokens(prepared))
             issues.append(('markup', f'控制标记不匹配（应保留：{expected}）'))
@@ -10137,6 +10235,8 @@ def hymt3_validation_issues(source, target, language=studio_options.DEFAULT_TARG
                 ))
         else:
             issues.append((reason or 'invalid', reason or '格式无效'))
+    if raw_has_control and not any(code == 'control_char' for code, _ in issues):
+        issues.append(('control_char', '包含非法控制字符（请直接输出纯文本译文）'))
     # Self-commentary about the translation itself is never part of the game
     # text; source reverse-checks inside the detector keep legitimate 注/
     # "note" dialogue from being flagged.
@@ -10150,7 +10250,7 @@ def hymt3_validation_issues(source, target, language=studio_options.DEFAULT_TARG
             'foreign_script',
             f'仍残留非{lang_name}文字的未译词段（{"、".join(chunks[:6])}），请连同引号内原词一并意译为{lang_name}',
         ))
-    if not hymt3_output_sane(cleaned):
+    if not hymt3_output_sane(cleaned, prepared):
         issues.append(('output_sanity', '混入了提示语或格式符'))
     return cleaned, issues
 
@@ -10178,10 +10278,12 @@ def hymt3_translation_confidence(source, target, glossary, threshold=0.85, agree
         _restore_edge_newlines(prepared, clean_hymt3_output(target)),
     )
     valid, reason = validate_hymt3_translation(prepared, restored, exact_newlines=exact_newlines)
+    if valid and _has_forbidden_control_chars(target):
+        valid, reason = False, 'control_char'
     leak = think_leak.detect(restored, prepared).leaked
     script_checked = localization_table.allowed_scripts_for(language) is not None
     foreign_script = script_checked and hymt3_foreign_script(restored, language)
-    output_sane = hymt3_output_sane(restored)
+    output_sane = hymt3_output_sane(restored, prepared)
     source_has_foreign = script_checked and hymt3_foreign_script(prepared, language)
     unchanged = restored == prepared
     length_ratio = len(restored) / max(len(prepared), 1)
@@ -10517,8 +10619,26 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                 f'hymt3 glossary bootstrap failed ({error}); continuing without model-built terms')
             glossary_meta = {'strategy': 'hybrid', 'failed': True}
         if measure_automatically:
+            probe_cursor = [0]
+            probe_span = 16
+            if len(pending) >= 16:
+                warmup_count = min(max(worker_count, 2), 8, len(pending) // 3)
+                if warmup_count > 0:
+                    with ThreadPoolExecutor(max_workers=worker_count) as pool:
+                        list(pool.map(
+                            lambda text: hymt3_chat(server, text, language=language),
+                            pending[:warmup_count],
+                        ))
+                    probe_cursor[0] = warmup_count
+                probe_span = max(1, min(16, (len(pending) - probe_cursor[0]) // 2))
+
             def measure(candidate):
-                sample = pending[:16]
+                if len(pending) >= 16:
+                    start_idx = probe_cursor[0]
+                    sample = pending[start_idx:start_idx + probe_span] or pending[:probe_span]
+                    probe_cursor[0] = start_idx + len(sample)
+                else:
+                    sample = pending[:16]
                 began = time.time()
                 with ThreadPoolExecutor(max_workers=candidate) as pool:
                     list(pool.map(lambda text: hymt3_chat(server, text, language=language), sample))
@@ -10708,7 +10828,8 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                                     and '\n' not in seg_clean
                                     and len(seg_clean) <= max(len(seg) * 3, 12)
                                     and not hymt3_foreign_script(seg_clean, language)
-                                    and hymt3_output_sane(seg_clean)
+                                    and not _has_forbidden_control_chars(seg_clean)
+                                    and hymt3_output_sane(seg_clean, seg)
                                     and not think_leak.detect(seg_clean, seg).leaked
                                 ):
                                     guided_terms.append((seg, seg_clean))
@@ -10963,6 +11084,19 @@ def _fill_table(table, plan):
     return filled
 
 
+def _guard_localization_table(table, adapter_name):
+    """Clear targets carrying forbidden control chars or corrupted structure."""
+    if table is None:
+        return 0
+    rejected = localization_table.sanitize_table_targets(table, engine=adapter_name)
+    if rejected:
+        REMEDIATION.append(
+            f'{adapter_name} control-char gate cleared {rejected} target(s) '
+            'carrying forbidden control chars or corrupted structure'
+        )
+    return rejected
+
+
 def dump_translation_table(table, args):
     """Write the filled standard table next to the APK for review and re-import."""
     if table is None or not table.filled_count() or getattr(args, 'dry_run', False):
@@ -11193,6 +11327,7 @@ def localize_webview_assets(assets, args, info=None):
                                            terms=plan.get('terms'))
             table.fill_by_source(result['translations'], overwrite=True)
         report['route'] = 'hymt3'
+    _guard_localization_table(table, adapter.name)
     report['localization'] = adapter.apply(assets, table)
     report['translated_text'] = '\n'.join(table.targets())
     dump_translation_table(table, args)
@@ -11239,6 +11374,116 @@ def install_reallive_override(game_root, override_path):
     return installed
 
 
+def is_iv50_avi(path):
+    path = Path(path)
+    try:
+        with path.open('rb') as handle:
+            head = handle.read(65536)
+    except OSError:
+        return False
+    if len(head) < 12 or head[:4] != b'RIFF' or head[8:12] != b'AVI ':
+        return False
+
+    def scan_strl(buf, off, end):
+        is_video = False
+        while off + 8 <= end:
+            tag = buf[off:off + 4]
+            size = struct.unpack_from('<I', buf, off + 4)[0]
+            body_start = off + 8
+            body_end = min(end, body_start + size)
+            if tag == b'strh' and body_end - body_start >= 8:
+                fcc_type = buf[body_start:body_start + 4]
+                fcc_handler = buf[body_start + 4:body_start + 8]
+                is_video = (fcc_type == b'vids')
+                if is_video and fcc_handler.lower() == b'iv50':
+                    return True
+            elif tag == b'strf' and is_video and body_end - body_start >= 20:
+                bi_compression = buf[body_start + 16:body_start + 20]
+                if bi_compression.lower() == b'iv50':
+                    return True
+            off = body_start + size + (size & 1)
+        return False
+
+    off = 12
+    end = len(head)
+    while off + 8 <= end:
+        tag = head[off:off + 4]
+        size = struct.unpack_from('<I', head, off + 4)[0]
+        body_start = off + 8
+        if tag == b'LIST' and body_start + 4 <= end:
+            form = head[body_start:body_start + 4]
+            if form == b'hdrl':
+                sub_off = body_start + 4
+                sub_end = min(end, body_start + size)
+                while sub_off + 8 <= sub_end:
+                    sub_tag = head[sub_off:sub_off + 4]
+                    sub_size = struct.unpack_from('<I', head, sub_off + 4)[0]
+                    sub_body = sub_off + 8
+                    if sub_tag == b'LIST' and sub_body + 4 <= sub_end:
+                        if head[sub_body:sub_body + 4] == b'strl':
+                            if scan_strl(head, sub_body + 4, min(sub_end, sub_body + sub_size)):
+                                return True
+                    sub_off = sub_body + sub_size + (sub_size & 1)
+                return False
+            if form == b'movi':
+                return False
+        off = body_start + size + (size & 1)
+    return False
+
+
+def transcode_aoi_iv50_movies(destination, *, ffmpeg_bin=None):
+    destination = Path(destination)
+    iv50_files = [
+        path for path in sorted(destination.rglob('*'))
+        if path.is_file() and path.suffix.lower() == '.avi' and is_iv50_avi(path)
+    ]
+    if not iv50_files:
+        return []
+    resolved_ffmpeg = str(ffmpeg_bin) if ffmpeg_bin else shutil.which('ffmpeg')
+    if not resolved_ffmpeg:
+        names = ', '.join(path.relative_to(destination).as_posix() for path in iv50_files)
+        raise RuntimeError(
+            f'Aoi/AGS Indeo 5 (iv50) movies require ffmpeg (libtheora/libvorbis) to transcode '
+            f'for CrySirror playback, but ffmpeg was not found on PATH: {names}'
+        )
+    transcoded = []
+    for avi_path in iv50_files:
+        ogv_path = avi_path.with_suffix('.ogv')
+        tmp_path = avi_path.with_name(f'.{avi_path.stem}.transcode.ogv.tmp')
+        cmd = [
+            resolved_ffmpeg, '-nostdin', '-y',
+            '-i', str(avi_path),
+            '-c:v', 'libtheora', '-q:v', '7',
+            '-c:a', 'libvorbis', '-q:a', '5',
+            '-f', 'ogg', str(tmp_path),
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            tmp_path.unlink(missing_ok=True)
+            detail = (result.stderr or result.stdout or '').strip()[-400:]
+            raise RuntimeError(
+                f'ffmpeg failed to transcode Indeo 5 movie {avi_path.name} '
+                f'(exit {result.returncode}): {detail}'
+            )
+        header = b''
+        if tmp_path.is_file():
+            with tmp_path.open('rb') as handle:
+                header = handle.read(4)
+        if not tmp_path.is_file() or tmp_path.stat().st_size == 0 or header != b'OggS':
+            tmp_path.unlink(missing_ok=True)
+            raise RuntimeError(
+                f'ffmpeg produced invalid Ogg/Theora output for {avi_path.name} '
+                f'(missing OggS magic or empty file)'
+            )
+        os.replace(tmp_path, ogv_path)
+        avi_path.unlink()
+        rel_avi = avi_path.relative_to(destination).as_posix()
+        rel_ogv = ogv_path.relative_to(destination).as_posix()
+        record_remediation(f'transcoded Aoi Indeo 5 movie {rel_avi} -> {rel_ogv} (Ogg/Theora+Vorbis)')
+        transcoded.append(rel_ogv)
+    return transcoded
+
+
 def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=None):
     source = Path(source).resolve()
     destination = Path(destination)
@@ -11247,6 +11492,8 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
         copy_function=shutil.copy2,
         ignore=shutil.ignore_patterns(*CRYSIRROR_IGNORE)
     )
+    if crysirror_signature(destination) == 'Aoi/AGS':
+        transcode_aoi_iv50_movies(destination)
     selected, base, reason = select_crysirror_executable(source)
     is_qlie = (
         (destination / 'GameData').is_dir()
@@ -11292,9 +11539,18 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
             raise LocalizationEngineError(
                 '--localization-source hymt3 requires an engine with text extraction')
         elif route == 'workbook':
+            cleaned_map, ctrl_rejected = localization_table.sanitize_mapping_targets(
+                plan['translations'], engine=f'{adapter.name} workbook')
+            if ctrl_rejected:
+                REMEDIATION.append(
+                    f'{adapter.name} workbook control-char gate rejected {ctrl_rejected} target(s) '
+                    'carrying forbidden control chars or corrupted structure'
+                )
             catalog = LocalizationCatalog.from_exact_map(
-                plan['translations'], adapter.name,
+                cleaned_map, adapter.name,
                 source_name=Path(plan['workbook']['path']).name)
+    if table is not None:
+        _guard_localization_table(table, adapter.name)
     if (table is not None and route == 'workbook' and adapter.name == 'qlie'
             and table.filled_count() == 0):
         raise RuntimeError(
@@ -11618,6 +11874,11 @@ def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     assets = app / 'src/main/assets'
     game_assets = assets / 'game'
     game_assets.mkdir(parents=True, exist_ok=True)
+    input_mode = getattr(args, 'input_mode', 'auto')
+    profile = getattr(args, 'input_profile', None) or analyze_crysirror_input_profile(args.source, mode=input_mode)
+    args.input_profile = profile
+    (assets / 'input-profile.json').write_text(
+        json.dumps(profile, ensure_ascii=False, indent=2), encoding='utf-8')
     stage_crysirror_game(args.source, game_assets, args, plan=plan)
     preprocessed = resource_preprocess.preprocess_assets(
         game_assets, report_path=Path(args.out) / 'assets.preprocess.tsv')
@@ -11690,13 +11951,19 @@ def verify_crysirror_apk(args, apk, abi):
         for library in ('libcrysirror_mobile.so', 'libc++_shared.so'):
             if f'lib/{abi}/{library}' not in names:
                 raise RuntimeError(f'CrySirror APK is missing lib/{abi}/{library}')
-        if 'assets/game.zip' not in names:
+        if (not any(name.startswith('assets/game/') for name in names)
+                and f'assets/{CRYSIRROR_ASSET_PAK}' not in names):
             raise RuntimeError('CrySirror APK is missing bundled game data')
-        game = archive.getinfo('assets/game.zip')
-        if game.compress_type != zipfile.ZIP_STORED:
-            raise RuntimeError('CrySirror APK game archive must be stored (noCompress "zip")')
-        if game.file_size == 0:
-            raise RuntimeError('CrySirror APK game archive is empty')
+        if 'assets/input-profile.json' not in names:
+            raise RuntimeError('CrySirror APK is missing assets/input-profile.json')
+        try:
+            profile_doc = json.loads(archive.read('assets/input-profile.json').decode('utf-8'))
+        except (UnicodeDecodeError, ValueError) as error:
+            raise RuntimeError(f'CrySirror APK has invalid assets/input-profile.json: {error}') from error
+        if (not isinstance(profile_doc, dict)
+                or profile_doc.get('class') not in ('touch', 'rich')
+                or not isinstance(profile_doc.get('pad'), dict)):
+            raise RuntimeError('CrySirror APK assets/input-profile.json is missing class or pad config')
         for notice in ('CRYIRROR-SOURCE.txt', 'CRYIRROR-DEPENDENCIES.txt', 'CrySirror-MPL-2.0.txt'):
             if f'assets/licenses/{notice}' not in names:
                 raise RuntimeError(f'CrySirror APK is missing license notice: {notice}')
@@ -11727,9 +11994,19 @@ def run_crysirror_pipeline(args):
     if not args.source.is_dir():
         raise RuntimeError(f'Source directory not found: {args.source}')
     abi = getattr(args, 'crysirror_abi', 'arm64-v8a')
+    input_mode = getattr(args, 'input_mode', 'auto')
+    profile = getattr(args, 'input_profile', None) or analyze_crysirror_input_profile(
+        args.source, mode=input_mode)
+    args.input_profile = profile
     print(json.dumps({
         'source': str(args.source), 'engine': 'crysirror', 'name': args.name,
         'application_id': args.application_id, 'abi': abi,
+        'input_mode': input_mode,
+        'input_profile': {
+            'class': profile['class'],
+            'crysirror_engine': profile['crysirror_engine'],
+            'pad': profile['pad'],
+        },
     }, ensure_ascii=False, indent=2))
     studio_event('build', engine='crysirror')
     args.out.mkdir(parents=True, exist_ok=True)
@@ -11744,9 +12021,17 @@ def run_crysirror_pipeline(args):
             localize=not gate_dry_run_localization(args, plan),
             plan=plan,
         )
+        (workdir / 'input-profile.json').write_text(
+            json.dumps(profile, ensure_ascii=False, indent=2), encoding='utf-8')
         print(f'Dry run complete. Staged CrySirror game: {stage}')
         return
-    options = pipeline_state.options_fingerprint(args, {'abi': abi})
+    options = pipeline_state.options_fingerprint(
+        args, {
+            'abi': abi,
+            'asset_pack_threshold': crysirror_asset_pack_threshold(),
+            'input_mode': input_mode,
+            'input_profile_pad': profile['pad'],
+        })
     state = pipeline_state.PipelineState.open(
         args.out, args.source, options, fresh=getattr(args, 'fresh', False))
     if workdir.exists() and not state.resumed:
@@ -11757,7 +12042,8 @@ def run_crysirror_pipeline(args):
     project = workdir / 'crysirror-android'
     project_artifacts = [
         project / 'local.properties',
-        project / 'app/src/main/assets/game.zip',
+        project / 'app/src/main/assets/input-profile.json',
+        project / 'app/src/main/assets/game' / CRYSIRROR_BUILD_MARKER,
     ]
     # A recorded project lets the fingerprint check decide below; anything else
     # runs the plan gate before toolchain work, as the dry run does.
@@ -12507,6 +12793,12 @@ def parse_args(argv=None):
     parser.add_argument('--fresh', action='store_true',
                         help='Ignore stage checkpoints and rebuild everything')
     parser.add_argument('--cheat', action='store_true', help='价格/经验作弊（RPG Maker 数据 + HTML5 GameData）')
+    parser.add_argument(
+        '--input-mode', choices=list(crysirror_pad.INPUT_MODES), default='auto',
+        help='Virtual keypad policy: auto=detect touch vs rich per game, touch=start hidden '
+             '(expandable via KEY handle on CrySirror), rich=show detected/required keys, '
+             'full=show all 12 CrySirror keys, none=disable on-screen keypad and KEY handle'
+    )
     parser.add_argument('--sdk', type=Path, help='Android SDK root (default: ANDROID_HOME or ~/Library/Android/sdk)')
     parser.add_argument('--java-home', type=Path, help='JDK 17+ home (default: JAVA_HOME or /usr/libexec/java_home)')
     parser.add_argument('--gradle', type=Path, help='Gradle 8.14.5 executable (default: gradle on PATH)')
@@ -12972,6 +13264,7 @@ def rgss3_localize_assets(game_assets, args):
                 args.source, rows, args, adapter_name=adapter.name,
                 terms=plan.get('terms'))
             table.fill_by_source(result['translations'], overwrite=True)
+    _guard_localization_table(table, adapter.name)
     stats = adapter.apply(game_assets, table)
     font = adapter.post_apply(game_assets, table)
     if stats.get('drift'):
@@ -13609,11 +13902,12 @@ def studio_inspect(source):
     rgss3 = rgss3_layout(rgss3_root(path) or root) if engine == 'rgss3' else False
     localization_engine = (
         TEXT_ENGINE_SIGNATURES.get(crysirror_signature(root)) if engine == 'crysirror' else None)
+    input_profile = analyze_crysirror_input_profile(root) if engine == 'crysirror' else None
     workbook = studio_workbook_info(path)
     info = {'engine': engine, 'qlie': qlie, 'willplus': willplus, 'krkr': krkr,
             'rgss3': rgss3, 'localization_engine': localization_engine,
             'workbook': workbook}
-    return {
+    payload = {
         'contract': STUDIO_CONTRACT_VERSION,
         'source': str(path),
         'engine': engine,
@@ -13630,6 +13924,9 @@ def studio_inspect(source):
         'rgss3': rgss3,
         'localization_engine': localization_engine,
     }
+    if input_profile is not None:
+        payload['input_profile'] = input_profile
+    return payload
 
 
 def studio_result(out):
