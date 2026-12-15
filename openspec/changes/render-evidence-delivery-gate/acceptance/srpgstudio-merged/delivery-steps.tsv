@@ -1,0 +1,28 @@
+step	action	change	ambient	state	detail
+title	observe	-	-	passed	[title] 标题帧已绘制且无失败文本且素材级渲染证据通过 (2400x1080 mean=83.2 colours=2333 lit=0.61050 dark=0.4027；asset=title-background name=风景 kind=jpeg score=0.6563 threshold=0.45 region=(480, 0, 1920, 1080) (fit) luma_corr=0.879 hist=0.323 colour=0.601 near_black=False near_uniform=False)
+control-up	keyevent 19	0.0012	0.0006	passed	[control] 可见状态已按预期变化且无失败文本；标题滚动条选择光标 menu_selectCursor（手型光标 64x64）随 UP 从行 0「最初から始める」绕到行 3「結束する」，空闲微动画约 0.0007、移动改变两行光标区约 0.0013，取 min_delta=0.0009 / ambient_factor=1.2
+control-down	keyevent 20	0.0012	0.0009	passed	[control] 可见状态已按预期变化且无失败文本；手型光标 menu_selectCursor 随 DOWN 从行 3 绕回行 0「最初から始める」，同样 0.0013 可见移动
+translate-title	observe	0.0006	-	passed	[translation] logcat 翻译计数：matched=13 missed=0 missing_glyphs=0，其中引擎前缀命中 4 个（srpgstudio:data.dts#cmd:0:9, srpgstudio:data.dts#cmd:0:2, srpgstudio:data.dts#cmd:0:1），本面 key #cmd:0:1 已命中（04-translate-title-before.png/04-translate-title-after.png，live-delta=0.0006）；观测点「标题」译文落位且无缺字
+translate-menu	observe	0.0000	-	passed	[translation] logcat 翻译计数：matched=13 missed=0 missing_glyphs=0，其中引擎前缀命中 4 个（srpgstudio:data.dts#cmd:0:9, srpgstudio:data.dts#cmd:0:2, srpgstudio:data.dts#cmd:0:1），本面 key #cmd:0:2 已命中（05-translate-menu-before.png/05-translate-menu-after.png，live-delta=0.0000）；观测点「菜单文案」译文落位且无缺字
+menu-config-open	seq keyevent 20 + keyevent 20 + keyevent 66	0.3470	0.0006	passed	[menu] 可见状态已按预期变化且无失败文本；标题行 0 连续 DOWN 两次到行 2「環境」，ENTER 打开设置屏；真实窗口图片（data.dts group 15 record 0 青ウインドウ改）与背景/音量滑条同屏显著变化
+control-right	keyevent 22	0.0018	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；设置屏背景音乐音量光标由 100% 移到 75%（手型光标/高亮可见移动，约 0.0013）
+control-left	keyevent 21	0.0018	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；设置屏背景音乐音量光标由 75% 移回 100%（同样约 0.0013 可见移动）
+control-escape	keyevent 111	0.3469	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；ESCAPE 是引擎 BTN2 取消（input_key_mask 5）；设置屏关闭回到标题，背景/菜单整屏换回（实测索引停在行 2 環境）
+menu-return-newgame	seq keyevent 19 + keyevent 19	0.0014	0.0007	passed	[menu] 可见状态已按预期变化且无失败文本；设置关闭后标题索引仍在行 2「環境」；UP×2 回到行 0「最初から始める」，手型光标可见移动约 0.0013
+control-cancel	absent	-	-	absent	[control] CTRL（keyevent 113）不在引擎 input_key_mask 的 0..=5 行（方向/ENTER/ESCAPE）中，无消费方；本台取消键为 ESCAPE（BTN2），已由 control-escape 在设置屏验证关闭。
+control-enter	keyevent 66	0.5983	0.0006	passed	[control,menu] 按压被剧情消费：计数 before=(39, 12, 0) → after=(40, 12, 0)（空闲窗冻结，增量即本按压推进的内容）
+play-scene	keyevent 66	0.0030	0.0000	passed	[play] 可见状态已按预期变化且无失败文本；标题 enter 已把会话带进事件场景 0x0A 并上屏首条正文（#rec:b140）；本步再确认一次，事件消息确认路径推进到下一行（crate 锚 srpg_story_enter_advances_the_drawn_line；按住不连推由 srpg_story_held_enter_does_not_advance_the_next_line 钉住），行级像素变化即判定
+translate-scene	observe	0.0000	-	passed	[translation] logcat 翻译计数：matched=41 missed=12 missing_glyphs=0，其中引擎前缀命中 22 个（srpgstudio:data.dts#cmd:0:9, srpgstudio:data.dts#cmd:0:2, srpgstudio:data.dts#cmd:0:1），本面 key #rec:b140 已命中（14-translate-scene-before.png/14-translate-scene-after.png，live-delta=0.0000）；观测点「场景内文本」译文落位且无缺字
+save	absent	-	-	absent	[menu] 本验收点位（标题四项菜单 + 开场事件首个场景）无存档入口；存档属后续地图/战斗深层界面，不在跨场景验收路径。
+load	absent	-	-	absent	[menu] 続きから始める 在无存档时 Disabled，本验收点位不写原生存档；深层读档不在跨场景验收路径。
+quicksave	absent	-	-	absent	[menu] 本验收点位菜单与 input_key_mask（0..=5）无快速存档入口；属深游菜单。
+quickload	absent	-	-	absent	[menu] 本验收点位菜单与 input_key_mask（0..=5）无快速载入入口；属深游菜单。
+backlog	absent	-	-	absent	[menu] 本验收点位无回溯入口（input_key_mask 仅 0..=5，标题四项无历史项）；属深游菜单。
+auto	absent	-	-	absent	[menu] 本验收点位（标题四项菜单 + 开场事件首个场景）无自动模式入口；属深游菜单，不在跨场景验收路径。
+skip	absent	-	-	absent	[menu] 本验收点位无跳过入口（setEventSkipMode 只在 DemoFlowEntry 选键分支，demo 因 root.openMap 答 false 降级为 NotEnter）。
+modal-overlay	absent	-	-	absent	[menu] 本验收点位无覆盖确认/非穿透浮层承载面（无存档槽确认弹窗）；设置屏开关已由 control-escape 验证。
+return_title	absent	-	-	absent	[menu] 本验收点位（开场事件首个场景）无回标题入口；场景栈只到事件场景，属深层界面。
+choice	absent	-	-	absent	[menu] 第一个事件页仅 MessageShow 正文（#rec:b140），无 ChoiceShow 选项界面。
+page	absent	-	-	absent	[menu] 本验收点位无分页界面（标题单列四项无需翻页，设置屏单页）。
+transition	absent	-	-	absent	[menu] 转场由脚本发布（SystemTransition/FadeTransition，scene-title.js），没有独立按键触发点。
+audio-playback	audio-probe	-	-	passed	[audio] 音频面非静音核验通过（records=1）

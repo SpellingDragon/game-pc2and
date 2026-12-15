@@ -71,3 +71,11 @@
     `evaluate_engine_delivery_bound` / `_is_qualified_downloads_apk` 同源；缺失
     （`missing-resource-evidence`）、未绑定（`resource-sha-mismatch`）、清单不一致、替换
     未登记/异常均 blocker。
+
+
+## 4. 合并 origin/main 后回归（2026-12-15）
+
+- Merge commit：`ef2795df`（`origin/srpg-render-evidence`，源 `/private/tmp/wt-srpg-evidence`）；相对 `origin/main` 仅 SRPG Studio 渲染修复 14 文件，无冲突。
+- 合并树 SRPG crate 测试：`SRPG_CENSUS_GAME=<retail> cargo test --release -p crysirror-srpgstudio` → 175 passed，0 failed；`cargo check --release -p crysirror-mobile -p crysirror-launch` 通过；其他五引擎 `cargo test --release --no-fail-fast` 47 个测试目标 0 failed。
+- 合并树 SRPG 交付验收（加固 harness）：`Ran 1 test ... OK`，`delivery_path=srpgstudio:14/14:none`（control:6/6, translation:3/3, menu:4/4, play:1/1, audio:1/1；absent 13 项）；artifact=installed=`b36b571928d58bdbf177c63786c5a81e94f3fd049466548bf78d1453dd16e721`，source=`8276f9fb756d9eae031104341e44d95eaa11f077984e0edef3eb303405bf49ca`；title-background 素材匹配 0.6563，资源清单 image=4024/audio=462/video=0/font=3 全 passed。证据：`~/.pc2android/render-evidence-2026-12-15/srpgstudio-merged/` 与 `acceptance/srpgstudio-merged/`；新 APK 已替换到 `~/Downloads/新説魔法少女-CrySirror.apk`（旧 `895c2560…` 移入 `~/.pc2android/unqualified-staging-2026-12-15/`）。
+- 共享场景 crate 既有失败：`cargo test --release -p crysirror-scene` 的 `crop_remaps_atlas_uvs_before_rotation_and_preserves_children_and_content_size` 在 `origin/main` 已存在（该测试文件被标记为 `15d4f628 unity support` 引入；本次 merge 未改 `crysirror-scene` 源码，仅记为既有问题，待单独修复）。
