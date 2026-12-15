@@ -1,0 +1,28 @@
+# engine=srpgstudio
+# artifact_sha=895c25605560ba97b4ccbd65bb6623d0a0d19a20c4f074b4774b9b1117fd53cb
+engine	step	frame	sha256	asset	score	verdict
+srpgstudio	title	title.png	c912b3a63ed9aa4ad796d890f3a316e64910a454abee0f6ae663939a3ec1e0cd	title-background	0.6563	passed
+srpgstudio	control-up	02-control-up-before2.png	c912b3a63ed9aa4ad796d890f3a316e64910a454abee0f6ae663939a3ec1e0cd	visible	0.5973	passed
+srpgstudio	control-up	02-control-up-after.png	e86520e305788554c959f73428951b1e13f3d9cb4a2d5084dad054e2321b37ec	visible	0.5973	passed
+srpgstudio	control-down	03-control-down-before2.png	e86520e305788554c959f73428951b1e13f3d9cb4a2d5084dad054e2321b37ec	visible	0.5973	passed
+srpgstudio	control-down	03-control-down-after.png	d9f767ad70e4f9a9b0bc0f17869562705ba9dd18f49ba8802c4bffb280f2a440	visible	0.5973	passed
+srpgstudio	translate-title	04-translate-title-before.png	c912b3a63ed9aa4ad796d890f3a316e64910a454abee0f6ae663939a3ec1e0cd	visible	0.5973	passed
+srpgstudio	translate-title	04-translate-title-after.png	d9f767ad70e4f9a9b0bc0f17869562705ba9dd18f49ba8802c4bffb280f2a440	visible	0.5973	passed
+srpgstudio	translate-menu	05-translate-menu-before.png	c912b3a63ed9aa4ad796d890f3a316e64910a454abee0f6ae663939a3ec1e0cd	visible	0.5973	passed
+srpgstudio	translate-menu	05-translate-menu-after.png	c912b3a63ed9aa4ad796d890f3a316e64910a454abee0f6ae663939a3ec1e0cd	visible	0.5973	passed
+srpgstudio	menu-config-open	06-menu-config-open-before2.png	d9f767ad70e4f9a9b0bc0f17869562705ba9dd18f49ba8802c4bffb280f2a440	visible	0.5973	passed
+srpgstudio	menu-config-open	06-menu-config-open-after.png	dc02487059df688d1b70eacb491457523ccc87c62d4cd55dc9d57dfc52933f0f	visible	0.6027	passed
+srpgstudio	control-right	07-control-right-before2.png	8f845a62d3e95d4b69ea8d87bf9a11ca9d7aae28f1bdde9a0a015ba0bbcaf1cc	visible	0.6027	passed
+srpgstudio	control-right	07-control-right-after.png	aa440fbff9c4461467d77c547aac44a5ab69aa65676b89c62071784eb7ebd5cd	visible	0.6027	passed
+srpgstudio	control-left	08-control-left-before2.png	aa440fbff9c4461467d77c547aac44a5ab69aa65676b89c62071784eb7ebd5cd	visible	0.6027	passed
+srpgstudio	control-left	08-control-left-after.png	dc02487059df688d1b70eacb491457523ccc87c62d4cd55dc9d57dfc52933f0f	visible	0.6027	passed
+srpgstudio	control-escape	09-control-escape-before2.png	8f845a62d3e95d4b69ea8d87bf9a11ca9d7aae28f1bdde9a0a015ba0bbcaf1cc	visible	0.6027	passed
+srpgstudio	control-escape	09-control-escape-after.png	7ddd12a360eb486089bbef4f4e7b955127c7b25b52a2b8f399144f70e56457d5	visible	0.5973	passed
+srpgstudio	menu-return-newgame	10-menu-return-newgame-before2.png	7ddd12a360eb486089bbef4f4e7b955127c7b25b52a2b8f399144f70e56457d5	visible	0.5973	passed
+srpgstudio	menu-return-newgame	10-menu-return-newgame-after.png	d9f767ad70e4f9a9b0bc0f17869562705ba9dd18f49ba8802c4bffb280f2a440	visible	0.5973	passed
+srpgstudio	control-enter	12-control-enter-before2.png	d9f767ad70e4f9a9b0bc0f17869562705ba9dd18f49ba8802c4bffb280f2a440	visible	0.5973	passed
+srpgstudio	control-enter	12-control-enter-after.png	0b2f38339ff59e00f84590387ac2907cc6c3b4d36b589d014ca8b072e21d9433	visible	0.3605	passed
+srpgstudio	play-scene	13-play-scene-before2.png	0b2f38339ff59e00f84590387ac2907cc6c3b4d36b589d014ca8b072e21d9433	visible	0.3605	passed
+srpgstudio	play-scene	13-play-scene-after.png	11ceae846636705216a63f7b373883b4d59fb988f5bd520d8ccc5fbcc9786820	visible	0.3605	passed
+srpgstudio	translate-scene	14-translate-scene-before.png	11ceae846636705216a63f7b373883b4d59fb988f5bd520d8ccc5fbcc9786820	visible	0.3605	passed
+srpgstudio	translate-scene	14-translate-scene-after.png	11ceae846636705216a63f7b373883b4d59fb988f5bd520d8ccc5fbcc9786820	visible	0.3605	passed

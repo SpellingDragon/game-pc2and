@@ -1,9 +1,11 @@
 import hashlib
 import os
 import re
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -12,6 +14,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pc2android  # noqa: E402
+import render_evidence  # noqa: E402
 
 def _resolve_change_dir() -> Path:
     active = REPO_ROOT / "openspec" / "changes" / "zero-named-open-m1"
@@ -142,6 +145,10 @@ def _is_qualified_downloads_apk(
         return False
     if evaluate_runtime_evidence_bound(evidence_manifest, engine):
         return False
+    if evaluate_frame_evidence_bound(evidence_manifest, engine):
+        return False
+    if evaluate_resource_evidence_bound(evidence_manifest, engine):
+        return False
     row = _find_runtime_evidence_row(evidence_manifest, engine)
     if not row or len(row) < 6:
         return False
@@ -191,6 +198,124 @@ def evaluate_runtime_evidence_bound(manifest_path: Path, engine: str) -> list[st
     if gap_cnt != "0":
         errs.append(f"nonzero-engine-gap:{engine}:{gap_cnt}")
     return errs
+
+
+def evaluate_frame_evidence_bound(
+    manifest_path: Path,
+    engine: str,
+    evidence_dir: Path | None = None,
+) -> list[str]:
+    """Material render-evidence gate: delivery-frames-<engine>.tsv and
+    delivery-resources-<engine>.tsv must bind to the runtime-evidence row's
+    artifact_sha and pass frame/resource checks."""
+    return render_evidence.evaluate_frame_evidence_bound(
+        manifest_path, engine, evidence_dir)
+
+
+def evaluate_resource_evidence_bound(
+    manifest_path: Path,
+    engine: str,
+    evidence_dir: Path | None = None,
+) -> list[str]:
+    """Resource inventory gate: exact expected set (no more, no less), all
+    image/audio/video/font category rows passed, registered format/asset
+    substitutions without anomaly."""
+    return render_evidence.evaluate_resource_evidence_bound(
+        manifest_path, engine, evidence_dir)
+
+
+def evaluate_engine_delivery_bound(
+    manifest_path: Path,
+    engine: str,
+    evidence_dir: Path | None = None,
+) -> list[str]:
+    """All gates together: runtime-evidence 6-col binding + frame evidence +
+    resource inventory evidence."""
+    return (evaluate_runtime_evidence_bound(manifest_path, engine)
+            + evaluate_frame_evidence_bound(manifest_path, engine, evidence_dir))
+
+
+def _write_rgb_png(path: Path, width: int = 8, height: int = 8) -> None:
+    rows = []
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            row.extend(((x * 37 + 20) % 256, (y * 53 + 60) % 256,
+                        ((x + y) * 29 + 90) % 256))
+        rows.append(row)
+
+    def chunk(tag: bytes, payload: bytes) -> bytes:
+        body = tag + payload
+        return (struct.pack(">I", len(payload)) + body
+                + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF))
+
+    raw = b"".join(b"\x00" + bytes(row) for row in rows)
+    Path(path).write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b""))
+
+
+def _write_solid_png(path: Path, rgb=(0, 0, 0), width: int = 8,
+                     height: int = 8) -> None:
+    rows = [bytearray(bytes(rgb) * width) for _ in range(height)]
+
+    def chunk(tag: bytes, payload: bytes) -> bytes:
+        body = tag + payload
+        return (struct.pack(">I", len(payload)) + body
+                + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF))
+
+    raw = b"".join(b"\x00" + bytes(row) for row in rows)
+    Path(path).write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b""))
+
+
+def _write_passing_frames(root: Path, engine: str, artifact_sha: str) -> Path:
+    title = f"{engine}-title.png"
+    play = f"{engine}-play-after.png"
+    _write_rgb_png(root / title, width=8, height=8)
+    _write_rgb_png(root / play, width=9, height=8)
+    asset = "title-background" if engine == "srpgstudio" else "visible"
+    rows = [
+        {"engine": engine, "step": "title", "frame": title,
+         "sha256": _sha256_file(root / title), "asset": asset,
+         "score": 0.9, "verdict": "passed"},
+        {"engine": engine, "step": "play-scene", "frame": play,
+         "sha256": _sha256_file(root / play), "asset": "visible",
+         "score": 0.8, "verdict": "passed"},
+    ]
+    return render_evidence.write_frames_manifest(
+        root / f"delivery-frames-{engine}.tsv", rows, engine=engine,
+        artifact_sha=artifact_sha)
+
+
+def _write_passing_resources(root: Path, engine: str, artifact_sha: str) -> Path:
+    inventory_source = "derived" if engine == "srpgstudio" else "unavailable"
+    rows = []
+    for kind in ("image", "audio", "font"):
+        rows.append({
+            "engine": engine, "state": "category", "kind": kind, "name": "-",
+            "expected": 1, "observed": 1, "substitution": 0,
+            "verdict": "passed", "detail": f"{kind} fixture",
+        })
+        rows.append({
+            "engine": engine, "state": "resource", "kind": kind,
+            "name": f"{kind}:fixture", "expected": "ok", "observed": "ok",
+            "substitution": "none", "verdict": "passed",
+            "detail": "fixture",
+        })
+    rows.append({
+        "engine": engine, "state": "category", "kind": "video", "name": "-",
+        "expected": 0, "observed": 0, "substitution": 0,
+        "verdict": "passed", "detail": "video_count=0;no video resources",
+    })
+    return render_evidence.write_resources_manifest(
+        root / f"delivery-resources-{engine}.tsv", rows, engine=engine,
+        artifact_sha=artifact_sha, inventory_source=inventory_source)
 
 
 def check_willplus_layers(layers: str, vm: str, doc: str) -> list[str]:
@@ -432,6 +557,39 @@ class TestZeroOpenGate(unittest.TestCase):
         self.assertTrue(path.is_file(), f"expected file in CrySirror tree: {rel}")
         return path.read_text(encoding="utf-8")
 
+    def _runtime_table(self, root: Path, engine: str = "srpgstudio",
+                       sha: str = "a" * 64) -> Path:
+        path = root / "runtime-evidence.tsv"
+        path.write_text(
+            "engine\tsource_sha\tartifact_sha\tinstalled_sha\taudio\tengine_gaps\tverdict\tnotes\n"
+            f"{engine}\t{'1' * 64}\t{sha}\t{sha}\tnon-silent\t0\tpass\tfixture\n",
+            encoding="utf-8")
+        return path
+
+    def _frames_fixture(self, root: Path, engine: str = "srpgstudio",
+                        sha: str = "a" * 64, **options) -> Path:
+        title = root / f"{engine}-title.png"
+        _write_rgb_png(title, width=8, height=8)
+        default_asset = "title-background" if engine == "srpgstudio" else "visible"
+        rows = [{
+            "engine": engine, "step": "title", "frame": title.name,
+            "sha256": _sha256_file(title),
+            "asset": options.get("title_asset", default_asset),
+            "score": 0.9, "verdict": options.get("title_verdict", "passed"),
+        }]
+        if options.get("include_play", True):
+            play = root / f"{engine}-play-after.png"
+            _write_rgb_png(play, width=9, height=8)
+            rows.append({
+                "engine": engine, "step": "play-scene", "frame": play.name,
+                "sha256": _sha256_file(play), "asset": "visible",
+                "score": 0.8, "verdict": options.get("play_verdict", "passed"),
+            })
+        manifest = root / f"delivery-frames-{engine}.tsv"
+        return render_evidence.write_frames_manifest(
+            manifest, rows, engine=engine,
+            artifact_sha=options.get("meta_sha", sha))
+
     # ---- 01-delivery-gate ----
 
     def test_gate_downloads_staging_clean(self):
@@ -447,7 +605,18 @@ class TestZeroOpenGate(unittest.TestCase):
             st,
             evidence_manifest=CHANGE_DIR / "acceptance" / "runtime-evidence.tsv",
         )
-        self.assertEqual(issues, [], f"unqualified APKs not staged out of Downloads: {issues}")
+        archived_frames = sorted((CHANGE_DIR / "acceptance").glob("delivery-frames-*.tsv"))
+        present = [apk for apk in SIX_APKS if (dl / apk).exists()]
+        if not archived_frames:
+            # 归档验收只有手写 runtime-evidence 六列、没有素材级 delivery-frames 帧证据：
+            # 新门禁必须把 Downloads 里的旧包判为未通过素材级验收（纸面 pass 不再放行）。
+            self.assertEqual(
+                sorted(issues),
+                sorted(f"unqualified-apk-still-in-downloads:{apk}" for apk in present),
+                "无 delivery-frames 帧证据的 APK 不得留在交付目录",
+            )
+        else:
+            self.assertEqual(issues, [], f"unqualified APKs not staged out of Downloads: {issues}")
 
     def test_zero_open_gate_rejects_unqualified_downloads_apk(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -484,9 +653,32 @@ class TestZeroOpenGate(unittest.TestCase):
             (st / "staged-manifest.tsv").write_text("\n".join(staged_rows) + "\n", encoding="utf-8")
             ev_path = Path(tmp) / "runtime-evidence.tsv"
             ev_path.write_text("\n".join(ev_rows) + "\n", encoding="utf-8")
+            for apk_name, engine_name in APK_ENGINE_MAP.items():
+                _write_passing_frames(Path(tmp), engine_name, new_shas[apk_name])
+                _write_passing_resources(Path(tmp), engine_name, new_shas[apk_name])
+            frames_path = Path(tmp) / "delivery-frames-aoi.tsv"
+            saved_frames = frames_path.read_text(encoding="utf-8")
+            resources_path = Path(tmp) / "delivery-resources-aoi.tsv"
+            saved_resources = resources_path.read_text(encoding="utf-8")
 
-            # Positive: all six qualified APKs bound to runtime-evidence pass cleanly.
+            # Positive: all six qualified APKs bound to runtime-evidence + frames + resources pass cleanly.
             self.assertEqual(evaluate_downloads_clean(dl, st, evidence_manifest=ev_path), [])
+
+            # Negative: a qualified runtime row without delivery-frames evidence is not qualified.
+            frames_path.unlink()
+            self.assertEqual(
+                evaluate_downloads_clean(dl, st, evidence_manifest=ev_path),
+                ["unqualified-apk-still-in-downloads:Dragon-CrySirror.apk"],
+            )
+            frames_path.write_text(saved_frames, encoding="utf-8")
+
+            # Negative: a qualified runtime row without delivery-resources evidence is not qualified.
+            resources_path.unlink()
+            self.assertEqual(
+                evaluate_downloads_clean(dl, st, evidence_manifest=ev_path),
+                ["unqualified-apk-still-in-downloads:Dragon-CrySirror.apk"],
+            )
+            resources_path.write_text(saved_resources, encoding="utf-8")
 
             # Default evidence_manifest=None stays strictly identical to legacy behavior.
             issues_no_ev = evaluate_downloads_clean(dl, st)
@@ -868,7 +1060,19 @@ class TestZeroOpenGate(unittest.TestCase):
 
     def test_delivery_srpgstudio_five_plane_bound(self):
         self.assertTrue(callable(pc2android.game_root))
-        self._assert_engine_bound("srpgstudio")
+        manifest = CHANGE_DIR / "acceptance" / "runtime-evidence.tsv"
+        self.assertEqual(
+            evaluate_runtime_evidence_bound(manifest, "srpgstudio"), [],
+            "srpgstudio runtime-evidence 6 列仍应通过（旧纸面锚）")
+        frame_errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+        self.assertTrue(
+            any(e.startswith("missing-frame-evidence:srpgstudio") for e in frame_errs),
+            "归档 srpgstudio 证据没有 delivery-frames 帧证据：旧手写 TSV 的纸面 "
+            f"pass 不再被正式验收接受（expected missing-frame-evidence，got {frame_errs}）")
+        self.assertTrue(
+            any(e.startswith("missing-resource-evidence:srpgstudio") for e in frame_errs),
+            "归档 srpgstudio 证据没有 delivery-resources 资源清单证据：旧手写 TSV 的纸面 "
+            f"pass 不再被正式验收接受（expected missing-resource-evidence，got {frame_errs}）")
 
     def test_delivery_artemis_five_plane_bound(self):
         self.assertTrue(callable(pc2android.game_root))
@@ -888,6 +1092,137 @@ class TestZeroOpenGate(unittest.TestCase):
             )
             errs = evaluate_runtime_evidence_bound(p, "willplus")
             self.assertEqual(len(errs), 3)
+
+    def test_frame_evidence_bound_requires_sha_and_passed_title_play(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sha = "a" * 64
+            manifest = self._runtime_table(root, "srpgstudio", sha)
+            self._frames_fixture(root, "srpgstudio", sha)
+            _write_passing_resources(root, "srpgstudio", sha)
+            self.assertEqual(evaluate_runtime_evidence_bound(manifest, "srpgstudio"), [])
+            self.assertEqual(evaluate_frame_evidence_bound(manifest, "srpgstudio"), [])
+            self.assertEqual(evaluate_resource_evidence_bound(manifest, "srpgstudio"), [])
+            self.assertEqual(evaluate_engine_delivery_bound(manifest, "srpgstudio"), [])
+            self.assertEqual(
+                pc2android.evaluate_render_evidence_bound(manifest, "srpgstudio"), [])
+            self.assertEqual(
+                pc2android.evaluate_resource_evidence_bound(manifest, "srpgstudio"), [])
+
+            self._frames_fixture(root, "srpgstudio", sha, meta_sha="b" * 64)
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(any("frame-evidence-sha-mismatch:srpgstudio" in e for e in errs),
+                            errs)
+
+            self._frames_fixture(root, "srpgstudio", sha, title_asset="visible")
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(any("frame-asset-failed:srpgstudio:title" in e for e in errs),
+                            errs)
+
+            self._frames_fixture(root, "srpgstudio", sha, title_verdict="failed")
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(any("frame-asset-failed:srpgstudio:title" in e for e in errs),
+                            errs)
+
+            self._frames_fixture(root, "srpgstudio", sha, include_play=False)
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(
+                any("missing-play-frame-evidence:srpgstudio" in e for e in errs), errs)
+
+            self._frames_fixture(root, "srpgstudio", sha)
+            title = root / "srpgstudio-title.png"
+            _write_rgb_png(title, width=10, height=10)
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(
+                any("frame-file-sha-mismatch:srpgstudio:title" in e for e in errs), errs)
+
+            _write_solid_png(title, (0, 0, 0))
+            play = root / "srpgstudio-play-after.png"
+            frames = root / "delivery-frames-srpgstudio.tsv"
+            rows = [
+                ["srpgstudio", "title", title.name, _sha256_file(title),
+                 "title-background", "0.9000", "passed"],
+                ["srpgstudio", "play-scene", play.name, _sha256_file(play),
+                 "visible", "0.8000", "passed"],
+            ]
+            frames.write_text(
+                f"# engine=srpgstudio\n# artifact_sha={sha}\n"
+                "engine\tstep\tframe\tsha256\tasset\tscore\tverdict\n"
+                + "\n".join("\t".join(row) for row in rows) + "\n",
+                encoding="utf-8")
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(any("near-black-or-uniform" in e for e in errs), errs)
+
+            frames.unlink()
+            self.assertEqual(evaluate_frame_evidence_bound(manifest, "srpgstudio"),
+                             ["missing-frame-evidence:srpgstudio"])
+
+            # Resource manifest gates: missing / sha mismatch / count mismatch /
+            # unregistered substitution / substitution anomaly.
+            self._frames_fixture(root, "srpgstudio", sha)
+            resources = root / "delivery-resources-srpgstudio.tsv"
+            saved_resources = resources.read_text(encoding="utf-8")
+            resources.unlink()
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(
+                any(e.startswith("missing-resource-evidence:srpgstudio") for e in errs), errs)
+            resources.write_text(saved_resources, encoding="utf-8")
+
+            _write_passing_resources(root, "srpgstudio", "b" * 64)
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(
+                any(e.startswith("resource-sha-mismatch:srpgstudio") for e in errs), errs)
+
+            _resource_rows = [
+                {"engine": "srpgstudio", "state": "category", "kind": "image",
+                 "name": "-", "expected": 1, "observed": 1, "substitution": 1,
+                 "verdict": "passed", "detail": "image fixture"},
+                {"engine": "srpgstudio", "state": "category", "kind": "audio",
+                 "name": "-", "expected": 1, "observed": 1, "substitution": 0,
+                 "verdict": "passed", "detail": "audio fixture"},
+                {"engine": "srpgstudio", "state": "category", "kind": "font",
+                 "name": "-", "expected": 1, "observed": 1, "substitution": 0,
+                 "verdict": "passed", "detail": "font fixture"},
+                {"engine": "srpgstudio", "state": "category", "kind": "video",
+                 "name": "-", "expected": 0, "observed": 0, "substitution": 0,
+                 "verdict": "passed", "detail": "video_count=0"},
+                {"engine": "srpgstudio", "state": "resource", "kind": "image",
+                 "name": "image:fixture", "expected": "jpeg", "observed": "png",
+                 "substitution": "none", "verdict": "passed", "detail": "unregistered"},
+                {"engine": "srpgstudio", "state": "resource", "kind": "audio",
+                 "name": "audio:fixture", "expected": "ok", "observed": "ok",
+                 "substitution": "none", "verdict": "passed", "detail": "fixture"},
+                {"engine": "srpgstudio", "state": "resource", "kind": "font",
+                 "name": "font:fixture", "expected": "ok", "observed": "ok",
+                 "substitution": "none", "verdict": "passed", "detail": "fixture"},
+            ]
+            render_evidence.write_resources_manifest(
+                resources, _resource_rows, engine="srpgstudio", artifact_sha=sha,
+                inventory_source="derived")
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(
+                any(e.startswith("resource-substitution-unregistered:image:image:fixture")
+                    for e in errs), errs)
+
+            _resource_rows[0]["substitution"] = 0
+            _resource_rows[4]["substitution"] = "format:jpeg->png"
+            _resource_rows[4]["verdict"] = "failed"
+            _resource_rows[4]["detail"] = "anomaly=decode-failed"
+            render_evidence.write_resources_manifest(
+                resources, _resource_rows, engine="srpgstudio", artifact_sha=sha,
+                inventory_source="derived")
+            errs = evaluate_frame_evidence_bound(manifest, "srpgstudio")
+            self.assertTrue(
+                any(e.startswith("resource-substitution-anomaly:image:image:fixture")
+                    for e in errs), errs)
+
+            _write_passing_resources(root, "srpgstudio", sha)
+            self.assertEqual(evaluate_frame_evidence_bound(manifest, "srpgstudio"), [])
+
+            aoi_manifest = self._runtime_table(root, "aoi", sha)
+            self._frames_fixture(root, "aoi", sha)
+            _write_passing_resources(root, "aoi", sha)
+            self.assertEqual(evaluate_frame_evidence_bound(aoi_manifest, "aoi"), [])
 
     def test_release_docs_and_m2_backlog_frozen(self):
         self.assertTrue(callable(pc2android.run))

@@ -859,6 +859,39 @@ def evaluate_audio_plane_evidence(audio_records):
     return errors
 
 
+def _load_render_evidence_module():
+    """Load sibling render_evidence.py whether or not scripts/ is on sys.path."""
+    try:
+        import render_evidence  # noqa: F401
+        return render_evidence
+    except ImportError:
+        import importlib.util
+        path = Path(__file__).resolve().parent / 'render_evidence.py'
+        spec = importlib.util.spec_from_file_location('pc2android_render_evidence', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+
+def evaluate_render_evidence_bound(manifest_path, engine, evidence_dir=None):
+    """素材级渲染证据门禁：runtime-evidence 行 artifact_sha 必须与
+    delivery-frames-<engine>.tsv 及 delivery-resources-<engine>.tsv 绑定；
+    帧经素材/可见性判定通过，资源清单分类完整、数量集合精确一致、替换已登记
+    且无异常。"""
+    return _load_render_evidence_module().evaluate_frame_evidence_bound(
+        manifest_path, engine, evidence_dir)
+
+
+def evaluate_resource_evidence_bound(manifest_path, engine, evidence_dir=None,
+                                     game_dir=None, expected_resources=None):
+    """资源清单证据门禁：runtime-evidence 行 artifact_sha 必须与
+    delivery-resources-<engine>.tsv 绑定；image/audio/video/font 类别行全
+    passed，资源集合不能多不能少，format/asset 替换必须登记且无异常。"""
+    return _load_render_evidence_module().evaluate_resource_evidence_bound(
+        manifest_path, engine, evidence_dir, game_dir=game_dir,
+        expected_resources=expected_resources)
+
+
 TEXT_ENGINE_SIGNATURES = {
     'Aoi/AGS': 'aoi',
     'Prison': 'pasture',

@@ -1,0 +1,12 @@
+# Day-1 baseline red evidence (2026-12-15)
+# Old M1 srpgstudio pass relied on hand-written runtime-evidence.tsv; new asset-derived checks reject it.
+r4_02_title stats: {"width": 2400, "height": 1080, "size": [2400, 1080], "mean": 0.8, "dark_fraction": 0.9841, "lit_fraction": 0.0161, "unique_colors": 169, "near_black": true, "near_uniform": false, "visible": false, "path": "/Users/pengweiye/.pc2android/m1-evidence/srpgstudio/r4_02_title.png"}
+titleback meta: {'step': 'title', 'name': '风景', 'pool_set': 'A', 'slot': 11, 'record': 0, 'kind': 'jpeg', 'size': (640, 480), 'sha256': '9683f1fc9347b65881e8b50ba4a896f5a5bb7a8feb0035d3aba9f5954218de86', 'required': True}
+r4 title asset match: {'score': 0.0091, 'passed': False, 'threshold': 0.45, 'region': (480, 0, 1920, 1080), 'region_label': 'fit', 'metrics': {'luma_corr': 0.0203, 'color_sim': 0.0, 'hist_sim': 0.0, 'mad': 152.93}, 'frame_stats': {'width': 2400, 'height': 1080, 'size': (2400, 1080), 'mean': 0.8, 'dark_fraction': 0.9841, 'lit_fraction': 0.0161, 'unique_colors': 169, 'near_black': True, 'near_uniform': False, 'visible': False}, 'region_stats': {'width': 2400, 'height': 1080, 'size': (2400, 1080), 'mean': 0.61, 'dark_fraction': 0.9948, 'lit_fraction': 0.0055, 'unique_colors': 183, 'near_black': True, 'near_uniform': False, 'visible': False}, 'near_black': True, 'near_uniform': False, 'detail': 'score=0.0091 threshold=0.45 region=(480, 0, 1920, 1080) (fit) luma_corr=0.020 hist=0.000 colour=0.000 near_black=True near_uniform=False'}
+r4 title verdict: ('failed', 0.0091, 'asset=title-background name=风景 kind=jpeg score=0.0091 threshold=0.45 region=(480, 0, 1920, 1080) (fit) luma_corr=0.020 hist=0.000 colour=0.000 near_black=True near_uniform=False')
+old archive srpgstudio blockers: ['missing-frame-evidence:srpgstudio']
+old archive aoi blockers: ['missing-frame-evidence:aoi']
+old archive pasture blockers: ['missing-frame-evidence:pasture']
+old archive artemis blockers: ['missing-frame-evidence:artemis']
+old archive bishop blockers: ['missing-frame-evidence:bishop']
+old archive willplus blockers: ['missing-frame-evidence:willplus']

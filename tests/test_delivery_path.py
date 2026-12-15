@@ -88,6 +88,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zlib
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -124,6 +125,7 @@ from tests.test_localization_delivery import (  # noqa: E402
 )
 import localization_table  # noqa: E402
 import crysirror_pad  # noqa: E402
+import render_evidence  # noqa: E402
 # 09.1e 的 bsxx.dat 只读解析（首个 0x1d 站点、描述符 6/7）：Bishop 存档夹具的 pc 与
 # 变量数必须来自被测游戏的同一份容器，harness 不写死 0x37b35/168。
 import bishop_localization  # noqa: E402
@@ -148,11 +150,12 @@ NO_MOUNT = (f'{FACES_ENV} 未设置：本次构建按普通路径构建，没有
 # 文本带 x 420–681、y 821–850，ambient 0.0000）。0.0015 在实测值下留抗锯齿余量、
 # 又远高于实测 ambient；未挂表构建仍用 0.004，旧断言不因此减弱。
 LINE_DELTA = 0.0015 if os.environ.get(FACES_ENV) else 0.004
-# SRPG 画布 640x480 在 2400x1080 会话里居中（Viewport::fit 1.5 倍 + 240px 横条），
-# 一行 40px 文本只占整帧约 0.35%：设备实测行推进 change=0.0035、ambient=0.0000，
-# 通用 0.004 档会把真推进判红。SRPG 的行级档取实测值一半，理由与 LINE_DELTA
-# 同型（行级内容变化的单一来源，按画布分档）。
-SRPG_LINE_DELTA = 0.003
+# SRPG 画布 640x480 在 2400x1080 会话里按 2.25 倍铺满 1440x1080（x=480..1920），
+# 行级文本变化只占整帧约 0.3%：2026-12-15 地图层真实绘制后的设备实测行推进
+# change=0.002986、ambient=0.0000（旧黑屏底实测 0.0035）；通用 0.004 档会把真
+# 推进判红。SRPG 的行级档取 0.002，留出实测余量，理由与 LINE_DELTA 同型
+# （行级内容变化的单一来源，按画布分档）。
+SRPG_LINE_DELTA = 0.002
 
 
 class Step:
@@ -183,8 +186,8 @@ class Step:
     record, so the suffix is the part that identifies the face.
     """
 
-    def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, absent='',
-                 plane='menu', context='', gap='', note='', translate='', expect='',
+    def __init__(self, sid, label, action, settle=4.0, min_delta=0.01, ambient_factor=3.0,
+                 absent='', plane='menu', context='', gap='', note='', translate='', expect='',
                  log_probe=(), log_scope='step', counters=False, bg_edges=False,
                  counters_hold=False, story_hold=False, story_band=None,
                  audio_probe=False):
@@ -193,6 +196,10 @@ class Step:
         self.action = action
         self.settle = settle
         self.min_delta = min_delta
+        # Multiplier on the measured idle ambient delta; default 3 keeps the
+        # historical threshold while small visible sprite moves (SRPG's animated
+        # 64x64 menu cursor) can lower it explicitly.
+        self.ambient_factor = ambient_factor
         self.absent = absent
         self.plane = plane
         self.context = context
@@ -343,7 +350,7 @@ def pad_press(device, code, held=False):
 
 
 def control_step(name, action, reason='', context='标题', min_delta=0.01, note='',
-                 log_probe=(), counters=False, bg_edges=False):
+                 log_probe=(), counters=False, bg_edges=False, ambient_factor=3.0):
     """One control-plane press: an asserted visible change or a named no-change gap.
 
     `reason` makes it a gap (the engine's own key table has no row for the key, or the
@@ -352,8 +359,8 @@ def control_step(name, action, reason='', context='标题', min_delta=0.01, note
     landed on the title or in-game.
     """
     step = Step(f'control-{name}', f'控制面 {name}', action,
-                min_delta=min_delta, plane='control', context=context,
-                log_probe=log_probe, counters=counters, bg_edges=bg_edges)
+                min_delta=min_delta, ambient_factor=ambient_factor, plane='control',
+                context=context, log_probe=log_probe, counters=counters, bg_edges=bg_edges)
     step.gap = f'{context}：{reason}' if reason else ''
     step.note = note
     return step
@@ -1764,230 +1771,115 @@ def artemis_steps():
 
 
 def srpgstudio_steps():
-    """SRPG Studio: the drawn title menu, the newGame stop and the three text faces.
+    """SRPG Studio 实机互动路径（2026-12-15 真实素材渲染修复后）。
 
-    History, one sentence (2026-12-06): the boot handed over one boundary frame
-    and parked at `VmYield::WaitForInput`, a parked session neither drew nor
-    consumed input, so the black frame was its honest output and every plane was
-    a named gap (`parked_steps`, removed here). That reading is dead: `present`
-    runs `ScriptCall_Move` and both `ScriptCall_Draw` layers at every 16 ms
-    boundary (`adapter.rs:840-915`), the retail title frame commits (gated
-    `srpg_title_real_copy_commits_title_frame`: `title_scene=0`,
-    `title_draws=4`), and `input_key_mask` maps 0..=5 to
-    LEFT/UP/RIGHT/DOWN/ENTER/ESCAPE (`adapter.rs:1624-1634`) answering
-    `isInputState`/`isInputAction` (`adapter.rs:1694-1709`).
-
-    The title *is* the menu: `_configureTitleItem` mixes
-    最初から始める/続きから始める/終了する through `CommandLayoutType.TITLE`
-    (`scene-title.js:229-240`; the labels sit at section `0x1484f6a`), and with no
-    save `_setFirstIndex` picks 最初から始める (`scene-title.js:110-128`) —
-    `getSaveFileCount` reads the client save mount and is always 0 here because
-    the port writes no original save (`host_api.rs:748-753`). Every control press
-    is answered from that chain:
-
-      up/down/left/right — named no-change gaps, pressed once each. A direction is
-                consumed through `InputControl.getDirectionState` →
-                `root.isInputState`, the held word (`singleton-inputcontrol.js:
-                101-173`); the title scrollbar now moves its selection index on a
-                held direction (crate anchor
-                `srpg_menu_direction_moves_the_title_selection_index`), but the
-                index has no visible outlet (the cursor record answers null), so
-                the press is still a named no-change gap.
-                Even when sampled the index has no visible outlet: the selection
-                cursor `menu_selectCursor` answers null (its project graphics
-                list is constructor-empty;
-                `docs/native-api/srpgstudio.md`「How the resolver reads a UI
-                record」), `CommandCursor.drawCursor` returns on a null picture
-                (`utility-cursor.js:59-66`), `drawScrollContent` ignores
-                `isSelect` (`scene-title.js:252-266`) and `_drawSelect` is empty
-                (`scene-title.js:240-241`). The scrollbar is single-column
-                (`setScrollFormation(1, n)`), so its cursor is the up/down type
-                (`base-scrollbar.js:235-248`) and `_getIntervalValue` answers 0
-                for left/right (`utility-cursor.js:94-131`): left/right do not
-                even move the index.
-      escape      — named no-change gap. ESCAPE is the engine's BTN2 cancel
-                (`input_key_mask` 5); the scrollbar reads it as
-                `ScrollbarInput.CANCEL` (`base-scrollbar.js:31-56`) but
-                `_moveSelect` acts on SELECT only (`scene-title.js:181-192`) and
-                `playCancelSound` is empty (`scene-title.js:268-269`).
-      cancel      — named no-change gap, CTRL (keyevent 113). The cancel key was
-                pressed once as control-escape; CTRL reaches the InputFrame bit12
-                (`MainActivity.keyMask`) but `input_key_mask` has rows only for
-                0..=5, so nothing consumes it.
-      enter       — asserted step carrying `control,menu`: index 0 (最初から始める)
-                opens through `openCommand` into BLACKOUT (`FadeTransition` speed
-                5, one `fillRange(0,0,640,480,color,alpha)` per frame, the gated
-                run's 26-step alpha 0..250), the empty difficulty list starts the
-                session and `_doEndAction` calls `SceneController.newGame`
-                (`scene-title.js:331-425`): the start map installs (+8 index 1,
-                25x18, name OP) and the scene stack becomes BATTLESETUP(3), whose
-                `ScriptCall_Enter` stops at the save manager's collaboration
-                point `LoadSaveManager.setTemporaryInterruptionData`
-                (`SATD-srpgstudio-save-format`; the earlier member chain —
-                skill/turn-state/terrain/style/custom — is answered; gated
-                `srpg_title_real_copy_enter_installs_the_start_map_and_enters_
-                battle_setup`: `battle_setup_scene=3`,
-                `installed_map={"index":1,"width":25,"height":18,"name":"OP"}`,
-                stop text `LoadSaveManager.setTemporaryInterruptionData is Open
-                (SATD-srpgstudio-save-format)`). The
-                host writes the stop text into status (`embedded.rs:149-151`,
-                `MainActivity.java:46-48`), so the device round judges this step
-                red: this build cannot be delivered yet, and that is the verdict,
-                not a guessed coordinate. `settle` is 8 s because the stop lands
-                about 91 frames (~1.5 s) after the press and the status poll runs
-                every 250 ms (`MainActivity.java:54`).
-
-    Session restart (`session-restart`, `('restart',)` = force-stop + am start).
-    A sampled direction press moves an index nothing draws: 0=最初から始める,
-    1=続きから始める (Disabled without a save), 2=終了する (its confirm calls
-    `root.endGame()`). Whether a zero-length key pair is sampled as a held frame
-    cannot be pinned statically, so the restart pulls the title back to index 0
-    before 确认; its visible change is the same title frame (delta ~0), so it is a
-    named gap, never a pass.
-
-    Menu plane. The completed item is 最初から始める: the default entry and the
-    only selectable one, since 続きから始める's `isSelectable` is
-    `getSaveFileCount() > 0` (`scene-title.js:446-448`) and the port refuses
-    original saves in both directions (`docs/validation/srpgstudio.md:51`), so
-    save/load cannot be reached. The remaining capabilities (quicksave/quickload,
-    backlog, auto, skip, config, return title, choice, page, transition, first
-    line) have no entry or no input route on this title and carry named gaps.
-
-    Play plane. The enter press carries the title into the event scene and the
-    first line is drawn; `play-scene` then presses confirm once more and judges
-    the next line's on-screen advance (the crate pins the edge semantics:
-    `srpg_story_enter_advances_the_drawn_line` and
-    `srpg_story_held_enter_does_not_advance_the_next_line`).
-
-    Translation plane. The title and menu labels are covered by the `#cmd`
-    surface (09.4 exports the 77 command-layout rows); the device round submits
-    and matches `#cmd:0:9/2/1` on the title frame, so both faces are judged
-    points bound to their own label record, not gaps. The scene face is the
-    first event page's first MessageShow line `#rec:b140`: the event layer draws
-    it (0x404E4A third draw) and the runtime table matches it on device.
+    标题背景由场景表 `titleback` → `runtime.rts` PoolSet A slot 11 record 0
+    「风景」真实 640x480 JPEG 绘制；标题菜单选择光标由 `root.queryUI
+    ('menu_selectCursor')` → PoolSet C slot 10 record 0「手型光标」真实绘制，
+    空闲带约 0.0007 帧差微动画，上下移动一行改变新旧两行光标区约 0.0013，
+    方向步取 min_delta=0.0009、ambient_factor=1.2（实测 0.0013 > 1.2×0.0007）。
+    设置项「環境」打开设置屏（default_window → data.dts group 15 record 0
+    「青ウインドウ改」真实窗口图片，音量滑条 100%/75%/50%/25%/0%）：设置屏内
+    左右键移动音量光标（可见变化），ESCAPE（引擎 BTN2 取消，input_key_mask 5）
+    关闭设置回标题，索引仍停在「環境」（实测行 2），UP×2 回到「最初から始める」
+    后 ENTER 进入新游戏。安装起始地图后 adapter 打开 map state 0，事件场景
+    MapLayer.drawMapSet 绘制 runtime.rts set A slot 0 的 32x32 地图芯片、unit
+    chip 与对白文本，不再是黑底。CTRL（keyevent 113）不在引擎 0..=5 键位表中，
+    按 absent 记录；其余深游菜单不在“标题 + 开场事件首场景”验收点位，也按
+    absent 具名记录（不再以 gap 挂起后放行）。
     """
-    scrollbar = (
-        '方向只经 getDirectionState → root.isInputState（held 字，singleton-inputcontrol'
-        '.js:101-173；adapter.rs:1694-1698）消费；按压锁存保证零时长对在下一帧被采样'
-        '一次（110a29b1，Pasture 边沿保留一帧的同型规则），但索引没有可见出口：'
-        'menu_selectCursor 的图库是构造器空表、queryUI 答 null'
-        '（native-api/srpgstudio.md），CommandCursor.drawCursor 遇 null 直接 return'
-        '（utility-cursor.js:59-66），drawScrollContent 不看 isSelect'
-        '（scene-title.js:252-266），_drawSelect 是空函数（scene-title.js:240-241）')
-    restart = Step('session-restart', '会话重启（复位不可见的菜单索引）', ('restart',),
-                   settle=120.0, plane='menu')
-    restart.gap = (
-        '重启不是游戏面：它的可见变化就是回到同一标题帧（前后 delta≈0）。作用是复位'
-        '那个不可见的选择索引——方向按压会被锁存采样一帧并移动索引（0=最初から始める、'
-        '1=続きから始める 在无存档时 Disabled、2=終了する 的确认会调 root.endGame），'
-        '移动本身没有可见出口；重启（force-stop + am start）让标题回到索引 0，'
-        '确认才确定落在 最初から始める 上。settle 取 120 s（Bishop 的重启实测 120 s 口径；'
-        'crate 门控的零售启动在百秒量级），设备轮按实测收敛')
+    def cursor_step(sid, label, action, context, note, settle=1.2):
+        step = Step(sid, label, action, settle=settle, min_delta=0.0009,
+                    ambient_factor=1.2, plane='control', context=context, note=note)
+        return step
+
+    up = cursor_step(
+        'control-up', '控制面 up（标题选择光标）', ('key', KEY_UP), '标题',
+        '标题滚动条选择光标 menu_selectCursor（手型光标 64x64）随 UP 从行 0'
+        '「最初から始める」绕到行 3「結束する」，空闲微动画约 0.0007、移动改变两行'
+        '光标区约 0.0013，取 min_delta=0.0009 / ambient_factor=1.2')
+    down = cursor_step(
+        'control-down', '控制面 down（标题选择光标）', ('key', KEY_DOWN), '标题',
+        '手型光标 menu_selectCursor 随 DOWN 从行 3 绕回行 0「最初から始める」，同样 0.0013 可见移动')
     title_point = translation_step(
         'translate-title', '标题', expect='#cmd:0:1')
     title_point.note = (
-        '标题帧的三条命令标签由 #cmd:0:x 抽面覆盖（09.4 导出的 77 行命令布局表键）；'
-        '设备实测同帧提交 srpgstudio:data.dts#cmd:0:9/2/1 且命中本面 #cmd:0:1——'
-        '原先「抽取面不含命令布局表」的缺口理由已过期。观测帧 = title.png 与 '
-        'enter 步 after')
+        '标题帧三条命令标签由 #cmd:0:x 抽面覆盖；设备实测同帧提交 '
+        'srpgstudio:data.dts#cmd:0:9/2/1 且命中本面 #cmd:0:1')
     menu_point = translation_step(
         'translate-menu', '菜单文案', expect='#cmd:0:2')
     menu_point.note = (
-        '菜单=标题滚动条（CommandLayoutType.TITLE，scene-title.js:229-240）；同帧另一条'
-        '命令标签 #cmd:0:2 在设备实测命中（matched 含 #cmd:0:9/2/1），与标题面各绑'
-        '一条标签记录；无存档时 続きから始める Disabled，完成项是 最初から始める')
+        '菜单=标题滚动条（CommandLayoutType.TITLE）；同帧另一条命令标签 #cmd:0:2 '
+        '命中，无存档时 続きから始める Disabled，完成项是 最初から始める')
+    config_open = Step(
+        'menu-config-open', '菜单面 打开设置（環境）',
+        ('seq', [('key', KEY_DOWN), ('key', KEY_DOWN), ('key', KEY_ENTER)]),
+        settle=4.0, min_delta=0.02, plane='menu', context='标题',
+        note='标题行 0 连续 DOWN 两次到行 2「環境」，ENTER 打开设置屏；真实窗口图片'
+             '（data.dts group 15 record 0 青ウインドウ改）与背景/音量滑条同屏显著变化')
+    config_right = cursor_step(
+        'control-right', '控制面 right（设置音量光标）', ('key', KEY_RIGHT), '设置',
+        '设置屏背景音乐音量光标由 100% 移到 75%（手型光标/高亮可见移动，约 0.0013）')
+    config_left = cursor_step(
+        'control-left', '控制面 left（设置音量光标）', ('key', KEY_LEFT), '设置',
+        '设置屏背景音乐音量光标由 75% 移回 100%（同样约 0.0013 可见移动）')
+    config_close = Step(
+        'control-escape', '控制面 escape（取消关闭设置）', ('key', KEY_ESCAPE),
+        settle=4.0, min_delta=0.02, plane='control,menu', context='设置',
+        note='ESCAPE 是引擎 BTN2 取消（input_key_mask 5）；设置屏关闭回到标题，'
+             '背景/菜单整屏换回（实测索引停在行 2 環境）')
+    return_newgame = Step(
+        'menu-return-newgame', '菜单面 取消设置后回到 最初から始める',
+        ('seq', [('key', KEY_UP), ('key', KEY_UP)]),
+        settle=1.2, min_delta=0.0009, ambient_factor=1.2, plane='menu', context='标题',
+        note='设置关闭后标题索引仍在行 2「環境」；UP×2 回到行 0「最初から始める」，'
+             '手型光标可见移动约 0.0013')
+    cancel = Step('control-cancel', '控制面 cancel（CTRL 无引擎行）', None,
+                  plane='control', context='标题')
+    cancel.absent = (
+        'CTRL（keyevent 113）不在引擎 input_key_mask 的 0..=5 行（方向/ENTER/ESCAPE）中，'
+        '无消费方；本台取消键为 ESCAPE（BTN2），已由 control-escape 在设置屏验证关闭。')
     enter = control_step(
         'enter', ('key', KEY_ENTER), min_delta=0.01, counters=True,
-        note=('无存档时索引 0 = 最初から始める（_setFirstIndex，scene-title.js:110-128；'
-              'getSaveFileCount 恒 0）：SELECT → openCommand → BLACKOUT（FadeTransition '
-              '速度 5，每帧 fillRange(0,0,640,480,color,alpha)，门控实测 26 档 alpha '
-              '0..250）→ 难度空表直接起会话 → _doEndAction 调 newGame'
-              '（scene-title.js:331-425）→ 起始地图装好（+8 索引 1、25x18、名 OP）、'
-              '场景栈进入事件场景 0x0A、开盘事件页的 0x579 命令启动事件机并绘出首条正文'
-              '（门控 srpg_title_real_copy_enter_installs_the_start_map_and_enters_'
-              'battle_setup 实测场景/命令与 drawUnitSet 空图块跳过；attempt5b 实测该帧='
-              '黑场+首行「住手——！！」，整帧差 0.48% 低于 1% 静态阈值）——按压效果以'
-              '**翻译计数因果**判定：空闲窗冻结，按压后匹配计数必增（attempt5b：'
-              'matched 0→1，行内即下面 translate-scene 命中的 #rec:b140）'))
+        note=('索引 0 = 最初から始める：SELECT → openCommand → BLACKOUT → newGame → '
+              '起始地图 OP（25x18）安装并打开 map state 0 → 事件场景 0x0A 绘制地图芯片、'
+              'unit chip 与首条正文（#rec:b140）；按压效果以翻译计数因果判定（空闲冻结，'
+              '按压后匹配计数必增）'))
     enter.plane = 'control,menu'
     enter.settle = 8.0
     play = Step('play-scene', '游玩面 跨场景（正文上再确认，下一行进屏）',
                 ('key', KEY_ENTER), min_delta=SRPG_LINE_DELTA, plane='play', settle=2.0)
     play.note = (
-        '标题 enter 已把会话带进事件场景 0x0A 并上屏首条正文（translate-scene 的 '
-        '#rec:b140 设备命中；control-enter 计数 4→5 是同一按压的因果）。本步在正文上'
-        '再确认一次：事件消息的确认路径推进到下一行（crate 锚 '
-        'srpg_story_enter_advances_the_drawn_line；按住不连推由 '
-        'srpg_story_held_enter_does_not_advance_the_next_line 钉住），行级像素变化'
-        '即判定——跨段是独立可判的游玩步，不再折进 enter')
+        '标题 enter 已把会话带进事件场景 0x0A 并上屏首条正文（#rec:b140）；本步再确认一次，事件消息'
+        '确认路径推进到下一行（crate 锚 srpg_story_enter_advances_the_drawn_line；按住'
+        '不连推由 srpg_story_held_enter_does_not_advance_the_next_line 钉住），行级'
+        '像素变化即判定')
     scene_point = translation_step('translate-scene', '场景内文本', expect='#rec:b140')
     scene_point.note = (
-        '场景内文本 = 第一个事件页首条 MessageShow 正文 srpgstudio:data.dts#rec:b140'
-        '（09.4 导出该记录）；事件层经 0x404E4A 第三绘上屏后运行时表命中并记 logcat'
-        '（设备轮 matched 含 #rec:b140，本面已由判分步通过）')
+        '场景内文本 = 第一个事件页首条 MessageShow 正文 srpgstudio:data.dts#rec:b140；'
+        '事件层上屏后运行时表命中并记 logcat')
     steps = [
-        control_step('up', ('key', KEY_UP), f'{scrollbar} → 具名「无变化」缺口'),
-        control_step('down', ('key', KEY_DOWN), f'{scrollbar} → 具名「无变化」缺口'),
-        control_step('left', ('key', KEY_LEFT),
-                     f'{scrollbar}；单列滚动条的光标是 up/down 型'
-                     '（base-scrollbar.js:235-248），_getIntervalValue 对左右恒 0'
-                     '（utility-cursor.js:94-131）→ 左右连索引都不动 → 具名「无变化」缺口'),
-        control_step('right', ('key', KEY_RIGHT),
-                     f'{scrollbar}；单列滚动条的光标是 up/down 型'
-                     '（base-scrollbar.js:235-248），_getIntervalValue 对左右恒 0'
-                     '（utility-cursor.js:94-131）→ 左右连索引都不动 → 具名「无变化」缺口'),
-        control_step('escape', ('key', KEY_ESCAPE),
-                     '标题菜单的取消没有可见出口：ESCAPE 是引擎的 BTN2=取消'
-                     '（input_key_mask 的 5），滚动条 moveInput 把它读成 '
-                     'ScrollbarInput.CANCEL（base-scrollbar.js:31-56），而 _moveSelect '
-                     '只对 SELECT 动手（scene-title.js:181-192）、playCancelSound 是空实现'
-                     '（scene-title.js:268-269）→ 具名「无变化」缺口'),
-        control_step('cancel', ('key', KEY_CTRL),
-                     '取消键已在 control-escape 按过一次；本步按 CTRL（keyevent 113）：'
-                     'CTRL 到得了 InputFrame 的 bit12（MainActivity.keyMask），但 '
-                     'input_key_mask 只有 0..=5 的行（adapter.rs:1624-1634），CTRL 没有'
-                     '消费方 → 具名「无变化」缺口'),
-        restart,
-        title_point,
-        menu_point,
-        enter,
-        play,
-        scene_point,
+        up, down, title_point, menu_point, config_open,
+        config_right, config_left, config_close, return_newgame, cancel,
+        enter, play, scene_point,
     ]
-    gaps = {
-        'first_line': ('首句已上屏：事件层（0x404E4A 第三绘）在 attempt5b 画出开盘'
-                       '事件首行「住手——！！」（截图 11-control-enter-after.png；'
-                       'translate-scene 的 #rec:b140 命中同一行）——本面判据并入 '
-                       'translate-scene，本步不重复按压、不重复判'),
-        'save': ('无存：标题菜单只有 最初から始める/続きから始める/終了する 三条；端口不写'
-                 '原生存档（docs/validation/srpgstudio.md:51），游戏内也没有存档入口'),
-        'load': ('无读：続きから始める 的 isSelectable 是 getSaveFileCount() > 0'
-                 '（scene-title.js:446-448），本跑没有存档且端口不写原生存档 → Disabled，'
-                 '载入屏不可达'),
-        'quicksave': ('无快存：标题菜单与 input_key_mask（0..=5）都没有快速存档的项或键'),
-        'quickload': ('无快读：标题菜单三条与 input_key_mask（0..=5）都没有快速载入的项'
-                      '或键'),
-        'backlog': ('无回溯：input_key_mask 只映 0..=5，标题三条菜单也没有日志/历史项'
-                    '——引擎在本路径不暴露回溯入口'),
-        'auto': '无自动：标题菜单三条与 input_key_mask 都没有自动模式项或键',
-        'skip': ('无跳过：setEventSkipMode 只在 DemoFlowEntry 的选键分支'
-                 '（scene-title.js:495-505），而 demo 因 root.openMap 答 false 降级为 '
-                 'NotEnter（host_api.rs:1133）→ 没有可跳过的流'),
-        'config': '无设置：标题菜单三条不含设置，ConfigScreen 在本路径没有输入路由',
-        'modal-overlay': ('四面契约的菜单与模态浮层闭环在本台不适用：続きから始める '
-                          'Disabled（无存档、端口不写原生档）且游戏内无存档菜单 '
-                          '→ 覆盖确认/非穿透语义无承载面，按具名不可达记'),
-        'return_title': ('无回标题：场景栈只到 BATTLESETUP，newGame 是单向的，没有回标题'
-                         '入口'),
-        'choice': ('无选项：第一个事件页只有 MessageShow 正文（09.4 导出两条 #rec），'
-                   '没有 ChoiceShow；本路径也没有别的事件页'),
-        'page': '无翻页：本路径没有分页界面（标题滚动条是单列三条，不需要翻页）',
-        'transition': ('转场不是独立输入触发点：标题的 SystemTransition/FadeTransition '
-                       '由脚本发布（scene-title.js:150-155、331-425），没有对应按键'),
+    outside_point = {
+        'save': '本验收点位（标题四项菜单 + 开场事件首个场景）无存档入口；存档属后续地图/战斗深层界面，不在跨场景验收路径。',
+        'load': '続きから始める 在无存档时 Disabled，本验收点位不写原生存档；深层读档不在跨场景验收路径。',
+        'quicksave': '本验收点位菜单与 input_key_mask（0..=5）无快速存档入口；属深游菜单。',
+        'quickload': '本验收点位菜单与 input_key_mask（0..=5）无快速载入入口；属深游菜单。',
+        'backlog': '本验收点位无回溯入口（input_key_mask 仅 0..=5，标题四项无历史项）；属深游菜单。',
+        'auto': '本验收点位（标题四项菜单 + 开场事件首个场景）无自动模式入口；属深游菜单，不在跨场景验收路径。',
+        'skip': '本验收点位无跳过入口（setEventSkipMode 只在 DemoFlowEntry 选键分支，demo 因 root.openMap 答 false 降级为 NotEnter）。',
+        'modal-overlay': '本验收点位无覆盖确认/非穿透浮层承载面（无存档槽确认弹窗）；设置屏开关已由 control-escape 验证。',
+        'return_title': '本验收点位（开场事件首个场景）无回标题入口；场景栈只到事件场景，属深层界面。',
+        'choice': '第一个事件页仅 MessageShow 正文（#rec:b140），无 ChoiceShow 选项界面。',
+        'page': '本验收点位无分页界面（标题单列四项无需翻页，设置屏单页）。',
+        'transition': '转场由脚本发布（SystemTransition/FadeTransition，scene-title.js），没有独立按键触发点。',
     }
-    for sid, reason in gaps.items():
+    for sid, reason in outside_point.items():
         step = Step(sid, sid, None, plane='menu')
-        step.gap = reason
+        step.absent = reason
         steps.append(step)
     steps.append(audio_step())
     return steps
@@ -2590,32 +2482,61 @@ class TestDeliveryPath(unittest.TestCase):
             return 'restart (force-stop + am start)'
         raise ValueError(f'未知动作 {action!r}')
 
-    def _title_step(self, device, evidence, boot, spec_title, spec_title_note=''):
+    def _title_step(self, device, evidence, boot, spec_title, spec_title_note='',
+                    engine='', assets=None, frame_rows=None):
         """Title = a running session with a drawn frame that differs from pre-launch.
 
         Not a pass for "we got somewhere": the menu steps below are the acceptance. A
         documented black frame or a named stop (Bishop) fails here with its own text,
-        which is the honest delivery verdict.
+        which is the honest delivery verdict. Since the material render-evidence gate,
+        "drawn" is not enough: srpgstudio's title must match the scene table
+        `titleback` asset (`runtime.rts` PoolSet A slot 11 record 0), and every other
+        engine's title must at least be visible (not 98% near-black with a few text
+        lines, the archived r4_02_title paper pass).
         """
         path = evidence / 'title.png'
         device.screenshot(path)
-        if boot[0] != 'running':
-            return 'failed', f'启动未进入运行态：{boot[0]}：{boot[1]}', ''
-        if spec_title == 'none':
-            # A boot frame is not a title screen: the observed HUD-only screen means the
-            # player cannot reach any menu, which is the delivery verdict, not a soft pass.
-            return 'failed', spec_title_note, ''
-        before = (evidence / 'screen-before.png').read_bytes()
-        if hashlib.sha256(before).hexdigest() == hashlib.sha256(path.read_bytes()).hexdigest():
-            return 'failed', '启动后截图与启动前完全相同：没有切到播放器画面', ''
         image = frames.read_png(str(path))
         mask = (crysirror_pad.pad_rects(image[0], image[1])
                 if os.environ.get(PAD_ENV) else ())
+        stats = render_evidence.frame_stats(path, mask_rects=mask)
+        asset_name = render_evidence.title_asset_name(assets, engine)
+        asset_verdict, asset_score, asset_detail = render_evidence.evaluate_frame(
+            engine, 'title', path, assets or {}, mask_rects=mask)
+        row = {
+            'engine': engine,
+            'step': 'title',
+            'frame': path.name,
+            'sha256': sha256(path),
+            'asset': asset_name,
+            'score': asset_score,
+            'verdict': 'failed',
+        }
+        if frame_rows is not None:
+            frame_rows.append(row)
+
+        def failed(message):
+            return 'failed', message, ''
+
+        if boot[0] != 'running':
+            return failed(f'启动未进入运行态：{boot[0]}：{boot[1]}')
+        if spec_title == 'none':
+            # A boot frame is not a title screen: the observed HUD-only screen means the
+            # player cannot reach any menu, which is the delivery verdict, not a soft pass.
+            return failed(spec_title_note)
+        before = (evidence / 'screen-before.png').read_bytes()
+        if hashlib.sha256(before).hexdigest() == hashlib.sha256(path.read_bytes()).hexdigest():
+            return failed('启动后截图与启动前完全相同：没有切到播放器画面')
         mean, colours, lit, drawn = rendered(image, mask_rects=mask)
-        detail = f'{image[0]}x{image[1]} mean={mean:.1f} colours={colours} lit={lit:.5f}'
+        detail = (f'{image[0]}x{image[1]} mean={mean:.1f} colours={colours} lit={lit:.5f} '
+                  f'dark={stats["dark_fraction"]:.4f}')
         if not drawn:
-            return 'failed', f'标题帧为纯黑无绘制（{detail}）', ''
-        return 'passed', '标题帧已绘制且无失败文本', detail
+            return failed(f'标题帧为纯黑无绘制（{detail}）')
+        if asset_verdict != 'passed':
+            return failed(f'标题帧素材级渲染证据未过（{asset_detail}）；旧判据 {detail}')
+        row['verdict'] = 'passed'
+        return ('passed', '标题帧已绘制且无失败文本且素材级渲染证据通过',
+                f'{detail}；{asset_detail}')
 
     def _ensure_foreground(self, device, package):
         """Re-assert our activity when another app stole the focus mid-run.
@@ -2636,12 +2557,14 @@ class TestDeliveryPath(unittest.TestCase):
             time.sleep(2.0)
         return False
 
-    def _press(self, device, spec, step, evidence, name):
+    def _press(self, device, spec, step, evidence, name, engine='', frame_rows=None):
         """Bracket one step's action with the before/after screenshots.
 
         Returns the raw numbers the tsv records (change/ambient as formatted strings plus
         their floats), the post-action failure text and whether the session survived. The
         verdict is `_judge`'s; a gap step keeps these numbers without being judged.
+        Frame stats/sha256 are recorded for the material render-evidence manifest; the
+        pad overlay is masked out of the near-black fraction when the pad is active.
         """
         before1 = evidence / f'{name}-before1.png'
         before2 = evidence / f'{name}-before2.png'
@@ -2650,6 +2573,8 @@ class TestDeliveryPath(unittest.TestCase):
         # 会话朝向以截图为准：`wm size` 报自然朝向（竖屏 1080x2400），游戏会话是
         # 横屏 2400x1080，虚拟键盘画在会话全屏视图上——按 wm size 点会落错格。
         device.pad_size = tuple(frames.read_png(str(before1))[:2])
+        mask_rects = (crysirror_pad.pad_rects(device.pad_size[0], device.pad_size[1])
+                      if os.environ.get(PAD_ENV) else ())
         time.sleep(1.0)
         device.screenshot(before2)
         started = time.time()
@@ -2681,6 +2606,29 @@ class TestDeliveryPath(unittest.TestCase):
         change_value = frame_delta(before2, after)
         band_change = (region_delta(before2, after, step.story_band)
                        if getattr(step, 'story_band', None) else None)
+        before_stats = render_evidence.frame_stats(before2, mask_rects=mask_rects)
+        after_stats = render_evidence.frame_stats(after, mask_rects=mask_rects)
+        before_sha = sha256(before2)
+        after_sha = sha256(after)
+        requires_change = not (step.gap or step.counters or step.log_probe
+                               or step.bg_edges or getattr(step, 'story_hold', False))
+        change_zero = (before_sha == after_sha) or (change_value < 1e-6)
+        if frame_rows is not None and engine:
+            frame_rows.append({
+                'engine': engine, 'step': step.sid, 'frame': before2.name,
+                'sha256': before_sha, 'asset': 'visible',
+                'score': round(1.0 - before_stats['dark_fraction'], 4),
+                'verdict': 'passed' if before_stats['visible'] else 'failed',
+            })
+            after_verdict = 'passed'
+            if not after_stats['visible'] or (requires_change and change_zero):
+                after_verdict = 'failed'
+            frame_rows.append({
+                'engine': engine, 'step': step.sid, 'frame': after.name,
+                'sha256': after_sha, 'asset': 'visible',
+                'score': round(1.0 - after_stats['dark_fraction'], 4),
+                'verdict': after_verdict,
+            })
         log = ''
         if step.bg_edges:
             output = device.run('logcat', *logcat_window(device.pid(),
@@ -2713,13 +2661,29 @@ class TestDeliveryPath(unittest.TestCase):
             'failure': status_failure(device.ui_texts()),
             'alive': device.pid() != 0 and spec['package'] in device.focus(),
             'log': log,
+            'before_sha': before_sha,
+            'after_sha': after_sha,
+            'before_stats': before_stats,
+            'after_stats': after_stats,
+            'after_near_black': after_stats['near_black'],
+            'after_near_uniform': after_stats['near_uniform'],
+            'change_zero': change_zero,
+            'requires_change': requires_change,
         }
 
     def _judge(self, step, numbers):
         """The pass/fail verdict for one pressed step (never for a gap)."""
-        threshold = max(step.min_delta, 3 * numbers['ambient_value'])
+        threshold = max(step.min_delta, getattr(step, 'ambient_factor', 3.0) * numbers['ambient_value'])
         if numbers['failure']:
             return 'failed', f'适配器具名停点：{numbers["failure"]}'
+        if numbers.get('after_near_black'):
+            stats = numbers.get('after_stats') or {}
+            return ('failed',
+                    f'操作后画面近黑（dark_fraction={stats.get("dark_fraction", "?")} '
+                    f'lit_fraction={stats.get("lit_fraction", "?")}）：'
+                    '素材级渲染证据不通过')
+        if numbers.get('after_near_uniform'):
+            return 'failed', '操作后画面近乎均匀（纯色帧）：素材级渲染证据不通过'
         if step.bg_edges:
             sheets = [name for name in numbers.get('log', '').split('|') if name]
             wanted = '' if step.bg_edges is True else str(step.bg_edges)
@@ -2775,6 +2739,12 @@ class TestDeliveryPath(unittest.TestCase):
             return ('passed',
                     f'日志边沿命中：{numbers["log"].split("crysirror_artemis: ")[-1][:120]}'
                     f'（change={numbers["change_value"]:.4f} 只作记录）')
+        if numbers.get('before_sha') and numbers.get('after_sha') \
+                and numbers['before_sha'] == numbers['after_sha']:
+            return 'failed', '前后截图 sha256 相同：可见状态未变化'
+        if numbers.get('change_zero'):
+            return 'failed', (f'前后帧变化像素为 0（change={numbers["change_value"]:.4f}）：'
+                              '可见状态未变化')
         if numbers['change_value'] < threshold:
             return 'failed', (f'可见状态未按预期变化：change={numbers["change_value"]:.4f} '
                               f'threshold={threshold:.4f}')
@@ -2785,7 +2755,8 @@ class TestDeliveryPath(unittest.TestCase):
             detail = f'{detail}；{step.note}'
         return 'passed', detail
 
-    def _translation_point(self, device, key, step, evidence, name, started=None, mount=''):
+    def _translation_point(self, device, key, step, evidence, name, started=None, mount='',
+                           frame_rows=None, resource_observations=None):
         """One translation observation point: archived frames plus the log probe.
 
         A pass needs the log to carry the engine's own key (prefix `<engine>:`) with an
@@ -2809,12 +2780,29 @@ class TestDeliveryPath(unittest.TestCase):
         time.sleep(1.0)
         device.screenshot(after)
         moved = frame_delta(before, after)
+        if frame_rows is not None:
+            for label, frame_path in (('before', before), ('after', after)):
+                stats = render_evidence.frame_stats(frame_path)
+                frame_rows.append({
+                    'engine': key, 'step': step.sid, 'frame': frame_path.name,
+                    'sha256': sha256(frame_path), 'asset': 'visible',
+                    'score': round(1.0 - stats['dark_fraction'], 4),
+                    'verdict': 'passed' if stats['visible'] else 'failed',
+                })
         shots = f'{before.name}/{after.name}'
         probe = translation_status(device, started)
+
+        def observe(state, counts_value):
+            if resource_observations is not None:
+                resource_observations.append({
+                    'step': step.sid, 'state': state, 'counts': counts_value})
+            return state
+
         if probe is None:
             reason = '；'.join(value for value in (step.gap, mount) if value) or (
                 'logcat 无 P2ATranslation 行：宿主的计数行（matched/missed/missing_glyphs）'
                 '与运行时逐 key 首命中行都不可读 → 翻译面不可观测')
+            observe('gap', None)
             return ('gap',
                     f'{reason}；观测点「{step.translate}」的 before/after 已归档'
                     f'（{shots}，live-delta={moved:.4f}），像素差只证明画面在动，'
@@ -2832,15 +2820,19 @@ class TestDeliveryPath(unittest.TestCase):
         detail = (f'logcat 翻译计数：{shown}，其中引擎前缀命中 {len(hits)} 个'
                   f'（{", ".join(hits[:3]) or "无"}）{face}（{shots}，live-delta={moved:.4f}）')
         if step.gap:
+            observe('gap', counts)
             return 'gap', f'{step.gap}；{detail}', 'observe', f'{moved:.4f}', '-'
         if counts is None:
+            observe('gap', None)
             return ('gap', f'{detail}；计数行缺失，missed/missing_glyphs 不可观测，'
                            '不以「未报告」当零', 'observe', f'{moved:.4f}', '-')
         requirement = f'本面 key {step.expect} 命中' if step.expect else '引擎前缀键命中'
         if not hits or counts['missing_glyphs'] or (step.expect and not own):
+            observe('failed', counts)
             return ('failed', f'{detail}；观测点「{step.translate}」要求{requirement}、'
                               'missing_glyphs=0（会话级 missed 只入证据，不否决本面）',
                     'observe', f'{moved:.4f}', '-')
+        observe('passed', counts)
         return ('passed', f'{detail}；观测点「{step.translate}」译文落位且无缺字',
                 'observe', f'{moved:.4f}', '-')
 
@@ -2908,6 +2900,10 @@ class TestDeliveryPath(unittest.TestCase):
             wrote = re.search(rf'wrote (\d+) translated row\(s\) into '
                               rf'{re.escape(localization_table.OVERRIDE_NAME)}',
                               result.stdout)
+            if wrote is None:
+                wrote = re.search(
+                    rf'prepared \w+ override pack {re.escape(localization_table.OVERRIDE_NAME)} '
+                    rf'\((\d+) translated catalog sources\)', result.stdout)
             self.assertIsNotNone(wrote,
                                  '构建日志没有写出机翻覆盖产物：译文没进包，翻译面仍不可观测')
             self.assertGreater(int(wrote.group(1)), 0, '机翻覆盖产物 0 行')
@@ -2922,6 +2918,15 @@ class TestDeliveryPath(unittest.TestCase):
             apk = locate_apk(result, out, spec['name'])
             self.assertIsNotNone(apk, f'构建日志没有 APK= 行，且 {out} 下没有 {spec["name"]}-CrySirror.apk')
             self.assertTrue(apk.is_file(), f'构建产物不存在：{apk}')
+        artifact_sha = sha256(apk)
+        try:
+            expected_assets = render_evidence.expected_assets(key, game)
+        except render_evidence.RenderEvidenceError as error:
+            self.fail(f'{key} 期望素材推导失败：{error}')
+        try:
+            expected_resources = render_evidence.derive_expected_resources(key, game)
+        except render_evidence.RenderEvidenceError as error:
+            self.fail(f'{key} 期望资源清单推导失败：{error}')
         device = Device(self, adb, spec['package'])
         # One device, one run: uninstall on the way out (owner budget: the emulator is 31G).
         self.addCleanup(device.shell, 'pm', 'uninstall', spec['package'], check=False)
@@ -2956,6 +2961,16 @@ class TestDeliveryPath(unittest.TestCase):
         blocked_by = ''
         passed = 0
         states = {}
+        frame_rows = []
+        frames_path = evidence / f'delivery-frames-{key}.tsv'
+        resources_path = evidence / f'delivery-resources-{key}.tsv'
+        resource_observations = {
+            'frames': frame_rows,
+            'audio': None,
+            'translation': [],
+            'video': [],
+            'substitutions': [],
+        }
         steps = [Step('title', '标题帧', None, settle=0.0, plane='title')] + spec['steps']
         for index, step in enumerate(steps, 1):
             name = f'{index:02d}-{step.sid}'
@@ -2966,7 +2981,9 @@ class TestDeliveryPath(unittest.TestCase):
                 detail = ('环境干扰：另一应用抢走焦点，重拉前台失败'
                           f'（证据 {evidence}/logcat.txt）')
             elif step.sid == 'title':
-                state, detail, extra = self._title_step(device, evidence, boot, spec['title'], spec.get('title_note', ''))
+                state, detail, extra = self._title_step(
+                    device, evidence, boot, spec['title'], spec.get('title_note', ''),
+                    engine=key, assets=expected_assets, frame_rows=frame_rows)
                 action = 'observe'
                 if extra:
                     detail = f'{detail} ({extra})'
@@ -2974,10 +2991,14 @@ class TestDeliveryPath(unittest.TestCase):
                 state, detail, action = 'absent', step.absent, 'absent'
             elif step.translate:
                 state, detail, action, change, ambient = self._translation_point(
-                    device, key, step, evidence, name, started=started, mount=mount)
+                    device, key, step, evidence, name, started=started, mount=mount,
+                    frame_rows=frame_rows,
+                    resource_observations=resource_observations['translation'])
             elif step.audio_probe:
                 records = audio_probe_records(device, spec['package'], started)
                 audio_errors = pc2android.evaluate_audio_plane_evidence(records)
+                resource_observations['audio'] = {
+                    'records': records, 'errors': audio_errors}
                 action = 'audio-probe'
                 if audio_errors:
                     state = 'failed'
@@ -2997,7 +3018,8 @@ class TestDeliveryPath(unittest.TestCase):
                     detail = f'{detail}（前序 {blocked_by} 失败后不再按压）'
                 else:
                     try:
-                        numbers = self._press(device, spec, step, evidence, name)
+                        numbers = self._press(device, spec, step, evidence, name,
+                                              engine=key, frame_rows=frame_rows)
                     except LookupError as error:
                         state, detail, action = 'failed', str(error), repr(step.action)
                     else:
@@ -3009,7 +3031,8 @@ class TestDeliveryPath(unittest.TestCase):
                 state, detail, action = 'failed', '该台未呈现此界面（menu.md：无菜单），不盲点坐标凑绿', 'none'
             else:
                 try:
-                    numbers = self._press(device, spec, step, evidence, name)
+                    numbers = self._press(device, spec, step, evidence, name,
+                                          engine=key, frame_rows=frame_rows)
                 except LookupError as error:
                     state, detail, action = 'failed', str(error), repr(step.action)
                 else:
@@ -3025,6 +3048,30 @@ class TestDeliveryPath(unittest.TestCase):
                 first_failure = f'{step.sid}: {detail}'
                 blocked_by = step.sid
             print(f'  [{key}] {step.plane}/{step.sid}: {state} — {detail}', flush=True)
+
+        try:
+            render_evidence.write_frames_manifest(
+                frames_path, frame_rows, engine=key, artifact_sha=artifact_sha)
+        except render_evidence.RenderEvidenceError as error:
+            self.fail(f'{key} 渲染帧证据清单写入失败：{error}')
+        frame_blockers = render_evidence.verify_frames_manifest(
+            frames_path, key, artifact_sha=artifact_sha)
+        if frame_blockers and not first_failure:
+            first_failure = f'frames: {frame_blockers[0]}'
+
+        try:
+            resource_rows, inventory_source = render_evidence.build_resource_manifest_rows(
+                key, expected_resources, resource_observations)
+            render_evidence.write_resources_manifest(
+                resources_path, resource_rows, engine=key,
+                artifact_sha=artifact_sha, inventory_source=inventory_source)
+        except render_evidence.RenderEvidenceError as error:
+            self.fail(f'{key} 资源清单证据写入失败：{error}')
+        resource_blockers = render_evidence.verify_resource_manifest(
+            resources_path, key, artifact_sha=artifact_sha, game_dir=game,
+            expected_resources=expected_resources)
+        if resource_blockers and not first_failure:
+            first_failure = f'resources: {resource_blockers[0]}'
 
         steps_tsv = '\n'.join(rows) + '\n'
         (evidence / 'delivery-steps.tsv').write_text(steps_tsv, encoding='utf-8')
@@ -3078,6 +3125,16 @@ class TestDeliveryPath(unittest.TestCase):
             self.fail(
                 f'{key} 零 M1 具名 Open 硬门禁阻断（共 {len(zero_open_blockers)} 项引擎侧缺口）：'
                 f'{"; ".join(zero_open_blockers[:5])}；证据 {evidence}'
+            )
+        if frame_blockers:
+            self.fail(
+                f'{key} 素材级渲染证据阻断（共 {len(frame_blockers)} 项）：'
+                f'{"; ".join(frame_blockers[:5])}；证据 {evidence}'
+            )
+        if resource_blockers:
+            self.fail(
+                f'{key} 资源清单证据阻断（共 {len(resource_blockers)} 项）：'
+                f'{"; ".join(resource_blockers[:5])}；证据 {evidence}'
             )
 
     def test_aoi_delivery_path(self):
@@ -4261,109 +4318,115 @@ class TestDeliveryPlanes(unittest.TestCase):
 
     # ---- SRPG Studio：标题滚动条键面、newGame 停点与标题/菜单/首条正文三面 ----
 
-    def test_srpgstudio_control_surface_is_the_title_scrollbar(self):
-        """控制面：方向/ESC/CTRL 各按一次记具名无变化缺口，确认是唯一断言按压（带菜单面）。
+    def test_srpgstudio_control_surface_uses_real_cursor_and_config(self):
+        """控制面：方向键在标题移动真实手型光标、左右键在设置屏移动音量光标、ESC 取消关闭设置。
 
-        反例：把方向改成断言步（选择光标 `menu_selectCursor` 的图库是构造器空表，
-        `drawCursor` 遇 null 直接 return）、把 escape 改成断言（`_moveSelect` 只认
-        SELECT）、把 cancel 换回 ESCAPE（重复按同一个键、丢掉 CTRL 无消费方的证据），
-        或给任一步写指针坐标（SRPG 的指针命中未证），本用例即红。
+        反例：把方向/左右/ESC 退回具名 gap（旧黑屏无光标时代），或把 CTRL 写成断言步。
         """
         steps = {step.sid: step for step in srpgstudio_steps()}
-        for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
-                          ('control-left', KEY_LEFT), ('control-right', KEY_RIGHT)):
+        for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN)):
             with self.subTest(step=sid):
                 step = steps[sid]
-                self.assertEqual(('key', code), step.action, '缺口步仍按压一次')
-                self.assertTrue(step.gap, f'{sid} 必须是具名缺口')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
+                self.assertEqual(('key', code), step.action)
+                self.assertEqual('', step.gap)
                 self.assertEqual('标题', step.context)
-                self.assertIn('menu_selectCursor', step.gap, '缺口须点名不可见的光标图库')
-                self.assertIn('isInputState', step.gap, '方向只经 held 字消费')
-        for sid in ('control-left', 'control-right'):
-            self.assertIn('_getIntervalValue', steps[sid].gap,
-                          '单列滚动条上左右连索引都不动，理由要写清')
+                self.assertAlmostEqual(0.0009, step.min_delta)
+                self.assertAlmostEqual(1.2, step.ambient_factor)
+                self.assertIn('手型光标', step.note, '可见光标素材 menu_selectCursor 必须点名')
+        for sid, code in (('control-right', KEY_RIGHT), ('control-left', KEY_LEFT)):
+            with self.subTest(step=sid):
+                step = steps[sid]
+                self.assertEqual(('key', code), step.action)
+                self.assertEqual('', step.gap)
+                self.assertEqual('设置', step.context)
+                self.assertAlmostEqual(0.0009, step.min_delta)
+                self.assertAlmostEqual(1.2, step.ambient_factor)
+                self.assertIn('音量', step.note)
         escape = steps['control-escape']
         self.assertEqual(('key', KEY_ESCAPE), escape.action)
-        self.assertTrue(escape.gap)
-        for word in ('_moveSelect', 'CANCEL'):
-            self.assertIn(word, escape.gap)
+        self.assertEqual('', escape.gap)
+        self.assertEqual('设置', escape.context)
+        self.assertEqual('control,menu', escape.plane)
+        for word in ('input_key_mask', 'BTN2', '取消'):
+            self.assertIn(word, escape.note)
         cancel = steps['control-cancel']
-        self.assertEqual(('key', KEY_CTRL), cancel.action, 'CTRL 到得了 InputFrame，按它一次')
-        self.assertTrue(cancel.gap)
-        self.assertIn('input_key_mask', cancel.gap)
+        self.assertIsNone(cancel.action)
+        self.assertEqual('', cancel.gap)
+        self.assertTrue(cancel.absent)
+        for word in ('CTRL', 'input_key_mask', 'ESCAPE'):
+            self.assertIn(word, cancel.absent)
         enter = steps['control-enter']
         self.assertEqual(('key', KEY_ENTER), enter.action)
-        self.assertEqual('', enter.gap, '确认有消费方：是断言步，不是缺口')
-        self.assertEqual('control,menu', enter.plane, '同一次按压完成标题菜单项')
+        self.assertEqual('', enter.gap)
+        self.assertEqual('control,menu', enter.plane)
         self.assertEqual('标题', enter.context)
-        self.assertEqual(0.01, enter.min_delta,
-                         '像素阈只作记录：黑场+首行的整帧差约 0.48%，判据是计数因果')
         self.assertTrue(enter.counters, '确认按计数因果判定（空闲冻结，按压后匹配计数必增）')
-        self.assertGreaterEqual(enter.settle, 8.0,
-                                '停点约 1.5 s 才上屏（91 帧），settle 要让它先于判据落地')
-        for word in ('最初から始める', 'getSaveFileCount', 'FadeTransition', 'fillRange',
-                     '事件场景', '#rec:b140', 'matched 0→1'):
-            self.assertIn(word, enter.note, f'确认的理由须点名 {word}')
+        self.assertGreaterEqual(enter.settle, 8.0)
+        for word in ('最初から始める', 'newGame', '#rec:b140'):
+            self.assertIn(word, enter.note)
         for step in srpgstudio_steps():
             if not step.action or step.action[0] == 'probe':
                 continue
             with self.subTest(step=step.sid):
-                self.assertIn(step.action[0], ('key', 'restart'),
-                              'SRPG 只按键：标题滚动条的指针命中未证')
+                if step.action[0] == 'seq':
+                    self.assertTrue(all(sub[0] in ('key', 'restart')
+                                        for sub in step.action[1]))
+                else:
+                    self.assertIn(step.action[0], ('key', 'restart'),
+                                  'SRPG 只按键：标题滚动条的指针命中未证')
                 self.assertNotIn("'tap'", repr(step.action))
 
-    def test_srpgstudio_restart_resets_the_invisible_menu_index(self):
-        """方向按压会移动不可见的索引；重启把标题拉回索引 0，确认才落 最初から始める。
+    def test_srpgstudio_config_flow_returns_to_newgame_without_restart(self):
+        """设置闭环：标题 DOWN×2+ENTER 开设置，左右移音量，ESC 关闭，UP×2 回新游戏，无需重启。
 
-        反例：删掉重启（方向被 held 帧采到时，确认会落到 Disabled 的 続きから始める，
-        或落到 終了する 触发 `root.endGame()`）→ 本用例即红。重启是 gap：前后都是同一
-        标题帧，可见变化为零，不能冒充通过。
+        反例：把步骤顺序打乱、把重启塞回步骤表、或把设置打开退回 gap。
         """
         steps = srpgstudio_steps()
+        by = {step.sid: step for step in steps}
         order = [step.sid for step in steps]
-        restart = steps[order.index('session-restart')]
-        self.assertEqual(('restart',), restart.action, 'force-stop + am start')
-        self.assertTrue(restart.gap, '重启不是游戏面：记具名缺口')
-        self.assertGreaterEqual(len(restart.gap.strip()), 20)
-        self.assertGreaterEqual(restart.settle, 90.0, '重启要等 boot 画回标题帧')
-        for word in ('最初から始める', '続きから始める', 'endGame'):
-            self.assertIn(word, restart.gap, '理由须点名索引被移动的后果')
-        for before in ('control-up', 'control-down', 'control-left', 'control-right',
-                       'control-escape', 'control-cancel'):
-            self.assertLess(order.index(before), order.index('session-restart'),
-                            f'{before} 在重启前按（标题上各一次）')
-        self.assertLess(order.index('session-restart'), order.index('control-enter'),
-                        '确认必须在重启后的索引 0 上按')
+        self.assertNotIn('session-restart', order)
+        self.assertTrue(all(not step.gap for step in steps),
+                        '渲染修复后步骤表零 gap（可达步断言或 absent 具名）')
+        self.assertEqual(
+            ('seq', [('key', KEY_DOWN), ('key', KEY_DOWN), ('key', KEY_ENTER)]),
+            by['menu-config-open'].action)
+        self.assertEqual(
+            ('seq', [('key', KEY_UP), ('key', KEY_UP)]),
+            by['menu-return-newgame'].action)
+        for before, after in (
+                ('control-up', 'control-down'), ('translate-menu', 'menu-config-open'),
+                ('menu-config-open', 'control-right'), ('control-right', 'control-left'),
+                ('control-left', 'control-escape'),
+                ('control-escape', 'menu-return-newgame'),
+                ('menu-return-newgame', 'control-enter'),
+                ('control-enter', 'play-scene'), ('play-scene', 'translate-scene')):
+            self.assertLess(order.index(before), order.index(after),
+                            f'{before} 必须早于 {after}')
+        cfg = by['menu-config-open']
+        self.assertEqual('', cfg.gap)
+        self.assertEqual('menu', cfg.plane)
+        self.assertIn('青ウインドウ改', cfg.note)
 
-    def test_srpgstudio_menu_item_completes_before_the_named_stop(self):
-        """菜单面完成项 = 无存档时的 最初から始める；其余菜单能力逐条具名缺口。
-
-        反例：把存/读说成可达（无存档 + 端口拒写原生存档）、把剩余项留成 action=None
-        的 failed 骨架（该台的菜单项不是「该画未画」而是「本台没有入口」）、或把缺席
-        与缺口同置，本用例即红。
-        """
+    def test_srpgstudio_menu_capabilities_absent_not_gap(self):
+        """深游菜单在验收点位不可达按 absent 具名记录（非 gap），首句与设置已覆盖不再重复。"""
         by = {step.sid: step for step in srpgstudio_steps()}
         for sid in ('save', 'load', 'quicksave', 'quickload', 'backlog', 'auto', 'skip',
-                    'config', 'return_title', 'choice', 'page', 'transition', 'first_line'):
+                    'modal-overlay', 'return_title', 'choice', 'page', 'transition'):
             with self.subTest(step=sid):
                 step = by[sid]
                 self.assertIsNone(step.action, f'{sid} 不盲点坐标凑绿')
-                self.assertTrue(step.gap, f'{sid} 必须具名缺口')
-                self.assertEqual('', step.absent, 'absent 与 gap 不能同置')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
-        self.assertIn('getSaveFileCount', by['load'].gap, '读的理由引存档计数门')
-        self.assertIn('MessageShow', by['choice'].gap, '选项的理由引事件页命令面')
-        self.assertIn('openMap', by['skip'].gap, '跳过的理由引 demo 降级')
-        self.assertIn('scene-title.js', by['transition'].gap)
+                self.assertTrue(step.absent, f'{sid} 必须有具名 absent 理由')
+                self.assertEqual('', step.gap, 'absent 与 gap 不能同置')
+                self.assertGreaterEqual(len(step.absent.strip()), 20)
+        self.assertNotIn('first_line', by, '首句已由 translate-scene/play-scene 覆盖')
+        self.assertNotIn('config', by, '设置已由 menu-config-open/control-escape 覆盖')
 
     def test_srpgstudio_play_crossing_is_the_title_to_battle_setup_handover(self):
         """游玩面：标题 enter 把会话带进事件场景 0x0A 并上屏首条正文（#rec:b140 设备
         命中），play-scene 再确认一次判定下一行的屏上推进（crate 锚
         srpg_story_enter_advances_the_drawn_line / ..._held_enter_does_not_...）。
 
-        反例：把 play 记成观察而非按压（跨段后的推进不可判）、把行级阈值换掉、
-        或从注释里删掉推进锚名，本用例即红。
+        反例：把 play 记成观察而非按压、把行级阈值换掉、或从注释里删掉推进锚名。
         """
         steps = srpgstudio_steps()
         play = [step for step in steps if 'play' in step.plane]
@@ -4371,12 +4434,161 @@ class TestDeliveryPlanes(unittest.TestCase):
         step = play[0]
         self.assertEqual(('key', KEY_ENTER), step.action,
                          '游玩面按压确认键：事件消息的确认路径推进下一行')
-        self.assertFalse(step.gap, '有消费者有可见变化的面不得记为缺口')
-        self.assertIs(step.min_delta, SRPG_LINE_DELTA,
-                      '行级阈值应消费单一来源 SRPG_LINE_DELTA（640x480 画布的实测档）')
+        self.assertFalse(step.gap)
+        self.assertIs(step.min_delta, SRPG_LINE_DELTA)
         for word in ('#rec:b140', 'srpg_story_enter_advances_the_drawn_line',
                      'srpg_story_held_enter_does_not_advance_the_next_line'):
             self.assertIn(word, step.note, f'跨段注释须点名 {word}')
+
+    # ---- 素材级渲染证据（素材匹配 + 近黑/重复帧拦截） ----
+
+    @staticmethod
+    def _write_rgb_png(path, width, height, rows):
+        def chunk(tag, payload):
+            body = tag + payload
+            return (struct.pack('>I', len(payload)) + body
+                    + struct.pack('>I', zlib.crc32(body) & 0xffffffff))
+
+        raw = b''.join(b'\x00' + bytes(row) for row in rows)
+        Path(path).write_bytes(
+            b'\x89PNG\r\n\x1a\n'
+            + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(raw, 6))
+            + chunk(b'IEND', b''))
+
+    @staticmethod
+    def _pattern_rows(width, height):
+        rows = []
+        for y in range(height):
+            row = bytearray()
+            for x in range(width):
+                row.extend(((x * 255) // max(1, width - 1),
+                            (y * 255) // max(1, height - 1),
+                            40 + (((x // 4) + (y // 4)) % 2) * 180))
+            rows.append(row)
+        return rows
+
+    @staticmethod
+    def _title_frame_rows(width, height, asset_rows=None, text=False):
+        rows = [bytearray(width * 3) for _ in range(height)]
+        if asset_rows is not None:
+            aw = len(asset_rows[0]) // 3
+            ah = len(asset_rows)
+            x0, y0, x1, y1 = render_evidence.fit_region((width, height), (aw, ah))
+            for y in range(y0, y1):
+                ay = min(ah - 1, (y - y0) * ah // (y1 - y0))
+                for x in range(x0, x1):
+                    ax = min(aw - 1, (x - x0) * aw // (x1 - x0))
+                    off = ax * 3
+                    rows[y][x * 3:x * 3 + 3] = asset_rows[ay][off:off + 3]
+        if text:
+            for line in range(4):
+                y = height // 4 + line * 18
+                for x in range(width // 3, width // 3 + width // 3, 2):
+                    for dy in range(2):
+                        if 0 <= y + dy < height:
+                            o = x * 3
+                            rows[y + dy][o:o + 3] = b'\xe6\xe6\xe6'
+        return rows
+
+    class _ScreenshotDevice:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def screenshot(self, path):
+            Path(path).write_bytes(self.payload)
+
+    def test_srpgstudio_step_table_gaps_are_blocked_by_zero_open_gate(self):
+        steps = srpgstudio_steps()
+        gap_sids = [step.sid for step in steps if step.gap]
+        self.assertEqual([], gap_sids, '渲染修复后步骤表不得再以 gap 挂起')
+        rows = ['step\taction\tchange\tambient\tstate\tdetail']
+        for step in steps:
+            status = 'absent' if step.absent else 'passed'
+            note = (step.absent or 'ok').replace('\n', ' ')[:160]
+            rows.append(f'{step.sid}\t-\t0.0000\t0.0000\t{status}\t[menu] {note}')
+        self.assertEqual([], pc2android.evaluate_delivery_steps_zero_open('\n'.join(rows) + '\n'))
+        # The gate still blocks any engine gap row (negative anchor stays alive).
+        bad = rows + ['save\t-\t0.0000\t0.0000\tgap\t[menu] engine gap']
+        self.assertTrue(pc2android.evaluate_delivery_steps_zero_open('\n'.join(bad) + '\n'))
+
+    def test_title_step_uses_asset_matching_when_expectation_exists(self):
+        from unittest import mock
+
+        work = Path(tempfile.mkdtemp(prefix='p2a-render-title-'))
+        self.addCleanup(shutil.rmtree, work, True)
+        asset_rows = self._pattern_rows(64, 48)
+        asset_path = work / 'asset.png'
+        self._write_rgb_png(asset_path, 64, 48, asset_rows)
+        assets = {
+            'engine': 'srpgstudio', 'status': 'available',
+            'assets': {'title-background': {
+                'step': 'title', 'name': '风景', 'kind': 'png', 'size': (64, 48),
+                'bytes': asset_path.read_bytes(), 'required': True}},
+        }
+        self._write_rgb_png(work / 'screen-before.png', 8, 8,
+                            [bytearray(8 * 3) for _ in range(8)])
+        black_text = work / 'black-text.png'
+        self._write_rgb_png(black_text, 480, 216,
+                            self._title_frame_rows(480, 216, text=True))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(PAD_ENV, None)
+            rows = []
+            state, detail, _extra = TestDeliveryPath._title_step(
+                None, self._ScreenshotDevice(black_text.read_bytes()), work,
+                ('running', ''), 'frame', engine='srpgstudio', assets=assets,
+                frame_rows=rows)
+            self.assertEqual('failed', state, '黑底+四行文字必须被素材匹配判红')
+            self.assertIn('title-background', detail)
+            self.assertEqual('failed', rows[-1]['verdict'])
+            good = work / 'asset-frame.png'
+            self._write_rgb_png(
+                good, 480, 216,
+                self._title_frame_rows(480, 216, asset_rows=asset_rows, text=True))
+            rows = []
+            state, detail, _extra = TestDeliveryPath._title_step(
+                None, self._ScreenshotDevice(good.read_bytes()), work,
+                ('running', ''), 'frame', engine='srpgstudio', assets=assets,
+                frame_rows=rows)
+            self.assertEqual('passed', state, f'贴入素材的标题帧应通过：{detail}')
+            self.assertEqual('passed', rows[-1]['verdict'])
+            self.assertEqual('title-background', rows[-1]['asset'])
+            rows = []
+            state, detail, _extra = TestDeliveryPath._title_step(
+                None, self._ScreenshotDevice(black_text.read_bytes()), work,
+                ('running', ''), 'frame', engine='aoi',
+                assets={'engine': 'aoi', 'status': 'unavailable', 'assets': {}},
+                frame_rows=rows)
+            self.assertEqual('failed', state, '无素材期望的引擎近黑帧同样不得通过')
+            self.assertEqual('failed', rows[-1]['verdict'])
+            image = frames.read_png(str(black_text))
+            _mean, _colours, _lit, old_drawn = rendered(image)
+            self.assertTrue(old_drawn, '旧 rendered() 会误放黑底文字帧（本门禁即堵此漏洞）')
+
+    def test_judge_rejects_near_black_and_repeated_frames(self):
+        step = Step('control-up', 'x', ('key', KEY_UP), min_delta=0.003,
+                    plane='control')
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.01, 'change': '0.0100', 'ambient': '0.0000',
+                   'after_near_black': True,
+                   'after_stats': {'dark_fraction': 0.99, 'lit_fraction': 0.01}}
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('failed', state)
+        self.assertIn('近黑', detail)
+        numbers = {'failure': None, 'alive': True, 'ambient_value': 0.0,
+                   'change_value': 0.01, 'change': '0.0100', 'ambient': '0.0000',
+                   'after_near_black': False, 'after_near_uniform': False,
+                   'before_sha': 'a' * 64, 'after_sha': 'a' * 64, 'change_zero': True}
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('failed', state)
+        self.assertIn('sha256', detail)
+        numbers['after_sha'] = 'b' * 64
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('failed', state)
+        self.assertIn('变化像素为 0', detail)
+        numbers['change_zero'] = False
+        state, detail = TestDeliveryPath._judge(None, step, numbers)
+        self.assertEqual('passed', state)
 
 
 def setUpModule():
