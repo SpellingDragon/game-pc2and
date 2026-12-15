@@ -44,6 +44,13 @@ SHARED_CRATES = (
     'crates/crysirror-formats-arc',
 )
 
+# M2 ADR-3 pre-approves the shared non-layout control-character filter and its
+# contract test; every other shared-crate diff against the baseline stays red.
+APPROVED_SHARED_CHANGES = frozenset({
+    'crates/crysirror-text/src/lib.rs',
+    'crates/crysirror-text/tests/glyph_control.rs',
+})
+
 BASE_CANDIDATES = ('fork-main-integration', 'upstream/main')
 
 # Engines whose client config the launch loader validates itself. Three of the
@@ -165,10 +172,15 @@ class TestForkIntegration(unittest.TestCase):
         changed = git(
             self, tree, 'diff', '--name-only', f'{base_ref}...HEAD', '--',
             *SHARED_CRATES)
+        unexpected = [
+            path for path in changed.splitlines()
+            if path.strip() and path.strip() not in APPROVED_SHARED_CHANGES
+        ]
         self.assertEqual(
-            '', changed.strip(),
+            [], unexpected,
             f'shared crates changed in {tree} against {base_ref} '
-            f'({base_sha[:12]}...{head_sha[:12]}):\n{changed}')
+            f'({base_sha[:12]}...{head_sha[:12]}) beyond the M2 ADR-3 approved '
+            f'set:\n' + '\n'.join(unexpected) + f'\nfull diff:\n{changed}')
 
 
 if __name__ == '__main__':

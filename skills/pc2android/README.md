@@ -147,6 +147,77 @@
   保留；共享文本布局在 `crysirror-text` 侧统一过滤非布局控制字符，场景层
   `Paint::GlyphRun` 的控制字符拒绝仍为硬边界。五类术语、反例与六台账本锚点以
   CrySirror `docs/native-api/open-adjudication.md` 为准。
+- 渲染素材证据（素材级渲染证据，堵住纸面通过）。「非空帧」不再算渲染通过：
+  ① 期望素材由引擎逻辑推导：SRPG Studio 标题背景来自 scene table `titleback` →
+  `runtime.rts` PoolSet A slot 11 record 0「风景」（retail 为 640x480 基线 JPEG；
+  `scripts/render_evidence.py` 的 `srpgstudio_expected_assets` 解析 SRTS v10 并解码
+  PNG/基线 JPEG 的 DC 缩略图，解析/解码失败显式报错，不静默给空）。其他引擎可经
+  `PC2A_EXPECTED_ASSETS` 指向的 expected-assets JSON（`expectations_from_manifest`）
+  扩展素材期望，无推导素材时记具名 `unavailable`（SRPG Studio 硬要求 title-background）。
+  ② 实机帧素材匹配（`match_asset`/`evaluate_frame`）：按 `Viewport::fit` 居中画布区域
+  把帧与素材下采样网格比较亮度相关、颜色直方图与 RGB 误差，`score >= 0.45` 且区域
+  非近黑/非均匀才算 passed；暗像素（luma<24）占比 >=95% 且亮像素 <5% 判 `near-black`
+  （r4_02_title 这类 98% 近黑 + 四行文字帧判红），纯色均匀帧、重复帧（同一步
+  before/after sha 相同或变化像素为 0）与随机噪声同样不通过。标题步对 SRPG Studio
+  必须匹配 `title-background` 且非近黑，其他引擎至少非近黑；步骤 after 帧近黑/均匀
+  或缺可见变化即 failed（保留 `gap`/`absent` 语义，不误伤翻译/音频步）。
+  ③ 帧证据落 `delivery-frames-<engine>.tsv`（列
+  `engine step frame sha256 asset score verdict`，头部 `# engine=` 与
+  `# artifact_sha=` 绑定最终 APK SHA-256）；必须包含 title（SRPG Studio 为
+  `title-background`，其他引擎为 `visible`）与 play/visual 步 passed，任何
+  near-black/failed、缺失/空文件、仅自报无帧 sha、帧文件缺失或 sha 不符一律 blocker。
+  ④ 门禁校验：`evaluate_frame_evidence_bound`（生产辅助
+  `pc2android.evaluate_render_evidence_bound`）要求 `delivery-frames-<engine>.tsv`
+  与 runtime-evidence 行 `artifact_sha` 一致；`evaluate_downloads_clean` /
+  `_is_qualified_downloads_apk` 同样要求 frame evidence 通过，未过素材级验收的 APK
+  不得留在交付目录。任何手写 TSV 自报或缺少素材/帧证据的构建不得通过。
+  ⑤ 资源清单完整性（图片、音视频、字体等，不能多不能少；可做格式/素材替换但不得异常）：
+  - 期望资源按类别 `image/audio/video/font`（可选 `text`）由引擎逻辑推导
+    （`render_evidence.derive_expected_resources`）。SRPG Studio 从 retail `runtime.rts`
+    PoolSet A（16 slots 图片）与 C（15 slots UI 图片）全部记录、PoolSet B slot 1（157 SE）
+    以及 `data.dts` 35 项组表解析：图片组 0/1/2/3/4/8/9/10/12/13/14/15..29（零售
+    3534 条）、音频组 30 BGM（107）/31 SE（198）、字库组 32（3 条名称
+    `MagicRing`/`萝莉体 第二版`/`LGBaseFont`）；数量由数据解析得出，不写死字面常量
+    （零售实测 image=4024、audio=462、video=0、font=3）。`data.dts` 第 35 项表项实为
+    尾随 name-indexed store run（255 脚本 + 19 PNG），按具名 boundary
+    `data.dts:entry34-store-run` 排除在 offset 组清单之外，不静默丢弃也不混入计数。
+    关键命名资源：`title-background` = `runtime.rts:A:11:0`「风景」（640x480 baseline
+    JPEG）、`title-menu-cursor` = `runtime.rts:C:10:0`「手型光标」、`message-window` =
+    `data.dts:15:0`「青ウインドウ改」；标题菜单 JS 音效键 `commandselect`/`operationblock`
+    与 sound 表记录映射本轮未推导，在 `unassigned_roles.audio` 具名列 `unassigned`，
+    不编造对应记录。其他引擎经 `PC2A_EXPECTED_ASSETS` manifest 的
+    `resources: [{kind,name,format,substitutions}]` 扩展；推导不到清单的引擎返回
+    `status/inventory=unavailable`（`no-derived-resources:<engine>`），harness 仍须写
+    image/audio/font 基础观测行并通过可见性/非静音/缺字检查，不臆造资源名。
+  - 判定“不能多不能少”：期望集合与观测集合精确比较，缺项 →
+    `resource-missing:<kind>:<name>`，多余未登记 → `resource-unexpected:<kind>:<name>`，
+    类别缺行/计数不符/verdict 非 passed → `resource-inventory-mismatch:<engine>:<kind>:...`。
+    允许的替换仅限 expected 项 `allowed_substitutions` 声明的类型：`format`（如
+    JPEG→PNG、MP3→Ogg 音频转码、iv50→Ogg/Theora 视频转码）与 `asset`（如字体回退到
+    宿主 CJK 字族/素材替换，字库默认只允许 `asset`）；替换必须在清单 `substitution`
+    列登记（`format:<from>-><to>` / `asset:<from>-><to>`），未登记、类型不允许或
+    `from` 与期望格式不符 → `resource-substitution-unregistered:<kind>:<name>[:why]`；
+    替换后异常校验（解码失败/黑帧或画面匹配失败/静音/音频 Open/字形
+    `missing_glyphs>0`/视频不可解码）→ `resource-substitution-anomaly:<kind>:<name>:<why>`，
+    非替换观测失败 → `resource-verdict-failed:<kind>:<name>:<why>`。
+  - 证据文件 `<evidence>/delivery-resources-<engine>.tsv`（`write_resources_manifest`
+    原子写、失败行保留作证据）：头部 `# engine=`、`# artifact_sha=<apk sha256>`、
+    `# inventory_source=derived|manifest|unavailable`；列
+    `engine state kind name expected observed substitution verdict detail`。
+    `state=category` 每类一行（image/audio/video/font 必须存在；有可推导清单时
+    expected/observed 为数量且与派生计数及资源行数一致，否则 expected=`-`、observed 为
+    观测行数；substitution 为该类替换计数；verdict 全 passed）；`state=resource` 每条
+    资源一行（name 唯一，expected/observed 为期望/观测格式或素材标识，substitution 为
+    `none` 或已登记替换，detail 记 source/检查结果）。同一帧 harness 在 title 行匹配
+    `title-background`、audio 行记 `audio_probe_records` 非静音/零 Open、font 行记
+    `missing_glyphs=0`（无翻译表时按 gap 语义判 failed 不冒充通过）、video 无资源写空集
+    行（有视频须校验转换产物可解码并登记 format 替换）。`verify_resource_manifest`、
+    `evaluate_resource_evidence_bound`（生产入口 `pc2android.evaluate_resource_evidence_bound`）
+    与 `evaluate_frame_evidence_bound`/`evaluate_engine_delivery_bound`/
+    `_is_qualified_downloads_apk` 同源校验；`missing-resource-evidence`、
+    `resource-sha-mismatch`、`resource-inventory-mismatch`、`resource-unexpected`、
+    `resource-missing`、`resource-substitution-unregistered`、
+    `resource-substitution-anomaly` 均为交付 blocker。
 - 标题与首句截图、纯烟雾点击均不构成验收；验收证据必须绑定最终交付 APK 的
   SHA-256（source/artifact/installed 三层一致）与日期；任何导致 APK SHA-256
   变化的重建（引擎同步、补丁、翻译表或配置调整）均使旧包验收失效，交付前必须

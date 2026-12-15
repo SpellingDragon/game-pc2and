@@ -14,7 +14,8 @@ EVIDENCE_PATH = (
     REPO_ROOT
     / "openspec"
     / "changes"
-    / "m2-zero-unadjudicated-open"
+    / "archive"
+    / "2026-12-15-m2-zero-unadjudicated-open"
     / "acceptance"
     / "runtime-evidence.tsv"
 )

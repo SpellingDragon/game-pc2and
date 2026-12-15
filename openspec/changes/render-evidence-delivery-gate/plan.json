@@ -1,0 +1,1183 @@
+{
+ "change": "render-evidence-delivery-gate",
+ "why": "新説魔法少女 v2.8.2 以手写 runtime-evidence.tsv 自报 pass，但 r4 实机截图 85–98% 近黑、标题只有四行文字、菜单无可见选择光标、大量步骤帧 MD5 重复；正式 harness 对 SRPG 仍以 gap 挂起、门禁只查 6 列自报字段，形成纸面通过。根因是适配器把 GraphicsRecord 图片画成 160×160 占位窗口框、标题场景背景回 null、UI 图片 selector 解析为空；验收又以像素 delta/翻译计数代替引擎逻辑推导的素材判定。本变更修复 SRPG 真实图片渲染，新增引擎逻辑推导期望素材→实机帧素材匹配的证据链，门禁拒绝无帧证据/近黑/重复/未绑定 SHA 的通过，并重跑 SRPG 与回归其他引擎。",
+ "symptom": {
+  "user_quotes": [
+   {
+    "id": "P1",
+    "quote": "不应该有纸面通过，能纸面通过说明交付验收流程存在问题。"
+   },
+   {
+    "id": "P2",
+    "quote": "通过引擎逻辑推导需要渲染的素材，做素材判断。"
+   },
+   {
+    "id": "P3",
+    "quote": "优化验收流程，重新进行验收并修复具体问题，同时回归其他引擎"
+   },
+   {
+    "id": "P4",
+    "quote": "新说魔法少女通过交付验收了吗？大量黑屏，几乎不可玩，操作也有循环路径，是模拟器实际操作验收的吗？"
+   },
+   {
+    "id": "P5",
+    "quote": "刚刚提到的资源包括图片、音视频、字体等等，不能多不能少，可以做格式替换或者素材替换，但是不能异常"
+   }
+  ],
+  "anchor_test": {
+   "command": "python3 -m unittest tests.test_render_evidence_gate -v",
+   "test_cases": [
+    "test_srpg_title_requires_scene_background_asset",
+    "test_near_black_frames_never_pass_visual_plane",
+    "test_frame_evidence_must_be_harness_bound_to_artifact_sha",
+    "test_gate_rejects_self_reported_runtime_evidence_without_frames"
+   ],
+   "red_log": "acceptance/red/render-evidence-day1.log"
+  },
+  "must_answer_no": {
+   "question": "本变更完成后，近乎纯黑/缺素材/控制无可见变化的实机帧还能凭手写 TSV 或自报口径通过交付验收吗？",
+   "answer": "不会——官方 harness 必须产出并绑定 artifact SHA 的 delivery-frames-<engine>.tsv；title/场景帧必须命中引擎逻辑推导的期望素材（SRPG 场景表 titleback→runtime.rts PoolSet A slot 11 record 0 等），近黑帧、重复帧、无素材证据一律阻断；SRPG 真实图片渲染修复后重跑实机验收，其余引擎按新门禁回归。"
+  }
+ },
+ "adrs": [
+  {
+   "id": "ADR-1",
+   "title": "引擎逻辑推导期望素材 + 实机帧素材匹配取代像素 delta/黑帧阈值/翻译计数替代",
+   "decision": "新增 skills/pc2android/scripts/render_evidence.py：按引擎逻辑从游戏数据推导每个画面的期望素材（SRPG 标题=场景表 titleback→runtime.rts PoolSet A slot 11 record 0；地图/单位/窗口按 PoolSet A slot 0、data.dts bulk group 0、UI 表），对实机截图做近黑占比、重复帧与素材匹配（缩放/叠加文字鲁棒），视觉面判定必须绑定素材匹配结果。",
+   "rejected_alternatives": [
+    {
+     "option": "继续用 rendered() 的 mean/颜色数阈值加步骤像素 delta",
+     "reason": "r4 黑底四行文字即可过标题；近黑帧与重复帧没有区分力，正是纸面通过之源。"
+    },
+    {
+     "option": "只靠人工目视审图",
+     "reason": "不可复跑、无法入机判门禁，历史截图已目视未过却仍记录 pass。"
+    }
+   ],
+   "tradeoff": "素材期望需要随引擎数据格式实现解析与夹具；换来视觉面判定可机算、可复跑、可拒收近黑/缺素材帧。",
+   "high_risk": false,
+   "leaves": [
+    "01-delivery-evidence-gate#01.1",
+    "01-delivery-evidence-gate#01.2"
+   ]
+  },
+  {
+   "id": "ADR-2",
+   "title": "验收证据只认官方 harness 产出并绑定 artifact SHA；自报 TSV 不再可过门禁",
+   "decision": "test_delivery_path.py 的 _run_delivery 在每一步截图后写 delivery-frames-<engine>.tsv（engine/step/frame/sha256/asset/score/verdict，头部绑定 artifact_sha），失败/近黑/重复/素材未命中的步判红；runtime-evidence 门禁新增帧证据绑定检查，缺失、sha 不匹配、无素材通过或任何 failed 行都阻断，Downloads 交付清白检查同源。",
+   "rejected_alternatives": [
+    {
+     "option": "继续以手写 runtime-evidence.tsv 的 notes 作为实机证据",
+     "reason": "M1 srpgstudio 手写 pass 与实机截图矛盾，说明自报字段无法证伪。"
+    },
+    {
+     "option": "只在 harness 输出日志中打印、不落结构化证据",
+     "reason": "门禁无法机器校验步骤与素材匹配，重跑不可逐帧比对。"
+    }
+   ],
+   "tradeoff": "设备验收必须走正式 harness 且不能复用旧包部分结果；换来交付目录中不会保留未通过素材级验收的 APK。",
+   "high_risk": false,
+   "leaves": [
+    "01-delivery-evidence-gate#01.2",
+    "01-delivery-evidence-gate#01.3",
+    "03-engine-regression#03.2"
+   ]
+  },
+  {
+   "id": "ADR-3",
+   "title": "SRPG Studio 真实图片资源解析与绘制（替换 160×160 占位窗口框）",
+   "decision": "按零售数据实测映射实现：UI 图形 selector 0→data.dts bulk group 15+group、selector 1→runtime.rts PoolSet C slot=group（selector 2 保持原生 null）；标题场景背景由场景表 titleback/gameoverback/endingback→PoolSet A slot 11 record 0/1/2 返回真实 Picture；graphics_picture 的 draw/drawStretch/drawParts/drawStretchParts 使用真实 PNG/JPG 资源经 HostServices 上传为 Visual::Sprite（含源矩形裁剪与 cache stretch 路径），并修复空帧不清理旧视觉的残留。",
+   "rejected_alternatives": [
+    {
+     "option": "保留合成窗口框并把黑屏归为已知限制",
+     "reason": "标题背景/选择光标/立绘窗框均为引擎逻辑必需素材，用户判为几乎不可玩。"
+    },
+    {
+     "option": "在共享渲染层新增第二套图片管线",
+     "reason": "违反 adopt 边界；上传资源并用共享 Visual::Sprite 已足够，无需共享 crate 改动。"
+    }
+   ],
+   "tradeoff": "需解码 data.dts 加密 bulk group 与 runtime.rts 池并维护上传缓存；换来标题/菜单/窗口真实素材渲染且不触碰共享 crate。",
+   "high_risk": false,
+   "leaves": [
+    "02-srpgstudio-render#02.1",
+    "02-srpgstudio-render#02.2",
+    "02-srpgstudio-render#02.3"
+   ]
+  },
+  {
+   "id": "ADR-4",
+   "title": "SRPG 重建与六引擎按新门禁回归，SHA 变化必须重跑完整验收",
+   "decision": "修复集成树 /private/tmp/wt-audio 的 crysirror-srpgstudio 后重建最终 APK，用加固后的官方 harness 重跑五平面验收并把 delivery-frames 与 runtime-evidence 绑定最终 SHA；其余五台引擎（Aoi/Pasture/Artemis/Bishop/WillPlus/KiriKiri 证据）以新门禁回归，任一重建导致 SHA 变化须对最终产物重跑完整验收，旧包不得留在交付目录。",
+   "rejected_alternatives": [
+    {
+     "option": "只重跑 SRPG，其他引擎沿用旧 runtime-evidence 行",
+     "reason": "新门禁要求帧证据绑定 artifact SHA；不回归则其他引擎在新契约下无有效证据。"
+    },
+    {
+     "option": "复用旧版 SRPG 截图/证据段",
+     "reason": "AGENTS.md 明确任何 SHA 变化须重跑完整验收，复用旧段即纸面通过。"
+    }
+   ],
+   "tradeoff": "需要多次单模拟器串行实机运行与构建；换来六台引擎在同一素材级证据契约下可审计地交付。",
+   "high_risk": true,
+   "leaves": [
+    "02-srpgstudio-render#02.3",
+    "03-engine-regression#03.1",
+    "03-engine-regression#03.2"
+   ]
+  },
+  {
+   "id": "ADR-5",
+   "title": "资源清单完整性与替换异常判定：图片/音频/视频/字体等类别由引擎逻辑精确推导，集合数量不能多不能少，允许替换但不得异常",
+   "decision": "render_evidence 的期望资源从单一图片素材扩展为分类资源清单（image/audio/video/font/text 等）：按引擎逻辑与游戏数据推导每个状态/整机的期望资源集合与数量，判定“不能多不能少”（缺项与多余项均阻断）；允许登记为 format（如 JPEG→PNG、iv50→Ogg/Theora、音频转码）或 asset（如字体回退/素材替换）的替换，但替换必须通过解码尺寸/画面素材匹配/音频非静音无 Open/视频可解码/字形 missing_glyphs=0 等异常校验；未登记替换、替换异常、缺失或多余一律阻断。harness 产出 delivery-resources-<engine>.tsv 并绑定 artifact SHA，gate 同源校验。",
+   "rejected_alternatives": [
+    {
+     "option": "只校验标题背景图片素材，忽略音频/视频/字体等其他资源类别",
+     "reason": "用户明确资源包含图片、音视频、字体等等，只看图片会漏判静音、缺字/字体异常、视频/音频资源错配等问题。"
+    },
+    {
+     "option": "把资源集合当成开放式 superset，缺失或多余资源只记录不阻断",
+     "reason": "用户要求不能多不能少；任何缺项或多出的未登记资源都可能意味着素材错配或未授权替换。"
+    },
+    {
+     "option": "一律禁止格式/素材替换",
+     "reason": "与用户口径冲突：格式替换与素材替换合法，但必须留下替换登记且无异常。"
+    }
+   ],
+   "tradeoff": "需要为每台引擎维护可推导的资源清单与替换登记表，并扩展证据格式；换来对图片/音频/视频/字体的完整性与异常可机判。",
+   "high_risk": false,
+   "leaves": [
+    "01-delivery-evidence-gate#01.4",
+    "01-delivery-evidence-gate#01.2",
+    "01-delivery-evidence-gate#01.3"
+   ]
+  }
+ ],
+ "architecture": {
+  "strict_edges": true,
+  "modules": [
+   {
+    "id": "render_evidence",
+    "path_prefix": "skills/pc2android/scripts/render_evidence.py",
+    "role": "引擎逻辑推导期望素材、帧近黑/重复检测、素材匹配与帧证据 manifest 校验",
+    "op": "add",
+    "leaves": [
+     "01-delivery-evidence-gate#01.1",
+     "01-delivery-evidence-gate#01.4"
+    ],
+    "ports": [
+     {
+      "name": "frame_evidence",
+      "signature": "derive_expected_assets(engine, game_dir) -> dict; match_asset(frame, asset, region=None) -> score; write_frames_manifest/verify_frames_manifest -> list[str]",
+      "symbols": [
+       "derive_expected_assets",
+       "match_asset",
+       "verify_frames_manifest",
+       "derive_expected_resources",
+       "verify_resource_manifest"
+      ],
+      "op": "add",
+      "breaking": false,
+      "leaves": [
+       "01-delivery-evidence-gate#01.1"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "delivery_harness",
+    "path_prefix": "tests/test_delivery_path.py",
+    "role": "官方设备验收 harness：截帧、步骤判定、产出 delivery-steps.tsv 与 delivery-frames-<engine>.tsv",
+    "op": "modify",
+    "leaves": [
+     "01-delivery-evidence-gate#01.2",
+     "01-delivery-evidence-gate#01.4",
+     "03-engine-regression#03.1"
+    ],
+    "ports": [
+     {
+      "name": "delivery_run",
+      "signature": "TestDeliveryPath._run_delivery(key) 写入绑定 artifact SHA 的帧证据并在近黑/素材缺失/重复时判红",
+      "symbols": [
+       "_run_delivery"
+      ],
+      "op": "modify",
+      "breaking": false,
+      "leaves": [
+       "01-delivery-evidence-gate#01.2"
+      ],
+      "work_note": "产出 delivery-steps.tsv + delivery-frames-<engine>.tsv + delivery-resources-<engine>.tsv"
+     }
+    ]
+   },
+   {
+    "id": "delivery_gate",
+    "path_prefix": "tests/test_zero_open_gate.py",
+    "role": "交付门禁：runtime-evidence 行必须绑定 harness 产出的 frame manifest，拒绝自报纸面通过",
+    "op": "modify",
+    "leaves": [
+     "01-delivery-evidence-gate#01.3",
+     "01-delivery-evidence-gate#01.4"
+    ],
+    "ports": [
+     {
+      "name": "evidence_bound",
+      "signature": "evaluate_runtime_evidence_bound(manifest_path, engine) 扩展校验 delivery-frames-<engine>.tsv 的 sha/asset verdict",
+      "symbols": [
+       "evaluate_runtime_evidence_bound"
+      ],
+      "op": "modify",
+      "breaking": false,
+      "leaves": [
+       "01-delivery-evidence-gate#01.3"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "pc2android_gate",
+    "path_prefix": "skills/pc2android/scripts/pc2android.py",
+    "role": "生产门禁辅助与下载目录交付清白判定消费帧证据",
+    "op": "modify",
+    "leaves": [
+     "01-delivery-evidence-gate#01.3"
+    ],
+    "ports": [
+     {
+      "name": "delivery_gate_helpers",
+      "signature": "evaluate_delivery_steps_zero_open(tsv_text) 与帧证据绑定判定协同",
+      "symbols": [
+       "evaluate_delivery_steps_zero_open"
+      ],
+      "op": "keep",
+      "breaking": false,
+      "leaves": [
+       "01-delivery-evidence-gate#01.3"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "srpg_render",
+    "path_prefix": "crates/crysirror-srpgstudio/src/draw.rs",
+    "role": "SRPG 真图片资源绘制：Picture 对象、上传缓存、draw*/drawStretch*、cache stretch、空帧清理",
+    "op": "modify",
+    "leaves": [
+     "02-srpgstudio-render#02.1",
+     "02-srpgstudio-render#02.2"
+    ],
+    "ports": [
+     {
+      "name": "graphics_picture",
+      "signature": "graphics_picture(ctx, record, provider) 真实尺寸与资产；DrawState::commit 上传并提交 Visual::Sprite",
+      "symbols": [
+       "graphics_picture",
+       "DrawState"
+      ],
+      "op": "modify",
+      "breaking": false,
+      "leaves": [
+       "02-srpgstudio-render#02.2"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "srpg_project",
+    "path_prefix": "crates/crysirror-srpgstudio/src/project.rs",
+    "role": "SRPG 项目/场景表与 graphics 记录解析：selector 0=/data.dts group 15+group、selector 1=runtime.rts PoolSet C、场景背景 PoolSet A slot 11",
+    "op": "modify",
+    "leaves": [
+     "02-srpgstudio-render#02.1"
+    ],
+    "ports": [
+     {
+      "name": "picture_provider",
+      "signature": "resolve UI/scene picture records to encoded image payload + dimensions",
+      "symbols": [
+       "decode_project_graphics"
+      ],
+      "op": "modify",
+      "breaking": false,
+      "leaves": [
+       "02-srpgstudio-render#02.1"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "engine_regression",
+    "path_prefix": "docs/rendering-evidence-regression.md",
+    "role": "六引擎素材级验收回归记录与门禁测试",
+    "op": "add",
+    "leaves": [
+     "03-engine-regression#03.1",
+     "03-engine-regression#03.2"
+    ],
+    "ports": [
+     {
+      "name": "regression_record",
+      "signature": "docs/rendering-evidence-regression.md 记录六引擎回归命令、结果与证据绑定",
+      "symbols": [
+       "rendering-evidence-regression"
+      ],
+      "op": "add",
+      "breaking": false,
+      "leaves": [
+       "03-engine-regression#03.1",
+       "03-engine-regression#03.2"
+      ]
+     }
+    ]
+   }
+  ],
+  "edges": [
+   {
+    "from": "delivery_harness",
+    "to": "render_evidence",
+    "contract": "derive_expected_assets / match_asset / verify_frames_manifest",
+    "op": "add",
+    "reason": "官方 harness 在每个视觉步用引擎推导期望素材做素材级帧判定并写 manifest",
+    "leaves": [
+     "01-delivery-evidence-gate#01.2"
+    ]
+   },
+   {
+    "from": "delivery_gate",
+    "to": "render_evidence",
+    "contract": "verify_frames_manifest",
+    "op": "add",
+    "reason": "交付门禁读取并校验 delivery-frames-<engine>.tsv 与 artifact SHA 绑定",
+    "leaves": [
+     "01-delivery-evidence-gate#01.3"
+    ]
+   },
+   {
+    "from": "delivery_gate",
+    "to": "delivery_harness",
+    "contract": "delivery-frames-<engine>.tsv",
+    "op": "add",
+    "reason": "门禁只接受官方 harness 产出的帧证据格式",
+    "leaves": [
+     "01-delivery-evidence-gate#01.3"
+    ]
+   }
+  ],
+  "forbidden_edges": [
+   {
+    "from": "render_evidence",
+    "to": "delivery_gate",
+    "reason": "证据工具不反向依赖门禁测试"
+   },
+   {
+    "from": "render_evidence",
+    "to": "delivery_harness",
+    "reason": "证据工具独立于设备 harness，便于合成夹具与离线复跑"
+   },
+   {
+    "from": "srpg_render",
+    "to": "delivery_gate",
+    "reason": "引擎渲染层不感知验收门禁"
+   }
+  ],
+  "state_ownership": [
+   {
+    "id": "frame_evidence_manifest",
+    "kind": "authority",
+    "carrier": "delivery-frames-<engine>.tsv (evidence dir)",
+    "owner_module": "delivery_harness",
+    "derived_from": "实机截图 sha256 与素材匹配分数",
+    "invalidated_by": "APK SHA-256 变化或为新会话",
+    "rebuilt_by": "TestDeliveryPath._run_delivery 全量重跑",
+    "op": "add",
+    "leaves": [
+     "01-delivery-evidence-gate#01.2"
+    ]
+   },
+   {
+    "id": "srpg_picture_asset_cache",
+    "kind": "projection",
+    "carrier": "DrawState uploaded picture asset cache (VfsPath by picture key/source rect)",
+    "owner_module": "srpg_render",
+    "derived_from": "runtime.rts PoolSet A/C 与 data.dts bulk group 15..29 解码资源",
+    "invalidated_by": "会话结束/渲染状态重建",
+    "rebuilt_by": "DrawState::commit prepass upload_encoded_image/upload_cell",
+    "op": "add",
+    "leaves": [
+     "02-srpgstudio-render#02.2"
+    ]
+   },
+   {
+    "id": "resource_completeness_manifest",
+    "kind": "authority",
+    "carrier": "delivery-resources-<engine>.tsv (evidence dir)",
+    "owner_module": "delivery_harness",
+    "derived_from": "引擎逻辑推导的分类资源清单（image/audio/video/font）与实机观测/替换登记",
+    "invalidated_by": "APK SHA-256 变化或资源清单推导变化",
+    "rebuilt_by": "_run_delivery 全量重跑并重写 manifest",
+    "op": "add",
+    "leaves": [
+     "01-delivery-evidence-gate#01.4"
+    ]
+   }
+  ]
+ },
+ "core_logic": {
+  "sequences": [
+   {
+    "id": "SEQ-FRAME-JUDGE",
+    "title": "视觉面判定：黑帧阈值/delta/计数替代 vs 引擎逻辑期望素材匹配+帧证据绑定",
+    "participants": [
+     "delivery_harness",
+     "render_evidence",
+     "delivery_gate"
+    ],
+    "shared_prefix": [
+     {
+      "from": "delivery_harness",
+      "to": "delivery_harness",
+      "action": "设备端截取 title/每步 before/after 帧"
+     }
+    ],
+    "fork": {
+     "divergence_point": "视觉面通过判据与证据产物",
+     "guard_before": "只检查 rendered() 的 mean/颜色阈值与像素 delta/翻译计数，步骤可 gap 挂起，手写 runtime-evidence.tsv 即可 pass",
+     "branch_before": [
+      {
+       "from": "delivery_harness",
+       "to": "delivery_harness",
+       "action": "用 BLACK_MEAN/颜色数/改变量判通过，无引擎素材期望",
+       "note": "r4 黑底文字标题、重复帧、无光标菜单全部 pass"
+      },
+      {
+       "from": "delivery_gate",
+       "to": "delivery_gate",
+       "action": "只校验 runtime-evidence.tsv 6 列自报字段",
+       "note": "notes 自报 five-plane passed，无截图/素材校验"
+      }
+     ],
+     "guard_after": "引擎逻辑推导期望素材（SRPG titleback→PoolSet A slot 11 record 0 等）+ 近黑/重复帧拦截 + 素材匹配分数；harness 产出 delivery-frames-<engine>.tsv 绑定 artifact SHA；门禁缺失/失败/未绑定即阻断",
+     "branch_after": [
+      {
+       "from": "delivery_harness",
+       "to": "render_evidence",
+       "action": "derive_expected_assets(engine, game_dir) 与 match_asset(step frame, asset)",
+       "note": "SRPG 标题必须匹配 titleback 素材"
+      },
+      {
+       "from": "delivery_harness",
+       "to": "render_evidence",
+       "action": "写 delivery-frames-<engine>.tsv（近黑/failed/重复帧判红）"
+      },
+      {
+       "from": "delivery_gate",
+       "to": "render_evidence",
+       "action": "verify_frames_manifest(path, engine, artifact_sha) 绑定并校验"
+      }
+     ],
+     "equivalence": "behavioral_change"
+    },
+    "shared_suffix": [
+     {
+      "from": "delivery_gate",
+      "to": "delivery_gate",
+      "action": "输出可交付/阻断判定与证据路径"
+     }
+    ],
+    "leaves": [
+     "01-delivery-evidence-gate#01.1",
+     "01-delivery-evidence-gate#01.2",
+     "01-delivery-evidence-gate#01.3"
+    ]
+   }
+  ],
+  "state_machines": [
+   {
+    "id": "SM-FRAME-EVIDENCE",
+    "title": "单步帧证据状态机（MISSING→CAPTURED→ASSET_CHECKED→PASSED/BLOCKED）",
+    "states": [
+     "MISSING",
+     "CAPTURED",
+     "ASSET_CHECKED",
+     "PASSED",
+     "BLOCKED"
+    ],
+    "invariants": [
+     "□ 只有 ASSET_CHECKED 且 score≥阈值、非近黑、需变化步非重复帧才可 PASSED",
+     "□ 无 delivery-frames manifest 或 artifact_sha 不匹配的 runtime-evidence 行一律 BLOCKED"
+    ],
+    "transitions": [
+     {
+      "id": "T-CAPTURE",
+      "from_state": "MISSING",
+      "to_state": "CAPTURED",
+      "event": "设备截图落盘",
+      "guard": "会话运行且 PNG 可解码",
+      "action": "记录 frame sha256 与 frame_stats",
+      "op": "add",
+      "leaves": [
+       "01-delivery-evidence-gate#01.2"
+      ],
+      "failure_post": {
+       "disk": "截图缺失不写 manifest 行",
+       "memory": "仅当前步状态",
+       "retry": "重拍该步截图"
+      }
+     },
+     {
+      "id": "T-ASSET",
+      "from_state": "CAPTURED",
+      "to_state": "ASSET_CHECKED",
+      "event": "引擎期望素材匹配",
+      "guard": "derive_expected_assets 得到期望素材且可解码",
+      "action": "match_asset 计分 + 近黑/重复判定",
+      "op": "add",
+      "leaves": [
+       "01-delivery-evidence-gate#01.1"
+      ],
+      "failure_post": {
+       "disk": "期望素材不可解码时具名失败，不静默降级",
+       "memory": "无持久状态",
+       "retry": "资源解析修复后重跑"
+      }
+     },
+     {
+      "id": "T-PASS",
+      "from_state": "ASSET_CHECKED",
+      "to_state": "PASSED",
+      "event": "素材与帧质量通过",
+      "guard": "score≥阈值 ∧ 非近黑 ∧ 非重复帧",
+      "action": "写 delivery-frames 行 verdict=passed",
+      "op": "modify",
+      "leaves": [
+       "01-delivery-evidence-gate#01.2"
+      ],
+      "failure_post": {
+       "disk": "原子追加/覆盖同 step 行",
+       "memory": "无",
+       "retry": "幂等重写"
+      }
+     },
+     {
+      "id": "T-BLOCK",
+      "from_state": "ASSET_CHECKED",
+      "to_state": "BLOCKED",
+      "event": "素材缺失/近黑/重复/证据未绑定",
+      "guard": "任一失败条件",
+      "action": "verdict=failed + 门禁 blocker 阻断交付",
+      "op": "add",
+      "leaves": [
+       "01-delivery-evidence-gate#01.3"
+      ],
+      "failure_post": {
+       "disk": "保留失败帧与分数作为证据",
+       "memory": "无",
+       "retry": "修复渲染或 harness 后整轮重跑"
+      }
+     }
+    ]
+   },
+   {
+    "id": "SM-SRPG-PICTURE",
+    "title": "SRPG 图片对象状态机（RECORD→RESOLVED→UPLOADED→DRAWN）",
+    "states": [
+     "RECORD",
+     "RESOLVED",
+     "UPLOADED",
+     "DRAWN",
+     "MISSING"
+    ],
+    "invariants": [
+     "□ Picture.draw* 不得输出 160×160 占位窗口框；必须用真实解码尺寸与编码资源",
+     "□ selector 2 保持原生 null，不伪造资源"
+    ],
+    "transitions": [
+     {
+      "id": "T-RESOLVE",
+      "from_state": "RECORD",
+      "to_state": "RESOLVED",
+      "event": "queryUI/getUIImage/getSceneBackgroundImage 解析记录",
+      "guard": "selector 0=data group15+group 或 selector 1=PoolSet C slot=group 或场景表映射命中",
+      "action": "读取真实 PNG/JPG 字节并解码尺寸",
+      "op": "add",
+      "leaves": [
+       "02-srpgstudio-render#02.1"
+      ],
+      "failure_post": {
+       "disk": "解码失败具名报错，不缓存坏记录",
+       "memory": "无",
+       "retry": "下次调用重试解析"
+      }
+     },
+     {
+      "id": "T-UPLOAD",
+      "from_state": "RESOLVED",
+      "to_state": "UPLOADED",
+      "event": "commit prepass",
+      "guard": "资源字节有效且 host upload 返回路径",
+      "action": "upload_encoded_image/upload_cell 上传并缓存 VfsPath",
+      "op": "add",
+      "leaves": [
+       "02-srpgstudio-render#02.2"
+      ],
+      "failure_post": {
+       "disk": "上传失败使该帧 commit 具名失败",
+       "memory": "缓存仅在成功上传后写入",
+       "retry": "下帧重试上传"
+      }
+     },
+     {
+      "id": "T-DRAW",
+      "from_state": "UPLOADED",
+      "to_state": "DRAWN",
+      "event": "draw/drawStretch/drawParts/drawStretchParts/cache stretch",
+      "guard": "bounds 有效",
+      "action": "提交 Visual::Sprite（含裁剪源矩形/alpha）",
+      "op": "modify",
+      "leaves": [
+       "02-srpgstudio-render#02.2"
+      ],
+      "failure_post": {
+       "disk": "无",
+       "memory": "帧视觉随 commit 替换",
+       "retry": "重绘下一帧"
+      }
+     },
+     {
+      "id": "T-MISSING",
+      "from_state": "RECORD",
+      "to_state": "MISSING",
+      "event": "selector 2 或记录缺失",
+      "guard": "原生同分支为 null",
+      "action": "返回 null，不绘制占位图",
+      "op": "keep",
+      "leaves": [
+       "02-srpgstudio-render#02.1"
+      ],
+      "failure_post": {
+       "disk": "无",
+       "memory": "无",
+       "retry": "不适用（原生 null）"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "contracts": [
+  {
+   "id": "C1",
+   "kind": "MUST",
+   "domain": "01-delivery-evidence-gate",
+   "capability": "delivery-evidence",
+   "title": "SRPG 标题必须命中引擎推导的场景背景素材",
+   "when": "对 srpgstudio title 帧做素材判定",
+   "then": "近黑文字帧判 failed，命中 titleback 素材的帧判 passed",
+   "witness": "test",
+   "leaf": "01-delivery-evidence-gate#01.1",
+   "test": "test_srpg_title_requires_scene_background_asset",
+   "command": "python3 -m unittest tests.test_render_evidence_gate -v",
+   "red_log": "acceptance/red-logs/C1.log",
+   "mutation": "acceptance/mutations/C1.patch",
+   "require": "素材匹配判定接入视觉面",
+   "forbid": "以旧 rendered() 阈值单独放行标题"
+  },
+  {
+   "id": "C2",
+   "kind": "MUST",
+   "domain": "01-delivery-evidence-gate",
+   "capability": "delivery-evidence",
+   "title": "近黑/纯文字/重复帧不得通过视觉面",
+   "when": "帧近黑或需变化步帧内容未变",
+   "then": "判 failed/blocked，不记 passed",
+   "witness": "test",
+   "leaf": "01-delivery-evidence-gate#01.1",
+   "test": "test_near_black_frames_never_pass_visual_plane",
+   "command": "python3 -m unittest tests.test_render_evidence_gate -v",
+   "red_log": "acceptance/red-logs/C2.log",
+   "mutation": "acceptance/mutations/C2.patch",
+   "require": "近黑占比、重复帧检测",
+   "forbid": "以少量亮文字掩盖近黑画面"
+  },
+  {
+   "id": "C3",
+   "kind": "MUST",
+   "domain": "01-delivery-evidence-gate",
+   "capability": "delivery-evidence",
+   "title": "runtime-evidence 必须绑定官方 harness 的帧证据",
+   "when": "校验 runtime-evidence 行与门禁放行",
+   "then": "缺失/未绑定 sha/失败帧证据阻断；正确绑定通过",
+   "witness": "test",
+   "leaf": "01-delivery-evidence-gate#01.3",
+   "test": "test_frame_evidence_bound_requires_sha_and_passed_title_play",
+   "command": "python3 -m unittest tests.test_zero_open_gate tests.test_render_evidence_gate -v",
+   "red_log": "acceptance/red-logs/C3.log",
+   "mutation": "acceptance/mutations/C3.patch",
+   "require": "delivery-frames-<engine>.tsv 绑定 artifact_sha",
+   "forbid": "只校验 6 列自报 TSV"
+  },
+  {
+   "id": "C4",
+   "kind": "MUST",
+   "domain": "01-delivery-evidence-gate",
+   "capability": "delivery-evidence",
+   "title": "无帧证据的手写 runtime-evidence 行不得通过",
+   "when": "模拟旧 M1 srpgstudio 手写 pass 行",
+   "then": "门禁返回 missing/failed blocker",
+   "witness": "test",
+   "leaf": "01-delivery-evidence-gate#01.3",
+   "test": "test_gate_rejects_self_reported_runtime_evidence_without_frames",
+   "command": "python3 -m unittest tests.test_zero_open_gate tests.test_render_evidence_gate -v",
+   "red_log": "acceptance/red-logs/C4.log",
+   "mutation": "acceptance/mutations/C4.patch",
+   "require": "门禁负锚真实命中 blocker",
+   "forbid": "用注释/空转测试伪造拒收"
+  },
+  {
+   "id": "C5",
+   "kind": "MUST",
+   "domain": "02-srpgstudio-render",
+   "capability": "srpgstudio-render",
+   "title": "SRPG 标题场景背景与菜单光标窗口解析为真实图片",
+   "when": "零售/SRPG 数据下调用 getSceneBackgroundImage(0) 与 queryUI/getUIImage",
+   "then": "返回真实尺寸 Picture 并 commit 出 Visual::Sprite，不出现 160×160 占位框",
+   "witness": "test",
+   "leaf": "02-srpgstudio-render#02.2",
+   "test": "srpg_title_background_picture_resolves_from_scene_table",
+   "command": "SRPG_CENSUS_GAME=<retail> cargo test --release -p crysirror-srpgstudio srpg_title_background_picture_resolves_from_scene_table srpg_ui_menu_cursor_and_windows_resolve_real_pictures",
+   "red_log": "acceptance/red-logs/C5.log",
+   "mutation": "acceptance/mutations/C5.patch",
+   "require": "真实资源上传与尺寸读取",
+   "forbid": "占位窗口框/160×160 常量"
+  },
+  {
+   "id": "C6",
+   "kind": "MUST",
+   "domain": "02-srpgstudio-render",
+   "capability": "srpgstudio-render",
+   "title": "空帧不残留旧视觉且缓存拉伸可铺满标题背景",
+   "when": "一帧无绘制操作或 ScrollBackground cache drawStretchParts",
+   "then": "旧视觉被移除；背景图片按目标尺寸拉伸提交",
+   "witness": "test",
+   "leaf": "02-srpgstudio-render#02.2",
+   "test": "srpg_picture_draw_ops_commit_sprites_and_clear_empty_frames",
+   "command": "cargo test --release -p crysirror-srpgstudio srpg_picture_draw_ops_commit_sprites_and_clear_empty_frames srpg_scroll_background_cache_stretch_fills_game_area",
+   "red_log": "acceptance/red-logs/C6.log",
+   "mutation": "acceptance/mutations/C6.patch",
+   "require": "空帧清屏与 cache stretch 测试",
+   "forbid": "把旧帧残留当正常"
+  },
+  {
+   "id": "C7",
+   "kind": "MUST",
+   "domain": "01-delivery-evidence-gate",
+   "capability": "delivery-evidence",
+   "title": "资源清单不能多不能少（图片/音频/视频/字体）",
+   "when": "校验引擎推导期望资源集合与实机观测/登记资源集合",
+   "then": "缺项或多余项均返回具名 blocker；完整一致才通过",
+   "witness": "test",
+   "leaf": "01-delivery-evidence-gate#01.4",
+   "test": "test_resource_manifest_completeness_rejects_extra_and_missing",
+   "command": "python3 -m unittest tests.test_render_evidence_gate -v",
+   "red_log": "acceptance/red-logs/C7.log",
+   "mutation": "acceptance/mutations/C7.patch",
+   "require": "分类资源清单集合与数量精确相等",
+   "forbid": "把缺失/多余资源静默忽略"
+  },
+  {
+   "id": "C8",
+   "kind": "MUST",
+   "domain": "01-delivery-evidence-gate",
+   "capability": "delivery-evidence",
+   "title": "允许格式/素材替换但不得异常",
+   "when": "资源使用 format 或 asset 替换",
+   "then": "已登记且解码/画面/音频/字形校验通过则放行并记替换；未登记替换或异常替换阻断",
+   "witness": "test",
+   "leaf": "01-delivery-evidence-gate#01.4",
+   "test": "test_allowed_format_and_asset_substitution_without_anomaly",
+   "command": "python3 -m unittest tests.test_render_evidence_gate -v",
+   "red_log": "acceptance/red-logs/C8.log",
+   "mutation": "acceptance/mutations/C8.patch",
+   "require": "替换登记与异常校验",
+   "forbid": "以替换为名容忍静音/缺字/黑屏/解码失败"
+  }
+ ],
+ "domains": [
+  {
+   "id": "01-delivery-evidence-gate",
+   "milestone": "W1 素材级帧证据与门禁去纸面化",
+   "responsibility": "新增引擎逻辑推导期望素材与帧素材匹配工具；官方 harness 写 delivery-frames-<engine>.tsv 并在近黑/缺素材/重复帧判红；runtime-evidence 门禁绑定帧证据并拒绝自报通过；更新 README/CHANGELOG。",
+   "depends_on": [],
+   "interface": "skills/pc2android/scripts/render_evidence.py derive_expected_assets/match_asset/write_frames_manifest/verify_frames_manifest；tests/test_delivery_path.py 输出 delivery-frames-<engine>.tsv；tests/test_zero_open_gate.py evaluate_runtime_evidence_bound 扩展帧证据绑定",
+   "forbidden": "禁止只查 runtime-evidence 6 列自报字段放行；禁止以翻译计数/像素 delta 单独冒充视觉面通过；禁止 harness 外手写帧证据通过门禁",
+   "capability": "delivery-evidence",
+   "design_notes": "render_evidence 为纯标准库脚本；SRPG 期望素材由 runtime.rts PoolSet A slot 11 record 0 实测推导；其他引擎先落近黑/重复帧硬门与 manifest 契约，具体素材 registry 可扩展。",
+   "leaves": [
+    {
+     "id": "01.1",
+     "goal": "新增 skills/pc2android/scripts/render_evidence.py：SRTS/期望素材推导、近黑/重复帧检测、素材匹配与 delivery-frames manifest 读写；配套 tests/test_render_evidence_gate.py 正负锚",
+     "symptom_ids": [
+      "P1",
+      "P2",
+      "P3"
+     ],
+     "depends_on": [],
+     "touches": [
+      "skills/pc2android/scripts/render_evidence.py",
+      "tests/test_render_evidence_gate.py"
+     ],
+     "verify": "python3 -m unittest -k test_srpg_title_requires_scene_background_asset -k test_near_black_frames_never_pass_visual_plane -k test_gate_rejects_self_reported_runtime_evidence_without_frames tests.test_render_evidence_gate -v",
+     "anchors": {
+      "pos": [
+       "test_srpg_title_requires_scene_background_asset",
+       "test_near_black_frames_never_pass_visual_plane"
+      ],
+      "neg": [
+       "test_gate_rejects_self_reported_runtime_evidence_without_frames"
+      ],
+      "consumer": "skills/pc2android/scripts/render_evidence.py#verify_frames_manifest"
+     },
+     "closure": {
+      "entry_file": "skills/pc2android/scripts/render_evidence.py",
+      "entry_symbol": "verify_frames_manifest",
+      "e2e_anchor": "test_srpg_title_requires_scene_background_asset",
+      "failure_anchor": "test_gate_rejects_self_reported_runtime_evidence_without_frames",
+      "post_disk": "manifest 以临时文件+原子改名写入；失败不写半行",
+      "post_memory": "无驻留状态（纯函数与文件读写）",
+      "post_retry": "同输入重跑字节一致/幂等",
+      "recovery_anchor": "test_srpg_title_requires_scene_background_asset"
+     }
+    },
+    {
+     "id": "01.2",
+     "goal": "tests/test_delivery_path.py 接入 render_evidence：title/步骤帧记录 sha256+素材匹配+近黑/重复帧判红，产出 delivery-frames-<engine>.tsv 绑定 artifact SHA",
+     "symptom_ids": [
+      "P1",
+      "P2"
+     ],
+     "depends_on": [
+      "01-delivery-evidence-gate#01.1"
+     ],
+     "touches": [
+      "tests/test_delivery_path.py"
+     ],
+     "verify": "python3 -m unittest -k test_title_step_uses_asset_matching_when_expectation_exists -k test_judge_rejects_near_black_and_repeated_frames tests.test_delivery_path -v",
+     "anchors": {
+      "pos": [
+       "test_title_step_uses_asset_matching_when_expectation_exists"
+      ],
+      "neg": [
+       "test_judge_rejects_near_black_and_repeated_frames"
+      ],
+      "consumer": "skills/pc2android/README.md#验收与证据"
+     },
+     "closure": {
+      "entry_file": "tests/test_delivery_path.py",
+      "entry_symbol": "_run_delivery",
+      "e2e_anchor": "test_render_evidence_wired_into_delivery",
+      "failure_anchor": "test_render_evidence_rejects_black_title",
+      "post_disk": "每次验收覆盖写 evidence/delivery-frames-<engine>.tsv，失败条目带 failed 证据",
+      "post_memory": "步骤状态仅本次运行内存",
+      "post_retry": "重跑整轮覆盖旧 manifest 与旧 steps",
+      "recovery_anchor": "test_render_evidence_wired_into_delivery"
+     }
+    },
+    {
+     "id": "01.3",
+     "goal": "门禁加固：evaluate_runtime_evidence_bound/Downloads 清白判定绑定 delivery-frames 的 engine+artifact_sha+asset verdict，拒绝缺帧证据/缺资源清单/未登记或异常替换或手写自报 pass；README/CHANGELOG 契约同步",
+     "symptom_ids": [
+      "P1",
+      "P3"
+     ],
+     "depends_on": [
+      "01-delivery-evidence-gate#01.1"
+     ],
+     "touches": [
+      "tests/test_zero_open_gate.py",
+      "skills/pc2android/scripts/pc2android.py",
+      "skills/pc2android/README.md",
+      "skills/pc2android/CHANGELOG.md"
+     ],
+     "verify": "python3 -m unittest -k test_frame_evidence_bound_requires_sha_and_passed_title_play -k test_gate_rejects_self_reported_runtime_evidence_without_frames tests.test_zero_open_gate tests.test_render_evidence_gate -v",
+     "anchors": {
+      "pos": [
+       "test_frame_evidence_bound_requires_sha_and_passed_title_play"
+      ],
+      "neg": [
+       "test_gate_rejects_self_reported_runtime_evidence_without_frames"
+      ],
+      "consumer": "skills/pc2android/scripts/pc2android.py#evaluate_delivery_steps_zero_open"
+     },
+     "closure": {
+      "entry_file": "tests/test_zero_open_gate.py",
+      "entry_symbol": "evaluate_runtime_evidence_bound",
+      "e2e_anchor": "test_frame_evidence_must_be_harness_bound_to_artifact_sha",
+      "failure_anchor": "test_gate_rejects_self_reported_runtime_evidence_without_frames",
+      "post_disk": "只读门禁，不改证据文件",
+      "post_memory": "无驻留状态",
+      "post_retry": "同证据重复校验结果一致",
+      "recovery_anchor": "test_frame_evidence_must_be_harness_bound_to_artifact_sha"
+     }
+    },
+    {
+     "id": "01.4",
+     "goal": "资源清单完整性与替换异常校验：期望资源按图片/音频/视频/字体等分类由引擎逻辑推导，集合与数量不能多不能少；允许登记 format/asset 替换但必须通过解码/画面匹配/音频非静音/字形无缺失等异常校验，缺失/多余/未登记替换/异常替换阻断；harness 落 delivery-resources-<engine>.tsv，gate 绑定校验",
+     "symptom_ids": [
+      "P3",
+      "P5"
+     ],
+     "depends_on": [
+      "01-delivery-evidence-gate#01.1"
+     ],
+     "touches": [
+      "skills/pc2android/scripts/render_evidence.py",
+      "tests/test_render_evidence_gate.py",
+      "tests/test_delivery_path.py",
+      "tests/test_zero_open_gate.py",
+      "skills/pc2android/scripts/pc2android.py",
+      "skills/pc2android/README.md",
+      "skills/pc2android/CHANGELOG.md"
+     ],
+     "verify": "python3 -m unittest -k test_resource_manifest_completeness_rejects_extra_and_missing -k test_allowed_format_and_asset_substitution_without_anomaly -k test_resource_manifest_rejects_unregistered_substitution_anomaly tests.test_render_evidence_gate -v",
+     "anchors": {
+      "pos": [
+       "test_resource_manifest_completeness_rejects_extra_and_missing",
+       "test_allowed_format_and_asset_substitution_without_anomaly"
+      ],
+      "neg": [
+       "test_resource_manifest_rejects_unregistered_substitution_anomaly"
+      ],
+      "consumer": "skills/pc2android/scripts/render_evidence.py#verify_resource_manifest"
+     },
+     "closure": {
+      "entry_file": "skills/pc2android/scripts/render_evidence.py",
+      "entry_symbol": "verify_resource_manifest",
+      "e2e_anchor": "test_resource_manifest_completeness_rejects_extra_and_missing",
+      "failure_anchor": "test_resource_manifest_rejects_unregistered_substitution_anomaly",
+      "post_disk": "manifest 原子写，失败保留异常行",
+      "post_memory": "无驻留状态",
+      "post_retry": "同输入重复校验结果一致",
+      "recovery_anchor": "test_allowed_format_and_asset_substitution_without_anomaly"
+     }
+    }
+   ]
+  },
+  {
+   "id": "02-srpgstudio-render",
+   "milestone": "W2 SRPG Studio 真实图片渲染修复与重建验收",
+   "responsibility": "在集成树 /private/tmp/wt-audio 修复 crysirror-srpgstudio：解析 selector 0/1 与场景表背景真实图片资源，替换 graphics_picture 占位窗口框为真实上传 Sprite，修复空帧残留与缓存拉伸，使标题背景/选择光标/窗口真实渲染；重建 APK 并用加固 harness 重跑五平面验收。",
+   "depends_on": [],
+   "interface": "crates/crysirror-srpgstudio/src/{draw.rs,project.rs,adapter.rs,script_js.rs} 的 Picture 解析与绘制；HostServices::upload_encoded_image/upload_cell；delivery-frames-srpgstudio.tsv",
+   "forbidden": "禁止改动共享 crate（需另走 ADR）；禁止用占位框/160×160 冒充图片；禁止复制零售游戏数据进仓",
+   "capability": "srpgstudio-render",
+   "design_notes": "selector 0→data.dts bulk group 15+group；selector 1→runtime.rts PoolSet C slot=group；selector 2→null；场景表 titleback/gameoverback/endingback→PoolSet A slot 11 record 0/1/2。",
+   "leaves": [
+    {
+     "id": "02.1",
+     "goal": "解析 SRPG 图片提供者：data.dts group 15..29、runtime.rts PoolSet C slots、场景表 titleback/gameoverback/endingback→PoolSet A slot 11，带真实解码尺寸与零售 gated 测试",
+     "symptom_ids": [
+      "P2",
+      "P3"
+     ],
+     "depends_on": [],
+     "touches": [
+      "crates/crysirror-srpgstudio/src/project.rs",
+      "crates/crysirror-srpgstudio/src/draw.rs",
+      "crates/crysirror-srpgstudio/src/script_js.rs",
+      "crates/crysirror-srpgstudio/src/adapter.rs",
+      "crates/crysirror-srpgstudio/tests/project.rs"
+     ],
+     "verify": "SRPG_CENSUS_GAME=<retail> cargo test --release -p crysirror-srpgstudio srpg_title_background_picture_resolves_from_scene_table srpg_ui_menu_cursor_and_windows_resolve_real_pictures srpg_picture_resolves_selector_zero_and_one_sources srpg_picture_selector_two_answers_null",
+     "anchors": {
+      "pos": [
+       "srpg_title_background_picture_resolves_from_scene_table",
+       "srpg_ui_menu_cursor_and_windows_resolve_real_pictures"
+      ],
+      "neg": [
+       "srpg_picture_selector_two_answers_null"
+      ],
+      "consumer": "crates/crysirror-srpgstudio/src/picture.rs#resolve_ui_record"
+     },
+     "closure": {
+      "entry_file": "crates/crysirror-srpgstudio/src/picture.rs",
+      "entry_symbol": "resolve_ui_record",
+      "e2e_anchor": "srpg_title_background_picture_resolves_from_scene_table",
+      "failure_anchor": "srpg_picture_selector_two_answers_null",
+      "post_disk": "只读游戏数据，不写原始目录",
+      "post_memory": "解码资源随会话/绘制状态持有",
+      "post_retry": "重复解析结果一致",
+      "recovery_anchor": "srpg_title_background_picture_resolves_from_scene_table"
+     }
+    },
+    {
+     "id": "02.2",
+     "goal": "真实图片绘制与渲染状态修复：Op::Picture 上传缓存、draw/drawStretch/drawParts/drawStretchParts、cache stretch 背景铺满、setAlpha、空帧清屏；新增合成+零售测试",
+     "symptom_ids": [
+      "P2"
+     ],
+     "depends_on": [
+      "02-srpgstudio-render#02.1"
+     ],
+     "touches": [
+      "crates/crysirror-srpgstudio/src/draw.rs",
+      "crates/crysirror-srpgstudio/tests/title.rs",
+      "crates/crysirror-srpgstudio/tests/host_api.rs"
+     ],
+     "verify": "cargo test --release -p crysirror-srpgstudio srpg_picture_draw_ops_commit_sprites_and_clear_empty_frames srpg_scroll_background_cache_stretch_fills_game_area srpg_picture_out_of_range_division_rejected",
+     "anchors": {
+      "pos": [
+       "srpg_picture_draw_ops_commit_sprites_and_clear_empty_frames",
+       "srpg_scroll_background_cache_stretch_fills_game_area"
+      ],
+      "neg": [
+       "srpg_picture_out_of_range_division_rejected"
+      ],
+      "consumer": "crates/crysirror-srpgstudio/src/draw.rs#resolved_picture_object"
+     },
+     "closure": {
+      "entry_file": "crates/crysirror-srpgstudio/src/draw.rs",
+      "entry_symbol": "DrawState",
+      "e2e_anchor": "srpg_picture_draw_ops_commit_sprites_and_clear_empty_frames",
+      "failure_anchor": "srpg_picture_out_of_range_division_rejected",
+      "post_disk": "上传资产由宿主管理，不落游戏目录",
+      "post_memory": "上传统计/路径按会话缓存",
+      "post_retry": "同 key 上传幂等复用缓存",
+      "recovery_anchor": "srpg_picture_draw_ops_commit_sprites_and_clear_empty_frames"
+     }
+    },
+    {
+     "id": "02.3",
+     "goal": "重建 SRPG APK 并用加固 harness 在 CrySirror_API36 实机重跑五平面验收：标题背景/菜单光标/对白窗/配置/回标题/新游戏游玩跨场景，产出绑定最终 SHA 的 delivery-steps.tsv 与 delivery-frames-srpgstudio.tsv，修复发现的黑屏/循环/残留问题",
+     "symptom_ids": [
+      "P2",
+      "P4"
+     ],
+     "depends_on": [
+      "01-delivery-evidence-gate#01.2",
+      "02-srpgstudio-render#02.2"
+     ],
+     "touches": [
+      "skills/pc2android/scripts/pc2android.py",
+      "tests/test_delivery_path.py",
+      "docs/validation/srpgstudio-render-evidence.md"
+     ],
+     "verify": "python3 -m unittest -k test_srpgstudio_delivery_path -k test_srpg_title_requires_scene_background_asset tests.test_delivery_path tests.test_render_evidence_gate -v",
+     "anchors": {
+      "pos": [
+       "test_srpgstudio_delivery_path"
+      ],
+      "neg": [
+       "test_srpg_title_requires_scene_background_asset"
+      ],
+      "consumer": "skills/pc2android/README.md#验收与证据"
+     },
+     "closure": {
+      "entry_file": "tests/test_delivery_path.py",
+      "entry_symbol": "srpgstudio_steps",
+      "e2e_anchor": "test_srpgstudio_delivery_path",
+      "failure_anchor": "test_render_evidence_rejects_black_title",
+      "post_disk": "证据落盘证据目录并绑定最终 APK SHA，旧包移出交付目录",
+      "post_memory": "设备会话退出卸载包",
+      "post_retry": "重跑整轮验收并覆盖旧证据",
+      "recovery_anchor": "test_srpgstudio_delivery_path"
+     }
+    }
+   ]
+  },
+  {
+   "id": "03-engine-regression",
+   "milestone": "W3 其他引擎回归与交付收口",
+   "responsibility": "按加固后的素材级帧证据门禁回归其他引擎（Aoi/Pasture/Artemis/Bishop/WillPlus/KiriKiri）：统一套件测试、门禁测试、设备 harness 证据绑定最终产物 SHA；更新交付文档与 CHANGELOG。",
+   "depends_on": [
+    "01-delivery-evidence-gate#01.3"
+   ],
+   "interface": "六引擎 runtime-evidence 行 + delivery-frames-<engine>.tsv + docs/rendering-evidence-regression.md",
+   "forbidden": "禁止复用旧包部分验收结果；禁止对 SHA 变化的包沿用旧证据；禁止改翻译/术语/模型代码",
+   "capability": "engine-regression",
+   "design_notes": "先跑各引擎 --release crate 测试与 Python 门禁单测，再用加固 harness 对每台最终 APK 做设备验收；无具体素材 registry 的引擎先以近黑/重复帧硬门+既有专项素材断言为准，并在回归文档具名说明。",
+   "leaves": [
+    {
+     "id": "03.1",
+     "goal": "六引擎编码回归：crysiro-r-* 六台适配器 --release 测试与 Python 门禁/交付 host-side 测试全绿，回归新门禁契约",
+     "symptom_ids": [
+      "P4"
+     ],
+     "depends_on": [
+      "01-delivery-evidence-gate#01.2"
+     ],
+     "touches": [
+      "tests/test_delivery_path.py",
+      "tests/test_zero_open_gate.py",
+      "docs/rendering-evidence-regression.md"
+     ],
+     "verify": "python3 -m unittest -k test_title_step_uses_asset_matching_when_expectation_exists -k test_gate_rejects_self_reported_runtime_evidence_without_frames tests.test_delivery_path tests.test_zero_open_gate tests.test_render_evidence_gate -v",
+     "anchors": {
+      "pos": [
+       "test_title_step_uses_asset_matching_when_expectation_exists"
+      ],
+      "neg": [
+       "test_gate_rejects_self_reported_runtime_evidence_without_frames"
+      ],
+      "consumer": "skills/pc2android/README.md#验收与证据"
+     },
+     "closure": {
+      "entry_file": "tests/test_delivery_path.py",
+      "entry_symbol": "DELIVERY",
+      "e2e_anchor": "test_render_evidence_wired_into_delivery",
+      "failure_anchor": "test_gate_rejects_self_reported_runtime_evidence_without_frames",
+      "post_disk": "回归日志与测试输出落盘",
+      "post_memory": "无",
+      "post_retry": "重复运行幂等",
+      "recovery_anchor": "test_render_evidence_wired_into_delivery"
+     }
+    },
+    {
+     "id": "03.2",
+     "goal": "五台其他引擎设备回归与交付收口：按新门禁重跑/重绑最终 APK 的 delivery-frames 与 runtime-evidence，确认 Downloads 无未达标包，更新 README/CHANGELOG/回归文档",
+     "symptom_ids": [
+      "P4",
+      "P1"
+     ],
+     "depends_on": [
+      "01-delivery-evidence-gate#01.3",
+      "03-engine-regression#03.1"
+     ],
+     "touches": [
+      "docs/rendering-evidence-regression.md",
+      "skills/pc2android/README.md",
+      "skills/pc2android/CHANGELOG.md"
+     ],
+     "verify": "python3 -m unittest -k test_gate_downloads_staging_clean -k test_gate_rejects_self_reported_runtime_evidence_without_frames tests.test_zero_open_gate tests.test_render_evidence_gate -v",
+     "anchors": {
+      "pos": [
+       "test_gate_downloads_staging_clean"
+      ],
+      "neg": [
+       "test_gate_rejects_self_reported_runtime_evidence_without_frames"
+      ],
+      "consumer": "skills/pc2android/scripts/pc2android.py#evaluate_delivery_steps_zero_open"
+     },
+     "closure": {
+      "entry_file": "tests/test_zero_open_gate.py",
+      "entry_symbol": "evaluate_downloads_clean",
+      "e2e_anchor": "test_downloads_clean_requires_frame_evidence",
+      "failure_anchor": "test_gate_rejects_self_reported_runtime_evidence_without_frames",
+      "post_disk": "runtime-evidence/delivery-frames 证据更新绑定最终 SHA",
+      "post_memory": "无",
+      "post_retry": "重跑回归覆盖旧证据",
+      "recovery_anchor": "test_downloads_clean_requires_frame_evidence"
+     }
+    }
+   ]
+  }
+ ],
+ "f_gates": {
+  "allowed_roots": [
+   "openspec",
+   "skills",
+   "tests",
+   "docs"
+  ]
+ }
+}
