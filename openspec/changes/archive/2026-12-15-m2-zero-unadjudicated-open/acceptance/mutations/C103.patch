@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/resource_preprocess.py
++++ b/skills/pc2android/scripts/resource_preprocess.py
+@@ -116,7 +116,7 @@
+             return f'resource_preprocess:{rule_name}:{extension}'
+     leading = tokens[0]
+     if leading in NAMED_CONVERTERS and _defined_in_pc2android(leading):
+-        return leading
++        return None  # mutant: backed converter rejected
+     return None
+ 
+ 

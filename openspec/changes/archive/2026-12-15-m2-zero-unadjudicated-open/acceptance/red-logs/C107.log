@@ -1,0 +1,38 @@
+# contract C107 mutation: native_api_inventory.TITLES drops the bishop five-engine profile -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_profiles_generate_five_engines tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_rejects_drift -v
+test_inventory_profiles_generate_five_engines (tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_profiles_generate_five_engines) ... FAIL
+test_inventory_rejects_drift (tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_rejects_drift) ... FAIL
+
+======================================================================
+FAIL: test_inventory_profiles_generate_five_engines (tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_profiles_generate_five_engines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_inventory.py", line 45, in test_inventory_profiles_generate_five_engines
+    self.assertEqual(
+AssertionError: Lists differ: ['bishop'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'bishop'
+
+- ['bishop']
++ [] : tools/native_api_inventory.py TITLES missing five-engine profiles: ['bishop']
+
+======================================================================
+FAIL: test_inventory_rejects_drift (tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_rejects_drift)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_inventory.py", line 132, in test_inventory_rejects_drift
+    self.assertEqual(
+AssertionError: Lists differ: ['bishop'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'bishop'
+
+- ['bishop']
++ [] : cannot test drift before five-engine profiles exist in TITLES: ['bishop']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.020s
+
+FAILED (failures=2)

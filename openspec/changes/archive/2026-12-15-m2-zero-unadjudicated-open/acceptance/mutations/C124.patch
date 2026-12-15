@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/crates/crysirror-qlie/src/machine.rs
++++ b/../wt-m2-eng/crates/crysirror-qlie/src/machine.rs
+@@ -840,7 +840,7 @@
+                 self.frame.loops.clear();
+                 self.frame.cases.clear();
+             }
+-            if self.frame.path != path && self.transient.remove(&self.frame.path) {
++            if self.frame.path == path && self.transient.remove(&self.frame.path) {
+                 // A non-call transfer leaves the generated module; its code is
+                 // no longer reachable from any frame. Retiring it here keeps
+                 // repeated `^selectjmp`/`^branchjmp` expansions bounded.

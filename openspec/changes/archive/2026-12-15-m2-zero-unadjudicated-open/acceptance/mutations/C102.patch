@@ -1,0 +1,8 @@
+--- a/skills/pc2android/scripts/open_census.py
++++ b/skills/pc2android/scripts/open_census.py
+@@ -205,4 +205,4 @@
+         return max(row_bad, explicit)
+     if explicit > 0:
+         return explicit
+-    return len(errors) if errors else 0
++    return len(errors) if errors else 1  # mutant

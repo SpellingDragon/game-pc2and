@@ -1,0 +1,29 @@
+--- a/../wt-m2-eng/docs/native-api/artemis.md
++++ b/../wt-m2-eng/docs/native-api/artemis.md
+@@ -315,7 +315,7 @@
+ | `e:callShellExecute` | `external-process` | external process |
+ | `e:initNis` | `middleware` | NIS middleware |
+ | `e:writeClipboard` | `host-contract` | host clipboard write outside the service contract |
+-| `e:callOeAPI` | `platform-api` | platform API |
++| `e:legacy-oe-api-gate` | `platform-api` | platform API |
+ 
+ 
+ | Native API id | Purpose | Profile | Evidence | CrySirror API | Connected behaviour | Remaining gap |
+@@ -547,7 +547,7 @@
+ | `e:initNis` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3e0578 | — | Refused visibly | NIS middleware |
+ | `e:dumpMemoryStatus` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3e0580 | — | Fails visibly (Open) | native memory report not established |
+ | `e:writeClipboard` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3e0594 | — | Refused visibly | host clipboard write outside the service contract |
+-| `e:callOeAPI` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3e05c8 | — | Refused visibly | platform API |
++| `e:legacy-oe-api-gate` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3e05c8 | — | Refused visibly | platform API |
+ | `e:var` | CLua bound method | `artemis-lua51-luabind` | script usage only; the static table omits it | adapter control flow over shared `crysirror-lua` | Dispatched | — |
+ | `e:tag` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3d7068 | adapter control flow over shared `crysirror-lua` | Dispatched | — |
+ | `e:file` | CLua bound method | `artemis-lua51-luabind` | `exe` 0x3d7668; def 0x1bc0fc, body 0x1bfc40 | pack entry bytes after `e:setMagicPath` resolution | Dispatched | a miss answers nil (the native body logs and answers nil); save-directory reads need a host filesystem surface |
+@@ -1290,7 +1290,7 @@
+ | --- | --- | --- | --- | --- |
+ | `bindSurface` | Route::Control | Handled | — | [host_map.rs:1556](../../crates/crysirror-artemis/src/host_map.rs#L1556) |
+ | `bindSurfaceAsync` | Route::Control | Handled | — | [host_map.rs:1559](../../crates/crysirror-artemis/src/host_map.rs#L1559) |
+-| `callOeAPI` | Policy/platform refusal | Unsupported | platform API | [host_map.rs:1580](../../crates/crysirror-artemis/src/host_map.rs#L1580) |
++| `legacy-oe-api-gate` | Policy/platform refusal | Unsupported | platform API | [host_map.rs:1580](../../crates/crysirror-artemis/src/host_map.rs#L1580) |
+ | `callShellExecute` | Policy/platform refusal | Unsupported | external process | [host_map.rs:1576](../../crates/crysirror-artemis/src/host_map.rs#L1576) |
+ | `clearSurfaceLoadQueue` | Route::Control | Handled | — | [host_map.rs:1561](../../crates/crysirror-artemis/src/host_map.rs#L1561) |
+ | `convertEncoding` | Route::Control | Handled | — | [host_map.rs:1543](../../crates/crysirror-artemis/src/host_map.rs#L1543) |

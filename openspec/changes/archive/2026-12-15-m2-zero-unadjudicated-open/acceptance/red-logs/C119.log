@@ -1,0 +1,40 @@
+# contract C119 mutation: C119.patch -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_gaps_closed_or_named_absent tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_rejects_open_menu_gap -v
+[exit=1]
+
+test_bishop_gaps_closed_or_named_absent (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_gaps_closed_or_named_absent) ... FAIL
+test_bishop_rejects_open_menu_gap (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_rejects_open_menu_gap) ... FAIL
+
+======================================================================
+FAIL: test_bishop_gaps_closed_or_named_absent (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_gaps_closed_or_named_absent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_bishop.py", line 170, in test_bishop_gaps_closed_or_named_absent
+    self.assertEqual(open_gaps, [], f"open gaps remain: {open_gaps}")
+AssertionError: Lists differ: ['control-left'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'control-left'
+
+- ['control-left']
++ [] : open gaps remain: ['control-left']
+
+======================================================================
+FAIL: test_bishop_rejects_open_menu_gap (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_rejects_open_menu_gap)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_bishop.py", line 223, in test_bishop_rejects_open_menu_gap
+    self.assertEqual(unresolved(gaps), [])
+AssertionError: Lists differ: ['control-left'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'control-left'
+
+- ['control-left']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=2)

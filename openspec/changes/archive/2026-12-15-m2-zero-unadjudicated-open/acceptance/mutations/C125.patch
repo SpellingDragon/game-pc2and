@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/crates/crysirror-willplus/src/message.rs
++++ b/../wt-m2-eng/crates/crysirror-willplus/src/message.rs
+@@ -371,7 +371,7 @@
+             self.lua_call(host, "addFrame", vec![V::str(set), V::Int(delta as i64)])?;
+         }
+         let pointer = [f64::from(input.pointer_x), f64::from(input.pointer_y)];
+-        let moved = pointer != self.state.cursor;
++        let moved = false;
+         self.state.cursor = pointer;
+         let hit = {
+             let mut geometry = crate::vm::GeometryOf { res: &mut self.res, services: host };

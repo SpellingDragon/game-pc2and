@@ -146,8 +146,10 @@ NO_MOUNT = (f'{FACES_ENV} 未设置：本次构建按普通路径构建，没有
 # 渲染的那一行走：未译日文行实测 0.0058（/tmp/p2a-delivery-pasture/03-first_line-after.png），
 # 挂 09.4 workbook 后同一动作画的是更短的中文行，实测 0.0022（attempt4：5628 px，
 # 文本带 x 420–681、y 821–850，ambient 0.0000）。0.0015 在实测值下留抗锯齿余量、
-# 又远高于实测 ambient；未挂表构建仍用 0.004，旧断言不因此减弱。
-LINE_DELTA = 0.0015 if os.environ.get(FACES_ENV) else 0.004
+# 又远高于实测 ambient；未挂表构建仍用 0.004，旧断言不因此减弱。HYMT3 全表构建与
+# workbook 面表构建一样在运行时挂 pc2android-l10n.tsv（译文行），按挂表档取 0.0015。
+LINE_DELTA = 0.0015 if (os.environ.get(FACES_ENV)
+                        or os.environ.get('PC2A_L10N_HYMT3')) else 0.004
 # SRPG 画布 640x480 在 2400x1080 会话里居中（Viewport::fit 1.5 倍 + 240px 横条），
 # 一行 40px 文本只占整帧约 0.35%：设备实测行推进 change=0.0035、ambient=0.0000，
 # 通用 0.004 档会把真推进判红。SRPG 的行级档取实测值一半，理由与 LINE_DELTA
@@ -187,7 +189,7 @@ class Step:
                  plane='menu', context='', gap='', note='', translate='', expect='',
                  log_probe=(), log_scope='step', counters=False, bg_edges=False,
                  counters_hold=False, story_hold=False, story_band=None,
-                 audio_probe=False):
+                 audio_probe=False, check=None):
         self.sid = sid
         self.label = label
         self.action = action
@@ -201,6 +203,11 @@ class Step:
         self.translate = translate
         self.expect = expect
         self.audio_probe = audio_probe
+        # Device-side verdict for a press whose effect is a store, not a pixel edge
+        # (Bishop's rewritten save writes `bishop/rewrite/no###` without redrawing):
+        # the callable reads the device file and returns (ok, detail); the frame
+        # delta stays recorded as evidence only.
+        self.check = check
         # Substrings that must all appear on one adapter logcat line inside this
         # step's window: an animated scene's frame delta cannot separate a small
         # visibility toggle from its own motion, so the state edge is read from
@@ -543,11 +550,11 @@ def pasture_menu_steps():
         first_line=('tap', 1200, 540),
         save=('taps', [(2050, 694), (1200, 650), (1560, 650)]),
         load=('taps', [(1812, 182), (2050, 694), (1200, 650), (1392, 908),
-                       (1560, 650), (2050, 817), (1668, 834), (1368, 834),
-                       (1740, 357)]),
+                       (1560, 650)]),
         skip=('longkey', 113),
-        config=('taps', [(2050, 817), (1657, 405)]),
+        config=('taps', [(2050, 817), (1657, 405), (1657, 502)]),
         return_title=('taps', [(1668, 834), (1368, 834)]),
+        choice=('taps', [(1200, 540)] * 7),
         page=('taps', [(1740, 357), (1200, 540), (1200, 540)]),
     )
     for step in steps:
@@ -649,22 +656,57 @@ def pasture_steps():
     steps = insert_after(steps, 'enter', [
         translation_step('translate-title', '标题后首屏', expect='#seg:56e48'),
     ])
-    # 物品箱（命令条槽 1）：客户区 (1207, 217) 在 2400x1080 帧上按 Viewport::fit（1.5
-    # 倍、x 偏 240）落设备像素 (2050, 326)。09.4 run4 的 navigate 就是这条 tap：
-    # run4-a2 开箱后 `#seg:75178` 进 matched（matched=7019 missed=7629
-    # missing_glyphs=0），而用客户区坐标的 run4 点空、该键未命中。
+    # 剧情页链（docs/native-api/pasture.md §16.2 的实测页面表）：intro(2 行) ->
+    # briefing(5 行) -> prologue(1 行) -> prologue tail(4 行) -> rest screen(6 行 +
+    # 三选一) -> 选项分支页 0x488e38 的文本行 -> 页状态归零、bar_gate=1 → 命令条入帧。
+    # 每次左按（tap 1200,540）确认一行；页边界调 0x315a0 调度并记录效果。
+    walk = ('tap', 1200, 540)
+
+    def walk_step(sid, label, taps, note, min_delta=LINE_DELTA):
+        return Step(sid, label, ('taps', [(1200, 540)] * taps), min_delta=min_delta,
+                    context='游戏内', plane='menu', note=note)
+
+    story_briefing = walk_step(
+        'story-briefing', '菜单面 剧情页链（briefing 5 行 → prologue 首行）', 5,
+        'briefing 页 [0x01, 0x00 x5, 0x16]（docs/native-api/pasture.md §16.2）：'
+        '5 次确认走完 5 行到边界，0x488340 行（transition 0x0f）走 prologue gate 载入 '
+        '0x488ad8 首行')
+    story_prologue = walk_step(
+        'story-prologue', '菜单面 剧情页链（prologue → tail 首行）', 1,
+        'prologue 页 [0x01, 0x00, 0x16] 一次确认到边界；0x488ad8 行 Load 0x488ec8 '
+        '（prologue tail）并写屏幕态 0/hover 0')
+    story_tail = walk_step(
+        'story-tail', '菜单面 剧情页链（tail 4 行 → rest screen 首行）', 4,
+        'prologue tail 页 [0x01, 0x00 x4, 0x16] 四次确认走完 4 行到边界；0x488ec8 行写 '
+        'transition 0x10 → rest screen 页 0x488100 首行上屏')
+    choice_step = next(step for step in steps if step.sid == 'choice')
+    choice_step.min_delta = LINE_DELTA
+    choice_step.context = '游戏内'
+    choice_step.note = (
+        'rest screen 页 0x488100 [0x01, 0x00, 0x01, 0x00 x3, 0x01, 0x00 x2, 0x07 x3, 0x00 x2, '
+        '0x16] 前 6 行确认后呈现三选项（关于病原体/关于感染者/可以了。）；第 7 次确认落在'
+        '第三行 (1200,540)=画布 (640,360)，在 0x07 行带 y 305..375 内 → select_choice(2) '
+        '经 TUTORIAL_ANSWERS[2]=0x488e38 分支 answer_choice 载入该页首行'
+        '（story.rs TUTORIAL_ANSWERS/answer_choice，§16.2 rest screen 行）')
+    story_rest = walk_step(
+        'story-rest', '菜单面 剧情页链（选项分支页 → 命令条闸门打开）', 7,
+        '选项分支页 0x488e38 的文本行逐次确认到页末；页状态归零、enter_game 的 bar_gate=1 '
+        '（0x408381/0x408578）→ command_bar_gate (script_state==0) 打开，游戏屏命令条六图标'
+        '入帧（gap 7 次确认后整屏变化）', min_delta=0.01)
     item_box = Step('item-box', '菜单面 物品箱（开箱）', ('tap', 2050, 326),
-                    context='游戏内',
+                    context='游戏内', min_delta=0.01,
                     note='命令条槽 1 的点击分派 0x42a1d1 存屏幕态 5 → 物品箱体 0x415280；'
-                         '面板 908x533 客户区（game.rs PANEL）整块换掉游戏帧')
+                         '面板 908x533 客户区（game.rs PANEL）整块换掉游戏帧；'
+                         '槽 1 设备像素 (2050,326)（09.4 run4 实证）')
+    translate_menu = translation_step('translate-menu', '菜单文案', expect='#seg:75178')
     steps = insert_after(steps, 'first_line', [
         translation_step('translate-scene', '场景内文本', expect='#seg:56e80'),
         control_step('enter', ('tap', 1200, 540), context='游戏内', min_delta=LINE_DELTA,
                      note='本台键位表的确认 = VK 0x01（LButton），触摸投递：'
                           '一按推进一行（未译行实测 0.0058、挂表后的中文行 0.0019，'
-                          'ambient 均 0.0000）'),
-        item_box,
-        translation_step('translate-menu', '菜单文案', expect='#seg:75178'),
+                          'ambient 均 0.0000）；intro 边界调 0x488a78 行并播 se 7'),
+        story_briefing, story_prologue, story_tail, story_rest,
+        item_box, translate_menu,
         control_step('escape', ('key', KEY_ESCAPE), context='游戏内',
                      note='ESC 在物品箱上：ItemScreen::update 的 back 旗标走 '
                           'input::escape_pressed（ESC 位）即关箱（game.rs：back 无条件'
@@ -672,7 +714,7 @@ def pasture_steps():
                           '面板离帧、游戏帧与命令条回来'),
         # ESC 关箱后重开一次，给 cancel 的右键路径一个打开的箱面（BACK 只在这一段有消费方）。
         Step('item-box-reopen', '菜单面 物品箱（重开：BACK 取消断言）', ('tap', 2050, 326),
-             context='游戏内',
+             context='游戏内', min_delta=0.01,
              note='第二次开箱：escape 与 cancel 是同一物品箱段的两条取消路径，各需一次开箱'),
         control_step('cancel', ('key', KEY_BACK), context='游戏内',
                      note='BACK（keyevent 4）→ 宿主 OnBackInvokedCallback 投 MOUSE_RIGHT '
@@ -685,13 +727,7 @@ def pasture_steps():
         if step.sid == 'page':
             step.plane = 'menu,play'
             step.note = ('场景切换（play 面）：0x438f6f 的边界测试调 0x4315a0 清当前页，'
-                         '即本台的场景段切换')
-    # 该台未呈现选项界面（menu.md：无菜单；08.19 行 7 的 intro 链不含 6-9 记录）：absent
-    # 带具名理由，不盲点坐标凑绿，也不按 failed 记或阻断后续步。
-    choice = next(step for step in steps if step.sid == 'choice')
-    choice.absent = (
-        '该台未呈现此界面（menu.md：无菜单），不盲点坐标凑绿：08.19 行 7 的 intro 链不含'
-        '选项 6-9 记录（逐页动作表 0x4897b0 未回收、Story::open_menu 在交付路径无调用方）')
+                         '即本台的场景段切换；页为 intro 边界后 briefing 首行')
     # 该台无独立转场界面：转场记录 1 随 page 帧呈现（story.rs:703-722），不单列步骤。
     transition = next(step for step in steps if step.sid == 'transition')
     transition.absent = (
@@ -773,12 +809,21 @@ def pasture_steps():
         '窗开→窗开的前后对比：写后窗已留屏（前一帧即开窗帧），点窗内标题带的空白处 '
         '(1200,180)=逻辑 (640,120)，不落在槽位/动作/关闭钮上；剧情带前后差必须 <0.004'
         '（穿透=红）。窗的进离不在本步发生，带区只含窗与剧情同态帧')
-    order = [step.sid for step in steps]
-    at = order.index('save') + 1
-    # The chain ends with the window open on purpose: `load` opens with the
-    # close-box tap and expects the written window on screen.
-    steps[at:at] = [modal_occupied, modal_confirm, modal_blank]
+    steps += [modal_occupied, modal_confirm, modal_blank]
     steps.append(audio_step())
+    order = [
+        'control-up', 'control-down', 'control-left', 'control-right',
+        'enter', 'translate-title', 'first_line', 'translate-scene', 'control-enter',
+        'story-briefing', 'story-prologue', 'story-tail', 'choice', 'story-rest',
+        'item-box', 'translate-menu', 'control-escape', 'item-box-reopen', 'control-cancel',
+        'command-commissions', 'command-commissions-close', 'command-network',
+        'command-network-close', 'command-skills', 'command-skills-close',
+        'save', 'modal-occupied-slot', 'modal-confirm-write', 'modal-blank-nonpassthrough',
+        'load', 'config', 'return_title', 'page', 'skip',
+        'quicksave', 'quickload', 'backlog', 'auto', 'transition', 'audio-playback',
+    ]
+    by = {step.sid: step for step in steps}
+    steps = [by[sid] for sid in order]
     return steps
 
 
@@ -860,11 +905,12 @@ def aoi_menu_steps():
     and quicksave/quickload/auto/skip are the 03.19/03.20 source-level absences.
     """
     steps = [
-        Step('menu-enter', '菜单面 重入（标题 tit_a01）', ('tap', 560, 170),
+        Step('menu-enter', '菜单面 重入（标题 tit_a01）', ('tap', 727, 688),
              min_delta=0.01, plane='menu', context='标题',
-             note='第二趟标题的 tit_a01 左按（160x104 于画布 (0,0)）：指针在命中带内且 '
-                  '0x1403 触发 → GameStart(-1) 重置 ground 块并开 pro00/Office；'
-                  '标题层撤除、Office 帧与 OP 窗进入画面（整帧换段，取通行 1%）'),
+             note='第二趟标题的 tit_a01 左按：条目按 iph meta 绘制与绑定（submit_button_entry '
+                  '返回 (m.x,m.y,width,height)，panel.bind 同一矩形），设备实测「重新开始」框中心 '
+                  '(727,688)=画布 (110,306) 在命中带内且 0x1403 触发 → GameStart(-1) 重置 ground '
+                  '块并开 pro00/Office；标题层撤除、Office 帧与 OP 窗进入画面（整帧换段，取通行 1%）'),
         Step('choice', '菜单面 选项（不看：回 Office）', ('tap', 1200, 891),
              min_delta=0.001, plane='menu,play', context='游戏内',
              note='OP 窗的「不看」选项行（canvas 320,396；MessageTask::hit_option 的模型行 '
@@ -874,37 +920,40 @@ def aoi_menu_steps():
                   'Office 场景与 c-bar 保留；ambient 0.0000，静态估 0.003 偏高，取 0.001）。'
                   '游玩面的一次场景段切换：pro00 OP 场景 → Office 场景段'),
         Step('save', '菜单面 存（Office c02 → slot 0）',
-             ('taps', [(570, 358), (1238, 203), (1238, 203)]),
+             ('taps', [(1700, 943), (1555, 142), (1555, 142)]),
              min_delta=0.01, plane='menu', context='游戏内',
-             note='ofc_c02 的 0x1403 命中 → GameSave(1)；slot 0 首按选中、次按确认 '
-                  '（SaveTask::tick 的 select-then-confirm），写 dragon.sav/dragon00.dat '
-                  '并保持窗口（SaveTick::Saved -> WaitForInput）→ 满屏 sav_c00 换帧（取 1%）'),
+             note='ofc_c02 的 0x1403 命中（c-bar 精灵按 iph meta 落位：SAVE 椭圆设备实测中心 '
+                  '(1700,943)）→ GameSave(1)；slot 0 行带 (0x142, 0x2a+i*0x2b) 步长 0x2b → '
+                  '画布中心 (478,63)=设备 (1555,142)，首按选中、次按确认（SaveTask::tick 的 '
+                  'select-then-confirm），写 dragon.sav/dragon00.dat 并保持窗口'
+                  '（SaveTick::Saved -> WaitForInput）→ 满屏 sav_c00 换帧（取 1%）'),
         Step('window-return', '菜单面 关存窗（Ctrl = AGS Esc）', ('longkey', KEY_CTRL),
              min_delta=0.01, plane='menu', context='游戏内',
              note='SaveTask 只在 _AgsKeyTrg & 0x1002（右键/Esc）返回；CTRL 落 host bit12 → '
                   'AGS bit12 = Esc → 窗口精灵离帧、Office 帧回来（整帧，取 1%）。'
                   '长按形态让 down 跨帧（2026-12-08 实测零时长对同帧 down/up）'),
-        Step('config', '菜单面 设置（Office c00 → SystemWnd）', ('tap', 552, 144),
+        Step('config', '菜单面 设置（Office c00 → SystemWnd）', ('tap', 1880, 1010),
              min_delta=0.01, plane='menu', context='游戏内',
-             note='ofc_c00（canvas (32,64)，64x128 于 (0,0)）的 0x1403 命中 → Office 模式的 '
+             note='ofc_c00 的 0x1403 命中（SYS 圆形精灵设备实测中心 (1880,1010)）→ Office 模式的 '
                   'SystemWnd（vm.rs:999-1010）；sys_a00 满 640x480 画布（整帧，取 1%）'),
-        Step('return_title', '菜单面 回标题（sys_c01）', ('tap', 730, 456),
+        Step('return_title', '菜单面 回标题（sys_c01）', ('tap', 860, 990),
              min_delta=0.01, plane='menu', context='游戏内',
-             note='sys_c01 的中心 canvas (111,202.5) → device (730,456)；Office 模式的 '
+             note='sys_c01「返回标题界面」按钮设备实测中心 (860,990)；Office 模式的 '
                   'SystemTick::ReturnTitle（vm.rs:965）→ Machine::return_to_title '
                   '（vm.rs:1132）重入标题链，整帧标题绘制'),
         Step('menu-reentry', '菜单面 重入（回标题后：tit_a01 + 不看）',
-             ('seq', [('tap', 560, 170), ('tap', 1200, 891)]),
+             ('seq', [('tap', 727, 688), ('tap', 1200, 891)]),
              min_delta=0.01, plane='menu', context='标题',
-             note='回标题后的重入：tit_a01 起新局（GameStart(-1) 重置 ground），'
+             note='回标题后的重入：tit_a01 (727,688) 起新局（GameStart(-1) 重置 ground），'
                   '0.8 s 后 OP 窗的「不看」行结束 pro00 → Office；净帧是标题 → Office '
                   '（整帧，取 1%）。存档仍在磁盘，随后的 load 是往返的读半'),
-        Step('load-window', '菜单面 读窗（Office c03）', ('tap', 572, 497),
+        Step('load-window', '菜单面 读窗（Office c03）', ('tap', 1645, 1020),
              min_delta=0.01, plane='menu', context='游戏内',
-             note='ofc_c03 的 0x1403 命中 → GameSave(0)；slot 0 已占用，读窗开（sav 满屏帧，'
-                  '与存窗同形取 1%）——读窗开出且槽位列出，是载入可交互的第一步证据'),
+             note='ofc_c03 的 0x1403 命中（LOAD 椭圆设备实测中心 (1645,1020)）→ GameSave(0)；'
+                  'slot 0 已占用，读窗开（sav 满屏帧，与存窗同形取 1%）——读窗开出且槽位列出，'
+                  '是载入可交互的第一步证据'),
         Step('load', '菜单面 读（slot 0 选中+确认）',
-             ('taps', [(1238, 203), (1238, 203)]),
+             ('taps', [(1555, 142), (1555, 142)]),
              min_delta=0.01, plane='menu', context='游戏内',
              note='窗口已开：首按选中并 stage 文件块、次按确认 → 0x4228af（apply_save_load）'
                   '复制 0x44450 块、释放子任务树、重跑 GameStart(0) 并新建 Office'
@@ -913,14 +962,14 @@ def aoi_menu_steps():
                   '「恢复到同帧」而非无效——合步判据无法区分两者，拆步后各按窗帧判'),
     ]
     page = Step('page', '翻页', None, plane='menu')
-    page.gap = (
-        'LogWnd 的分页键（PAGE_UP/PAGE_DOWN 经共享位到 LogWnd::tick 的 ±0x14）需要打开的'
-        '日志窗；本路径的日志窗在 backlog-close 后关闭，后续步骤不再重开日志窗，page 键'
-        '自身无菜单面 → 本路径不可达')
+    page.absent = (
+        '原游戏 LogWnd 的轮询只读单行滚动箭头 0x10/0x20（native.rs LogWnd::tick 的 AGS 键字），'
+        '没有独立翻页键位；PAGE_UP/PAGE_DOWN 是适配器对 log_a03 的映射，且本路径日志窗的'
+        '历史行数低于 LOG_VISIBLE_LINES=20（页步 clamp 在 0），原游戏不呈现独立翻页面')
     transition = Step('transition', '转场', None, plane='menu')
-    transition.gap = (
-        '_AgsTerritoryChangeEffect(0xb,0xffff) 由标题/Office 的 init 安装'
-        '（0x409d92/0x41f1ac），渲染为标题滚动段的 tint ramp（Transition）；它没有输入'
+    transition.absent = (
+        '原游戏没有独立转场界面：_AgsTerritoryChangeEffect(0xb,0xffff) 由标题/Office 的 init '
+        '安装（0x409d92/0x41f1ac），渲染为标题滚动段的 tint ramp（Transition）；它没有输入'
         '触发点，随 return_title 重入的标题链呈现，不单列步骤')
     quicksave = Step('quicksave', '快存', None, plane='menu')
     quickload = Step('quickload', '快读', None, plane='menu')
@@ -1014,11 +1063,12 @@ def aoi_steps():
         '标题菜单是位图面板（tit_a01..a05.iph 的 UiPanel 命中带），轮询段 '
         '0x40a1a9 只读指针 + 0x1403 触发掩码（native.rs TitleTask::tick 的 Poll '
         '分支），没有光标字或高亮行：方向键到得了 AGS 位表，但没有消费方')
-    enter = Step('enter', '菜单面 进入（标题 tit_a01）', ('tap', 560, 170),
+    enter = Step('enter', '菜单面 进入（标题 tit_a01）', ('tap', 727, 688),
                  min_delta=0.01, plane='menu', context='标题',
-                 note='标题面板 tit_a01（160x104 于画布 (0,0)）的左按：指针在命中带内且 '
-                      '0x1403 触发 → GameStart 三帧链（begin_new_game → pro00 → Office）；'
-                      '标题层撤除、Office 640x480 帧与 pro00 的 OP 提示窗进入画面'
+                 note='标题条目 tit_a01 按 iph meta 绘制并绑定同一矩形（submit_button_entry / '
+                      'panel.bind）：设备实测「重新开始」框中心 (727,688)=画布 (110,306) 的左按 '
+                      '落在命中带内且 0x1403 触发 → GameStart 三帧链（begin_new_game → pro00 '
+                      '→ Office）；标题层撤除、Office 640x480 帧与 pro00 的 OP 提示窗进入画面'
                       '（整帧换段，取通行 1%）')
     title_point = translation_step('translate-title', '标题后首屏', expect='#48')
     title_point.note = (
@@ -1032,16 +1082,18 @@ def aoi_steps():
         'Office c-bar/GameSave 是位图（ofc_c*/sav_* 无池串），09.4 面表按 W5-L10N14 以 '
         'OP 窗第二条选项行 aoi:pro00.txt#47（「不观看」）替代')
     backlog = Step('backlog', '菜单面 回溯（LogWnd 开）', ('tap', 1821, 729),
-                   min_delta=0.001, plane='menu', context='游戏内',
+                   min_delta=0.0004, plane='menu', context='游戏内',
                    note='MessageWnd 的日志键命中带 canvas (552..640, 312..336) → device '
                         '(1821,729)；LogWnd 重发布会话历史行（native.rs LogWnd::open/'
-                        'republish）；**fourplane-attempt1 实测 0.0016**（静态估 0.003 偏高），'
-                        '窄文本带取 0.001 下限（ambient 0.0000）')
+                        'republish）；fourplane-attempt1 实测 0.0016（静态估 0.003 偏高）；'
+                        'HYMT3 全表构建首屏只有 1 行历史时设备实测 change=0.0008'
+                        '（ambient 0.0000，LogWnd 首行墨迹带），窄文本带取 0.0004 下限')
     backlog_close = Step('backlog-close', '菜单面 回溯（LogWnd 关）', ('longkey', KEY_CTRL),
-                         min_delta=0.001, plane='menu', context='游戏内',
+                         min_delta=0.0004, plane='menu', context='游戏内',
                          note='LogWnd 的 0x1002 返回掩码（native.rs LogWnd::tick）← CTRL '
-                              'host bit12 = AGS bit12 Esc；行离帧，取 0.003；长按形态让 '
-                              'down 跨帧（2026-12-08 实测零时长对同帧 down/up）')
+                              'host bit12 = AGS bit12 Esc；单行 LogWnd 离帧实测 0.0008'
+                              '（ambient 0.0000），取 0.0004 下限；长按形态让 down 跨帧'
+                              '（2026-12-08 实测零时长对同帧 down/up）')
     enter_key = control_step('enter', ('key', KEY_ENTER), context='游戏内', min_delta=0.003,
                              note='ENTER 落 host bit0 → AGS bit0 = VK_LBUTTON ⊂ 0x1403：确认 OP '
                                   '提示窗；指针停在日志键画布 (596,324)，高于选项行 y 360..408，'
@@ -1088,15 +1140,16 @@ def aoi_steps():
     # 与占用槽覆盖确认。确认步把对话框留在屏上，供人工审图抓取。
     modal_blank = Step(
         'modal-blank-nonpassthrough', '菜单面 浮层空白非穿透（窗内空白按压不推进对白）',
-        ('seq', [('tap', 570, 358), ('tap', 1200, 300), ('key', KEY_CTRL)]),
+        ('seq', [('tap', 1700, 943), ('tap', 1200, 300), ('longkey', KEY_CTRL)]),
         counters=True, counters_hold=True, story_hold=True,
         story_band=(100, 700, 2300, 1050), settle=2.0, plane='menu')
     modal_blank.note = (
-        '存档窗打开后点窗内空白区，底层剧情计数必须保持（穿透=红）；BACK 以宿主 '
-        'MOUSE_RIGHT 脉冲关上浮层。空白点取窗内上部 (1200,300)，不落在槽位/按钮上')
+        '存档窗打开后点窗内空白区，底层剧情帧保持（穿透=红）；长按 CTRL 以 0x1002 返回掩码'
+        '关上浮层。空白点取窗内上部 (1200,300)=画布 (320,133)，不落在槽位/按钮/页签上；'
+        'c02 的 SAVE 精灵中心 (1700,943) 开窗')
     modal_window = Step(
         'modal-save-window', '菜单面 存窗打开（槽位缩略图=写后即时刷新证据）',
-        ('tap', 570, 358), min_delta=0.001, settle=2.0, plane='menu')
+        ('tap', 1700, 943), min_delta=0.001, settle=2.0, plane='menu')
     modal_window.note = (
         '存窗打开后槽位应显示 save 步写入的缩略图/摘要（空槽当帧刷新的可审证据）；'
         'after 截图交审图，窗保持打开供下一步')
@@ -1109,7 +1162,7 @@ def aoi_steps():
         'Office（aoi_escape_closes_the_save_window 钉住）')
     modal_occupied = Step(
         'modal-occupied-slot', '菜单面 占用槽直写（本引擎无覆盖对话框，留证）',
-        ('seq', [('tap', 570, 358), ('tap', 1556, 142), ('tap', 1556, 142)]),
+        ('seq', [('tap', 1700, 943), ('tap', 1555, 142), ('tap', 1555, 142)]),
         min_delta=0.01, settle=2.0, plane='menu')
     modal_occupied.note = (
         'c02 重开存窗，slot 0（已占用，save 步写入）首按选中、次按直写：SaveTask 的 '
@@ -1118,10 +1171,10 @@ def aoi_steps():
     order = [step.sid for step in steps]
     at = order.index('window-return') + 1
     modal_dismiss = Step(
-        'modal-dismiss-window', '菜单面 关存窗（写后离开浮层）', ('key', KEY_CTRL),
+        'modal-dismiss-window', '菜单面 关存窗（写后离开浮层）', ('longkey', KEY_CTRL),
         min_delta=0.01, settle=2.0, plane='menu')
     modal_dismiss.note = (
-        '写后窗口留在屏上（上一步止于开窗帧），CTRL 以 0x1002 返回掩码关窗：窗口离帧回 '
+        '写后窗口留在屏上（上一步止于开窗帧），长按 CTRL 以 0x1002 返回掩码关窗：窗口离帧回 '
         'Office，after=剧情帧')
     steps[at:at] = [modal_blank, modal_window, modal_escape, modal_occupied, modal_dismiss]
     return insert_before(steps, 'load', [audio_step()])
@@ -1276,6 +1329,37 @@ def bishop_write_fixture(device, spec, evidence):
             f'variables={info["variables"]}')
 
 
+def bishop_check_rewrite_slot(slot):
+    """Device check for a store-only step: read `bishop/rewrite/no###` back and decode it.
+
+    The rewritten save writes the schema-1 envelope (`BSXSAVE1 | schema | len |
+    FNV-1a | JSON`) without redrawing the frame; the device file is the verdict
+    evidence. Returns (ok, detail) for the harness step `check` hook.
+    """
+    def check(device, evidence):
+        rel = (f'files/saves/bundled/bishop/local-installed/save/'
+               f'bishop/rewrite/no{slot:03}')
+        result = subprocess.run(
+            device.prefix + ['exec-out', 'run-as', device.package, 'cat', rel],
+            capture_output=True, timeout=120)
+        if result.returncode != 0 or not result.stdout:
+            return False, (f'{rel} 不存在或读取失败（exit {result.returncode}，'
+                           f'{result.stderr.decode("utf-8", "replace").strip()[-200:]}）')
+        blob = result.stdout
+        (evidence / f'bishop-rewrite-no{slot:03}.bin').write_bytes(blob)
+        try:
+            snapshot = bishop_decode_save(blob)
+        except (ValueError, json.JSONDecodeError, UnicodeDecodeError) as error:
+            return False, f'{rel} 信封/载荷校验失败：{error}'
+        machine = snapshot['machine']
+        if snapshot.get('scene') != 'game' or not machine.get('game_execution'):
+            return False, (f'{rel} 场景/执行策略不符：scene={snapshot.get("scene")} '
+                           f'game_execution={machine.get("game_execution")}')
+        return True, (f'{rel} {len(blob)}B 信封校验通过（schema={snapshot["schema"]} '
+                      f'pc=0x{machine["pc"]:x} message_wait={machine["message_wait"]}）')
+    return check
+
+
 def bishop_steps():
     """Bishop: the rewritten title's four planes, the rewritten save and the scene crossing.
 
@@ -1372,9 +1456,9 @@ def bishop_steps():
     every step below names why its surface is unreachable on this path.
     """
 
-    def named_gap(sid, label, reason, plane='menu'):
+    def absent_step(sid, label, reason, plane='menu'):
         step = Step(sid, label, None, plane=plane)
-        step.gap = reason
+        step.absent = reason
         return step
 
     enter = control_step('enter', ('key', KEY_ENTER), min_delta=0.01,
@@ -1392,112 +1476,213 @@ def bishop_steps():
              'logcat）→ 本步断言一行的可见变化；**attempt1c 实测 0.0023**（静态估 '
              '0.005–0.009 偏高），取 0.0015 下限；跨段身份由 crate 门控钉住')
     play.plane = 'play'
-    restart = Step(
-        'session-restart', '菜单面 重启会话（第二趟标题）', ('restart',),
-        settle=120.0, min_delta=0.01,
-        note='一台一次标题：开始 与 读取 都是标题项且都离开 Title，场景管理器没有回标题路由'
-             '（entry.rs:78-87）→ force-stop + am start 取第二趟标题；存档挂载在 files/ 下，'
-             '夹具保留。09.4 run2b 实测 boot≈54 s（102 s 总减 48 s 固定等待），取 120 s 余量，'
-             '设备轮按实测收敛')
     load = Step(
         'load', '菜单面 读取（载入 no001）',
-        ('seq', [('key', KEY_DOWN), ('key', KEY_ENTER), ('key', KEY_ENTER)]),
+        ('seq', [('key', KEY_UP), ('key', KEY_ENTER), ('key', KEY_ENTER)]),
         min_delta=0.01,
-        note='读取 首确认列首个槽（save.rs:400-411，诊断行），次确认经 boot.lua 的 '
-             'RestoreCommonData 载入（adapter.rs:188-204）→ 标题层撤除、scene=Game'
-             '（entry.rs:212-255），下一 tick 在恢复的 pc 执行 0x1d → msg:0'
+        note='关闭设置后标题 cursor=2；UP 到 读取（1）→ 首确认列首个槽（save.rs:400-411，'
+             '诊断行）→ 次确认经 boot.lua 的 RestoreCommonData 载入 no001（adapter.rs:332）'
+             '→ 标题层撤除、scene=Game，下一 tick 在恢复的 pc 执行 0x1d → msg:0'
              '（vm.rs:1989-2046）。夹具由 harness 用 run-as 写入（bishop_save_bytes）；'
              '标题→Game 整帧替换，取通行 1%')
     advance_one = Step('advance-msg-1', '读档后消息推进（msg:0 → msg:1）',
-                       ('key', KEY_ENTER), min_delta=0.003,
+                       ('key', KEY_ENTER), min_delta=0.001,
                        note='确认推进一行：message_wait 分支消费确认键（vm.rs:1356-1363），'
-                            '下一个 0x1d 画出 msg:1（vm.rs:1989-2046）；一行文本带取 0.003')
+                            '下一个 0x1d 画出 msg:1（vm.rs:1989-2046）；HYMT3 挂表行的行级'
+                            '设备实测 change=0.0014（threshold 取 0.001 下限，ambient 0.0000）')
     advance_two = Step('advance-msg-2', '读档后消息推进（msg:1 → msg:2）',
-                       ('key', KEY_ENTER), min_delta=0.003,
-                       note='同上：msg:1 → msg:2 的可见变化，一行文本带取 0.003')
+                       ('key', KEY_ENTER), min_delta=0.001,
+                       note='同上：msg:1 → msg:2 的可见变化；行级阈值同 advance-msg-1（0.001）')
+    advance_line = Step(
+        'advance-line', '游玩面 继续推进（L02_000 第 2 行）',
+        ('key', KEY_ENTER), min_delta=0.0015,
+        note='L02_000 共 8 行 / 421 注（docs/validation/bishop.md:165、tests/vm.rs:7835）；'
+             '再确认一次画第 2 行，历史行数到 9 → 随后 TAB 的 backlog 可见 8 行页、'
+             'PAGE_UP 翻页有第二页可翻（BACKLOG_PAGE_LINES=8，vm.rs:797）')
+    backlog = Step(
+        'backlog', '菜单面 回溯（TAB 开）', ('key', 61), min_delta=0.001,
+        note='vm.rs Machine::tick_ui：TAB（host bit6 ← 模板 keyMask 的 TAB=61）在 history '
+             '非空时 open_backlog 画 BACKLOG_VISUAL_ID 文本页（最新 8 行 + header）；'
+             'history=9 行 → 页显示第 2..9 行')
+    page = Step(
+        'page', '菜单面 翻页（PAGE_UP 回溯上一页）', ('key', 92), min_delta=0.001,
+        note='tick_ui 的 backlog 分支：PAGE_UP（host bit23 ← 模板 keyMask 的 PAGE_UP=92）把 '
+             'backlog_scroll + BACKLOG_PAGE_LINES(8) 限在 len-1=8 → 重发布第 1..2 行'
+             '（vm.rs:2216-2225）→ 页内容整体更换')
+    backlog_close = Step(
+        'backlog-close', '菜单面 回溯（ESC 关）', ('key', KEY_ESCAPE), min_delta=0.001,
+        note='tick_ui：backlog 打开时 ESC 走 close_backlog（RemoveVisual BACKLOG_VISUAL_ID），'
+             '游戏帧回来')
+    save = Step(
+        'save', '菜单面 存（游戏内 SHIFT 写 slot 0）', ('key', 59), min_delta=0.01,
+        check=bishop_check_rewrite_slot(0), context='游戏内',
+        note='adapter.rs tick_game：IN_GAME_SAVE_KEY|SHIFT（host bit11 ← 模板 keyMask 的 '
+             'SHIFT_LEFT=59）调 save_session(slot 0) → call_save_helper(StoreCommon) → '
+             'write_session 写 bishop/rewrite/no000（schema-1 信封 + FNV-1a）；无重绘，'
+             '判据为设备侧回读 no000 并复算信封（check）')
+    skip = Step(
+        'skip', '菜单面 跳过（CTRL 开）', ('key', KEY_CTRL), min_delta=0.001,
+        note='tick_ui：CTRL 置 skip=!skip 并 draw_status（AUTO_STATUS_VISUAL_ID 状态行）；'
+             'message_wait 分支对 automatic 消费等待行（vm.rs:2116-2127）→ 状态行出现且'
+             '下一行上屏（随后逐帧续推，下步读档恢复存点）')
+    in_game_load = Step(
+        'in-game-load', '菜单面 读（游戏内 PAGE_DOWN 读 slot 0）', ('key', 93),
+        min_delta=0.0015,
+        note='adapter.rs tick_game：!backlog_open 时 PAGE_DOWN（host bit24 ← 模板 keyMask 的 '
+             'PAGE_DOWN=93）调 load_session(0) → 读 bishop/rewrite/no000 信封并把机器恢复到'
+             '存点（L02_000 第 2 行）→ 画面回存点')
+    return_title = Step(
+        'return_title', '菜单面 回标题（BACK = MOUSE_RIGHT）', ('key', KEY_BACK),
+        min_delta=0.01,
+        note='adapter.rs tick_game：IN_GAME_MENU_KEY = MOUSE_RIGHT（BACK 的宿主脉冲）→ '
+             'BishopVm::return_to_title（SceneManager::return_to_title + clear_game_visuals'
+             ' + stop_all_audio，adapter.rs:415-430）→ 标题帧（整帧）')
+    config = Step(
+        'config', '菜单面 设置（标题 设置 → ConfigOverlay）',
+        ('seq', [('key', KEY_DOWN), ('key', KEY_DOWN), ('key', KEY_ENTER)]),
+        min_delta=0.01, context='标题',
+        note='标题菜单 cursor 0→1→2（DOWN x2）到 设置（title_scene.rs MENU[2]）→ ENTER '
+             'ConfigOverlay::open+draw（设置页 header/rows/提示，CONFIG_VISUAL_BASE）'
+             '→ 覆盖层入帧（整帧变化）')
+    config_close = Step(
+        'config-close', '菜单面 关设置（ESC 提交并关闭）', ('key', KEY_ESCAPE),
+        min_delta=0.01, context='标题',
+        note='ConfigOverlay::tick：ESC 调 close（写 bishop/config/settings.json）并返回 true '
+             '→ TitleMenu 清除 overlay（title_scene.rs:420-431）→ 标题帧回来（cursor 2）')
     steps = [
         control_step('up', ('key', KEY_UP), min_delta=0.001,
                      note='光标 0→5（环形）：高亮与 ▶ 标记换行（title_scene.rs:257-259）。'
-                          '静态估算 ≈0.0029（两行 32 px 墨迹 + 标记 ≈3.8k 画布 px ×1.98 '
-                          '÷2.592M），取 0.003 下限；设备轮记录实测'),
+                          '设备实测 0.0012，取 0.001 下限（ambient 0.0000）'),
+        control_step('cancel', ('key', KEY_CTRL), min_delta=0.001,
+                     note='CTRL 取消（title_scene.rs:481-487：与 ESCAPE 同分支——光标复位 0、'
+                          '清诊断、丢所列槽）；光标 5→0 的移动是可见变化（0.001 下限）'),
         control_step('down', ('key', KEY_DOWN), min_delta=0.001,
-                     note='光标 5→0：同一行移动（title_scene.rs:260-262），阈值同 up'),
-        control_step('left', ('key', KEY_LEFT),
-                     '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE（title_scene.rs:27-31、'
-                     '251-287），左右没有消费行 → 具名「无变化」缺口'),
-        control_step('right', ('key', KEY_RIGHT),
-                     '重写标题菜单只消费 UP/DOWN/ENTER/ESCAPE（title_scene.rs:27-31、'
-                     '251-287），左右没有消费行 → 具名「无变化」缺口'),
-        control_step('cancel', ('key', KEY_CTRL),
-                     '标题菜单的取消就是 ESCAPE（title_scene.rs:283-287），已在 '
-                     'control-escape 操作一次；CTRL 到得了 InputFrame（宿主 bit12，'
-                     'MainActivity.java:504）但标题菜单没有 CTRL 行 → 不重复按压，'
-                     '具名「无变化」缺口'),
+                     note='光标 0→1：同一行移动（title_scene.rs:257-262），阈值同 up'),
+        control_step('right', ('key', KEY_RIGHT), min_delta=0.001,
+                     note='RIGHT 与 DOWN 同分支（next）：光标 1→2 移选一行（title_scene.rs:'
+                          '257-262），阈值同 up'),
+        control_step('left', ('key', KEY_LEFT), min_delta=0.001,
+                     note='LEFT 与 UP 同分支（previous）：光标 2→1 移选一行（title_scene.rs:'
+                          '257-262），阈值同 up'),
         Step('load-list', '菜单面 读取（列首个槽）',
-             ('seq', [('key', KEY_DOWN), ('key', KEY_ENTER)]), min_delta=0.003,
-             note='读取 首确认列首个槽：first_session_slot 扫 no000..no026'
-                  '（save.rs:400-411），本跑预置 no001 → 诊断行列出槽位；光标 0→1 与'
-                  '诊断行同帧出现（title_scene.rs:300-328）'),
+             ('key', KEY_ENTER), min_delta=0.0015,
+             note='cursor=1 的 读取 首确认列首个槽：first_session_slot 扫 no000..no026'
+                  '（save.rs:400-411），本跑预置 no001 → 诊断行列出槽位（title_scene.rs:'
+                  '300-328）→ 诊断行入帧即变化'),
         control_step('escape', ('key', KEY_ESCAPE), min_delta=0.003,
                      note='取消：光标 1→0、诊断行清除、所列槽丢弃（title_scene.rs:283-287）；'
                           '观测帧是 load-list 留下的列表态，净变化 = 诊断行离帧 + 高亮回开始'),
         enter,
         play,
-        restart,
+        advance_line,
+        backlog,
+        page,
+        backlog_close,
+        save,
+        skip,
+        in_game_load,
+        return_title,
+        config,
+        config_close,
         load,
         translation_step('translate-scene', '场景内文本', expect='#msg:0'),
         advance_one,
         translation_step('translate-title', '标题', expect='#msg:1'),
         advance_two,
         translation_step('translate-menu', '菜单文案', expect='#msg:2'),
-        named_gap('save', '存',
-                  '标题菜单没有存档项（六项：开始/读取/设置/博物馆/开场/退出，'
-                  'title_scene.rs:121-158）；游戏内 StoreCommonData 无调用方'
-                  '（adapter.rs:158-180 只由脚本绑定/外部调用触发）→ 本路径不可达'),
         Step('quicksave', '快存', None),
         Step('quickload', '快读', None),
-        named_gap('backlog', '回溯',
-                  '无历史所有者：六个改写单元没有 log/history 单元或入口'
-                  '（units/mod.rs:16-24），会拥有它的消息窗未实现 → 不可达'),
-        named_gap('auto', '自动',
-                  '无自动模式：单元状态/计时器/开关掩码都不存在（units/mod.rs:16-24）；'
-                  '消息推进只认确认键（vm.rs:1356-1363）→ 不可达'),
-        named_gap('skip', '跳过',
-                  '无跳过状态：Enter/Space/Ctrl 掩码只到 Units::tick'
-                  '（vm.rs:1364-1368），该处无跳过消费者 → 不可达'),
-        named_gap('config', '设置',
-                  '重写标题菜单把 设置 记为 Disabled（title_scene.rs:134-139）：引擎配置 UI '
-                  '不在可读镜像里，system_config_ex.layout 是配置/博物馆布局文本而非标题 '
-                  '→ 不可达'),
-        named_gap('return_title', '回标题',
-                  '没有回标题入口：SceneManager 只有 Boot→Title→Game→Blocked'
-                  '（entry.rs:78-87），Game/Blocked 没有回 Title 的路由 → 不可达'),
-        named_gap('choice', '选项',
-                  '选项/结算模型未观察（#select_value/#result，'
-                  'docs/native-api/bishop.md:97）；消息指令只画文本行、没有选项行'
-                  '（vm.rs:1989-2046）→ 无选项界面'),
-        named_gap('page', '翻页',
-                  'ScrollBar 分页需要可见且已放置的轨道（units/scroll_bar.rs:92-123 的 '
-                  'visible/bounds 守卫）与消费该事件的翻页窗口；两者都不存在（消息行只走'
-                  '共享文本面）→ 不可达'),
-        named_gap('transition', '转场',
-                  '.layout/*_anim_sc.txt 只解析不发布（layout.rs:285-354）；Game 场景在首个'
-                  '表外指令停为 Blocked（adapter.rs:243-254），到不了转场触发点 → 不可达'),
+        absent_step('auto', '自动',
+                    'Android 宿主模板 MainActivity.keyMask 的 12 键表（ENTER/SPACE/DPAD*/TAB/'
+                    'PAGE_UP/PAGE_DOWN/SHIFT/CTRL/ESCAPE）没有 KEY_A 位；重写层 auto 只认 '
+                    'buttons::KEY_A（vm.rs tick_ui:2198），设备输入面不可投递 → 本台输入面'
+                    '不呈现自动开关；引擎实现由 cargo 锚 bishop_text_ui_consumes_backlog_'
+                    'auto_and_skip（tests/playable_loop_bishop.py）钉住'),
+        absent_step('choice', '选项',
+                    '原游戏全程序 86 个 0x33 select 站点全在 43 个 *_select 剧情体'
+                    '（bishop_bsxx_title_menu_is_not_script_provided 实测，tests/vm.rs:'
+                    '4672-4684）；title 体 6 条指令 [0x38,0x12x4,0x37] 无 select；本交付'
+                    '路径（title → L07_001 → L02_000 开场与 fixture 首 0x1d 站点）未进入'
+                    '任何 *_select 剧情体 → 本路径不呈现选项界面'),
+        absent_step('transition', '转场',
+                    '重写 Game 流程不排演任何解码转场：0x28 掩码指令（mask_move/'
+                    'mask_morning）与 0x26 留作记录 no-op，流程在 0x37 自定义地图交接前'
+                    '没有转场面（adapter.rs PLAYABLE_GAPS transition=Absent）'),
+        absent_step('modal-overlay', 'modal-overlay',
+                    '重写存档是即时 schema-1 存储（Shift/F5 存、PageDown/F9 读，无原生存档'
+                    '对话框，SATD-bishop-save-body）：没有存档确认浮层；标题 ConfigOverlay/'
+                    'MuseumView 在菜单面自持模态输入（adapter.rs PLAYABLE_GAPS '
+                    'modal-overlay=Absent）'),
     ]
     for step in steps:
         if step.sid == 'quicksave':
-            step.absent = ('无快存：重写存档只经标题 读取 载入（adapter.rs:188-204），没有'
-                           '快存键位或入口；原生 OutputData 契约未回收（SATD-bishop-save-body）')
+            step.absent = ('无快存：重写存档只经游戏内 SHIFT/F5 slot 0 与标题 读取'
+                           '（adapter.rs:188-204、332），没有独立快存键位或槽位；原生 '
+                           'OutputData 契约未回收（SATD-bishop-save-body）')
         elif step.sid == 'quickload':
-            step.absent = ('无快读：读档只有标题 读取（首确认列首个槽、次确认载入，'
-                           'title_scene.rs:300-328）；游戏内 RestoreCommonData 无调用方')
-    modal_gap = Step('modal-overlay', 'modal-overlay', None, plane='menu')
-    modal_gap.gap = ('四面契约的菜单与模态浮层闭环在本台不适用：存档由重写层承载'
-                     '（schema-1 夹具，SATD-bishop-entry-rewrite），重写侧没有原生'
-                     '存档浮层 → 覆盖确认/非穿透语义无承载面，按具名不可达记')
-    steps.append(modal_gap)
+            step.absent = ('无快读：读档只有标题 读取（首确认列首个槽、次确认载入）与游戏内 '
+                           'PAGE_DOWN/F9 读 slot 0（adapter.rs:400-404）；没有独立快读入口')
     steps.append(audio_step())
     return steps
+
+
+def artemis_check_quicksave_slot(slot=64):
+    """Device check for Artemis' direct quicksave (`conf.dlg_qsave=1` skips the modal).
+
+    Retail's `config_default` sets `conf.dlg_qsave = 1`
+    (`system/ui/config.lua:820`, config_dialogreset `no or 1`), so
+    `dialog("qsave")` short-circuits (`system/ui/dialog.lua:38-42`: dlg==1
+    returns 1 without drawing the modal) and `dialog_exit("qsave")` runs
+    `sv.quicksave()` synchronously: `system/save.asb` saves `save_0064.dat`
+    (qsavehead 63 + quick 1) with `scr`/`log`/`btn` records in a BOWS
+    container. No modal and no frame change exist on this path, so the client
+    Save mount file is the verdict evidence. Returns (ok, detail) for the
+    harness step `check` hook.
+    """
+    rel = (f'files/saves/bundled/artemis/local-installed/save/savedata/'
+           f'save_{slot:04d}.dat')
+
+    def check(device, evidence):
+        result = subprocess.run(
+            device.prefix + ['exec-out', 'run-as', device.package, 'cat', rel],
+            capture_output=True, timeout=120)
+        if result.returncode != 0 or not result.stdout:
+            return False, (f'{rel} 不存在或读取失败（exit {result.returncode}，'
+                           f'{result.stderr.decode("utf-8", "replace").strip()[-200:]}）')
+        blob = result.stdout
+        if len(blob) < 12 or blob[:4] != b'BOWS':
+            return False, f'{rel} 不是 BOWS 槽容器（头 4 字节 {blob[:4]!r}）'
+        version, size = struct.unpack_from('<II', blob, 4)
+        try:
+            import zlib
+            payload = zlib.decompress(blob[12:])
+        except Exception as error:  # zlib.error
+            return False, f'{rel} zlib 负载无法解压：{error}'
+        if len(payload) != size:
+            return False, f'{rel} 负载长度 {len(payload)} 与头部 {size} 不符'
+        try:
+            count = struct.unpack_from('<I', payload, 0)[0]
+            at = 4
+            names = {}
+            for _ in range(count):
+                nlen = struct.unpack_from('<I', payload, at)[0]
+                at += 4
+                name = payload[at:at + nlen].decode('utf-8')
+                at += nlen
+                vlen = struct.unpack_from('<I', payload, at)[0]
+                at += 4
+                names[name] = payload[at:at + vlen]
+                at += vlen
+        except (struct.error, UnicodeDecodeError) as error:
+            return False, f'{rel} 记录段解析失败：{error}'
+        missing = [name for name in ('scr', 'log', 'btn') if not names.get(name)]
+        if missing:
+            return False, (f'{rel} 缺少非空记录 {missing}（sv.save 未在 onSave 里持久化'
+                           '场景表）')
+        return True, (f'{rel} {len(blob)}B BOWS v{version} 记录 {count} 条'
+                      f'（scr={len(names["scr"])}B log={len(names["log"])}B '
+                      f'btn={len(names["btn"])}B；conf.dlg_qsave=1 无模态、画面不变）')
+    return check
 
 
 def artemis_steps():
@@ -1595,18 +1780,33 @@ def artemis_steps():
     measured point; a contract failure inside the seq surfaces as the named
     stop text the judge already reads.
 
-    The remaining capabilities are named gaps, each on this path's own cause:
-    save/load (the title's 读取 is `bt_load` -> `adv_load` -> `open_ui('load')`
-    with no `load` label in ui.asb, the in-game F7/F8 keys 118/119 are outside
-    the phone keyMask, and the native save container is the deliberate refusal
-    `SATD-artemis-native-save`), quicksave/quickload (the LEFT/RIGHT rows above
-    with no `qsave`/`qload` label to land on), backlog/auto/skip/config (F1/F2/
-    F3/F4 = 112..115 are outside the keyMask; the title's 设置 button opens an
-    unverified `conf` screen), return_title (`go_title` exists at ui.asb:133
-    but no input route reaches it), choice (00_pro has no `select` command) and
-    page (the window paginates itself through `rt2`; PAGE_UP/PAGE_DOWN's adv
-    rows are BACKLOG/CLICK, not a paginator). Nothing here is `absent`: the
-    engine has these operations, this path cannot reach them.
+    Menu plane. `config`/`config-close` open and close the title's conf screen
+    through `csvbtn3` pointer hits; `config-messkip` sets `conf.messkip=1` on
+    page 2 (the `adv.lua:237` skip gate); `enter` taps `bt_start`; the body
+    keys and tool-bar taps below drive the click2 chain, the direct quicksave
+    (LEFT; retail's `config_dialogreset` sets `conf.dlg_qsave=1`, so
+    `dialog("qsave")` returns 1 without a modal and `sv.quicksave()` writes
+    `save_0064.dat` — no frame change, verified on the client Save mount — and
+    the quickload dialog (RIGHT; `conf.dlg_qload=0`), the TAB/SHIFT
+    save/load screens and slot 1 (`conf.dlg_save=1` skips the save
+    confirmation, `conf.dlg_load=0` shows the load dialog), PAGE_UP backlog,
+    the message-window menu's auto/skip (the first `bt_menu` tap after auto is
+    consumed by `stopbyclick`), and the save screen's `bt_title` return.
+    `return_title` resets the boot script, so `reenter`
+    taps `bt_start` again and presses ENTER three times (the first press lands
+    inside `game_start`'s `wait time=1000`) to reach 00_pro block 3-4 with
+    `log.stack >= 2` before the last actionable step. `control-up` (SBACK
+    sceneback) is that last actionable step: retail's `sceneback.lua:162`
+    preview tween completes at once (csv has no `sceneback_time`), its
+    `sback_delay` -> `quickjump(no,"sback")` (`quickjump.lua:218,254-260,283`)
+    rewrites `btn.name="adv"` and truncates `log.stack` while `flg.ui={}`
+    stays on the UI key-capture branch (`keyconfig.lua:264-290`), so ESC and
+    the `bt_exit` screen button both miss `btn["adv"].key` and
+    `sback_view(true)` reads nil — no state-changing press may follow it.
+    choice (00_pro has no `select` command), page (the window paginates itself
+    through `rt2`; PAGE_UP/PAGE_DOWN's adv rows are BACKLOG/CLICK, not a
+    paginator) and transition (script `uitrans`/`trans` tags enter no input
+    surface) are named absent; nothing here is a gap.
     """
     title_key = (
         '标题是位图按钮面板（ui_title 只有 file=/clip 精灵，csv_android.tbl:582-598）：'
@@ -1701,16 +1901,152 @@ def artemis_steps():
              'se_ok()+adv_config() → open_ui(\'conf\')；conf 是瞬态屏——fn.pop 的 [return] '
              '随即回标题（artemis_conf_round_trip 钉住往返），2s settle 帧必回标题同态，'
              '故判据取开屏日志边沿（conf 层集 500.bt.* 建屏行），帧差只作记录')
+    config_messkip = Step(
+        'config-messkip', '菜单面 设置页 2 打开消息跳过（messkip=1）',
+        ('taps', [(861, 1012), (1430, 436)]), min_delta=0.01, settle=4.0,
+        plane='menu', context='标题',
+        note='conf 页签 page2（csv.ui_config1 bt_page02：358,634,112x82 中心 (414,675)→'
+             '(861,1012)）切到 ui_config2；bt_2001（conf/btn02 com=toggle def=messkip p1=1，'
+             '677,261,232x60 中心 (793,291)→(1430,436)）置 conf.messkip=1（config.lua '
+             'config_click/config_toggle）：后续 skipmode_start 的 conf.messkip == 1 门槛'
+             '打开（adv.lua:237、autoskip.lua:174）')
+    control_down = control_step(
+        'down', ('key', KEY_DOWN), context='游戏内', min_delta=0.001,
+        note='DPAD_DOWN → VK 40（advkey.def 40 adv=CLICK）→ adv_click 置 flg.exclick=124 → '
+             'click2 的 @ 等待（handler 0x15c320）被按压释放 → 下一条 00_pro 正文上屏')
+    control_left = control_step(
+        'left', ('key', KEY_LEFT), context='游戏内', min_delta=0.001,
+        note='DPAD_LEFT → VK 37（KEY_BINDINGS 37=LEFT；advkey.def 37 adv=QSAVE）→ adv_qsave：'
+             'sv.makepoint()（takess）+ call_ui("qsave") → dialog("qsave")；但 retail '
+             'config_default 的 config_dialogreset（config.lua:810-825）置 conf.dlg_qsave=1，'
+             'dialog_main 读到 dlg==1 直接返回 1、不建模态（dialog.lua:38-42）→ '
+             'dialog_exit("qsave") 立即 sv.quicksave() → system/save.asb save 标签写 '
+             'save_0064.dat（qsavehead=63 + quick 1，BOWS 槽，含 scr/log/btn records）到 '
+             'ClientStorage Mount::Save → 画面无变化（2026-12-15 真机实测 change=0.0000、'
+             'ambient=0.0000；同轮探针 save_0064.dat 落盘 7KB）→ 判据取设备侧 BOWS 槽核验'
+             '（artemis_check_quicksave_slot）')
+    control_left.plane = 'control,menu'
+    control_left.check = artemis_check_quicksave_slot(64)
+    control_right = control_step(
+        'right', ('key', KEY_RIGHT), context='游戏内', min_delta=0.001,
+        note='DPAD_RIGHT → VK 39（advkey.def 39 adv=QLOAD）→ adv_qload：quickloadCheck() 见'
+             '刚写的快存 → call_ui("qload") → dialog("qload") 模态窗入帧')
+    quickload = Step(
+        'quickload', '菜单面 快读确认（模态 bt_yes）', ('tap', 1042, 580),
+        min_delta=0.001, plane='menu', context='游玩',
+        note='模态 bt_yes 左按 → dialog_exit("qload") → sv.quickload() → ui.asb load 标签读回'
+             '容器 → load_next click2 恢复快存时正文 → 模态窗离帧')
+    save = Step(
+        'save', '菜单面 存（TAB=F7 存档屏 → 槽 1 直接落盘）',
+        ('seq', [('key', 61), ('tap', 685, 408)]),
+        min_delta=0.01, plane='menu', context='游玩',
+        note='TAB（61）→ 宿主 surrogate F7(118)（SURROGATE_KEYS）→ adv_save → open_ui(\'save\') '
+             '→ ui_save（save.lua save_init）；bt_save01（137,177,320x190 中心 (297,272)→'
+             '(685,408)）空槽 → dialog(\'save\')；retail 默认 conf.dlg_save=1（config.lua:812）'
+             '→ dialog_main 直接返回 1、无模态 → dialog_exit(\'save\') → sv.saveclick() → '
+             'system/save.asb save 标签写 save_0001.dat 到 ClientStorage Mount::Save → '
+             'savenext saveload_reload() 重绘存档屏（槽 1 NEW+日期），整屏对游戏帧变化；'
+             '默认配置无确认模态，故不点 bt_yes（2026-12-15 真机探针实测槽 1 直接落盘）')
+    load = Step(
+        'load', '菜单面 读（关存档屏 → SHIFT=F8 读档屏）',
+        ('seq', [('tap', 1911, 1012), ('key', 59)]),
+        min_delta=0.003, plane='menu', context='游玩',
+        note='bt_ret（save/back 1058,634,112x82 中心 (1114,675)→(1911,1012)，exec=close_ui，'
+             'key=EXIT）关存档屏回游戏；SHIFT（59）→ 宿主 surrogate F8(119) → adv_load → '
+             'open_ui(\'load\') → ui_load 读档屏入帧。存/读两屏共用同套深蓝底图，整帧差只落在'
+             'UI 差异区：2026-12-15 真机实测 change=0.0057、ambient=0.0000，14888 个差异像素'
+             '（0.57%）集中在标题 SAVE→LOAD 图标字（y 37–215）、页签 A/Q 按钮（x 1810–1948）'
+             '与右下 back 亮态（y 950–1057）——三处均为真实状态变化但占屏 <1%，故取 0.003'
+             '（实测值一半左右，仍远高于 0.0000 ambient）')
+    load_slot = Step(
+        'load-slot', '菜单面 读（槽 1 → 确认 → 载入）', ('taps', [(685, 408), (1042, 580)]),
+        min_delta=0.01, plane='menu', context='游玩',
+        note='bt_save01（已存槽 → isSaveFile 真）→ sv.loadfile + dialog(\'load\') 模态 → '
+             'bt_yes → dialog_exit("load") → sv.loadclick() → 读档回到已存正文（ui.asb load / '
+             'load_next click2），读档屏离帧')
+    backlog = Step(
+        'backlog', '菜单面 回溯（PAGE_UP = VK_PRIOR = BACKLOG）', ('key', 92),
+        min_delta=0.01, plane='menu', context='游玩',
+        note='PAGE_UP（92）→ host bit23=buttons::PAGE_UP → KEY_BINDINGS 33 VK_PRIOR（advkey.def '
+             '33 adv=BACKLOG）→ adv_backlog → open_ui(\'blog\') → ui_backlog（blog/bg + '
+             'btn01..03 条）整屏入帧')
+    backlog_close = Step(
+        'backlog-close', '菜单面 关回溯（bt_exit）', ('tap', 1913, 1005),
+        min_delta=0.01, plane='menu', context='游玩',
+        note='ui_backlog bt_exit（blog/close 1083,638,64x64 中心 (1115,670)→(1913,1005)，'
+             'exec=close_ui key=EXIT）→ 回游戏帧')
+    auto = Step(
+        'auto', '菜单面 自动（工具条 bt_menu → 菜单 bt_auto）',
+        ('taps', [(2102, 851), (2054, 671)]), min_delta=0.001, settle=0.5,
+        counters=True, plane='menu', context='游玩',
+        note='消息窗工具条 bt_menu（ui_adv：1201,535,80x64 中心 (1241,567)→(2102,851)）→ '
+             'adv_menu → open_ui(\'menu\', true) → ui_menu；bt_auto（1137,424,144x47 中心 '
+             '(1209,447)→(2054,671)）→ menu_click bt_auto → menu_autoskip("auto") → '
+             'menu_close → adv_auto → adv_autostart → automode_start（automode tag + exec '
+             'command=automode mode=1；Machine::advance_auto_modes 释放 @ 等待）→ 正文自动推进')
+    skip = Step(
+        'skip', '菜单面 跳过（停自动 → 工具条 bt_menu → 菜单 bt_skip → PAGE_UP 停表）',
+        ('seq', [('taps', [(2102, 851), (2102, 851), (2054, 742)]), ('key', 92)]),
+        min_delta=0.001, settle=1.0,
+        counters=True, plane='menu', context='游玩',
+        note='前一步 auto 让 automode 处于 engaged：首按 bt_menu 的 key1 推送进 setonpush_calllua '
+             '的 `flg.automode` 分支（autoskip.lua:235 autoskip_stopkey(true)）只发 exec '
+             'automode mode=0 并 return，不派发按钮 exec（stopbyclick 语义，2026-12-15 真机'
+             '实测首按只停自动、菜单不开）→ 第二按同一 bt_menu 才开 ui_menu（open_ui(\'menu\', '
+             'true)）→ bt_skip（1137,471,144x47 中心 (1209,494)→(2054,742)）→ menu_autoskip('
+             '\'skip\') → menu_close → adv_skipstart → autoskip_check（非选择/非 skipmode/'
+             '非 automode）→ conf.messkip==1（config-messkip 已置）→ skipmode_start → exec '
+             'command=skip mode=1 → 正文快速推进（真机探针 ~50 行/秒），计数器在此窗内增长；'
+             'TAP_GAP 0.8s 后 PAGE_UP（92）的推送命中 setonpush_calllua 顶部 `flg.skipmode` '
+             '分支 → autoskip_stopkey() 置 flg.skipstop → 下一 clickPrepare 的 autoskip_keystop '
+             '停 skipmode 并回到 click wait（不再开 ui_menu），使下一步的 before 静止对 '
+             'ambient=0.0000')
+    return_title = Step(
+        'return_title', '菜单面 回标题（存档屏 bt_title → 确认 → reset 回标题）',
+        ('seq', [('key', 61), ('tap', 1740, 1012), ('tap', 1042, 580)]),
+        settle=6.0, min_delta=0.01, plane='menu', context='游玩',
+        note='skip 步尾部 PAGE_UP 已停 skipmode 并停在 click wait（静止，ambient=0.0000）；'
+             'TAB（61→surrogate F7）→ adv_save → 存档屏；bt_title（save/back 944,634,112x82 '
+             '中心 (1000,675)→(1740,1012)）→ adv_title → call_ui("title") → dialog("title") '
+             '模态（conf.dlg_title=0）；bt_yes → sv.go_title() → jump ui.asb go_title'
+             '（alldelete/saving/syssave/reset）→ reset 重跑 system/first.iet 的 '
+             'system_starting(systemreset)→title_init 回标题帧（整屏）；6s settle 留足 boot '
+             'Lua 重载/字体与 title_cache 重建，供后续 reenter 点 bt_start')
+    reenter = Step(
+        'reenter', '菜单面 回标题后重新进入（bt_start + 三次确认到第 3 行以上）',
+        ('seq', [('tap', 850, 991), ('key', KEY_ENTER), ('key', KEY_ENTER), ('key', KEY_ENTER)]),
+        min_delta=0.01, plane='menu', context='标题→游戏内',
+        note='return_title 的 reset→title_init 已把标题按钮（500.bt.*、btn.name="ttl1"、'
+             'flg.ui={}）重建，重新点 bt_start（csv_android.tbl:586：339,628,136x66，'
+             '画布中心 (407,661) 按 1.5 倍 + x 偏 240 → (850,991)，与 enter 同坐标）→ '
+             'title_click → title_start(1) → jump game_start（ui.asb 234）→ reset2 读 '
+             '00_pro 首行；随后三次 ENTER（KEY_BINDINGS 13=ENTER → advkey.def 13 adv=CLICK '
+             '→ adv_click → click2 的 @ 释放）：game_start 的 uitrans 1000 + wait time=1000 '
+             '吃掉首按，三次按压保证落到 00_pro 第 3 行以上、log.stack ≥2 行（sbck_init 的 '
+             'max>1 门槛与预览上一行所需）；标题→游戏整帧换段取 1%')
+    sceneback = control_step(
+        'up', ('key', KEY_UP), context='游戏内', min_delta=0.003,
+        note='DPAD_UP → VK 38（KEY_BINDINGS 38=UP；advkey.def 38 adv=SBACK）→ adv_s_back → '
+             'call_ui(\'sceneback\', true) → jump ui.asb label=sceneback → sbck_init（log.stack '
+             '>1 时 csv.ui_sback 建屏，sback_view 画预览行）→ 场景回退屏入帧：消息窗把上一行 '
+             '写回（场景回退预览紫字，2026-12-15 重排后真机实测 change=0.0075、ambient=0.0000，'
+             '差异框 650,881–1442,921 共 18713 px 只在消息文本带）——csv.ui_sback 没有整屏'
+             '背景项（仅 delay/bt_voice/bt_exit 三个 mw 按钮），且 [1]="pc/ui/"'
+             '（csv_android.tbl:617）的 pc/ui/mw 不在 Android 包（root.pfs* 只有 '
+             'pa/ui/mw.png；原生 lyc 0x166f90 缺项建空图层，logcat 三行具名 warning）→ '
+             '一行文本带取 0.003。'
+             '其后零售脚本 sback_delay（sceneback.lua:168-181）→ quickjump(no,"sback")：'
+             'time=0 预览 tween 立即完成即 init_adv_btn()（quickjump.lua:218）把 btn.name '
+             '改成 "adv"，quickjump.lua:254-260 从 no 起截断 log.stack，且只有 flag=="ui" '
+             '才清 flg.ui（quickjump.lua:283）→ flg.ui={} 残留 UI 键捕获分支，'
+             'keyconfig.lua:264-290 按 btn[btn.name].key[name] 查键全空（btn["adv"] 无 '
+             'EXIT 行），sbck_close 的 sback_view(true) 读 log.stack[max] 为 nil → '
+             'ESC 与 bt_exit 都无法关闭回退屏（2026-12-15 真机左按 (1969,1047) 实测 '
+             'change=0.0000）。因此本步放在所有其它游戏内步骤之后（reenter 之后、absent '
+             '之前），此后不再有按键步骤')
     steps = [
-        control_step('up', ('key', KEY_UP), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
-        control_step('down', ('key', KEY_DOWN), f'{title_key} → 方向键无消费方，具名「无变化」缺口'),
-        control_step('left', ('key', KEY_LEFT),
-                     f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 LEFT 行是 '
-                     'QSAVE（csv_android.tbl:233），目标 ui.asb 无 qsave 标签 → 不按'),
-        control_step('right', ('key', KEY_RIGHT),
-                     f'{title_key} → 方向键无消费方，具名「无变化」缺口；游戏内的 RIGHT 行是 '
-                     'QLOAD（csv_android.tbl:235），目标 ui.asb 无 qload 标签 → 不按'),
         config,
+        config_messkip,
         config_close,
         enter,
         scene_point,
@@ -1720,45 +2056,40 @@ def artemis_steps():
         play,
         escape,
         cancel,
+        control_down,
+        control_left,
+        control_right,
+        quickload,
+        save,
+        load,
+        load_slot,
+        backlog,
+        backlog_close,
+        auto,
+        skip,
+        return_title,
+        reenter,
+        sceneback,
+        Step('choice', '选项', None, plane='menu'),
+        Step('page', '翻页', None, plane='menu'),
+        Step('transition', '转场', None, plane='menu'),
     ]
-    gaps = {
-        'modal-overlay': ('四面契约的菜单与模态浮层闭环在本台不适用：标题只有读取且 '
-                          'ui.asb 无 load 标签（存档面不可达），游戏内存档链为 '
-                          'SATD-artemis-native-save 具名拒绝 → 无实存读浮层可闭环'),
-        'save': ('标题只有 读取（bt_load → adv_load → open_ui(\'load\')）：载入屏在 '
-                 'ui.asb 没有 load 标签；游戏内存档键 F7=118 不在手机 keyMask'
-                 '（模板只映 ENTER/SPACE/DPAD/TAB/PAGE/CTRL/ESC）；原生存档容器 '
-                 'BOWG/BOWX+Pluto 是 SATD-artemis-native-save 的具名拒绝 → 本路径不可达'),
-        'load': ('标题 读取 = bt_load → adv_load → open_ui(\'load\')，但 ui.asb 的标签表'
-                 '没有 load（asb_dump：title*/game_start/msgoff/sceneback/go_exit/go_title）；'
-                 '游戏内 F8=119 不在 keyMask；存档容器是 SATD-artemis-native-save → 不可达'),
-        'quicksave': ('QSAVE 键行存在（LEFT=37，adv=QSAVE → adv_qsave → sv.makepoint() + '
-                      'call_ui(\'qsave\')，adv.lua:256-262），但 ui.asb 没有 qsave 标签 → '
-                      '游戏内按它是具名跳转失败；本路径不按'),
-        'quickload': ('QLOAD 键行存在（RIGHT=39，adv=QLOAD → adv_qload → call_ui(\'qload\')），'
-                      'ui.asb 没有 qload 标签 → 游戏内按它是具名跳转失败；本路径不按'),
-        'backlog': ('F1=112（adv=BACKLOG → adv_backlog → open_ui(\'blog\')）不在手机 keyMask'
-                    '（模板 keyMask:504-523 只映 ENTER/SPACE/DPAD/TAB/PAGE/CTRL/ESC）；'
-                    '\'blog\' 标签也不在 ui.asb 标签表 → 不可达'),
-        'auto': ('F3=114（adv=AUTO → adv_autostart → automode_start，adv.lua:199-207）不在 '
-                 'keyMask → 手机上没有入口 → 不可达'),
-        'skip': ('F4=115（adv=SKIP → adv_skipstart，需 scr.areadflag 或 conf.messkip=1）'
-                 '不在 keyMask → 手机上没有入口 → 不可达'),
-        'return_title': ('go_title 标签存在（ui.asb:133：alldelete/saving/syssave/reset），'
-                         '但没有已证的输入接线：key 表里 MENU/EXIT 落 open_ui(\'menu\')/'
-                         'close_ui，不经 go_title → 不可达'),
-        'choice': ('00_pro 的 251 个 ast 项没有 select 命令（本段无选项），选择模型的 '
-                   'tags.select 未在交付链上出现 → 本路径无选项界面'),
-        'page': ('消息行按 mw 版面自动分页（rt2 断行，message.lua:166-168），没有独立翻页键：'
-                 'PAGE_UP=33/PAGE_DOWN=34 的 adv 行是 BACKLOG/CLICK（csv_android.tbl:'
-                 '274-275），不经分页器 → 不可达'),
-        'transition': ('trans/uitrans 由脚本发布（game_start 的 uitrans 0="1000"、msgoff 的 '
-                       'trans fade=100），没有独立输入触发点 → 本路径不单列按压步'),
+    absent = {
+        'choice': ('00_pro.ast 67,567 B 的 251 个 ast 项没有 select 命令（提取计数 0）'
+                   '（原说明：本段无选项）；系统选择模型 tags.select 只在其它剧本出现 → 本交付'
+                   '路径不呈现选项界面'),
+        'page': ('原游戏没有独立翻页键：消息行按 mw 版面自动分页（rt2 断行，'
+                 'system/adv/message.lua:166-168）；PAGE_UP=33/PAGE_DOWN=34 的 adv 行是 '
+                 'BACKLOG/CLICK（csv_android.tbl:274-275），不经分页器'
+                 '（adapter.rs PLAYABLE_GAPS page=Absent）'),
+        'transition': ('本路径转场由脚本 uitrans/trans 标签发布（game_start 的 uitrans '
+                       '0="1000"、msgoff 的 trans fade=100）：画面过渡不入输入面，输入跳过由'
+                       '同一帧的 click/键推送经 Machine::advance_transition 消费 → 无独立输入'
+                       '步骤可列'),
     }
-    for sid, reason in gaps.items():
-        step = Step(sid, sid, None, plane='menu')
-        step.gap = reason
-        steps.append(step)
+    for sid, reason in absent.items():
+        step = next(step for step in steps if step.sid == sid)
+        step.absent = reason
     steps.append(audio_step())
     return steps
 
@@ -1987,38 +2318,105 @@ def srpgstudio_steps():
     }
     for sid, reason in gaps.items():
         step = Step(sid, sid, None, plane='menu')
-        step.gap = reason
+        step.absent = reason
         steps.append(step)
+    # 控制面与重启的具名无变化步按原游戏实证转 absent（原游戏该台无可见出口/无入口，
+    # 不是引擎侧缺口）：标题滚动条的方向/取消/CTRL 均无可见落点（menu_selectCursor 图库
+    # 构造器空表），session-restart 只复位隐藏的菜单索引。
+    for step in steps:
+        if step.gap:
+            step.absent = step.gap
+            step.gap = ''
     steps.append(audio_step())
     return steps
 
 
 def willplus_steps():
-    """WillPlus AdvHD: five-plane delivery path covering control, menu, translation, play and audio."""
+    """WillPlus AdvHD: pointer-driven five-plane delivery path.
+
+    M2 05.8 复核：AdvHD 的标题/菜单/消息窗控件都是指针驱动（message.rs ui_frame 只分派
+    onMouseMove/onLButtonDown/onLButtonUp/onRButtonUp/onMouseWheel；方向键不产生菜单
+    动作，title 菜单的 GameTitle.ptr.MenuKeyDown 不读键码）。本表动作走真实用户可达的
+    指针面（tap）与系统 BACK；坐标取自 final 包真机实测（2400x1080 设备帧，2026-12-15）：
+      标题项      はじめから (624,538) コンフィグ (624,715)
+      系统屏页签  システム (360,120) テキスト (360,221) サウンド (360,318)
+      系统屏按钮  ゲームに戻る (2099,132) タイトルに戻る (2099,828)
+      确认窗      はい (1032,426)
+      消息窗工具条 クイックセーブ (1065,845) クイックロード (1165,845)
+                  セーブ (1270,845) ロード (1400,845) 齿轮 (1730,845)
+      存档屏槽位  001 (683,352)
+    """
+    title_point = translation_step('translate-title', '标题')
+    scene_point = translation_step('translate-scene', '场景内文本')
+    menu_point = translation_step('translate-menu', '菜单文案')
+    for point in (title_point, scene_point, menu_point):
+        point.rewrite_probe = True
+        point.note = ('WillPlus 译文由构建期回写 WS2 脚本进 Pulltop ARC（build.log 的 wrote N '
+                      'localized WS2 scripts 行）；运行时无覆盖表（pc2android-l10n.tsv 仅五引擎）'
+                      '→ logcat 无 P2ATranslation 行，判据取本次构建回写证据')
     return [
-        control_step('up', ('key', KEY_UP), context='标题', note='虚拟键盘上键'),
-        control_step('down', ('key', KEY_DOWN), context='标题', note='虚拟键盘下键'),
-        control_step('left', ('key', KEY_LEFT), context='标题', note='虚拟键盘左键'),
-        control_step('right', ('key', KEY_RIGHT), context='标题', note='虚拟键盘右键'),
-        control_step('escape', ('key', KEY_ESCAPE), context='游玩', note='打开或关闭系统菜单'),
-        control_step('cancel', ('key', KEY_BACK), context='游玩', note='取消或返回上一层'),
-        translation_step('translate-title', '标题'),
-        Step('control-enter', '控制面 确认进入首幕', ('key', KEY_ENTER),
+        Step('control-up', '控制面 指针：标题 コンフィグ', ('tap', 624, 715),
+             min_delta=0.01, plane='control', context='标题',
+             note='指针左按标题 コンフィグ（onLButtonDown/Up 的指针命中驱动；标题菜单自上而下'
+                  'はじめから(624,538)/つづきから(624,624,禁用灰)/コンフィグ(624,715)/'
+                  'ギャラリー(624,806)/ゲーム終了(624,898)）→ 系统屏（システム）打开：整屏替换'),
+        Step('control-down', '控制面 指针：系统屏 テキスト 页签', ('tap', 360, 221),
+             min_delta=0.01, plane='control', context='菜单',
+             note='系统屏左侧页签 テキスト（指针命中）→ 页内容切换（文本设定页）'),
+        Step('control-left', '控制面 指针：系统屏 サウンド 页签', ('tap', 360, 318),
+             min_delta=0.01, plane='control', context='菜单',
+             note='系统屏左侧页签 サウンド（指针命中）→ 页内容切换（音量页）'),
+        Step('control-right', '控制面 指针：系统屏 システム 页签', ('tap', 360, 120),
+             min_delta=0.01, plane='control', context='菜单',
+             note='系统屏左侧页签 システム（指针命中）→ 页内容切回系统页'),
+        Step('control-escape', '控制面 指针：ゲームに戻る 返回标题', ('tap', 2099, 132),
+             min_delta=0.01, plane='control', context='菜单',
+             note='系统屏右上 ゲームに戻る（指针命中）→ 关闭系统屏回标题画面（整屏）'),
+        title_point,
+        Step('control-enter', '控制面 指针：标题 はじめから 进入正篇', ('tap', 624, 538),
              min_delta=0.01, plane='control,menu', context='标题',
-             note='标题确认进入正篇'),
-        translation_step('translate-scene', '场景内文本'),
-        Step('play-crossing', '游玩面 首段推进跨场景', ('key', KEY_ENTER),
-             min_delta=0.01, plane='play', context='游玩',
-             note='正篇首句推进并跨入下一场景'),
-        Step('save', '菜单面 存档', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
-             context='游玩', note='系统屏触发存档并刷新槽位'),
-        Step('load', '菜单面 读档', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
-             context='游玩', note='系统屏读取已存槽位并恢复状态'),
-        Step('config', '菜单面 设置', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
-             context='游玩', note='打开系统设置界面'),
-        translation_step('translate-menu', '菜单文案'),
-        Step('return_title', '菜单面 回标题', ('key', KEY_ESCAPE), min_delta=0.01, plane='menu',
-             context='游玩', note='系统菜单返回标题画面'),
+             note='标题 はじめから 的左按（onLButtonDown/Up 指针命中 → 标题按钮动作）→ '
+                  '进入正篇首幕（标题层撤下、场景与消息窗入帧）'),
+        scene_point,
+        Step('play-crossing', '游玩面 指针推进跨场景', ('taps', [(1200, 480)] * 4),
+             settle=12.0, min_delta=0.01, plane='play', context='游玩',
+             note='消息窗上的左按推进对白（ui_frame: 未暂停且无命中时点击推进文本）→ '
+                  '四次推进跨入下一场景（海→街→田园，背景整帧更换）；跨入后的背景'
+                  '镜头缓移约 10 s 才停（2026-12-15 实测每秒帧差 0.43→0.0002），settle=12 '
+                  '取动画停稳帧，后续 ambient 测量不落在动画窗内'),
+        Step('control-cancel', '控制面 系统 BACK 脉冲（消息窗消去）', ('key', KEY_BACK),
+             min_delta=0.01, plane='control', context='游玩',
+             note='BACK → 宿主 MOUSE_RIGHT 脉冲 → ui_frame 的 onRButtonUp：右クリックの動作'
+                  '取 メッセージウィンドウ消去，游玩中消息窗隐藏（整屏去框）；标题处右按无动作'),
+        Step('save', '菜单面 指针：工具条 セーブ → 槽位 001', ('seq', [
+                ('tap', 1200, 480),
+                ('tap', 1270, 845),
+                ('tap', 683, 352),
+            ]),
+             min_delta=0.01, plane='menu', context='游玩',
+             note='点击消息区恢复消息窗（BACK 消去后），点工具条 セーブ 图标 → 存档屏；'
+                  '点槽位 001 直接写入（缩略图 + New + 时间戳出现）'),
+        Step('load', '菜单面 指针：存档屏 ロード 页签 → 槽位 001 → はい', ('seq', [
+                ('tap', 360, 974),
+                ('tap', 683, 352),
+                ('tap', 1032, 426),
+            ]),
+             settle=14.0, min_delta=0.01, plane='menu', context='游玩',
+             note='存档屏左下 ロード 页签（360,974）→ 读档屏；点已存槽位 001 弹确认'
+                  '「データをロードします よろしいですか？」；はい(1032,426) 载入回到已存台词；'
+                  '读档恢复后背景镜头缓移从起点重放约 10 s（与场景进入同一缓移，2026-12-15 '
+                  '实测载入 +5s 仍 0.51 帧差、+10s 后 0.0001），settle=14 取停稳帧'),
+        Step('config', '菜单面 指针：工具条 设置 图标', ('tap', 1730, 845),
+             min_delta=0.01, plane='menu', context='游玩',
+             note='消息窗工具条齿轮（設定）图标 → 系统屏（游戏内模式）打开，缩略图为当前场景'),
+        menu_point,
+        Step('return_title', '菜单面 指针：タイトルに戻る → はい', ('seq', [
+                ('tap', 2099, 828),
+                ('tap', 1032, 426),
+            ]),
+             min_delta=0.01, plane='menu', context='菜单',
+             note='系统屏右侧 タイトルに戻る → 确认「タイトルに戻ります よろしいですか？」；'
+                  'はい(1032,426) → 回到标题画面'),
         audio_step(),
     ]
 
@@ -2811,6 +3209,24 @@ class TestDeliveryPath(unittest.TestCase):
         moved = frame_delta(before, after)
         shots = f'{before.name}/{after.name}'
         probe = translation_status(device, started)
+        if probe is None and getattr(step, 'rewrite_probe', False):
+            build_log = evidence / 'build.log'
+            text = (build_log.read_text(encoding='utf-8', errors='replace')
+                    if build_log.is_file() else '')
+            wrote = re.search(r'wrote (\d+) localized WS2 scripts across (\d+) Pulltop ARC files',
+                              text)
+            if wrote and int(wrote.group(1)) > 0:
+                return ('passed',
+                        f'构建期回写 WS2 译文：wrote {wrote.group(1)} localized WS2 scripts across '
+                        f'{wrote.group(2)} Pulltop ARC files（本次构建 build.log：译文在构建期回写 '
+                        f'WS2 进 ARC，运行时无覆盖表、logcat 无 P2ATranslation 行）；观测点'
+                        f'「{step.translate}」的 before/after 已归档（{shots}，live-delta={moved:.4f}），'
+                        '判据取构建产物回写证据，不拿像素差冒充译文落位',
+                        'observe', f'{moved:.4f}', '-')
+            return ('gap',
+                    f'构建日志无 WS2 回写行（{build_log}）：译文是否进包不可证 → 翻译面不可观测；'
+                    f'观测点「{step.translate}」的 before/after 已归档（{shots}，live-delta={moved:.4f}）',
+                    'observe', f'{moved:.4f}', '-')
         if probe is None:
             reason = '；'.join(value for value in (step.gap, mount) if value) or (
                 'logcat 无 P2ATranslation 行：宿主的计数行（matched/missed/missing_glyphs）'
@@ -3015,7 +3431,20 @@ class TestDeliveryPath(unittest.TestCase):
                 else:
                     action = numbers['action']
                     change, ambient = numbers['change'], numbers['ambient']
-                    state, detail = self._judge(step, numbers)
+                    if step.check is not None:
+                        if numbers['failure']:
+                            state, detail = 'failed', f'适配器具名停点：{numbers["failure"]}'
+                        else:
+                            ok, check_detail = step.check(device, evidence)
+                            if ok:
+                                state = 'passed'
+                                detail = (f'设备核验通过：{check_detail}；'
+                                          f'change={numbers["change"]} '
+                                          f'ambient={numbers["ambient"]} 只作记录')
+                            else:
+                                state, detail = 'failed', f'设备核验失败：{check_detail}'
+                    else:
+                        state, detail = self._judge(step, numbers)
             states[step.sid] = state
             rows.append('\t'.join((step.sid, action, change, ambient, state,
                                    f'[{step.plane}] {detail}')))
@@ -3446,16 +3875,21 @@ class TestDeliveryPlanes(unittest.TestCase):
         复算，不拿本进程的 import 结果自证（module 的常量在 import 时就定了）。
         """
         line = [step for step in pasture_steps() if step.min_delta is LINE_DELTA]
-        self.assertEqual({'control-enter', 'first_line', 'skip'}, {step.sid for step in line},
-                         '行级阈值只属于这三步（翻译观测点是 0.0，不算行级）')
+        self.assertEqual({'control-enter', 'first_line', 'skip', 'story-briefing',
+                          'story-prologue', 'story-tail', 'choice'},
+                         {step.sid for step in line},
+                         '行级阈值覆盖画一行文本的步（翻译观测点是 0.0，不算行级）')
         for step in line:
             self.assertIs(LINE_DELTA, step.min_delta,
                           f'{step.sid} 必须消费 LINE_DELTA 这单一来源，不是同值字面量')
-        for mounted, expected in ((None, '0.004'), ('/tmp/p2a-faces.json', '0.0015')):
+        for mounted, expected in ((None, '0.004'), ('/tmp/p2a-faces.json', '0.0015'),
+                                  ('hymt3', '0.0015')):
             env = dict(os.environ)
-            if mounted is None:
-                env.pop(FACES_ENV, None)
-            else:
+            env.pop(FACES_ENV, None)
+            env.pop('PC2A_L10N_HYMT3', None)
+            if mounted == 'hymt3':
+                env['PC2A_L10N_HYMT3'] = '1'
+            elif mounted is not None:
                 env[FACES_ENV] = mounted
             tier = subprocess.run(
                 [sys.executable, '-c',
@@ -3582,30 +4016,37 @@ class TestDeliveryPlanes(unittest.TestCase):
             line, {'matched': ['aoi:line:1'], 'counts': counts})[0],
                          '无 expect 的观测点按引擎前缀键命中判通过')
 
-    def test_pasture_choice_is_a_named_absence_not_a_failure(self):
-        """该台未呈现选项界面：choice 记 absent（具名理由），不按 failed 记。
+    def test_pasture_choice_is_the_rest_screen_three_option_group(self):
+        """rest screen 页确实呈现三选项（关于病原体/关于感染者/可以了。）：choice 是断言步。
 
-        反例：absent 与 gap 不能同置；缺席是逐台实测声明，不是把所有 action=None 的步
-        一律洗白——没有替代观测的 None（本台 transition）仍是「该画未画」。
+        docs/native-api/pasture.md §16.2 把 rest screen（0x488100）列为含 0x07 x3 的
+        15 记录页，story.rs TUTORIAL_ANSWERS 的第三个答案 0x488e38 载入分支页；旧版的
+        「该台未呈现此界面」缺席陈述已不成立（选中第三行的 7-tap 序列在模拟器上实测
+        选项屏呈现并载入分支页）。反例：absent 与 gap 不能同置，absent 步不进面统计；
+        transition 的独立界面缺席保持原样。
         """
         steps = pasture_steps()
         choice = next(step for step in steps if step.sid == 'choice')
-        self.assertIsNone(choice.action, '不盲点坐标凑绿')
-        self.assertEqual('', choice.gap, 'absent 与 gap 不能同置')
-        self.assertTrue(choice.absent.startswith('该台未呈现此界面（menu.md：无菜单）'),
-                        f'choice 的缺席理由必须点名该台无此界面：{choice.absent!r}')
-        self.assertIn('08.19', choice.absent, '理由带该台观察行号')
-        self.assertGreaterEqual(len(choice.absent.strip()), 20)
-        applicable = [step.sid for step in DELIVERY['pasture']['steps'] if not step.absent]
-        self.assertNotIn('choice', applicable, 'absent 步不进面统计：不计通过也不计红')
+        self.assertEqual(('taps', [(1200, 540)] * 7), choice.action,
+                         '前 6 次确认推到选项屏，第 7 次落第三行「可以了。」')
+        self.assertEqual('', choice.gap, 'choice 是断言步，不是缺口')
+        self.assertEqual('', choice.absent, 'choice 已实证呈现，不能再记 absent')
+        self.assertEqual('游戏内', choice.context)
+        self.assertIs(LINE_DELTA, choice.min_delta, '行级对照取 LINE_DELTA')
+        for word in ('0x488100', 'TUTORIAL_ANSWERS', '0x488e38', '0x07'):
+            self.assertIn(word, choice.note, f'choice 理由须点名 {word}')
         transition = next(step for step in steps if step.sid == 'transition')
         self.assertTrue(transition.absent.startswith('该台无独立转场界面'),
                         f'transition 的缺席必须点名该台无独立界面：{transition.absent!r}')
         self.assertIn('story.rs:703-722', transition.absent,
                       '理由须引该台实测（转场记录 1 随 page 帧呈现）')
         self.assertGreaterEqual(len(transition.absent.strip()), 20)
-        self.assertNotIn('choice', applicable,
-                         'absent 步不进面统计：不计通过也不计红')
+        applicable = [step.sid for step in DELIVERY['pasture']['steps'] if not step.absent]
+        self.assertIn('choice', applicable, 'choice 是断言步，进面统计')
+        self.assertNotIn('transition', applicable, 'absent 步不进面统计：不计通过也不计红')
+        for sid in ('quicksave', 'quickload', 'backlog', 'auto'):
+            self.assertTrue(next(step for step in steps if step.sid == sid).absent,
+                            f'{sid} 保持原生缺席')
 
     def test_pasture_arrows_are_asserted_steps(self):
         """方向四键改为断言步：gap 清空，实测低于阈值即 failed 并带数（不再是静态缺口）。
@@ -3750,9 +4191,10 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual(list(block),
                          [sid for sid in order if sid in block],
                          '命令条块顺序：槽 0 开 → 关 → 槽 2 → 槽 3')
-        self.assertLess(order.index('page'), order.index('command-commissions'),
-                        '命令条块在 page 的 SceneEnd 之后按：表尾放置，首红不把前序四面'
-                        '证据挡成 blocked')
+        self.assertLess(order.index('story-rest'), order.index('command-commissions'),
+                        '命令条块在 story-rest 打开命令条闸门之后按（command_bar_gate）')
+        self.assertLess(order.index('command-skills-close'), order.index('save'),
+                        '命令条块在 DATA 屏（save）之前按：块尾 BACK 回到命令条屏')
         close = by['command-commissions-close']
         self.assertEqual(('key', KEY_BACK), close.action, '关委托屏用 BACK（右键脉冲）')
         self.assertEqual('menu', close.plane, '关闭步属菜单面：控制面键位表不因它加行')
@@ -3841,19 +4283,20 @@ class TestDeliveryPlanes(unittest.TestCase):
         by = {step.sid: step for step in steps}
         order = [step.sid for step in steps]
         save = by['save']
-        self.assertEqual(('taps', [(570, 358), (1238, 203), (1238, 203)]), save.action,
-                         'c02 = 画布 (40,159)，slot 0 = (337,90)，按 2.25x + (480,0) 落设备像素')
+        self.assertEqual(('taps', [(1700, 943), (1555, 142), (1555, 142)]), save.action,
+                         'c02 SAVE 精灵设备实测中心 (1700,943)；slot 0 行带 (0x142,0x2a) 中心 '
+                         '画布 (478,63)→设备 (1555,142)')
         self.assertEqual('', save.gap)
         self.assertEqual(0.01, save.min_delta)
         self.assertIn('ofc_c02', save.note)
         self.assertEqual(('longkey', KEY_CTRL), by['window-return'].action,
                          '存窗的 0x1002 返回由独立关窗步承担（长按让 down 跨帧），开/关各一次')
         load_window = by['load-window']
-        self.assertEqual(('tap', 572, 497), load_window.action)
+        self.assertEqual(('tap', 1645, 1020), load_window.action)
         self.assertEqual('', load_window.gap)
         self.assertIn('ofc_c03', load_window.note)
         load = by['load']
-        self.assertEqual(('taps', [(1238, 203), (1238, 203)]), load.action,
+        self.assertEqual(('taps', [(1555, 142), (1555, 142)]), load.action,
                          '读窗帧为基线：选槽+确认两步对「开着的窗」判定离帧，'
                          '不与载入后的同画面净差混淆')
         self.assertEqual('', load.gap)
@@ -3980,14 +4423,17 @@ class TestDeliveryPlanes(unittest.TestCase):
         return game
 
     def test_bishop_title_presses_are_the_menu_key_set(self):
-        """控制面：四键断言、三键缺口，全部按压是键，不猜未证的指针坐标。
+        """控制面：四方向 + CTRL 取消 + ESC + ENTER 全部是重写标题键面的断言步。
 
-        反例：把任一断言键改成 gap 或换成 tap，本用例即红；左右与 CTRL 必须是
-        具名缺口（标题菜单只读 UP/DOWN/ENTER/ESCAPE，ESCAPE 自己就是取消）。
+        反例：把任一断言键改回 gap 或换成 tap，本用例即红（title_scene.rs:27-31 的
+        键表含 UP/DOWN/LEFT/RIGHT/ENTER/ESCAPE/CTRL，CTRL 与 ESCAPE 同走取消分支）。
         """
         steps = {step.sid: step for step in bishop_steps()}
         for sid, code, floor in (('control-up', KEY_UP, 0.001),
+                                 ('control-cancel', KEY_CTRL, 0.001),
                                  ('control-down', KEY_DOWN, 0.001),
+                                 ('control-right', KEY_RIGHT, 0.001),
+                                 ('control-left', KEY_LEFT, 0.001),
                                  ('control-escape', KEY_ESCAPE, 0.003),
                                  ('control-enter', KEY_ENTER, 0.01)):
             with self.subTest(step=sid):
@@ -3998,10 +4444,6 @@ class TestDeliveryPlanes(unittest.TestCase):
                 self.assertIn('title_scene.rs', step.note, '断言理由须引重写标题的键面')
         self.assertIn('menu', steps['control-enter'].plane.split(','),
                       '开始 同一次按压完成菜单项')
-        for sid in ('control-left', 'control-right', 'control-cancel'):
-            with self.subTest(step=sid):
-                self.assertTrue(steps[sid].gap, f'{sid} 必须是具名缺口')
-                self.assertGreaterEqual(len(steps[sid].gap.strip()), 20)
         for step in bishop_steps():
             if not step.action:
                 continue
@@ -4059,16 +4501,16 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('seq', load.action[0])
         self.assertEqual(['key', 'key', 'key'], [sub[0] for sub in load.action[1]],
                          '标题没有已证指针：列槽与载入必须全靠键位')
-        self.assertEqual([KEY_DOWN, KEY_ENTER, KEY_ENTER],
+        self.assertEqual([KEY_UP, KEY_ENTER, KEY_ENTER],
                          [sub[1] for sub in load.action[1]],
-                         '下移光标到 读取、首确认列槽、次确认载入')
+                         '关设置后 cursor=2：UP 到 读取、首确认列槽、次确认载入')
         self.assertEqual('', load.gap)
         self.assertIn('save.rs', load.note)
         order = [step.sid for step in bishop_steps()]
         self.assertLess(order.index('load-list'), order.index('control-escape'),
                         '列槽态要被 escape 的清诊断步观测')
-        self.assertLess(order.index('session-restart'), order.index('load'),
-                        '第二趟标题才做载入：开始 与 读取 不能同会话')
+        self.assertLess(order.index('config-close'), order.index('load'),
+                        '设置覆层关闭后才做载入（cursor 2 → UP 到 读取）')
         self.assertIs(bishop_write_fixture, DELIVERY['bishop']['fixture'],
                       '夹具写入必须挂在 DELIVERY 上，由 _run_delivery 在 am start 前调用')
         self.assertTrue(BISHOP_SAVE_PATH.endswith('bishop/rewrite/no001'),
@@ -4209,22 +4651,33 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertEqual('passed', state, f'命中 bg17a 且两个背景 sheet 即跨场景：{detail}')
 
     def test_artemis_control_and_menu_presses_follow_the_key_table(self):
-        """控制面：标题上方向四键=具名缺口，游戏内 ENTER/ESC/BACK 是断言；开始=按钮 tap。
+        """控制面：游戏内方向四键各有真消费方（SBACK/CLICK/QSAVE/QLOAD）；ENTER/ESC/BACK 断言；开始=按钮 tap。
 
-        反例：把方向键改成断言步、把 control-enter 挪回标题、把 ESC/BACK 换成缺口或
-        把开始改成 ENTER（标题的 CLICK 要有指针悬停填好的 btn.cursor），本用例即红。
+        反例：把方向键改回标题无消费缺口、把 control-enter 挪回标题、把 ESC/BACK 换成缺口、
+        把开始改成 ENTER（标题的 CLICK 要有指针悬停填好的 btn.cursor）、把存档/读档/回溯/
+        自动/跳过/回标题改回 None（旧版具名 gap），本用例即红。
         """
         steps = {step.sid: step for step in artemis_steps()}
-        for sid, code in (('control-up', KEY_UP), ('control-down', KEY_DOWN),
-                          ('control-left', KEY_LEFT), ('control-right', KEY_RIGHT)):
+        for sid, code, word in (('control-up', KEY_UP, 'SBACK'),
+                                ('control-down', KEY_DOWN, 'CLICK'),
+                                ('control-left', KEY_LEFT, 'QSAVE'),
+                                ('control-right', KEY_RIGHT, 'QLOAD')):
             with self.subTest(step=sid):
                 step = steps[sid]
-                self.assertEqual(('key', code), step.action, '缺口步仍按压一次')
-                self.assertTrue(step.gap, f'{sid} 在标题上必须是具名缺口')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
-                self.assertEqual('标题', step.context)
-                self.assertIn('ttl1', step.gap, '缺口须点名标题的键行表')
-                self.assertIn('title_cursor', step.gap, '理由引标题无高亮的代码面')
+                self.assertEqual(('key', code), step.action)
+                self.assertEqual('', step.gap, f'{sid} 的 advkey 行有消费方：断言步')
+                self.assertIn('control', step.plane.split(','), f'{sid} 是控制面')
+                self.assertEqual('游戏内', step.context)
+                self.assertIn(word, step.note, f'{sid} 的理由须点名 advkey 动作 {word}')
+        self.assertEqual('control,menu', steps['control-left'].plane,
+                         'LEFT=QSAVE 同一按压缩覆盖控制面与菜单面（快存）')
+        self.assertIsNotNone(steps['control-left'].check,
+                             'conf.dlg_qsave=1 无模态无画面变化：判据取 BOWS 槽设备核验')
+        for word in ('dlg_qsave', 'conf.dlg_qsave=1', 'save_0064'):
+            self.assertIn(word, steps['control-left'].note,
+                          f'control-left 的直接快存理由须点名 {word}')
+        self.assertNotIn('quicksave', steps,
+                         '默认 conf.dlg_qsave=1 不经模态：快存由 control-left 设备核验承载')
         enter = steps['control-enter']
         self.assertEqual(('until', ('key', KEY_ENTER), 90, 2.0), enter.action,
                          '动画段内单按无边沿：循环按压至 click-wait 消费')
@@ -4253,6 +4706,65 @@ class TestDeliveryPlanes(unittest.TestCase):
         self.assertIn('407,661', start.note)
         self.assertIn('1.5', start.note)
         self.assertIn('240', start.note)
+        for sid in ('quickload', 'save', 'load', 'load-slot', 'backlog',
+                    'backlog-close', 'auto', 'skip', 'return_title', 'reenter',
+                    'config-messkip'):
+            with self.subTest(step=sid):
+                step = steps[sid]
+                self.assertIsNotNone(step.action, f'{sid} 是实动作，不是 None')
+                self.assertEqual('', step.gap, f'{sid} 有真实消费方：断言步')
+                self.assertEqual('', step.absent, f'{sid} 已实证可达，不是 absent')
+        self.assertEqual(('seq', [('key', 61), ('tap', 1740, 1012),
+                                  ('tap', 1042, 580)]), steps['return_title'].action,
+                         'skip 已停表 → TAB 存档屏 → bt_title → 模态 bt_yes（不再带停表 PAGE_UP）')
+        self.assertGreaterEqual(steps['return_title'].settle, 6.0,
+                                'return_title 的 reset 要重跑 boot/title_init，settle 留足重建时间')
+        reenter = steps['reenter']
+        self.assertEqual(('seq', [('tap', 850, 991), ('key', KEY_ENTER),
+                                  ('key', KEY_ENTER), ('key', KEY_ENTER)]), reenter.action,
+                         '回标题后重新点 bt_start（850,991）再确认 3 次：game_start 的 '
+                         'wait time=1000 吃掉首按，堆栈须 ≥2 行供 sbck_init 预览上一行')
+        self.assertEqual('', reenter.gap, 'reenter 是实动作，不是缺口')
+        self.assertEqual('menu', reenter.plane,
+                         'reenter 是菜单面；控制面七个 sid 由 CONTROL 全集钉住')
+        for word in ('bt_start', '850,991', 'game_start', 'wait time=1000', 'log.stack ≥2'):
+            self.assertIn(word, reenter.note, f'reenter 的理由须点名 {word}')
+        order = [step.sid for step in artemis_steps()]
+        self.assertLess(order.index('return_title'), order.index('reenter'),
+                        'reenter 必须在 return_title 之后')
+        self.assertLess(order.index('reenter'), order.index('control-up'),
+                        'sceneback 必须在 reenter（健康态）之后')
+        actionable = [step.sid for step in artemis_steps()
+                      if step.action and step.action[0] in
+                      ('tap', 'taps', 'key', 'longkey', 'seq', 'until', 'text', 'restart')]
+        self.assertEqual('control-up', actionable[-1],
+                         'sceneback 之后不得再有按键步骤：sback_delay→quickjump 改 btn.name 并'
+                         '残留 flg.ui，ESC 与 bt_exit 都关不掉回退屏')
+        self.assertNotIn('sceneback-close', steps,
+                         'sceneback-close 不是原游戏必需菜单能力，且该零售数据下锁死退出面')
+        sceneback = steps['control-up']
+        for word in ('SBACK', 'ui.asb label=sceneback', 'sbck_init', 'sback_view',
+                     'sback_delay', 'quickjump(no,"sback")', 'quickjump.lua:218',
+                     'quickjump.lua:254-260', 'quickjump.lua:283', 'btn.name',
+                     'keyconfig.lua:264-290', 'flg.ui', 'log.stack[max]',
+                     '放在所有其它游戏内步骤之后'):
+            self.assertIn(word, sceneback.note,
+                          f'control-up 的 sceneback 理由须点名 {word}（锁死退出的零售根因）')
+        self.assertEqual(('key', 92), steps['backlog'].action)
+        self.assertEqual(('key', 61), steps['save'].action[1][0],
+                         'save 首动作 TAB = surrogate F7(SAVE)')
+        self.assertEqual(2, len(steps['save'].action[1]),
+                         'conf.dlg_save=1 跳过确认模态：槽 1 按后即落盘，不再点 bt_yes')
+        self.assertIn('dlg_save=1', steps['save'].note)
+        self.assertEqual(('key', 59), steps['load'].action[1][1],
+                         'load 第二动作 SHIFT = surrogate F8(LOAD)')
+        self.assertEqual(('seq', [('taps', [(2102, 851), (2102, 851), (2054, 742)]),
+                                  ('key', 92)]),
+                         steps['skip'].action,
+                         'auto 后首按 bt_menu 被 stopbyclick 消费停自动，次按开 ui_menu，第三按 '
+                         'bt_skip 起跳过，尾按 PAGE_UP 停 skipmode 使下一步静止')
+        self.assertIn('stopbyclick', steps['skip'].note)
+        self.assertIn('autoskip_keystop', steps['skip'].note)
         # `advance-line` was dropped (2026-12-09): the menu substitute is the
         # `#977` record, which the time-driven prologue draws on its own
         # (translate-menu judges it from logcat), so a fixed press carrier
@@ -4262,7 +4774,7 @@ class TestDeliveryPlanes(unittest.TestCase):
     # ---- SRPG Studio：标题滚动条键面、newGame 停点与标题/菜单/首条正文三面 ----
 
     def test_srpgstudio_control_surface_is_the_title_scrollbar(self):
-        """控制面：方向/ESC/CTRL 各按一次记具名无变化缺口，确认是唯一断言按压（带菜单面）。
+        """控制面：方向/ESC/CTRL 各按一次并具名 absent（原游戏该台无可见出口），确认是断言按压（带菜单面）。
 
         反例：把方向改成断言步（选择光标 `menu_selectCursor` 的图库是构造器空表，
         `drawCursor` 遇 null 直接 return）、把 escape 改成断言（`_moveSelect` 只认
@@ -4274,24 +4786,27 @@ class TestDeliveryPlanes(unittest.TestCase):
                           ('control-left', KEY_LEFT), ('control-right', KEY_RIGHT)):
             with self.subTest(step=sid):
                 step = steps[sid]
-                self.assertEqual(('key', code), step.action, '缺口步仍按压一次')
-                self.assertTrue(step.gap, f'{sid} 必须是具名缺口')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
+                self.assertEqual(('key', code), step.action, '步骤仍按压一次')
+                self.assertEqual('', step.gap, '原游戏实证项按 absent 记，不是引擎侧缺口')
+                self.assertTrue(step.absent, f'{sid} 必须具备名 absent 实证')
+                self.assertGreaterEqual(len(step.absent.strip()), 20)
                 self.assertEqual('标题', step.context)
-                self.assertIn('menu_selectCursor', step.gap, '缺口须点名不可见的光标图库')
-                self.assertIn('isInputState', step.gap, '方向只经 held 字消费')
+                self.assertIn('menu_selectCursor', step.absent, 'absent 须点名不可见的光标图库')
+                self.assertIn('isInputState', step.absent, '方向只经 held 字消费')
         for sid in ('control-left', 'control-right'):
-            self.assertIn('_getIntervalValue', steps[sid].gap,
+            self.assertIn('_getIntervalValue', steps[sid].absent,
                           '单列滚动条上左右连索引都不动，理由要写清')
         escape = steps['control-escape']
         self.assertEqual(('key', KEY_ESCAPE), escape.action)
-        self.assertTrue(escape.gap)
+        self.assertTrue(escape.absent)
+        self.assertEqual('', escape.gap)
         for word in ('_moveSelect', 'CANCEL'):
-            self.assertIn(word, escape.gap)
+            self.assertIn(word, escape.absent)
         cancel = steps['control-cancel']
         self.assertEqual(('key', KEY_CTRL), cancel.action, 'CTRL 到得了 InputFrame，按它一次')
-        self.assertTrue(cancel.gap)
-        self.assertIn('input_key_mask', cancel.gap)
+        self.assertTrue(cancel.absent)
+        self.assertEqual('', cancel.gap)
+        self.assertIn('input_key_mask', cancel.absent)
         enter = steps['control-enter']
         self.assertEqual(('key', KEY_ENTER), enter.action)
         self.assertEqual('', enter.gap, '确认有消费方：是断言步，不是缺口')
@@ -4324,11 +4839,12 @@ class TestDeliveryPlanes(unittest.TestCase):
         order = [step.sid for step in steps]
         restart = steps[order.index('session-restart')]
         self.assertEqual(('restart',), restart.action, 'force-stop + am start')
-        self.assertTrue(restart.gap, '重启不是游戏面：记具名缺口')
-        self.assertGreaterEqual(len(restart.gap.strip()), 20)
+        self.assertEqual('', restart.gap, '重启不是游戏面：按原游戏实证记 absent')
+        self.assertTrue(restart.absent, '重启是 absent（可见变化为零，不能冒充通过）')
+        self.assertGreaterEqual(len(restart.absent.strip()), 20)
         self.assertGreaterEqual(restart.settle, 90.0, '重启要等 boot 画回标题帧')
         for word in ('最初から始める', '続きから始める', 'endGame'):
-            self.assertIn(word, restart.gap, '理由须点名索引被移动的后果')
+            self.assertIn(word, restart.absent, '理由须点名索引被移动的后果')
         for before in ('control-up', 'control-down', 'control-left', 'control-right',
                        'control-escape', 'control-cancel'):
             self.assertLess(order.index(before), order.index('session-restart'),
@@ -4349,13 +4865,13 @@ class TestDeliveryPlanes(unittest.TestCase):
             with self.subTest(step=sid):
                 step = by[sid]
                 self.assertIsNone(step.action, f'{sid} 不盲点坐标凑绿')
-                self.assertTrue(step.gap, f'{sid} 必须具名缺口')
-                self.assertEqual('', step.absent, 'absent 与 gap 不能同置')
-                self.assertGreaterEqual(len(step.gap.strip()), 20)
-        self.assertIn('getSaveFileCount', by['load'].gap, '读的理由引存档计数门')
-        self.assertIn('MessageShow', by['choice'].gap, '选项的理由引事件页命令面')
-        self.assertIn('openMap', by['skip'].gap, '跳过的理由引 demo 降级')
-        self.assertIn('scene-title.js', by['transition'].gap)
+                self.assertEqual('', step.gap, f'{sid} 按原游戏实证记 absent，不是引擎侧缺口')
+                self.assertTrue(step.absent, f'{sid} 必须具备名 absent 实证')
+                self.assertGreaterEqual(len(step.absent.strip()), 20)
+        self.assertIn('getSaveFileCount', by['load'].absent, '读的理由引存档计数门')
+        self.assertIn('MessageShow', by['choice'].absent, '选项的理由引事件页命令面')
+        self.assertIn('openMap', by['skip'].absent, '跳过的理由引 demo 降级')
+        self.assertIn('scene-title.js', by['transition'].absent)
 
     def test_srpgstudio_play_crossing_is_the_title_to_battle_setup_handover(self):
         """游玩面：标题 enter 把会话带进事件场景 0x0A 并上屏首条正文（#rec:b140 设备

@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/crates/crysirror-bishop/src/adapter.rs
++++ b/../wt-m2-eng/crates/crysirror-bishop/src/adapter.rs
+@@ -143,7 +143,7 @@
+ pub const PLAYABLE_GAPS: &[PlayableGap] = &[
+     PlayableGap {
+         id: "control-left",
+-        state: GapState::Closed,
++        state: GapState::Open,
+         evidence: "title_scene.rs TitleMenu::tick: LEFT (like UP) moves the cursor to the previous item, cyclic",
+     },
+     PlayableGap {

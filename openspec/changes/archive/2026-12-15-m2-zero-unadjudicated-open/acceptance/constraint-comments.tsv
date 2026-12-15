@@ -1,0 +1,7 @@
+file	marker	witness
+tests/test_delivery_path.py	09.4 门必须读同一份 faces 契约	check:tests/test_delivery_path.py::TestDeliveryPlanes.test_every_engine_covers_the_four_planes + tests/test_localization_delivery.py::load_faces/three_faces shared faces parse
+tests/test_delivery_path.py	变量数必须来自被测游戏的同一份容器	check:tests/test_delivery_path.py::TestDeliveryPlanes.test_bishop_save_fixture_carries_the_envelope_and_the_machine_facts (pc/variables read from game bsxx.dat)
+tests/test_delivery_path.py	验收的控制面必须走真实用户可达的输入面	check:tests/test_delivery_path.py::TestDeliveryPlanes.test_pad_channel_presses_the_on_screen_keypad,test_pad_channel_expands_collapsed_touch_pad_and_falls_back_for_pruned_keys
+tests/test_delivery_path.py	的固定值 local-installed（detect.rs:410-421）	check:crates/crysirror-launch/src/detect.rs:410-421 writes game=local-installed; tests/test_delivery_path.py::BISHOP_SAVE_PATH
+tests/test_delivery_path.py	夹具必须先于第一次 am start 落盘	check:tests/test_delivery_path.py::TestDeliveryPath._run_delivery fixture write precedes am start
+tests/test_delivery_path.py	交付包必须是本场验收过的这一件	check:tests/test_delivery_path.py::preserved_source + runtime-evidence build_manifest binds source/artifact/installed sha

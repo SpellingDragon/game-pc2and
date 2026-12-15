@@ -1,0 +1,20 @@
+--- a/../wt-m2-eng/docs/native-api/open-adjudication.md
++++ b/../wt-m2-eng/docs/native-api/open-adjudication.md
+@@ -39,7 +39,7 @@
+ | `implemented` | 已实现 | Executable, tested implementation exists in the engine crate or shared CrySirror service | Source file/symbol and test anchor proving real execution semantics |
+ | `unsupported` | Unsupported | Deliberate policy, platform, or ADR-adjudicated refusal that fails visibly by name | Named refusal site (`Error::Unsupported` / `Route::Unsupported`), policy class, and rationale or SATD key |
+ | `host-substitute` | 宿主替代 | Native OS/window/GPU/audio/input/text facility replaced equivalently by CrySirror host services | Exact shared service boundary (`crysirror-core::HostServices`, `crysirror-wgpu`, `crysirror-text`, `crysirror-audio`, `InputFrame`, `ClientStorage`, etc.) |
+-| `unreachable` | 静态不可达 | Entry exists in native export/type/dispatch tables, but static census proves zero reachable game call sites or complete shadowing | Concrete static proof (callsite census count, PE export vs. reached-handler diff, type-library vs. script call diff, unused-opcode scan, or documented shadowing site) |
++| `unreachable` | 静态无法抵达 | Entry exists in native export/type/dispatch tables, but static census proves zero reachable game call sites or complete shadowing | Concrete static proof (callsite census count, PE export vs. reached-handler diff, type-library vs. script call diff, unused-opcode scan, or documented shadowing site) |
+ | `preprocess-substitute` | 资源预处理替代 | Non-whitelist game asset format transcoded at `pc2android` packaging time so the engine needs no single-game decoder | Real converter binding in `transcode_aoi_iv50_movies` or `resource_preprocess.py` (`AUDIO_CONVERSIONS` / `IMAGE_CONVERSIONS`) plus format proof |
+ 
+ ### 2.1 `implemented` — 已实现
+@@ -98,7 +98,7 @@
+   - Excluded OS/device actions with no host equivalent (such as clipboard
+     write, shell execution, or device vibration — must use `unsupported`).
+ 
+-### 2.4 `unreachable` — 静态不可达
++### 2.4 `unreachable` — 静态无法抵达
+ 
+ - **Definition**: A native export, type-library member, opcode definition, or
+   binary/framework entry exists in static metadata, yet static analysis of the

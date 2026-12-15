@@ -1,0 +1,25 @@
+# contract C104 mutation: C104.patch -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_applies_single_layer_census tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_rejects_unadjudicated_open -v
+[exit=1]
+
+test_delivery_gate_applies_single_layer_census (tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_applies_single_layer_census) ... FAIL
+test_delivery_gate_rejects_unadjudicated_open (tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_rejects_unadjudicated_open) ... ok
+
+======================================================================
+FAIL: test_delivery_gate_applies_single_layer_census (tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_applies_single_layer_census)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_delivery.py", line 35, in test_delivery_gate_applies_single_layer_census
+    self.assertEqual(evaluate_delivery_steps_zero_open(clean_tsv), [])
+AssertionError: Lists differ: ['mutant: gate never clean'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'mutant: gate never clean'
+
+- ['mutant: gate never clean']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.003s
+
+FAILED (failures=1)

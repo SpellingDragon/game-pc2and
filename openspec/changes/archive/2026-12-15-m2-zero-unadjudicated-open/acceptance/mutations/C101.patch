@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/open_census.py
++++ b/skills/pc2android/scripts/open_census.py
+@@ -8,7 +8,6 @@
+     "implemented",
+     "unsupported",
+     "host-substitute",
+-    "unreachable",
+     "preprocess-substitute",
+ )
+ CANONICAL_CATEGORIES = frozenset(CATEGORIES)

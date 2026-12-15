@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -881,7 +881,7 @@
+         if status not in ('passed', 'absent', 'state'):
+             blockers.append(f'{sid}:{status}:{note[:80]}')
+         blockers.extend(_open_census_step_blockers(sid, note))
+-    return blockers
++    return blockers + ['mutant: gate never clean']
+ 
+ 
+ def evaluate_audio_plane_evidence(audio_records):

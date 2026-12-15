@@ -1,0 +1,19 @@
+# contract C117 mutation: Bishop SATD-bishop-snapshot debt adjudicated implemented instead of unsupported -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_debts_adjudicated tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_refusal_stays_named -v
+test_shared_snapshot_debts_adjudicated (tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_debts_adjudicated) ... FAIL
+test_shared_snapshot_refusal_stays_named (tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_refusal_stays_named) ... ok
+
+======================================================================
+FAIL: test_shared_snapshot_debts_adjudicated (tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_debts_adjudicated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_snapshot.py", line 44, in test_shared_snapshot_debts_adjudicated
+    self.assertEqual(cols[3].strip(), "unsupported", f"snapshot debt must be adjudicated unsupported: {row}")
+AssertionError: 'implemented' != 'unsupported'
+- implemented
++ unsupported
+ : snapshot debt must be adjudicated unsupported: bishop-snapshot	SATD-bishop-snapshot	Unsupported	implemented	M2 terminal verdict unsupported (ADR-3 ruling): crates/crysirror-bishop/src/adapter.rs#BishopVm::snapshot and restore return Error::Unsupported naming SATD-bishop-snapshot (shared Lua VM exposes no arena state serialisation); crates/crysirror-bishop/SATD.md##SATD-bishop-snapshot; docs/native-api/open-adjudication.md special ruling; in-game saves use the rewritten session store (SATD-bishop-save, closed 2026-12-12)
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=1)

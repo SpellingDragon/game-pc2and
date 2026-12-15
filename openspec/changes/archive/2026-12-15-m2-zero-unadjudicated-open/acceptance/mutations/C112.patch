@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/crates/crysirror-srpgstudio/open-ledger.tsv
++++ b/../wt-m2-eng/crates/crysirror-srpgstudio/open-ledger.tsv
+@@ -10,7 +10,7 @@
+ srpg-root-open-getResourceProfiler	getResourceProfiler	Open	unsupported	src/host_api.rs ROOT_MEMBERS getResourceProfiler (IRootItem slot 75, handler 0x426370, 1 call site in 1 unit); call_root Status::Open bail names SATD-srpgstudio-root-open; resource profiler not modeled, no guessed value
+ srpg-root-open-getVideoManager	getVideoManager	Open	unsupported	src/host_api.rs ROOT_MEMBERS getVideoManager (IRootItem slot 69, handler 0x426600 copies [0x5032B0], 4 call sites in 1 unit); call_root Status::Open bail names SATD-srpgstudio-root-open; video manager not modeled, no guessed value
+ # --- 33 declared IRootItem members with zero call sites in the 255 retail script units ---
+-srpg-root-unexercised-setAppScreenMode	setAppScreenMode	Declared	unreachable	callsite-census: 0 refs in the 255 retail script units; IRootItem FUNCDESC 131 declared vs 98 reached (src/host_api.rs DENOMINATOR/ROOT_MEMBERS, SATD-srpgstudio-host-denominator)
++srpg-root-unexercised-setAppScreenMode	setAppScreenMode	Declared	implemented	callsite-census: 0 refs in the 255 retail script units; IRootItem FUNCDESC 131 declared vs 98 reached (src/host_api.rs DENOMINATOR/ROOT_MEMBERS, SATD-srpgstudio-host-denominator)
+ srpg-root-unexercised-setAppSoftScreenSize	setAppSoftScreenSize	Declared	unreachable	callsite-census: 0 refs in the 255 retail script units; IRootItem FUNCDESC 131 declared vs 98 reached (src/host_api.rs DENOMINATOR/ROOT_MEMBERS, SATD-srpgstudio-host-denominator)
+ srpg-root-unexercised-getFullScreenModeFromGameIni	getFullScreenModeFromGameIni	Declared	unreachable	callsite-census: 0 refs in the 255 retail script units; IRootItem FUNCDESC 131 declared vs 98 reached (src/host_api.rs DENOMINATOR/ROOT_MEMBERS, SATD-srpgstudio-host-denominator)
+ srpg-root-unexercised-setSoftwareFullScreenInterpolationMode	setSoftwareFullScreenInterpolationMode	Declared	unreachable	callsite-census: 0 refs in the 255 retail script units; IRootItem FUNCDESC 131 declared vs 98 reached (src/host_api.rs DENOMINATOR/ROOT_MEMBERS, SATD-srpgstudio-host-denominator)

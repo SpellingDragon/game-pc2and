@@ -18,22 +18,24 @@
 - When 运行 `test_zero_open_gate_rejects_unqualified_downloads_apk`
 - Then 门禁返回失败并指出未达标文件名
 
-### Requirement: 零 M1 具名 Open 静态与证据硬门禁 [C5]
+### Requirement: 零 M1 具名 Open 静态与证据硬门禁
 
-`[K2]` 交付门禁 MUST 扫描六台引擎的 M1 清零契约项与 `delivery-steps.tsv`，任一 M1 具名 `Open`、`Pending`、`Partial` 或引擎侧验收 `gap` 存在时 MUST 以非零退出阻断交付。
+六台引擎清册逐行要求五类终态之一（implemented/unsupported/host-substitute/unreachable/preprocess-substitute），单层扫描未裁定数必须为 0，任何分层豁免配置被拒。
 
-#### Scenario: 引擎存在 M1 具名 Open 时门禁判红
+#### Scenario: 通用清册五类裁定扫描器 [C101]
 
-- Given 某目标引擎源码、文档或 `delivery-steps.tsv` 存在未清零的 M1 具名 Open / `Partial` / 引擎侧 `gap`
-- When 运行 `tests/test_zero_open_gate.py`
-- Then 测试失败并输出具体文件、状态与锚点名称
+- **WHEN** 调用 open_census.scan_engine 扫描引擎清册
+- **THEN** 五类分布准确且未知类别或空证据行被拒
 
-#### Scenario: 原游戏实证不存在的 absent 项不误报
+#### Scenario: 单层零未裁定门禁 [C102]
 
-- Given 某游戏经静态实证原生无快存功能并在 `delivery-steps.tsv` 具名标记为 `absent`
-- When 运行 `test_zero_open_gate_allows_verified_absent_only`
-- Then 门禁仅放行实证 `absent` 行，对任何 `gap` 行仍判红
+- **WHEN** 对 fork 基线六台 live 清册单层扫描
+- **THEN** 未裁定数为 0 且分层豁免配置被拒
 
+#### Scenario: 交付门单层规则接入 [C104]
+
+- **WHEN** 评估交付步骤行
+- **THEN** 未裁定或豁免配置均阻断交付
 ### Requirement: 五平面真机交互验收与 WillPlus 接入 [C6]
 
 `tests/test_delivery_path.py` 与 `skills/pc2android/README.md` MUST 把交付验收升级为五平面（控制、菜单/模态/存读、翻译、核心玩法、音频实机非静音），MUST 将 WillPlus 纳入统一交付测试套件，且 MUST 禁止引擎侧 `gap` 通过验收。
@@ -49,3 +51,26 @@
 - Given `tests/test_delivery_path.py` 的 `TestDeliveryPlanes`
 - When 运行五平面结构检查
 - Then Aoi、Pasture、SRPG Studio、Artemis、Bishop、WillPlus 六台均有完整五平面步骤表
+
+### Requirement: 资源预处理替代类别绑定
+
+账本标注 preprocess-substitute 的行必须绑定 resource_preprocess 中真实存在的转换凭据。
+
+#### Scenario: 资源预处理替代绑定 [C103]
+
+- **WHEN** 扫描 preprocess-substitute 账本行
+- **THEN** 转换凭据缺失即拒收并阻断
+
+### Requirement: M2 发布文档与真机证据绑定
+
+发布文档记录单层零未裁定口径；真机证据行绑定最终构建 source/artifact/installed SHA-256 且 gap=0。
+
+#### Scenario: 发布文档口径 [C105]
+
+- **WHEN** 读取 README 与 CHANGELOG
+- **THEN** 记录单层零未裁定口径且无豁免声明
+
+#### Scenario: 真机证据绑定 [C106]
+
+- **WHEN** 校验 runtime-evidence.tsv
+- **THEN** artifact 与 installed SHA 一致且 gap=0

@@ -1,0 +1,23 @@
+# contract C106 mutation: willplus runtime-evidence audio downgraded non-silent -> silent -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_bound_to_current_builds tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_rejects_unbound_sha -v
+test_m2_runtime_evidence_bound_to_current_builds (tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_bound_to_current_builds) ... FAIL
+test_m2_runtime_evidence_rejects_unbound_sha (tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_rejects_unbound_sha) ... ok
+
+======================================================================
+FAIL: test_m2_runtime_evidence_bound_to_current_builds (tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_bound_to_current_builds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_evidence.py", line 37, in test_m2_runtime_evidence_bound_to_current_builds
+    self.assertEqual(errs, [], f"{engine} runtime evidence not bound: {errs}")
+AssertionError: Lists differ: ['audio-not-verified:willplus:silent'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'audio-not-verified:willplus:silent'
+
+- ['audio-not-verified:willplus:silent']
++ [] : willplus runtime evidence not bound: ['audio-not-verified:willplus:silent']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=1)

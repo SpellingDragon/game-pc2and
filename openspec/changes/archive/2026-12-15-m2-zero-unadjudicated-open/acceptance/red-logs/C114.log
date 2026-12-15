@@ -1,0 +1,16 @@
+# contract C114 mutation: Bishop long-tail row native:1ff724 re-opened (category unreachable -> open) -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_long_tail_adjudicated tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_rejects_reopened_open_row -v
+test_bishop_long_tail_adjudicated (tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_long_tail_adjudicated) ... FAIL
+test_bishop_rejects_reopened_open_row (tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_rejects_reopened_open_row) ... ok
+
+======================================================================
+FAIL: test_bishop_long_tail_adjudicated (tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_long_tail_adjudicated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_bishop.py", line 71, in test_bishop_long_tail_adjudicated
+    self.assertIn(row.get("category", "").strip(), TERMINAL_CATEGORIES)
+AssertionError: 'open' not found in frozenset({'preprocess-substitute', 'unreachable', 'implemented', 'host-substitute', 'unsupported'})
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.005s
+
+FAILED (failures=1)

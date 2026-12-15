@@ -1,0 +1,16 @@
+# contract C113 mutation: Artemis SATD.md drops one SATD section heading (39 -> 38 sections) -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_long_tail_adjudicated tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_rejects_reopened_open_row -v
+test_artemis_long_tail_adjudicated (tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_long_tail_adjudicated) ... FAIL
+test_artemis_rejects_reopened_open_row (tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_rejects_reopened_open_row) ... ok
+
+======================================================================
+FAIL: test_artemis_long_tail_adjudicated (tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_long_tail_adjudicated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_artemis.py", line 134, in test_artemis_long_tail_adjudicated
+    self.assertEqual(len(satd_sections), 39, f"expected 39 SATD sections, got {len(satd_sections)}")
+AssertionError: 38 != 39 : expected 39 SATD sections, got 38
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.005s
+
+FAILED (failures=1)

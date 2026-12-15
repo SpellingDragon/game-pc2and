@@ -1,0 +1,16 @@
+# contract C108 mutation: Pasture host row pasture-01 window-class re-opened (category host-substitute -> open) -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_host_rows_relabelled tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_rejects_open_host_row -v
+test_pasture_host_rows_relabelled (tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_host_rows_relabelled) ... FAIL
+test_pasture_rejects_open_host_row (tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_rejects_open_host_row) ... ok
+
+======================================================================
+FAIL: test_pasture_host_rows_relabelled (tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_host_rows_relabelled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_pasture.py", line 65, in test_pasture_host_rows_relabelled
+    self.assertIn(row.get("category", "").strip(), TERMINAL_CATEGORIES)
+AssertionError: 'open' not found in frozenset({'unreachable', 'host-substitute', 'unsupported', 'preprocess-substitute', 'implemented'})
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.004s
+
+FAILED (failures=1)

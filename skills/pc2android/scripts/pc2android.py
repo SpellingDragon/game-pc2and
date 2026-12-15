@@ -47,6 +47,7 @@ import hymt3_settings
 import localization_adapters
 import resource_preprocess
 import localization_table
+import open_census
 import pipeline_state
 import rgss3_localization
 import rpgm_localization
@@ -830,8 +831,45 @@ def detect_crysirror_engine(source):
     return 'crysirror' if crysirror_signature(game_root(source)) else None
 
 
+OPEN_CENSUS_ROW = 'open-census'
+CRYSIRROR_CENSUS_ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop', 'willplus')
+UNADJUDICATED_CLAIM = re.compile(r'unadjudicated\s*=\s*([^\s;,]*)', re.IGNORECASE)
+TIER_EXEMPT_CLAIM = re.compile(r'tier[\s_-]?exempt', re.IGNORECASE)
+
+
+def _open_census_step_blockers(sid, note):
+    """Single-layer M2 rule over one delivery step row.
+
+    Any tier_exempt/豁免 claim or a nonzero/unparseable unadjudicated count
+    blocks delivery even when the status column says passed; an open-census
+    row that claims a pass without stating unadjudicated=0 blocks as well.
+    """
+    blockers = []
+    if TIER_EXEMPT_CLAIM.search(note) or '豁免' in note:
+        blockers.append(f'{sid}:tier_exempt:{note[:80]}')
+    claims = UNADJUDICATED_CLAIM.findall(note)
+    for raw in claims:
+        try:
+            count = int(raw)
+        except ValueError:
+            blockers.append(f'{sid}:unadjudicated={raw}:{note[:80]}')
+            break
+        if count != 0:
+            blockers.append(f'{sid}:unadjudicated={raw}:{note[:80]}')
+            break
+    if (not claims
+            and sid.strip().lower().replace('_', '-').startswith(OPEN_CENSUS_ROW)):
+        blockers.append(f'{sid}:missing-unadjudicated:{note[:80]}')
+    return blockers
+
+
 def evaluate_delivery_steps_zero_open(tsv_text):
-    """Gate rule (zero-named-open-m1): verified absent is allowed; engine gap blocks delivery."""
+    """Gate rule (M2 single-layer): verified absent is allowed; gaps block delivery.
+
+    Engine-gap rows (status not in passed/absent/state) block, and the
+    open-census result on any row must show unadjudicated=0 with no
+    tier_exempt/豁免 claim even when the row's status column says passed.
+    """
     blockers = []
     lines = [line for line in tsv_text.splitlines() if line.strip()]
     for line in lines[1:]:
@@ -839,9 +877,10 @@ def evaluate_delivery_steps_zero_open(tsv_text):
         if len(cols) < 5:
             continue
         sid, status = cols[0], cols[4].strip()
-        note = cols[5] if len(cols) > 5 else ''
+        note = '\t'.join(cols[5:]) if len(cols) > 5 else ''
         if status not in ('passed', 'absent', 'state'):
             blockers.append(f'{sid}:{status}:{note[:80]}')
+        blockers.extend(_open_census_step_blockers(sid, note))
     return blockers
 
 
@@ -11650,6 +11689,56 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
         f'tree={digest.hexdigest()}\n'
     )
     (destination / CRYSIRROR_BUILD_MARKER).write_text(marker, encoding='utf-8')
+    census_root = None
+    explicit_census_source = getattr(args, 'crysirror_source', None) if args is not None else None
+    census_candidates = (
+        Path(explicit_census_source).expanduser() if explicit_census_source else None,
+        Path(os.environ['CRYSIRROR_SOURCE']).expanduser()
+        if os.environ.get('CRYSIRROR_SOURCE') else None,
+        TOOLCHAIN_HOME / 'crysirror',
+        Path(__file__).resolve().parents[3].parent / 'crysirror',
+    )
+    for candidate in census_candidates:
+        if candidate is not None and (candidate.resolve() / 'crates').is_dir():
+            census_root = candidate.resolve()
+            break
+    census_engines = {}
+    census_unadjudicated = 0
+    census_errors = []
+    if census_root is not None:
+        for engine in CRYSIRROR_CENSUS_ENGINES:
+            report = open_census.scan_engine(census_root, engine)
+            count = open_census.unadjudicated(report)
+            census_engines[engine] = {
+                'ledger': report.get('ledger', ''),
+                'counts': dict(report.get('counts') or {}),
+                'total': report.get('total', 0),
+                'unadjudicated': count,
+                'errors': list(report.get('errors') or ()),
+            }
+            census_unadjudicated += count
+            census_errors.extend(report.get('errors') or ())
+    else:
+        census_errors.append('crysirror source root not found for open-census scan')
+    census_status = (
+        'passed' if census_root is not None and census_unadjudicated == 0 and not census_errors
+        else 'failed'
+    )
+    if census_root is None:
+        census_note = 'unadjudicated=unverified;single-layer;crysirror-source-missing'
+    else:
+        census_note = f'unadjudicated={census_unadjudicated};single-layer'
+        if census_errors:
+            rejected = str(census_errors[0]).replace('\t', ' ').replace('\n', ' ')
+            census_note += f';errors={rejected[:120]}'
+    open_census_report = {
+        'root': str(census_root) if census_root is not None else '',
+        'engines': census_engines,
+        'unadjudicated': census_unadjudicated if census_root is not None else None,
+        'errors': census_errors,
+        'status': census_status,
+        'row': '\t'.join((OPEN_CENSUS_ROW, 'gate', 'scan', '0', census_status, census_note)),
+    }
     return {
         'selected': selected.name if selected else None,
         'base': base.name if base else None,
@@ -11658,6 +11747,7 @@ def stage_crysirror_game(source, destination, args=None, *, localize=True, plan=
         'save_files': len(save_files),
         'translations': translations,
         'localization': localization,
+        'open_census': open_census_report,
     }
 
 
@@ -11879,7 +11969,10 @@ def prepare_crysirror_project(args, toolchain, workdir, jni, plan=None):
     args.input_profile = profile
     (assets / 'input-profile.json').write_text(
         json.dumps(profile, ensure_ascii=False, indent=2), encoding='utf-8')
-    stage_crysirror_game(args.source, game_assets, args, plan=plan)
+    staged = stage_crysirror_game(args.source, game_assets, args, plan=plan)
+    (Path(args.out) / 'open-census.tsv').write_text(
+        'step\tplane\taction\tdelta\tstatus\tnote\n' + staged['open_census']['row'] + '\n',
+        encoding='utf-8')
     preprocessed = resource_preprocess.preprocess_assets(
         game_assets, report_path=Path(args.out) / 'assets.preprocess.tsv')
     record_remediation(resource_preprocess.describe(preprocessed))

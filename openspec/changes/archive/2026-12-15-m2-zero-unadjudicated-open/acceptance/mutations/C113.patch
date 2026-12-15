@@ -1,0 +1,10 @@
+--- a/../wt-m2-eng/crates/crysirror-artemis/SATD.md
++++ b/../wt-m2-eng/crates/crysirror-artemis/SATD.md
+@@ -15,7 +15,6 @@
+ `src/host_map.rs` stays the source-level route label; the terminal verdict
+ lives in the ledger.
+ 
+-## SATD-artemis-native-denominator
+ 
+ **Scope and current location.** `src/host_map.rs` `NATIVE_TAGS` (146 static
+ names, `exe` 0x3d7058–0x3d76b3), `EXTRA_TAGS` (5 of the 6 names the engine

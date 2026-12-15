@@ -1,0 +1,18 @@
+# contract C103 mutation: C103.patch -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rows_bind_to_real_conversion tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rejects_unbacked_row -v
+[exit=1]
+
+test_preprocess_substitute_rows_bind_to_real_conversion (tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rows_bind_to_real_conversion) ... FAIL
+test_preprocess_substitute_rejects_unbacked_row (tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rejects_unbacked_row) ... ok
+
+======================================================================
+FAIL: test_preprocess_substitute_rows_bind_to_real_conversion (tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rows_bind_to_real_conversion)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_preprocess.py", line 52, in test_preprocess_substitute_rows_bind_to_real_conversion
+    self.assertEqual(unadjudicated(census), 0, f"backed preprocess-substitute must pass: {census}")
+AssertionError: 1 != 0 : backed preprocess-substitute must pass: {'engine': 'demo', 'ledger': '/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpvi42g91x/engine/crates/crysirror-demo/open-ledger.tsv', 'exists': True, 'counts': {'implemented': 0, 'unsupported': 0, 'host-substitute': 0, 'unreachable': 0, 'preprocess-substitute': 1}, 'rows': [{'id': 'demo-iv50', 'surface': '0xe1', 'native_status': 'Open', 'category': 'preprocess-substitute', 'evidence': 'transcode_aoi_iv50_movies'}, {'id': 'demo-wma', 'surface': 'riff-wav', 'native_status': 'Open', 'category': 'preprocess-substitute', 'evidence': 'resource_preprocess:AUDIO_CONVERSIONS:wma'}], 'errors': ["/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpvi42g91x/engine/crates/crysirror-demo/open-ledger.tsv:2: preprocess-substitute evidence does not bind a real resource_preprocess conversion in row {'id': 'demo-iv50', 'surface': '0xe1', 'native_status': 'Open', 'category': 'preprocess-substitute', 'evidence': 'transcode_aoi_iv50_movies'}"], 'unadjudicated': 1, 'total': 2}
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.010s
+
+FAILED (failures=1)

@@ -1,0 +1,9 @@
+--- a/../wt-m2-eng/crates/crysirror-pasture/open-ledger.tsv
++++ b/../wt-m2-eng/crates/crysirror-pasture/open-ledger.tsv
+@@ -1,5 +1,5 @@
+ id	surface	native_status	category	evidence
+-pasture-01	window-class	Open	host-substitute	crysirror-host window/event loop owns the native class and ShowCursor policy (docs/native-api/pasture.md section 3); adapter boundary crates/crysirror-pasture/src/adapter.rs PastureVm (VmAdapter + HostServices::submit); README Platform matrix: adapter owns no window
++pasture-01	window-class	Open	open	crysirror-host window/event loop owns the native class and ShowCursor policy (docs/native-api/pasture.md section 3); adapter boundary crates/crysirror-pasture/src/adapter.rs PastureVm (VmAdapter + HostServices::submit); README Platform matrix: adapter owns no window
+ pasture-02	wm-timer-tick	Open	host-substitute	crysirror-host frame clock: crates/crysirror-pasture/src/vm.rs Machine admits one tick per host frame (TickHooks, VmYield::WaitUntil, TICK_INTERVAL_MS) instead of the WM_TIMER/QPC pump; tests/host.rs::test_machine_advances_one_tick_per_admitted_frame
+ pasture-03	keyboard-polling	Open	host-substitute	crysirror-core::service::InputFrame/buttons delivered through HostServices::poll_input; adapter boundary src/input.rs InputMap::sample (POLL_SITES/DELIVERY_KEYS); tests/host.rs::test_delivery_keys_reach_the_sample_without_a_poll_site
+ pasture-04	d3d11-device-init	Open	host-substitute	crysirror-wgpu shared device/swapchain; adapter submits Command::PutVisual/PutImage through HostServices::submit in src/render.rs Scene::finish; tests/render.rs::test_scene_submits_sprites_through_shared_commands

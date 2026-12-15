@@ -1,0 +1,1550 @@
+test_bishop_play_scene_renders_background (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_renders_background) ... FAIL
+test_bishop_play_scene_rejects_black_frame (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_rejects_black_frame) ... FAIL
+
+======================================================================
+FAIL: test_bishop_play_scene_renders_background (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_renders_background)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_bishop.py", line 121, in test_bishop_play_scene_renders_background
+    out = run_cargo_test(root, "--lib", "m2_bishop_play_scene_renders_background")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_bishop.py", line 47, in run_cargo_test
+    raise AssertionError(
+AssertionError: cargo test --release -p crysirror-bishop --lib m2_bishop_play_scene_renders_background failed (exit 101):
+
+running 1 test
+test adapter::playable_loop_tests::m2_bishop_play_scene_renders_background ... FAILED
+
+failures:
+
+---- adapter::playable_loop_tests::m2_bishop_play_scene_renders_background stdout ----
+
+thread 'adapter::playable_loop_tests::m2_bishop_play_scene_renders_background' (42712042) panicked at crates/crysirror-bishop/src/adapter.rs:1344:9:
+assertion `left == right` failed
+  left: 8192
+ right: 256
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    adapter::playable_loop_tests::m2_bishop_play_scene_renders_background
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.00s
+
+warning: unused workspace dependency `crysirror-bgi`
+   --> Cargo.toml:180:1
+    |
+180 | crysirror-bgi = { path = "crates/crysirror-bgi" }
+    | ^^^^^^^^^^^^^
+    |
+    = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `crysirror-bgi`
+warning: unused workspace dependency `crysirror-bgi-vm`
+   --> Cargo.toml:178:1
+    |
+178 | crysirror-bgi-vm = { path = "crates/crysirror-bgi-vm" }
+    | ^^^^^^^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `crysirror-bgi-vm`
+warning: workspace (manifest) generated 2 warnings
+warning: crates/crysirror-avg32/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-avg32` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-integrated/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-integrated` (manifest) generated 1 warning
+warning: crates/crysirror-reallive-dll/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive-dll` (manifest) generated 1 warning
+warning: crates/crysirror-codec-mpeg/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-mpeg` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-vm` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-vm` (manifest) generated 1 warning
+warning: crates/crysirror-codec-wmv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-wmv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-theora/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-theora` (manifest) generated 1 warning
+warning: crates/crysirror-codec-emote/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-emote` (manifest) generated 1 warning
+warning: crates/crysirror-softpal/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-softpal` (manifest) generated 1 warning
+warning: crates/crysirror-reallive/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive` (manifest) generated 1 warning
+warning: crates/crysirror-bgi/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi` (manifest) generated 1 warning
+warning: crates/crysirror-codec-omv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-omv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-amv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-amv` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-native/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-native` (manifest) generated 1 warning
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/context.rs:291:18
+    |
+291 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |                  ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+291 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+291 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/file.rs:157:14
+    |
+157 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+157 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+157 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/registry.rs:106:14
+    |
+106 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+106 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+106 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: `crysirror-resource` (lib) generated 3 warnings (run `cargo fix --lib -p crysirror-resource` to apply 3 suggestions)
+warning: unnecessary parentheses around block return value
+   --> crates/crysirror-image/src/radial_wave_pair.rs:146:21
+    |
+146 |                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+    |                     ^                                                                             ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+146 -                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+146 +                     (i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16
+    |
+
+warning: variable does not need to be mutable
+   --> crates/crysirror-image/src/fixed_raster.rs:154:13
+    |
+154 |         let mut out = |c: usize, sum: &[i32; 4], dst: &mut [u8]| {
+    |             ----^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `start` is never read
+   --> crates/crysirror-image/src/integer_raster/perspective_blit.rs:184:25
+    |
+184 |         let mut start = self.end;
+    |                         ^^^^^^^^ this value is reassigned later and never used
+...
+190 |             start = self.end;
+    |             ---------------- `start` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `make_pattern` is never used
+   --> crates/crysirror-image/src/wipe_mask.rs:149:4
+    |
+149 | fn make_pattern<const N: usize>(
+    |    ^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `mul_progress` is never used
+   --> crates/crysirror-image/src/fixed_projection.rs:199:12
+    |
+199 |         fn mul_progress(delta: i32, progress: i32) -> i32 {
+    |            ^^^^^^^^^^^^
+
+warning: method `remaining` is never used
+   --> crates/crysirror-image/src/cbg/cbg.rs:845:8
+    |
+836 | impl<'a> Reader<'a> {
+    | ------------------- method in this implementation
+...
+845 |     fn remaining(&self) -> &'a [u8] {
+    |        ^^^^^^^^^
+
+warning: `crysirror-image` (lib) generated 6 warnings (run `cargo fix --lib -p crysirror-image` to apply 2 suggestions)
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-scene/src/input_routes.rs:21:10
+   |
+21 |         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |          ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+21 -         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+21 +         .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-scene/src/layer/render_target.rs:112:14
+    |
+112 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+112 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+112 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-scene/src/layer/external_motion.rs:86:14
+   |
+86 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+86 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+86 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+    --> crates/crysirror-scene/src/layer/queued.rs:1151:14
+     |
+1151 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+     |              ^^^^^^^^^^^^
+     |
+help: replace the use of the deprecated method
+     |
+1151 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+1151 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+     |
+
+warning: unused variable: `frames`
+   --> crates/crysirror-scene/src/layer/queued.rs:583:26
+    |
+583 |                 channel, frames, ..
+    |                          ^^^^^^ help: try ignoring the field: `frames: _`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `start_degrees`
+   --> crates/crysirror-scene/src/layer/queued.rs:979:25
+    |
+979 |                         start_degrees,
+    |                         ^^^^^^^^^^^^^ help: try ignoring the field: `start_degrees: _`
+
+warning: method `tick_owner` is never used
+   --> crates/crysirror-scene/src/layer/motion.rs:405:19
+    |
+258 | impl MotionTracks {
+    | ----------------- method in this implementation
+...
+405 |     pub(crate) fn tick_owner(
+    |                   ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `crysirror-scene` (lib) generated 7 warnings (run `cargo fix --lib -p crysirror-scene` to apply 6 suggestions)
+warning: unused import: `Context`
+ --> crates/crysirror-text/src/sdf.rs:7:14
+  |
+7 | use anyhow::{Context, Result, ensure};
+  |              ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ScaleFont`
+ --> crates/crysirror-text/src/decoration.rs:6:40
+  |
+6 | use ab_glyph::{Font, GlyphId, PxScale, ScaleFont, point};
+  |                                        ^^^^^^^^^
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2234:9
+     |
+2234 |         line_has_any = false;
+     |         ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:1907:25
+     |
+1907 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2000 |                     line_has_any = true;
+     |                     ------------------- `line_has_any` is overwritten here before the previous value is read
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2022:25
+     |
+2022 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2076 |                     line_has_any = true;
+     |                     ------------------- `line_has_any` is overwritten here before the previous value is read
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2096:25
+     |
+2096 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2229 |                     line_has_any = true;
+     |                     ------------------- `line_has_any` is overwritten here before the previous value is read
+
+warning: function `fontitem_char_count` is never used
+   --> crates/crysirror-text/src/vn_slot.rs:127:4
+    |
+127 | fn fontitem_char_count(it: &FontItem) -> usize {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `primary` is never used
+   --> crates/crysirror-text/src/vn_slot.rs:290:8
+    |
+281 | impl FontFallbackSet {
+    | -------------------- method in this implementation
+...
+290 |     fn primary(&self) -> &Font {
+    |        ^^^^^^^
+
+warning: methods `gaiji_draw_bounds`, `draw_gaiji_unit`, `draw_string_unit`, `clear_visible_surface`, and `rebuild_visible_surface_from_cache` are never used
+    --> crates/crysirror-text/src/vn_slot.rs:1364:8
+     |
+ 451 | impl SlotTextItem {
+     | ----------------- methods in this implementation
+...
+1364 |     fn gaiji_draw_bounds(
+     |        ^^^^^^^^^^^^^^^^^
+...
+1555 |     fn draw_gaiji_unit(
+     |        ^^^^^^^^^^^^^^^
+...
+1591 |     fn draw_string_unit(
+     |        ^^^^^^^^^^^^^^^^
+...
+1735 |     fn clear_visible_surface(&mut self) {
+     |        ^^^^^^^^^^^^^^^^^^^^^
+...
+1789 |     fn rebuild_visible_surface_from_cache(&mut self) {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `crysirror-text` (lib) generated 9 warnings (run `cargo fix --lib -p crysirror-text` to apply 1 suggestion)
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-siglus-vm/src/audio_queue.rs:18:14
+   |
+18 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+18 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+18 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: value assigned to `out` is never read
+   --> crates/crysirror-siglus-vm/src/key_recovery.rs:501:19
+    |
+501 |     let mut out = 0usize;
+    |                   ^^^^^^ this value is reassigned later and never used
+...
+508 |     out = 1;
+    |     ------- `out` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `ctx`
+   --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:686:5
+    |
+686 |     ctx: &CommandContext,
+    |     ^^^ help: if this is intentional, prefix it with an underscore: `_ctx`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `b_exists`
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2244:9
+     |
+2244 |     let b_exists = pb_existing.is_some();
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_b_exists`
+
+warning: unused variable: `b_exists`
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2304:9
+     |
+2304 |     let b_exists = pb_existing.is_some();
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_b_exists`
+
+warning: variable does not need to be mutable
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2391:9
+     |
+2391 |     let mut deleted = SaveSlotState {
+     |         ----^^^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-audio/src/channel_async.rs:74:18
+   |
+74 |                 .fetch_update(Ordering::Relaxed, Ordering::Acquire, |n| n
+   |                  ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+74 -                 .fetch_update(Ordering::Relaxed, Ordering::Acquire, |n| n
+74 +                 .try_update(Ordering::Relaxed, Ordering::Acquire, |n| n
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-audio/src/resources.rs:37:18
+   |
+37 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+37 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+37 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/scene.rs:228:22
+    |
+228 |                     .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |                      ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+228 -                     .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+228 +                     .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/pcm_output.rs:195:14
+    |
+195 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+195 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+195 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/channel_replacement.rs:214:18
+    |
+214 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+    |                  ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+214 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+214 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/channel_replacement.rs:315:26
+    |
+315 |                         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |                          ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+315 -                         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+315 +                         .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |
+
+warning: value assigned to `init_l` is never read
+   --> crates/crysirror-audio/src/nwa.rs:245:26
+    |
+245 |         let mut init_l = 0i32;
+    |                          ^^^^ this value is reassigned later and never used
+...
+253 |             init_l = init_bytes[0] as i32;
+    |             ----------------------------- `init_l` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `samples_per_sec`, `original_size`, and `pack_size` are never read
+  --> crates/crysirror-audio/src/nwa.rs:19:9
+   |
+16 | pub struct NwaHeader {
+   |            --------- fields in this struct
+...
+19 |     pub samples_per_sec: u32,
+   |         ^^^^^^^^^^^^^^^
+...
+23 |     pub original_size: u32,
+   |         ^^^^^^^^^^^^^
+24 |     pub pack_size: u32,
+   |         ^^^^^^^^^
+   |
+   = note: `NwaHeader` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `is_uncompressed` and `frame_count` are never used
+  --> crates/crysirror-audio/src/nwa.rs:32:12
+   |
+31 | impl NwaHeader {
+   | -------------- methods in this implementation
+32 |     pub fn is_uncompressed(&self) -> bool {
+   |            ^^^^^^^^^^^^^^^
+...
+36 |     pub fn frame_count(&self) -> u32 {
+   |            ^^^^^^^^^^^
+
+warning: method `header` is never used
+   --> crates/crysirror-audio/src/nwa.rs:124:12
+    |
+ 88 | impl NwaReader {
+    | -------------- method in this implementation
+...
+124 |     pub fn header(&self) -> &NwaHeader {
+    |            ^^^^^^
+
+warning: method `reset` is never used
+   --> crates/crysirror-audio/src/iir_design.rs:115:8
+    |
+114 | impl Layout {
+    | ----------- method in this implementation
+115 |     fn reset(&mut self) {
+    |        ^^^^^
+
+warning: unreachable statement
+  --> crates/crysirror-network/src/native_io.rs:66:9
+   |
+53 | /             match url.split_once("://").map(|v| v.0) {
+54 | |                 #[cfg(feature = "nfs")]
+55 | |                 Some("nfs") => {
+56 | |                     let (s, p) = crate::NfsRoot::connect(url)?;
+...  |
+64 | |                 _ => anyhow::bail!("enable the requested nfs or smb feature"),
+65 | |             };
+   | |_____________- any code following this `match` expression is unreachable, as all arms diverge
+66 |           validate(&prefix)?;
+   |           ^^^^^^^^^^^^^^^^^^^ unreachable statement
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-network/src/native_fs.rs:57:14
+   |
+57 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+57 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+57 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: `crysirror-siglus-vm` (lib) generated 6 warnings (run `cargo fix --lib -p crysirror-siglus-vm` to apply 5 suggestions)
+warning: `crysirror-audio` (lib) generated 11 warnings (run `cargo fix --lib -p crysirror-audio` to apply 6 suggestions)
+warning: `crysirror-network` (lib) generated 2 warnings (run `cargo fix --lib -p crysirror-network` to apply 1 suggestion)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/font_resources.rs:30:10
+   |
+30 |     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |          ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+30 -     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+30 +     used.try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/font_resources.rs:41:10
+   |
+41 |     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |          ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+41 -     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+41 +     used.try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/media_probe.rs:44:14
+   |
+44 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+44 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+44 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/media.rs:226:14
+    |
+226 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+226 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+226 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/native_restore/requests.rs:24:18
+   |
+24 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+24 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+24 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/native_restore.rs:62:18
+   |
+62 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+62 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+62 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/image_processing.rs:40:14
+   |
+40 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+40 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+40 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/text_input.rs:25:18
+   |
+25 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+25 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+25 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/published_images.rs:166:14
+    |
+166 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+166 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+166 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/published_images.rs:322:14
+    |
+322 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+322 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+322 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/canvas_images.rs:36:17
+   |
+36 |         counter.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+   |                 ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+36 -         counter.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+36 +         counter.try_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:178:14
+    |
+178 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+178 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+178 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:227:20
+    |
+227 |         self.count.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+    |                    ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+227 -         self.count.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+227 +         self.count.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:254:14
+    |
+254 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+254 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+254 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: `crysirror-runtime` (lib) generated 14 warnings (run `cargo fix --lib -p crysirror-runtime` to apply 14 suggestions)
+   Compiling crysirror-bishop v0.2.0 (/private/tmp/wt-m2-eng/crates/crysirror-bishop)
+    Finished `release` profile [optimized] target(s) in 17.25s
+     Running unittests src/lib.rs (target/release/build/crysirror-bishop/f2d7f1539174b609/out/crysirror_bishop-f2d7f1539174b609)
+error: test failed, to rerun pass `-p crysirror-bishop --lib`
+
+
+======================================================================
+FAIL: test_bishop_play_scene_rejects_black_frame (tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_rejects_black_frame)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_bishop.py", line 153, in test_bishop_play_scene_rejects_black_frame
+    out = run_cargo_test(root, "--lib", "m2_bishop_play_scene_rejects_black_frame")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_bishop.py", line 47, in run_cargo_test
+    raise AssertionError(
+AssertionError: cargo test --release -p crysirror-bishop --lib m2_bishop_play_scene_rejects_black_frame failed (exit 101):
+
+running 1 test
+test adapter::playable_loop_tests::m2_bishop_play_scene_rejects_black_frame ... FAILED
+
+failures:
+
+---- adapter::playable_loop_tests::m2_bishop_play_scene_rejects_black_frame stdout ----
+
+thread 'adapter::playable_loop_tests::m2_bishop_play_scene_rejects_black_frame' (42712461) panicked at crates/crysirror-bishop/src/adapter.rs:1427:9:
+the play frame draws the copy's own fallback image
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    adapter::playable_loop_tests::m2_bishop_play_scene_rejects_black_frame
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.00s
+
+warning: unused workspace dependency `crysirror-bgi`
+   --> Cargo.toml:180:1
+    |
+180 | crysirror-bgi = { path = "crates/crysirror-bgi" }
+    | ^^^^^^^^^^^^^
+    |
+    = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `crysirror-bgi`
+warning: unused workspace dependency `crysirror-bgi-vm`
+   --> Cargo.toml:178:1
+    |
+178 | crysirror-bgi-vm = { path = "crates/crysirror-bgi-vm" }
+    | ^^^^^^^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `crysirror-bgi-vm`
+warning: workspace (manifest) generated 2 warnings
+warning: crates/crysirror-avg32/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-avg32` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-integrated/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-integrated` (manifest) generated 1 warning
+warning: crates/crysirror-reallive-dll/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive-dll` (manifest) generated 1 warning
+warning: crates/crysirror-codec-mpeg/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-mpeg` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-vm` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-vm` (manifest) generated 1 warning
+warning: crates/crysirror-codec-wmv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-wmv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-theora/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-theora` (manifest) generated 1 warning
+warning: crates/crysirror-codec-emote/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-emote` (manifest) generated 1 warning
+warning: crates/crysirror-softpal/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-softpal` (manifest) generated 1 warning
+warning: crates/crysirror-reallive/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive` (manifest) generated 1 warning
+warning: crates/crysirror-bgi/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi` (manifest) generated 1 warning
+warning: crates/crysirror-codec-omv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-omv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-amv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-amv` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-native/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-native` (manifest) generated 1 warning
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/context.rs:291:18
+    |
+291 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |                  ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+291 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+291 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/file.rs:157:14
+    |
+157 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+157 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+157 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/registry.rs:106:14
+    |
+106 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+106 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+106 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: `crysirror-resource` (lib) generated 3 warnings (run `cargo fix --lib -p crysirror-resource` to apply 3 suggestions)
+warning: unnecessary parentheses around block return value
+   --> crates/crysirror-image/src/radial_wave_pair.rs:146:21
+    |
+146 |                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+    |                     ^                                                                             ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+146 -                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+146 +                     (i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16
+    |
+
+warning: variable does not need to be mutable
+   --> crates/crysirror-image/src/fixed_raster.rs:154:13
+    |
+154 |         let mut out = |c: usize, sum: &[i32; 4], dst: &mut [u8]| {
+    |             ----^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `start` is never read
+   --> crates/crysirror-image/src/integer_raster/perspective_blit.rs:184:25
+    |
+184 |         let mut start = self.end;
+    |                         ^^^^^^^^ this value is reassigned later and never used
+...
+190 |             start = self.end;
+    |             ---------------- `start` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `make_pattern` is never used
+   --> crates/crysirror-image/src/wipe_mask.rs:149:4
+    |
+149 | fn make_pattern<const N: usize>(
+    |    ^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `mul_progress` is never used
+   --> crates/crysirror-image/src/fixed_projection.rs:199:12
+    |
+199 |         fn mul_progress(delta: i32, progress: i32) -> i32 {
+    |            ^^^^^^^^^^^^
+
+warning: method `remaining` is never used
+   --> crates/crysirror-image/src/cbg/cbg.rs:845:8
+    |
+836 | impl<'a> Reader<'a> {
+    | ------------------- method in this implementation
+...
+845 |     fn remaining(&self) -> &'a [u8] {
+    |        ^^^^^^^^^
+
+warning: `crysirror-image` (lib) generated 6 warnings (run `cargo fix --lib -p crysirror-image` to apply 2 suggestions)
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-scene/src/input_routes.rs:21:10
+   |
+21 |         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |          ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+21 -         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+21 +         .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-scene/src/layer/render_target.rs:112:14
+    |
+112 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+112 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+112 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-scene/src/layer/external_motion.rs:86:14
+   |
+86 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+86 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+86 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+    --> crates/crysirror-scene/src/layer/queued.rs:1151:14
+     |
+1151 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+     |              ^^^^^^^^^^^^
+     |
+help: replace the use of the deprecated method
+     |
+1151 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+1151 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+     |
+
+warning: unused variable: `frames`
+   --> crates/crysirror-scene/src/layer/queued.rs:583:26
+    |
+583 |                 channel, frames, ..
+    |                          ^^^^^^ help: try ignoring the field: `frames: _`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `start_degrees`
+   --> crates/crysirror-scene/src/layer/queued.rs:979:25
+    |
+979 |                         start_degrees,
+    |                         ^^^^^^^^^^^^^ help: try ignoring the field: `start_degrees: _`
+
+warning: method `tick_owner` is never used
+   --> crates/crysirror-scene/src/layer/motion.rs:405:19
+    |
+258 | impl MotionTracks {
+    | ----------------- method in this implementation
+...
+405 |     pub(crate) fn tick_owner(
+    |                   ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `crysirror-scene` (lib) generated 7 warnings (run `cargo fix --lib -p crysirror-scene` to apply 6 suggestions)
+warning: unused import: `Context`
+ --> crates/crysirror-text/src/sdf.rs:7:14
+  |
+7 | use anyhow::{Context, Result, ensure};
+  |              ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ScaleFont`
+ --> crates/crysirror-text/src/decoration.rs:6:40
+  |
+6 | use ab_glyph::{Font, GlyphId, PxScale, ScaleFont, point};
+  |                                        ^^^^^^^^^
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2234:9
+     |
+2234 |         line_has_any = false;
+     |         ^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:1907:25
+     |
+1907 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2000 |                     line_has_any = true;
+     |                     ------------------- `line_has_any` is overwritten here before the previous value is read
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2022:25
+     |
+2022 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2076 |                     line_has_any = true;
+     |                     ------------------- `line_has_any` is overwritten here before the previous value is read
+
+warning: value assigned to `line_has_any` is never read
+    --> crates/crysirror-text/src/vn_slot.rs:2096:25
+     |
+2096 |                         line_has_any = false;
+     |                         ^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+2229 |                     line_has_any = true;
+     |                     ------------------- `line_has_any` is overwritten here before the previous value is read
+
+warning: function `fontitem_char_count` is never used
+   --> crates/crysirror-text/src/vn_slot.rs:127:4
+    |
+127 | fn fontitem_char_count(it: &FontItem) -> usize {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `primary` is never used
+   --> crates/crysirror-text/src/vn_slot.rs:290:8
+    |
+281 | impl FontFallbackSet {
+    | -------------------- method in this implementation
+...
+290 |     fn primary(&self) -> &Font {
+    |        ^^^^^^^
+
+warning: methods `gaiji_draw_bounds`, `draw_gaiji_unit`, `draw_string_unit`, `clear_visible_surface`, and `rebuild_visible_surface_from_cache` are never used
+    --> crates/crysirror-text/src/vn_slot.rs:1364:8
+     |
+ 451 | impl SlotTextItem {
+     | ----------------- methods in this implementation
+...
+1364 |     fn gaiji_draw_bounds(
+     |        ^^^^^^^^^^^^^^^^^
+...
+1555 |     fn draw_gaiji_unit(
+     |        ^^^^^^^^^^^^^^^
+...
+1591 |     fn draw_string_unit(
+     |        ^^^^^^^^^^^^^^^^
+...
+1735 |     fn clear_visible_surface(&mut self) {
+     |        ^^^^^^^^^^^^^^^^^^^^^
+...
+1789 |     fn rebuild_visible_surface_from_cache(&mut self) {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `crysirror-text` (lib) generated 9 warnings (run `cargo fix --lib -p crysirror-text` to apply 1 suggestion)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-audio/src/channel_async.rs:74:18
+   |
+74 |                 .fetch_update(Ordering::Relaxed, Ordering::Acquire, |n| n
+   |                  ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+74 -                 .fetch_update(Ordering::Relaxed, Ordering::Acquire, |n| n
+74 +                 .try_update(Ordering::Relaxed, Ordering::Acquire, |n| n
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-audio/src/resources.rs:37:18
+   |
+37 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+37 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+37 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/scene.rs:228:22
+    |
+228 |                     .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |                      ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+228 -                     .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+228 +                     .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/pcm_output.rs:195:14
+    |
+195 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+195 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+195 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/channel_replacement.rs:214:18
+    |
+214 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+    |                  ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+214 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+214 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |n| n
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-audio/src/channel_replacement.rs:315:26
+    |
+315 |                         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |                          ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+315 -                         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+315 +                         .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |
+
+warning: value assigned to `init_l` is never read
+   --> crates/crysirror-audio/src/nwa.rs:245:26
+    |
+245 |         let mut init_l = 0i32;
+    |                          ^^^^ this value is reassigned later and never used
+...
+253 |             init_l = init_bytes[0] as i32;
+    |             ----------------------------- `init_l` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `samples_per_sec`, `original_size`, and `pack_size` are never read
+  --> crates/crysirror-audio/src/nwa.rs:19:9
+   |
+16 | pub struct NwaHeader {
+   |            --------- fields in this struct
+...
+19 |     pub samples_per_sec: u32,
+   |         ^^^^^^^^^^^^^^^
+...
+23 |     pub original_size: u32,
+   |         ^^^^^^^^^^^^^
+24 |     pub pack_size: u32,
+   |         ^^^^^^^^^
+   |
+   = note: `NwaHeader` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `is_uncompressed` and `frame_count` are never used
+  --> crates/crysirror-audio/src/nwa.rs:32:12
+   |
+31 | impl NwaHeader {
+   | -------------- methods in this implementation
+32 |     pub fn is_uncompressed(&self) -> bool {
+   |            ^^^^^^^^^^^^^^^
+...
+36 |     pub fn frame_count(&self) -> u32 {
+   |            ^^^^^^^^^^^
+
+warning: method `header` is never used
+   --> crates/crysirror-audio/src/nwa.rs:124:12
+    |
+ 88 | impl NwaReader {
+    | -------------- method in this implementation
+...
+124 |     pub fn header(&self) -> &NwaHeader {
+    |            ^^^^^^
+
+warning: method `reset` is never used
+   --> crates/crysirror-audio/src/iir_design.rs:115:8
+    |
+114 | impl Layout {
+    | ----------- method in this implementation
+115 |     fn reset(&mut self) {
+    |        ^^^^^
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-siglus-vm/src/audio_queue.rs:18:14
+   |
+18 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+18 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+18 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: value assigned to `out` is never read
+   --> crates/crysirror-siglus-vm/src/key_recovery.rs:501:19
+    |
+501 |     let mut out = 0usize;
+    |                   ^^^^^^ this value is reassigned later and never used
+...
+508 |     out = 1;
+    |     ------- `out` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `ctx`
+   --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:686:5
+    |
+686 |     ctx: &CommandContext,
+    |     ^^^ help: if this is intentional, prefix it with an underscore: `_ctx`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `b_exists`
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2244:9
+     |
+2244 |     let b_exists = pb_existing.is_some();
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_b_exists`
+
+warning: unused variable: `b_exists`
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2304:9
+     |
+2304 |     let b_exists = pb_existing.is_some();
+     |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_b_exists`
+
+warning: variable does not need to be mutable
+    --> crates/crysirror-siglus-vm/src/runtime/forms/syscom_original.rs:2391:9
+     |
+2391 |     let mut deleted = SaveSlotState {
+     |         ----^^^^^^^
+     |         |
+     |         help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unreachable statement
+  --> crates/crysirror-network/src/native_io.rs:66:9
+   |
+53 | /             match url.split_once("://").map(|v| v.0) {
+54 | |                 #[cfg(feature = "nfs")]
+55 | |                 Some("nfs") => {
+56 | |                     let (s, p) = crate::NfsRoot::connect(url)?;
+...  |
+64 | |                 _ => anyhow::bail!("enable the requested nfs or smb feature"),
+65 | |             };
+   | |_____________- any code following this `match` expression is unreachable, as all arms diverge
+66 |           validate(&prefix)?;
+   |           ^^^^^^^^^^^^^^^^^^^ unreachable statement
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-network/src/native_fs.rs:57:14
+   |
+57 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+57 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+57 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: `crysirror-audio` (lib) generated 11 warnings (run `cargo fix --lib -p crysirror-audio` to apply 6 suggestions)
+warning: `crysirror-siglus-vm` (lib) generated 6 warnings (run `cargo fix --lib -p crysirror-siglus-vm` to apply 5 suggestions)
+warning: `crysirror-network` (lib) generated 2 warnings (run `cargo fix --lib -p crysirror-network` to apply 1 suggestion)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/font_resources.rs:30:10
+   |
+30 |     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |          ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+30 -     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+30 +     used.try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/font_resources.rs:41:10
+   |
+41 |     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |          ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+41 -     used.fetch_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+41 +     used.try_update(Ordering::AcqRel, Ordering::Acquire, |old| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/media_probe.rs:44:14
+   |
+44 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+44 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+44 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/media.rs:226:14
+    |
+226 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+226 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+226 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/native_restore/requests.rs:24:18
+   |
+24 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+24 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+24 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/native_restore.rs:62:18
+   |
+62 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+62 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+62 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/image_processing.rs:40:14
+   |
+40 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+40 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+40 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/text_input.rs:25:18
+   |
+25 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+25 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+25 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/published_images.rs:166:14
+    |
+166 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+166 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+166 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/published_images.rs:322:14
+    |
+322 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+322 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+322 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/canvas_images.rs:36:17
+   |
+36 |         counter.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+   |                 ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+36 -         counter.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+36 +         counter.try_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:178:14
+    |
+178 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+178 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+178 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:227:20
+    |
+227 |         self.count.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+    |                    ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+227 -         self.count.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+227 +         self.count.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:254:14
+    |
+254 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+254 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+254 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: `crysirror-runtime` (lib) generated 14 warnings (run `cargo fix --lib -p crysirror-runtime` to apply 14 suggestions)
+    Finished `release` profile [optimized] target(s) in 3.86s
+     Running unittests src/lib.rs (target/release/build/crysirror-bishop/f2d7f1539174b609/out/crysirror_bishop-f2d7f1539174b609)
+error: test failed, to rerun pass `-p crysirror-bishop --lib`
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 21.655s
+
+FAILED (failures=2)

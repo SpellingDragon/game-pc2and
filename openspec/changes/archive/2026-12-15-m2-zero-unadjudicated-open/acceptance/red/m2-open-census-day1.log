@@ -1,0 +1,49 @@
+test_census_classifies_rows_into_five_categories (tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories) ... FAIL
+test_census_rejects_unknown_category_and_missing_evidence (tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence) ... FAIL
+test_live_census_has_zero_unadjudicated_rows (tests.test_open_census_core.TestOpenCensusCore.test_live_census_has_zero_unadjudicated_rows) ... FAIL
+test_live_census_rejects_tier_exemption (tests.test_open_census_core.TestOpenCensusCore.test_live_census_rejects_tier_exemption) ... FAIL
+
+======================================================================
+FAIL: test_census_classifies_rows_into_five_categories (tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 50, in test_census_classifies_rows_into_five_categories
+    self._require_open_census()
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 44, in _require_open_census
+    self.assertTrue(
+AssertionError: False is not true : missing universal open-census scanner: /Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/open_census.py
+
+======================================================================
+FAIL: test_census_rejects_unknown_category_and_missing_evidence (tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 77, in test_census_rejects_unknown_category_and_missing_evidence
+    self._require_open_census()
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 44, in _require_open_census
+    self.assertTrue(
+AssertionError: False is not true : missing universal open-census scanner: /Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/open_census.py
+
+======================================================================
+FAIL: test_live_census_has_zero_unadjudicated_rows (tests.test_open_census_core.TestOpenCensusCore.test_live_census_has_zero_unadjudicated_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 117, in test_live_census_has_zero_unadjudicated_rows
+    self._require_open_census()
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 44, in _require_open_census
+    self.assertTrue(
+AssertionError: False is not true : missing universal open-census scanner: /Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/open_census.py
+
+======================================================================
+FAIL: test_live_census_rejects_tier_exemption (tests.test_open_census_core.TestOpenCensusCore.test_live_census_rejects_tier_exemption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 135, in test_live_census_rejects_tier_exemption
+    self._require_open_census()
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_core.py", line 44, in _require_open_census
+    self.assertTrue(
+AssertionError: False is not true : missing universal open-census scanner: /Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/open_census.py
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+FAILED (failures=4)

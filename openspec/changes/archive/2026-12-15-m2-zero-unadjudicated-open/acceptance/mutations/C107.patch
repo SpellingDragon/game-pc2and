@@ -1,0 +1,10 @@
+--- a/../wt-m2-eng/tools/native_api_inventory.py
++++ b/../wt-m2-eng/tools/native_api_inventory.py
+@@ -67,7 +67,6 @@
+     "pasture": "Pasture (Prison / cabi)",
+     "srpgstudio": "SRPG Studio",
+     "artemis": "Artemis / pf8",
+-    "bishop": "Bishop / BSXX",
+ }
+ PURPOSE = {
+     "PUSH": "Push an immediate value", "POP": "Pop a stack value",

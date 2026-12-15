@@ -209,5 +209,26 @@ class TestResourcePreprocess(unittest.TestCase):
                          [line.split('\t')[1] for line in lines])
 
 
+    def test_conversion_binding_resolves_real_rules_and_rejects_invented(self):
+        self.assertEqual(
+            'resource_preprocess:AUDIO_CONVERSIONS:wma',
+            self.module.conversion_binding('resource_preprocess:AUDIO_CONVERSIONS:wma'))
+        self.assertEqual(
+            'resource_preprocess:IMAGE_CONVERSIONS:avif',
+            self.module.conversion_binding('resource_preprocess:IMAGE_CONVERSIONS:avif'))
+        self.assertEqual(
+            'transcode_aoi_iv50_movies',
+            self.module.conversion_binding(
+                'transcode_aoi_iv50_movies (skills/pc2android/scripts/pc2android.py)'))
+        self.assertIsNone(
+            self.module.conversion_binding('resource_preprocess:AUDIO_CONVERSIONS:wav'))
+        self.assertIsNone(
+            self.module.conversion_binding('resource_preprocess:VIDEO_EXTENSIONS:avi'))
+        self.assertIsNone(
+            self.module.conversion_binding('resource_preprocess:AUDIO_CONVERSIONS:'))
+        self.assertIsNone(self.module.conversion_binding('nonexistent_magic_converter'))
+        self.assertIsNone(self.module.conversion_binding(''))
+
+
 if __name__ == '__main__':
     unittest.main()

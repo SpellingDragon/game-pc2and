@@ -1,0 +1,11 @@
+--- a/skills/pc2android/README.md
++++ b/skills/pc2android/README.md
+@@ -131,7 +131,7 @@
+   `id/surface/native_status/category/evidence`）逐行登记长尾 Open/SATD/未达
+   分母项，`category` 只接受五类终态之一——`implemented`（已实现）、
+   `unsupported`（Unsupported）、`host-substitute`（宿主替代）、`unreachable`
+-  （静态不可达）、`preprocess-substitute`（资源预处理替代），每行须带非空证据；
++  （静态无法抵达）、`preprocess-substitute`（资源预处理替代），每行须带非空证据；
+   未知类别、空证据、以 `Open`/`partial`/`deferred` 等非终态词冒充裁定一律判未
+   裁定并被拒（`Open` 绝非终态）。任何分层豁免配置都不存在合法形态：
+   `open_census.scan_engine`/`unadjudicated` 只读扫描全部六台清册，拒绝未裁定行

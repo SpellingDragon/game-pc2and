@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/docs/native-api/willplus.md
++++ b/../wt-m2-eng/docs/native-api/willplus.md
+@@ -47,6 +47,7 @@
+ | Decode only | 331 |
+ | Empty handler | 7 |
+ | Handled | 182 |
++| Partial | 3 |
+ 
+ No row is `Partial`: every former gap has an executable branch, and the row's
+ condition column states the remaining restriction. These tables cover the
+\ No newline at end of file

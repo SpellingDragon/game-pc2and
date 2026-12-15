@@ -1,0 +1,2141 @@
+{
+  "change": "m2-zero-unadjudicated-open",
+  "why": "v2.8.2 宣称零具名 Open，但六台引擎清册约六百项长尾 Open/SATD 实际按 M2 分层豁免挂起、门禁照样放行，且 Open/Unsupported/宿主替代/不可达口径混用。M2 按五类终态逐行裁定落账（能由格式转换解决的资源类由 pc2android 预处理替代），把交付门禁切为实质零 Open 单层规则，共享层走预批 ADR 公共 PR。2026-12-15 人类扩域裁决：凡 M1 未达成正确可玩闭环的引擎（Bishop 黑屏与缺口、SRPG 纸面通过、Artemis 夜间异常与双推进、QLIE 长时/存档 native session panic）均在 M2 一并修复，WillPlus 复核输入口径。",
+  "symptom": {
+    "user_quotes": [
+      {
+        "id": "P1",
+        "quote": "仅归档与口径规范"
+      },
+      {
+        "id": "P2",
+        "quote": "对于资源类型的处理，只要能够通过格式转换解决的，都可以跳过实现，保持open。相关问题通过Pc2and的资源预处理逻辑解决"
+      },
+      {
+        "id": "P3",
+        "quote": "完整多级+fork基线"
+      },
+      {
+        "id": "P4",
+        "quote": "bishop的包游玩时黑屏，这个问题在这次是否也修复了"
+      },
+      {
+        "id": "P5",
+        "quote": "注意到七人之前游玩一个场景，到晚上的时候报异常卡死。还注意到七人每次按压抬起会连续过两条对白"
+      },
+      {
+        "id": "P6",
+        "quote": "另外QLIE的似乎有长期运行内存泄漏的情况，或者就是save界面加载有内存访问冲突情况，经常发现在持续游玩时或者进入save时提示native session paniced，也需要关注"
+      }
+    ],
+    "anchor_test": {
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_core -v",
+      "test_cases": [
+        "test_census_classifies_rows_into_five_categories",
+        "test_census_rejects_unknown_category_and_missing_evidence",
+        "test_live_census_has_zero_unadjudicated_rows",
+        "test_live_census_rejects_tier_exemption"
+      ],
+      "red_log": "acceptance/red/m2-open-census-day1.log"
+    },
+    "must_answer_no": {
+      "question": "M2 全部完成后，门禁还会对任何一台引擎放行一条未裁定的 Open 吗？",
+      "answer": "不会——五台引擎逐行建 open-ledger.tsv 归入五类终态，门禁改单层零未裁定扫描并拒绝任何分层豁免回流，交付评估遇未裁定即阻断。"
+    }
+  },
+  "adrs": [
+    {
+      "id": "ADR-1",
+      "title": "每引擎 open-ledger.tsv 裁定账本作为长尾清册单一真相，五类终态取代分层豁免",
+      "decision": "每台引擎在 crate 内建 open-ledger.tsv（id/surface/native_status/category/evidence），门禁扫描器只读账本与清册投影并计未裁定数；全部 Open 行必须归入五类规范 token 之一：implemented / unsupported / host-substitute / unreachable / preprocess-substitute。",
+      "rejected_alternatives": [
+        {
+          "option": "沿用 M1 门禁硬编码引擎专有名清单",
+          "reason": "每加一行都要改门禁代码，豁免仍在，未裁定不可计。"
+        },
+        {
+          "option": "其余长尾项全部补实现",
+          "reason": "与用户裁决相反；冷门不可达项无游玩收益且成本巨大。"
+        }
+      ],
+      "tradeoff": "需逐引擎逐行取证落账并改 README/SATD 文档口径；换取门禁可计、可审计的单一真相。",
+      "high_risk": false,
+      "leaves": [
+        "02-long-tail#02.1",
+        "02-long-tail#02.2",
+        "02-long-tail#02.3",
+        "02-long-tail#02.4",
+        "02-long-tail#02.5",
+        "04-zero-open-gate#04.1"
+      ]
+    },
+    {
+      "id": "ADR-2",
+      "title": "资源预处理替代作为合法终态（用户裁决）",
+      "decision": "能经格式转换解决的资源类项保持引擎侧 Open 不动，由 pc2android 的资源预处理（transcode_aoi_iv50_movies / resource_preprocess.preprocess_assets）承担，账本标 preprocess-substitute 并绑定真实转换凭据。",
+      "rejected_alternatives": [
+        {
+          "option": "在引擎适配器内逐个实现私有解码器",
+          "reason": "违背共享能力原则，且与既有格式转换管线重复。"
+        },
+        {
+          "option": "把资源类项一律标为不可达",
+          "reason": "不真实：它们可经预处理消解，必须独立成类。"
+        }
+      ],
+      "tradeoff": "账本校验需耦合到 resource_preprocess 的转换表，转换缺失时阻断交付。",
+      "high_risk": true,
+      "leaves": [
+        "04-zero-open-gate#04.3",
+        "01-docs-and-inventory#01.4"
+      ]
+    },
+    {
+      "id": "ADR-3",
+      "title": "共享层改动走预批 ADR 与上游公共 PR：GlyphRun 共享过滤 + Lua 快照债裁定",
+      "decision": "非 M1 引擎的原生未汉化脚本控制字符在共享文本布局提交前统一过滤（场景层防线保留）；共享 Lua VM 不实现全态序列化，快照保持具名拒绝并归档。两者作为独立公共 PR 交付。",
+      "rejected_alternatives": [
+        {
+          "option": "各引擎适配器各自过滤控制字符",
+          "reason": "重复且漏网，违背共享层统一边界。"
+        },
+        {
+          "option": "为快照实现共享 Lua 全态序列化",
+          "reason": "非游玩主链需求，风险高收益低，裁定为具名拒绝并归档。"
+        }
+      ],
+      "tradeoff": "共享 crate 变更需独立上游 PR 评审；换取跨引擎一致防御。",
+      "high_risk": true,
+      "leaves": [
+        "03-shared-layer#03.1",
+        "03-shared-layer#03.2"
+      ]
+    },
+    {
+      "id": "ADR-4",
+      "title": "跨仓见证：引擎叶以 game-pc2and 门禁单测作证，变异补丁经相对路径指向引擎 worktree",
+      "decision": "引擎仓无 openspec，引擎叶验证命令统一为 game-pc2and 侧 unittest（经 CRYSIRROR_SOURCE 读引擎 worktree），变异补丁用 ../ 相对路径定位引擎文件（延续 M1 先例）。",
+      "rejected_alternatives": [
+        {
+          "option": "在 crysirror 仓另立第二份 plan.json",
+          "reason": "双真相漂移，且技能栅栏只认单仓。"
+        },
+        {
+          "option": "引擎叶直接 cargo test 作 verify",
+          "reason": "claims 变异与 closure 锚无法在 game-pc2and 侧落地，且需绝对路径。"
+        }
+      ],
+      "tradeoff": "变异补丁路径与引擎 worktree 位置绑定（本机临时路径），换取门禁可机判。",
+      "high_risk": false,
+      "leaves": [
+        "04-zero-open-gate#04.2",
+        "02-long-tail#02.1"
+      ]
+    },
+    {
+      "id": "ADR-5",
+      "title": "M2 扩域：M1 未达成正确可玩闭环的引擎在 M2 一并修复（用户 2026-12-15 裁决）",
+      "decision": "对 M1 交付中未达到正确可玩闭环的引擎——Bishop（Game 场景黑屏与 13 项缺口）、SRPG Studio（纸面通过、渲染占位）、Artemis（夜间场景异常卡死与按压连过两条对白）以及 QLIE（长时间游玩/进入存档 native session panic）——在 M2 追加修复域 05-playable-loop-remediation；WillPlus 仅复核指针输入口径。",
+      "rejected_alternatives": [
+        {
+          "option": "仅归档裁定、把缺陷留给后续变更",
+          "reason": "用户 2026-12-15 明确裁决所有 M1 没有正确可玩性闭环的放 M2 本次一并修复。"
+        },
+        {
+          "option": "保留 M1 的具名 gap 放行口径",
+          "reason": "具名 gap 与黑屏正是纸面通过的来源，正确可玩闭环要求真实画面与完整交互。"
+        }
+      ],
+      "tradeoff": "M2 范围从归档口径扩展到引擎修复，需改已签 plan.json 并重新签字；换取六台真正可玩闭环。",
+      "high_risk": true,
+      "leaves": [
+        "05-playable-loop-remediation#05.1",
+        "05-playable-loop-remediation#05.2",
+        "05-playable-loop-remediation#05.3",
+        "05-playable-loop-remediation#05.4",
+        "05-playable-loop-remediation#05.5",
+        "05-playable-loop-remediation#05.6",
+        "05-playable-loop-remediation#05.7",
+        "05-playable-loop-remediation#05.8"
+      ]
+    }
+  ],
+  "architecture": {
+    "strict_edges": true,
+    "modules": [
+      {
+        "id": "census",
+        "path_prefix": "skills/pc2android/scripts/open_census.py",
+        "role": "通用清册扫描器：五类终态分类、账本加载与未裁定计数",
+        "op": "add",
+        "leaves": [
+          "04-zero-open-gate#04.1"
+        ],
+        "ports": [
+          {
+            "name": "census_scan",
+            "signature": "scan_engine(root, engine) -> dict / unadjudicated(report) -> int",
+            "symbols": [
+              "scan_engine",
+              "unadjudicated",
+              "CATEGORIES",
+              "load_ledger"
+            ],
+            "op": "add",
+            "breaking": false,
+            "leaves": [
+              "04-zero-open-gate#04.1"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "delivery",
+        "path_prefix": "skills/pc2android/scripts/pc2android.py",
+        "role": "交付步骤评估与 CrySirror staging 接入",
+        "op": "modify",
+        "leaves": [
+          "04-zero-open-gate#04.4"
+        ],
+        "ports": [
+          {
+            "name": "delivery_zero_open",
+            "signature": "evaluate_delivery_steps_zero_open(tsv_text) -> list ; stage_crysirror_game(...)",
+            "symbols": [
+              "evaluate_delivery_steps_zero_open",
+              "stage_crysirror_game"
+            ],
+            "op": "modify",
+            "breaking": false,
+            "leaves": [
+              "04-zero-open-gate#04.4"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "preprocess",
+        "path_prefix": "skills/pc2android/scripts/resource_preprocess.py",
+        "role": "资源预处理格式转换表",
+        "op": "modify",
+        "leaves": [
+          "04-zero-open-gate#04.3"
+        ],
+        "ports": [
+          {
+            "name": "asset_conversion",
+            "signature": "preprocess_assets(root, report_path=None) -> dict",
+            "symbols": [
+              "preprocess_assets",
+              "AUDIO_CONVERSIONS",
+              "IMAGE_CONVERSIONS"
+            ],
+            "op": "modify",
+            "breaking": false,
+            "leaves": [
+              "04-zero-open-gate#04.3"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "inventory",
+        "path_prefix": "tools/native_api_inventory.py",
+        "role": "native API 清册投影生成器（引擎仓）",
+        "op": "modify",
+        "leaves": [
+          "01-docs-and-inventory#01.1"
+        ],
+        "ports": [
+          {
+            "name": "inventory_profiles",
+            "signature": "TITLES profiles for five engines; --check drift mode（公开面 TITLES/main 保持）",
+            "symbols": [
+              "TITLES",
+              "main"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "engine_aoi",
+        "path_prefix": "crates/crysirror-aoi",
+        "role": "Aoi 适配器清册与账本",
+        "op": "modify",
+        "leaves": [
+          "02-long-tail#02.1",
+          "01-docs-and-inventory#01.1"
+        ],
+        "ports": [
+          {
+            "name": "syscall_inventory",
+            "signature": "Status {Handled, Recorded, Open, OriginalNoop}; INVENTORY",
+            "symbols": [
+              "Status",
+              "INVENTORY"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "engine_pasture",
+        "path_prefix": "crates/crysirror-pasture",
+        "role": "Pasture 行为表与账本",
+        "op": "modify",
+        "leaves": [
+          "01-docs-and-inventory#01.2"
+        ],
+        "ports": [
+          {
+            "name": "behaviour_table",
+            "signature": "BEHAVIOURS: [Behaviour; 27]",
+            "symbols": [
+              "BEHAVIOURS"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "engine_srpgstudio",
+        "path_prefix": "crates/crysirror-srpgstudio",
+        "role": "SRPG Studio host API 表与账本",
+        "op": "modify",
+        "leaves": [
+          "02-long-tail#02.2"
+        ],
+        "ports": [
+          {
+            "name": "root_members",
+            "signature": "ROOT_MEMBERS / Status::{Handled, Open}",
+            "symbols": [
+              "ROOT_MEMBERS"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "engine_artemis",
+        "path_prefix": "crates/crysirror-artemis",
+        "role": "Artemis host_map 路由与账本",
+        "op": "modify",
+        "leaves": [
+          "01-docs-and-inventory#01.3",
+          "02-long-tail#02.3"
+        ],
+        "ports": [
+          {
+            "name": "host_map_routes",
+            "signature": "Route::{Unsupported, Open, ...}; NATIVE_TAGS",
+            "symbols": [
+              "Route",
+              "NATIVE_TAGS"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "engine_bishop",
+        "path_prefix": "crates/crysirror-bishop",
+        "role": "Bishop API 表与账本",
+        "op": "modify",
+        "leaves": [
+          "02-long-tail#02.4",
+          "03-shared-layer#03.2"
+        ],
+        "ports": [
+          {
+            "name": "native_api",
+            "signature": "API: &[ApiEntry]; call_native(...)",
+            "symbols": [
+              "API",
+              "call_native"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "engine_willplus",
+        "path_prefix": "crates/crysirror-willplus",
+        "role": "WillPlus 零遗留清册",
+        "op": "keep",
+        "leaves": [],
+        "ports": [
+          {
+            "name": "willplus_vm",
+            "signature": "零 Open/零 Partial 账本",
+            "symbols": [
+              "Machine"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "shared_text",
+        "path_prefix": "crates/crysirror-text",
+        "role": "共享文本布局与位置字形提交边界",
+        "op": "modify",
+        "leaves": [
+          "03-shared-layer#03.1"
+        ],
+        "ports": [
+          {
+            "name": "glyph_control_filter",
+            "signature": "layout skips control chars before positioned glyph submission",
+            "symbols": [
+              "PositionedGlyph"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "shared_scene",
+        "path_prefix": "crates/crysirror-scene",
+        "role": "共享场景层 Paint::GlyphRun 验证防线",
+        "op": "modify",
+        "leaves": [
+          "03-shared-layer#03.1"
+        ],
+        "ports": [
+          {
+            "name": "glyph_run_paint",
+            "signature": "Paint::GlyphRun validate keeps control-char rejection",
+            "symbols": [
+              "Paint",
+              "GlyphRun"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      },
+      {
+        "id": "shared_lua",
+        "path_prefix": "crates/crysirror-lua",
+        "role": "共享 Lua VM（快照债裁定对象）",
+        "op": "keep",
+        "leaves": [],
+        "ports": [
+          {
+            "name": "lua_vm",
+            "signature": "Lua arenas, no state serialisation (refusal stays named)",
+            "symbols": [
+              "Lua"
+            ],
+            "op": "keep",
+            "breaking": false,
+            "leaves": []
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "delivery",
+        "to": "preprocess",
+        "contract": "asset_conversion",
+        "op": "keep",
+        "reason": "既有导入：staging 管线在 pc2android.py:48 调用 resource_preprocess（补声明消除 strict_edges 暗边）",
+        "leaves": []
+      },
+      {
+        "from": "delivery",
+        "to": "census",
+        "contract": "census_scan",
+        "op": "add",
+        "reason": "交付评估调用 census 扫描结果阻断未裁定 Open",
+        "leaves": [
+          "04-zero-open-gate#04.4"
+        ]
+      },
+      {
+        "from": "census",
+        "to": "preprocess",
+        "contract": "asset_conversion",
+        "op": "add",
+        "reason": "census 校验 preprocess-substitute 行的转换凭据",
+        "leaves": [
+          "04-zero-open-gate#04.3"
+        ]
+      }
+    ],
+    "forbidden_edges": [
+      {
+        "from": "census",
+        "to": "delivery",
+        "reason": "扫描器为底层模块，禁止反向导入交付评估器"
+      },
+      {
+        "from": "census",
+        "to": "inventory",
+        "reason": "门禁只读账本投影，禁止反向依赖文档生成器"
+      }
+    ],
+    "state_ownership": [
+      {
+        "id": "ledger_aoi",
+        "kind": "authority",
+        "carrier": "crates/crysirror-aoi/open-ledger.tsv",
+        "owner_module": "engine_aoi",
+        "derived_from": "-",
+        "invalidated_by": "-",
+        "rebuilt_by": "-",
+        "op": "add",
+        "leaves": [
+          "02-long-tail#02.1"
+        ]
+      },
+      {
+        "id": "ledger_pasture",
+        "kind": "authority",
+        "carrier": "crates/crysirror-pasture/open-ledger.tsv",
+        "owner_module": "engine_pasture",
+        "derived_from": "-",
+        "invalidated_by": "-",
+        "rebuilt_by": "-",
+        "op": "add",
+        "leaves": [
+          "01-docs-and-inventory#01.2"
+        ]
+      },
+      {
+        "id": "ledger_srpgstudio",
+        "kind": "authority",
+        "carrier": "crates/crysirror-srpgstudio/open-ledger.tsv",
+        "owner_module": "engine_srpgstudio",
+        "derived_from": "-",
+        "invalidated_by": "-",
+        "rebuilt_by": "-",
+        "op": "add",
+        "leaves": [
+          "02-long-tail#02.2"
+        ]
+      },
+      {
+        "id": "ledger_artemis",
+        "kind": "authority",
+        "carrier": "crates/crysirror-artemis/open-ledger.tsv",
+        "owner_module": "engine_artemis",
+        "derived_from": "-",
+        "invalidated_by": "-",
+        "rebuilt_by": "-",
+        "op": "add",
+        "leaves": [
+          "02-long-tail#02.3"
+        ]
+      },
+      {
+        "id": "ledger_bishop",
+        "kind": "authority",
+        "carrier": "crates/crysirror-bishop/open-ledger.tsv",
+        "owner_module": "engine_bishop",
+        "derived_from": "-",
+        "invalidated_by": "-",
+        "rebuilt_by": "-",
+        "op": "add",
+        "leaves": [
+          "02-long-tail#02.4"
+        ]
+      },
+      {
+        "id": "census_report",
+        "kind": "projection",
+        "carrier": "staging open-census step report",
+        "owner_module": "census",
+        "derived_from": "ledger_aoi/ledger_pasture/ledger_srpgstudio/ledger_artemis/ledger_bishop",
+        "invalidated_by": "load_ledger 检出任一引擎账本或状态表变更即失效",
+        "rebuilt_by": "scan_engine 重扫重建",
+        "op": "add",
+        "leaves": [
+          "04-zero-open-gate#04.2"
+        ]
+      }
+    ]
+  },
+  "core_logic": {
+    "sequences": [
+      {
+        "id": "SEQ-GATE-SCAN",
+        "title": "交付门禁清册扫描：分层豁免固定清单 vs 通用单层五类裁定",
+        "participants": [
+          "Omega",
+          "census",
+          "engines",
+          "delivery",
+          "HumanReviewer"
+        ],
+        "shared_prefix": [
+          {
+            "from": "Omega",
+            "to": "delivery",
+            "action": "请求评估交付步骤与清册状态"
+          }
+        ],
+        "fork": {
+          "divergence_point": "清册分母识别与未裁定判定方式",
+          "guard_before": "M1 门禁只检查硬编码具名清单，其余 Open 隐式豁免放行",
+          "branch_before": [
+            {
+              "from": "delivery",
+              "to": "engines",
+              "action": "按固定字符串清单核对 M1 项，未命中者视为通过",
+              "note": "约六百项长尾 Open/SATD 无裁定仍放行"
+            },
+            {
+              "from": "HumanReviewer",
+              "to": "delivery",
+              "action": "看到「零具名 Open」宣称但清册混用多种状态词",
+              "note": "口径不可计、不可审"
+            }
+          ],
+          "guard_after": "census 通用扫描全部清册行，逐行要求五类终态之一且证据在场，未裁定即阻断",
+          "branch_after": [
+            {
+              "from": "census",
+              "to": "engines",
+              "action": "读各引擎 open-ledger.tsv 与清册投影，计未裁定数与五类分布",
+              "note": "拒绝任何 tier_exempt 分层豁免配置"
+            },
+            {
+              "from": "delivery",
+              "to": "census",
+              "action": "将 open-census 结果接入交付评估，未裁定>0 或存在豁免即失败"
+            },
+            {
+              "from": "HumanReviewer",
+              "to": "census",
+              "action": "在审阅台核查五类分布与证据列，确认无未裁定",
+              "note": "口径统一为五类术语"
+            }
+          ],
+          "equivalence": "behavioral_change"
+        },
+        "shared_suffix": [
+          {
+            "from": "delivery",
+            "to": "Omega",
+            "action": "输出单层零未裁定判定与步骤行"
+          }
+        ],
+        "leaves": [
+          "04-zero-open-gate#04.1",
+          "04-zero-open-gate#04.2",
+          "04-zero-open-gate#04.3",
+          "04-zero-open-gate#04.4"
+        ]
+      }
+    ],
+    "state_machines": [
+      {
+        "id": "SM-OPEN-ROW",
+        "title": "清册行裁定状态机（UNADJUDICATED → 五类终态）",
+        "states": [
+          "UNADJUDICATED",
+          "IMPLEMENTED",
+          "UNSUPPORTED",
+          "HOST_SUBSTITUTED",
+          "STATICALLY_UNREACHABLE",
+          "PREPROCESS_SUBSTITUTE"
+        ],
+        "invariants": [
+          "□ 每条清册行恰有一个终态或 UNADJUDICATED；门禁只放行未裁定数为 0 的引擎",
+          "□ PREPROCESS_SUBSTITUTE 行必须绑定 resource_preprocess 中真实存在的转换",
+          "□ UNSUPPORTED 行必须携带理由且在白名单内",
+          "□ STATICALLY_UNREACHABLE 行必须附静态证据（调用点普查或类型库计数）"
+        ],
+        "transitions": [
+          {
+            "id": "T-IMPL",
+            "from_state": "UNADJUDICATED",
+            "to_state": "IMPLEMENTED",
+            "event": "裁定为游玩可达",
+            "guard": "证据显示该行在可玩链路被触达",
+            "action": "补实现并标 implemented",
+            "op": "add",
+            "leaves": [
+              "02-long-tail#02.1"
+            ],
+            "failure_post": {
+              "disk": "账本不写半成品行，保持 UNADJUDICATED",
+              "memory": "无驻留态",
+              "retry": "补证后重扫幂等"
+            }
+          },
+          {
+            "id": "T-UNSUP",
+            "from_state": "UNADJUDICATED",
+            "to_state": "UNSUPPORTED",
+            "event": "裁定为政策/平台拒绝",
+            "guard": "理由具名且归入白名单",
+            "action": "账本标 unsupported 并固化白名单",
+            "op": "add",
+            "leaves": [
+              "01-docs-and-inventory#01.3",
+              "02-long-tail#02.3"
+            ],
+            "failure_post": {
+              "disk": "未登记拒绝保持 UNADJUDICATED",
+              "memory": "无驻留态",
+              "retry": "重扫幂等"
+            }
+          },
+          {
+            "id": "T-HOST",
+            "from_state": "UNADJUDICATED",
+            "to_state": "HOST_SUBSTITUTED",
+            "event": "裁定为宿主服务替代",
+            "guard": "宿主提供等价能力（窗口/时钟/输入/图形/文本）",
+            "action": "账本标 host-substitute",
+            "op": "add",
+            "leaves": [
+              "01-docs-and-inventory#01.2"
+            ],
+            "failure_post": {
+              "disk": "账本不落半成品",
+              "memory": "无驻留态",
+              "retry": "重扫幂等"
+            }
+          },
+          {
+            "id": "T-UNREACH",
+            "from_state": "UNADJUDICATED",
+            "to_state": "STATICALLY_UNREACHABLE",
+            "event": "裁定为静态不可达",
+            "guard": "附调用点普查/未调用成员计数等证据",
+            "action": "账本标 unreachable 并保留证据引用",
+            "op": "add",
+            "leaves": [
+              "02-long-tail#02.1",
+              "02-long-tail#02.2",
+              "02-long-tail#02.4"
+            ],
+            "failure_post": {
+              "disk": "缺证据不落账",
+              "memory": "无驻留态",
+              "retry": "补证后重扫幂等"
+            }
+          },
+          {
+            "id": "T-PRE",
+            "from_state": "UNADJUDICATED",
+            "to_state": "PREPROCESS_SUBSTITUTE",
+            "event": "裁定为资源预处理替代",
+            "guard": "resource_preprocess 存在该格式真实转换",
+            "action": "账本标 preprocess-substitute 并绑定转换",
+            "op": "add",
+            "leaves": [
+              "04-zero-open-gate#04.3",
+              "01-docs-and-inventory#01.2"
+            ],
+            "failure_post": {
+              "disk": "转换缺失时拒绝落账并阻断",
+              "memory": "无驻留态",
+              "retry": "补转换后重扫幂等"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "contracts": [
+    {
+      "id": "C101",
+      "kind": "MUST",
+      "domain": "04-zero-open-gate",
+      "capability": "delivery-gate",
+      "title": "通用清册五类裁定扫描器",
+      "when": "扫描引擎清册",
+      "then": "未知类别或空证据行被拒且未裁定计数准确",
+      "witness": "test",
+      "leaf": "04-zero-open-gate#04.1",
+      "test": "test_census_classifies_rows_into_five_categories",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence -v",
+      "red_log": "acceptance/red-logs/C101.log",
+      "mutation": "acceptance/mutations/C101.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C102",
+      "kind": "MUST",
+      "domain": "04-zero-open-gate",
+      "capability": "delivery-gate",
+      "title": "单层零未裁定门禁",
+      "when": "对六台引擎 live 清册单层扫描",
+      "then": "未裁定数为 0 且分层豁免被拒",
+      "witness": "test",
+      "leaf": "04-zero-open-gate#04.2",
+      "test": "test_live_census_has_zero_unadjudicated_rows",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_core.TestOpenCensusCore.test_live_census_has_zero_unadjudicated_rows tests.test_open_census_core.TestOpenCensusCore.test_live_census_rejects_tier_exemption -v",
+      "red_log": "acceptance/red-logs/C102.log",
+      "mutation": "acceptance/mutations/C102.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C103",
+      "kind": "MUST",
+      "domain": "04-zero-open-gate",
+      "capability": "delivery-gate",
+      "title": "资源预处理替代绑定",
+      "when": "账本标注 preprocess-substitute",
+      "then": "对应转换须在 resource_preprocess 真实存在",
+      "witness": "test",
+      "leaf": "04-zero-open-gate#04.3",
+      "test": "test_preprocess_substitute_rows_bind_to_real_conversion",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rows_bind_to_real_conversion tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rejects_unbacked_row -v",
+      "red_log": "acceptance/red-logs/C103.log",
+      "mutation": "acceptance/mutations/C103.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C104",
+      "kind": "MUST",
+      "domain": "04-zero-open-gate",
+      "capability": "delivery-gate",
+      "title": "交付门单层规则接入",
+      "when": "评估交付步骤",
+      "then": "任何未裁定或豁免配置均阻断交付",
+      "witness": "test",
+      "leaf": "04-zero-open-gate#04.4",
+      "test": "test_delivery_gate_applies_single_layer_census",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_applies_single_layer_census tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_rejects_unadjudicated_open -v",
+      "red_log": "acceptance/red-logs/C104.log",
+      "mutation": "acceptance/mutations/C104.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C105",
+      "kind": "MUST",
+      "domain": "04-zero-open-gate",
+      "capability": "delivery-gate",
+      "title": "发布文档口径",
+      "when": "读取 README/CHANGELOG",
+      "then": "文档记录单层零未裁定口径且无豁免声明",
+      "witness": "test",
+      "leaf": "04-zero-open-gate#04.5",
+      "test": "test_release_docs_record_m2_single_layer",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_release.TestOpenCensusRelease.test_release_docs_record_m2_single_layer tests.test_open_census_release.TestOpenCensusRelease.test_release_docs_reject_tier_exemption_claim -v",
+      "red_log": "acceptance/red-logs/C105.log",
+      "mutation": "acceptance/mutations/C105.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C106",
+      "kind": "MUST",
+      "domain": "04-zero-open-gate",
+      "capability": "delivery-gate",
+      "title": "真机证据绑定",
+      "when": "校验 runtime-evidence.tsv",
+      "then": "artifact 与 installed SHA 一致且 gap=0",
+      "witness": "test",
+      "leaf": "04-zero-open-gate#04.6",
+      "test": "test_m2_runtime_evidence_bound_to_current_builds",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_bound_to_current_builds tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_rejects_unbound_sha -v",
+      "red_log": "acceptance/red-logs/C106.log",
+      "mutation": "acceptance/mutations/C106.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C107",
+      "kind": "MUST",
+      "domain": "01-docs-and-inventory",
+      "capability": "native-api-inventory",
+      "title": "inventory 五引擎 profile",
+      "when": "运行生成/检查",
+      "then": "五个 profile 生成投影且漂移被拦截",
+      "witness": "test",
+      "leaf": "01-docs-and-inventory#01.1",
+      "test": "test_inventory_profiles_generate_five_engines",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_profiles_generate_five_engines tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_rejects_drift -v",
+      "red_log": "acceptance/red-logs/C107.log",
+      "mutation": "acceptance/mutations/C107.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C108",
+      "kind": "MUST",
+      "domain": "01-docs-and-inventory",
+      "capability": "native-api-inventory",
+      "title": "Pasture 宿主替代重标",
+      "when": "扫描 BEHAVIOURS",
+      "then": "13 条 Open 行归入终态且无回流 Open",
+      "witness": "test",
+      "leaf": "01-docs-and-inventory#01.2",
+      "test": "test_pasture_host_rows_relabelled",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_host_rows_relabelled tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_rejects_open_host_row -v",
+      "red_log": "acceptance/red-logs/C108.log",
+      "mutation": "acceptance/mutations/C108.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C109",
+      "kind": "MUST",
+      "domain": "01-docs-and-inventory",
+      "capability": "native-api-inventory",
+      "title": "Artemis 政策拒绝白名单",
+      "when": "扫描 host_map",
+      "then": "23 项 Unsupported 固定白名单且未登记拒绝被拒",
+      "witness": "test",
+      "leaf": "01-docs-and-inventory#01.3",
+      "test": "test_artemis_unsupported_whitelist_pinned",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_unsupported_whitelist_pinned tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_rejects_unlisted_refusal -v",
+      "red_log": "acceptance/red-logs/C109.log",
+      "mutation": "acceptance/mutations/C109.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C110",
+      "kind": "MUST",
+      "domain": "01-docs-and-inventory",
+      "capability": "native-api-inventory",
+      "title": "五类裁定术语口径",
+      "when": "校验术语文档",
+      "then": "五类术语与反例齐备且无混用状态词",
+      "witness": "test",
+      "leaf": "01-docs-and-inventory#01.4",
+      "test": "test_vocabulary_docs_match_canonical_categories",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_vocab.TestOpenCensusVocab.test_vocabulary_docs_match_canonical_categories tests.test_open_census_vocab.TestOpenCensusVocab.test_vocabulary_rejects_mixed_terms -v",
+      "red_log": "acceptance/red-logs/C110.log",
+      "mutation": "acceptance/mutations/C110.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C111",
+      "kind": "MUST",
+      "domain": "02-long-tail",
+      "capability": "open-ledger",
+      "title": "Aoi 长尾裁定",
+      "when": "扫描 Aoi 清册与账本",
+      "then": "全部行有终态且重开 Open 被拒",
+      "witness": "test",
+      "leaf": "02-long-tail#02.1",
+      "test": "test_aoi_long_tail_adjudicated",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_aoi.TestOpenCensusAoi.test_aoi_long_tail_adjudicated tests.test_open_census_aoi.TestOpenCensusAoi.test_aoi_rejects_reopened_open_row -v",
+      "red_log": "acceptance/red-logs/C111.log",
+      "mutation": "acceptance/mutations/C111.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C112",
+      "kind": "MUST",
+      "domain": "02-long-tail",
+      "capability": "open-ledger",
+      "title": "SRPG 长尾裁定",
+      "when": "扫描 SRPG 清册与账本",
+      "then": "全部行有终态且重开 Open 被拒",
+      "witness": "test",
+      "leaf": "02-long-tail#02.2",
+      "test": "test_srpg_long_tail_adjudicated",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_srpg.TestOpenCensusSrpg.test_srpg_long_tail_adjudicated tests.test_open_census_srpg.TestOpenCensusSrpg.test_srpg_rejects_reopened_open_row -v",
+      "red_log": "acceptance/red-logs/C112.log",
+      "mutation": "acceptance/mutations/C112.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C113",
+      "kind": "MUST",
+      "domain": "02-long-tail",
+      "capability": "open-ledger",
+      "title": "Artemis 长尾裁定",
+      "when": "扫描 Artemis 清册与账本",
+      "then": "全部行有终态且重开 Open 被拒",
+      "witness": "test",
+      "leaf": "02-long-tail#02.3",
+      "test": "test_artemis_long_tail_adjudicated",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_long_tail_adjudicated tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_rejects_reopened_open_row -v",
+      "red_log": "acceptance/red-logs/C113.log",
+      "mutation": "acceptance/mutations/C113.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C114",
+      "kind": "MUST",
+      "domain": "02-long-tail",
+      "capability": "open-ledger",
+      "title": "Bishop 长尾裁定",
+      "when": "扫描 Bishop 清册与账本",
+      "then": "全部行有终态且重开 Open 被拒",
+      "witness": "test",
+      "leaf": "02-long-tail#02.4",
+      "test": "test_bishop_long_tail_adjudicated",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_long_tail_adjudicated tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_rejects_reopened_open_row -v",
+      "red_log": "acceptance/red-logs/C114.log",
+      "mutation": "acceptance/mutations/C114.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C115",
+      "kind": "MUST",
+      "domain": "02-long-tail",
+      "capability": "open-ledger",
+      "title": "WillPlus 零遗留",
+      "when": "扫描 WillPlus 清册",
+      "then": "零 Open/零 Partial 保持",
+      "witness": "test",
+      "leaf": "02-long-tail#02.5",
+      "test": "test_willplus_stays_zero_open",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_stays_zero_open tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_rejects_partial_or_open -v",
+      "red_log": "acceptance/red-logs/C115.log",
+      "mutation": "acceptance/mutations/C115.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C116",
+      "kind": "MUST",
+      "domain": "03-shared-layer",
+      "capability": "glyph-control-and-l10n-guard",
+      "title": "共享 GlyphRun 控制字符过滤",
+      "when": "非 M1 引擎提交控制字符",
+      "then": "共享布局过滤且场景层拒绝仍在",
+      "witness": "test",
+      "leaf": "03-shared-layer#03.1",
+      "test": "test_shared_glyph_filter_covers_non_m1_engines",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_glyph.TestOpenCensusGlyph.test_shared_glyph_filter_covers_non_m1_engines tests.test_open_census_glyph.TestOpenCensusGlyph.test_shared_glyph_filter_rejects_control_glyph -v",
+      "red_log": "acceptance/red-logs/C116.log",
+      "mutation": "acceptance/mutations/C116.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C117",
+      "kind": "MUST",
+      "domain": "03-shared-layer",
+      "capability": "glyph-control-and-l10n-guard",
+      "title": "共享 Lua 快照债裁定",
+      "when": "检查快照拒绝路径",
+      "then": "具名拒绝保持且账本归档",
+      "witness": "test",
+      "leaf": "03-shared-layer#03.2",
+      "test": "test_shared_snapshot_debts_adjudicated",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_debts_adjudicated tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_refusal_stays_named -v",
+      "red_log": "acceptance/red-logs/C117.log",
+      "mutation": "acceptance/mutations/C117.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C118",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "Bishop Game 场景渲染修复",
+      "when": "进入 Bishop 游玩场景",
+      "then": "背景与场景图真实渲染且非黑屏",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.1",
+      "test": "test_bishop_play_scene_renders_background",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_renders_background tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_rejects_black_frame -v",
+      "red_log": "acceptance/red-logs/C118.log",
+      "mutation": "acceptance/mutations/C118.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C119",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "Bishop 游玩缺口闭环",
+      "when": "检查 Bishop 菜单/存读/回溯等项",
+      "then": "可实现项闭环，确无项转 absent，无 open gap",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.2",
+      "test": "test_bishop_gaps_closed_or_named_absent",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_gaps_closed_or_named_absent tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_rejects_open_menu_gap -v",
+      "red_log": "acceptance/red-logs/C119.log",
+      "mutation": "acceptance/mutations/C119.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C120",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "SRPG Studio 渲染对齐",
+      "when": "进入 SRPG 游玩场景",
+      "then": "场景图与地图渲染真实且非占位框",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.3",
+      "test": "test_srpg_play_scene_renders_picture",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_srpg.TestPlayableLoopSrpg.test_srpg_play_scene_renders_picture tests.test_playable_loop_srpg.TestPlayableLoopSrpg.test_srpg_rejects_placeholder_frame -v",
+      "red_log": "acceptance/red-logs/C120.log",
+      "mutation": "acceptance/mutations/C120.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C121",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "Artemis 按压只推进一条对白",
+      "when": "一次物理按压",
+      "then": "仅消耗一次 @ 点击等待，不连跳两条",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.4",
+      "test": "test_artemis_press_advances_exactly_one_line",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_press_advances_exactly_one_line tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_double_advance_on_release -v",
+      "red_log": "acceptance/red-logs/C121.log",
+      "mutation": "acceptance/mutations/C121.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C122",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "Artemis 夜间场景不再异常卡死",
+      "when": "游玩到夜间场景",
+      "then": "无异常卡死并完成该场景",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.5",
+      "test": "test_artemis_night_scene_runs_without_hang",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_night_scene_runs_without_hang tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_night_scene_exception -v",
+      "red_log": "acceptance/red-logs/C122.log",
+      "mutation": "acceptance/mutations/C122.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C123",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "Artemis 具名 gap 复核闭环",
+      "when": "检查 Artemis 16 项具名 gap",
+      "then": "可实现项实现，确无项 absent，无 open gap",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.6",
+      "test": "test_artemis_gaps_closed_or_named_absent",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_gaps_closed_or_named_absent tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_open_gap -v",
+      "red_log": "acceptance/red-logs/C123.log",
+      "mutation": "acceptance/mutations/C123.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C124",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "QLIE 长时/存档无 native session panic",
+      "when": "长时游玩或进入存档界面",
+      "then": "无内存泄漏/访问冲突 panic 并完成存读",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.7",
+      "test": "test_qlie_long_play_and_save_no_panic",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_qlie.TestPlayableLoopQlie.test_qlie_long_play_and_save_no_panic tests.test_playable_loop_qlie.TestPlayableLoopQlie.test_qlie_rejects_memory_growth_or_panic -v",
+      "red_log": "acceptance/red-logs/C124.log",
+      "mutation": "acceptance/mutations/C124.patch",
+      "require": "-",
+      "forbid": "-"
+    },
+    {
+      "id": "C125",
+      "kind": "MUST",
+      "domain": "05-playable-loop-remediation",
+      "capability": "playable-loop",
+      "title": "WillPlus 指针驱动菜单复核",
+      "when": "以指针点击驱动 WillPlus 标题/菜单",
+      "then": "真实可玩证据成立，harness 口径一致",
+      "witness": "test",
+      "leaf": "05-playable-loop-remediation#05.8",
+      "test": "test_willplus_pointer_driven_menu_responds",
+      "command": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_willplus.TestPlayableLoopWillplus.test_willplus_pointer_driven_menu_responds tests.test_playable_loop_willplus.TestPlayableLoopWillplus.test_willplus_rejects_key_only_harness_gap -v",
+      "red_log": "acceptance/red-logs/C125.log",
+      "mutation": "acceptance/mutations/C125.patch",
+      "require": "-",
+      "forbid": "-"
+    }
+  ],
+  "domains": [
+    {
+      "id": "01-docs-and-inventory",
+      "milestone": "M2-01 文档口径与 native_api_inventory",
+      "responsibility": "统一五类裁定术语与生成工具：inventory 五引擎 profile、Pasture 宿主替代重标、Artemis 政策白名单固化",
+      "depends_on": [],
+      "interface": "docs/native-api/* 生成投影与 open-adjudication.md 术语口径；tools/native_api_inventory.py --check",
+      "forbidden": "禁止文档与代码状态双写不一致；禁止在门禁脚本硬编码引擎专有名清单",
+      "capability": "native-api-inventory",
+      "design_notes": "本域只做口径、投影生成与白名单固化；长尾裁决落账归 02 域，门禁实现归 04 域。",
+      "leaves": [
+        {
+          "id": "01.1",
+          "goal": "tools/native_api_inventory.py 补 aoi/pasture/srpgstudio/artemis/bishop 五个只读生成 profile（--check 漂移拦截，夹具见证 TITLES 覆盖五引擎与漂移拒收）；不改写引擎 docs 投影（01.2/01.3/02.1/02.2/02.4 均以本叶为前置，据 profile 生成各自 docs 投影并刷新账本状态列）",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [],
+          "touches": [
+            "tools/native_api_inventory.py",
+            "tests/test_open_census_inventory.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_profiles_generate_five_engines tests.test_open_census_inventory.TestOpenCensusInventory.test_inventory_rejects_drift -v",
+          "anchors": {
+            "pos": [
+              "test_inventory_profiles_generate_five_engines"
+            ],
+            "neg": [
+              "test_inventory_rejects_drift"
+            ],
+            "consumer": "tools/native_api_inventory.py#TITLES"
+          },
+          "closure": {
+            "entry_file": "tools/native_api_inventory.py",
+            "entry_symbol": "TITLES",
+            "e2e_anchor": "test_inventory_profiles_generate_five_engines",
+            "failure_anchor": "test_inventory_rejects_drift",
+            "post_disk": "生成仅只读输出与 --check 校验，不改写 docs 投影",
+            "post_memory": "无驻留状态",
+            "post_retry": "重复生成字节一致",
+            "recovery_anchor": "test_inventory_profiles_generate_five_engines"
+          }
+        },
+        {
+          "id": "01.2",
+          "goal": "Pasture 宿主替代重标：BEHAVIOURS 13 条 Open 行归入宿主替代/预处理替代等终态并建账本，修 README/SATD 悬空 Open 陈述",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.1"
+          ],
+          "touches": [
+            "crates/crysirror-pasture/open-ledger.tsv",
+            "crates/crysirror-pasture/SATD.md",
+            "crates/crysirror-pasture/README.md",
+            "crates/crysirror-pasture/src/rules.rs",
+            "crates/crysirror-pasture/tests/open_ledger.rs",
+            "docs/native-api/pasture.md",
+            "tests/test_open_census_pasture.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_host_rows_relabelled tests.test_open_census_pasture.TestOpenCensusPasture.test_pasture_rejects_open_host_row -v",
+          "anchors": {
+            "pos": [
+              "test_pasture_host_rows_relabelled"
+            ],
+            "neg": [
+              "test_pasture_rejects_open_host_row"
+            ],
+            "consumer": "crates/crysirror-pasture/src/rules.rs#BEHAVIOURS"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-pasture/src/rules.rs",
+            "entry_symbol": "BEHAVIOURS",
+            "e2e_anchor": "test_pasture_host_rows_relabelled",
+            "failure_anchor": "test_pasture_rejects_open_host_row",
+            "post_disk": "账本与文档只读声明，无运行时写盘",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_pasture_host_rows_relabelled"
+          }
+        },
+        {
+          "id": "01.3",
+          "goal": "Artemis 23 项 Route::Unsupported 政策拒绝固化为白名单（host_map 标注策略类与理由），与文档一一对应",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.1"
+          ],
+          "touches": [
+            "crates/crysirror-artemis/src/host_map.rs",
+            "crates/crysirror-artemis/tests/open_ledger.rs",
+            "docs/native-api/artemis.md",
+            "tests/test_open_census_artemis.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_unsupported_whitelist_pinned tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_rejects_unlisted_refusal -v",
+          "anchors": {
+            "pos": [
+              "test_artemis_unsupported_whitelist_pinned"
+            ],
+            "neg": [
+              "test_artemis_rejects_unlisted_refusal"
+            ],
+            "consumer": "crates/crysirror-artemis/src/host_map.rs#NATIVE_TAGS"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-artemis/src/host_map.rs",
+            "entry_symbol": "Route",
+            "e2e_anchor": "test_artemis_unsupported_whitelist_pinned",
+            "failure_anchor": "test_artemis_rejects_unlisted_refusal",
+            "post_disk": "无磁盘副作用",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_artemis_unsupported_whitelist_pinned"
+          }
+        },
+        {
+          "id": "01.4",
+          "goal": "新增 docs/native-api/open-adjudication.md 统一五类裁定术语口径（含反例）并锚定各引擎账本与术语出处",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.1"
+          ],
+          "touches": [
+            "docs/native-api/open-adjudication.md",
+            "tests/test_open_census_vocab.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_vocab.TestOpenCensusVocab.test_vocabulary_docs_match_canonical_categories tests.test_open_census_vocab.TestOpenCensusVocab.test_vocabulary_rejects_mixed_terms -v",
+          "anchors": {
+            "pos": [
+              "test_vocabulary_docs_match_canonical_categories"
+            ],
+            "neg": [
+              "test_vocabulary_rejects_mixed_terms"
+            ],
+            "consumer": "crates/crysirror-aoi/SATD.md#Retire when"
+          }
+        }
+      ]
+    },
+    {
+      "id": "02-long-tail",
+      "milestone": "M2-02 长尾分母裁定归档",
+      "responsibility": "五台引擎逐台建立 open-ledger.tsv，将全部长尾 Open/SATD/未达分母裁定归入五类终态并修文档漂移，WillPlus 零遗留回归",
+      "depends_on": [],
+      "interface": "各引擎 crates/crysirror-<e>/open-ledger.tsv 账本与 SATD.md/docs 口径",
+      "forbidden": "禁止无证据的「静态不可达」或「资源预处理替代」归类；禁止删除仍具约束力的拒绝路径",
+      "capability": "open-ledger",
+      "design_notes": "每台引擎账本为单一真相，行级类别只在证据明确时落账；游玩可达才实现，资源类可由格式转换替代则保持 Open 并标 preprocess-substitute。",
+      "leaves": [
+        {
+          "id": "02.1",
+          "goal": "Aoi 长尾清册裁定落账：3 个未用 opcode、42 条 Recorded syscall、135 个不可达导出与 SATD #2/#6/#9 归入五类终态，对齐文档计数与 README",
+          "symptom_ids": [
+            "P1",
+            "P2"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.1"
+          ],
+          "touches": [
+            "crates/crysirror-aoi/open-ledger.tsv",
+            "crates/crysirror-aoi/SATD.md",
+            "crates/crysirror-aoi/README.md",
+            "crates/crysirror-aoi/tests/open_ledger.rs",
+            "docs/native-api/aoi.md",
+            "tests/test_open_census_aoi.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_aoi.TestOpenCensusAoi.test_aoi_long_tail_adjudicated tests.test_open_census_aoi.TestOpenCensusAoi.test_aoi_rejects_reopened_open_row -v",
+          "anchors": {
+            "pos": [
+              "test_aoi_long_tail_adjudicated"
+            ],
+            "neg": [
+              "test_aoi_rejects_reopened_open_row"
+            ],
+            "consumer": "crates/crysirror-aoi/src/syscalls.rs#INVENTORY"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-aoi/src/syscalls.rs",
+            "entry_symbol": "INVENTORY",
+            "e2e_anchor": "test_aoi_long_tail_adjudicated",
+            "failure_anchor": "test_aoi_rejects_reopened_open_row",
+            "post_disk": "账本与文档声明不改运行时磁盘",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_aoi_long_tail_adjudicated"
+          }
+        },
+        {
+          "id": "02.2",
+          "goal": "SRPG Studio 长尾清册裁定落账：5 条 Open ROOT_MEMBERS、33 个未调用成员、悬空 SATD 编号与 15 节 SATD 归入五类终态",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.1"
+          ],
+          "touches": [
+            "crates/crysirror-srpgstudio/open-ledger.tsv",
+            "crates/crysirror-srpgstudio/SATD.md",
+            "crates/crysirror-srpgstudio/tests/open_ledger.rs",
+            "docs/native-api/srpgstudio.md",
+            "tests/test_open_census_srpg.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_srpg.TestOpenCensusSrpg.test_srpg_long_tail_adjudicated tests.test_open_census_srpg.TestOpenCensusSrpg.test_srpg_rejects_reopened_open_row -v",
+          "anchors": {
+            "pos": [
+              "test_srpg_long_tail_adjudicated"
+            ],
+            "neg": [
+              "test_srpg_rejects_reopened_open_row"
+            ],
+            "consumer": "crates/crysirror-srpgstudio/src/host_api.rs#ROOT_MEMBERS"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-srpgstudio/src/host_api.rs",
+            "entry_symbol": "ROOT_MEMBERS",
+            "e2e_anchor": "test_srpg_long_tail_adjudicated",
+            "failure_anchor": "test_srpg_rejects_reopened_open_row",
+            "post_disk": "账本与文档声明不改运行时磁盘",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_srpg_long_tail_adjudicated"
+          }
+        },
+        {
+          "id": "02.3",
+          "goal": "Artemis 长尾清册裁定落账：10 条 Route::Open、调试/诊断/统计类 tag 与 39 节 SATD 归入五类终态，修 README/SATD 与文档漂移",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "01-docs-and-inventory#01.3"
+          ],
+          "touches": [
+            "crates/crysirror-artemis/open-ledger.tsv",
+            "crates/crysirror-artemis/SATD.md",
+            "crates/crysirror-artemis/README.md",
+            "crates/crysirror-artemis/tests/open_ledger.rs",
+            "docs/native-api/artemis.md",
+            "tests/test_open_census_artemis.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_long_tail_adjudicated tests.test_open_census_artemis.TestOpenCensusArtemis.test_artemis_rejects_reopened_open_row -v",
+          "anchors": {
+            "pos": [
+              "test_artemis_long_tail_adjudicated"
+            ],
+            "neg": [
+              "test_artemis_rejects_reopened_open_row"
+            ],
+            "consumer": "crates/crysirror-artemis/src/host_map.rs#Route"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-artemis/src/host_map.rs",
+            "entry_symbol": "Route",
+            "e2e_anchor": "test_artemis_long_tail_adjudicated",
+            "failure_anchor": "test_artemis_rejects_reopened_open_row",
+            "post_disk": "账本与文档声明不改运行时磁盘",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_artemis_long_tail_adjudicated"
+          }
+        },
+        {
+          "id": "02.4",
+          "goal": "Bishop 长尾清册裁定落账：API 638 行（633 Open 十组 SATD）与 47 条 Lua 原生 Open 归入五类终态，其余 SATD 节分类归档",
+          "symptom_ids": [
+            "P1",
+            "P2"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.1"
+          ],
+          "touches": [
+            "crates/crysirror-bishop/open-ledger.tsv",
+            "crates/crysirror-bishop/SATD.md",
+            "crates/crysirror-bishop/README.md",
+            "crates/crysirror-bishop/tests/open_ledger.rs",
+            "docs/native-api/bishop.md",
+            "tests/test_open_census_bishop.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_long_tail_adjudicated tests.test_open_census_bishop.TestOpenCensusBishop.test_bishop_rejects_reopened_open_row -v",
+          "anchors": {
+            "pos": [
+              "test_bishop_long_tail_adjudicated"
+            ],
+            "neg": [
+              "test_bishop_rejects_reopened_open_row"
+            ],
+            "consumer": "crates/crysirror-bishop/src/system.rs#call_native"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-bishop/src/system.rs",
+            "entry_symbol": "API",
+            "e2e_anchor": "test_bishop_long_tail_adjudicated",
+            "failure_anchor": "test_bishop_rejects_reopened_open_row",
+            "post_disk": "账本与文档声明不改运行时磁盘",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_bishop_long_tail_adjudicated"
+          }
+        },
+        {
+          "id": "02.5",
+          "goal": "WillPlus 零遗留回归：建空账本并断言零 Open/零 Partial、文档口径无悬空状态词",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1"
+          ],
+          "touches": [
+            "crates/crysirror-willplus/open-ledger.tsv",
+            "docs/native-api/willplus.md",
+            "tests/test_open_census_willplus.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_stays_zero_open tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_rejects_partial_or_open -v",
+          "anchors": {
+            "pos": [
+              "test_willplus_stays_zero_open"
+            ],
+            "neg": [
+              "test_willplus_rejects_partial_or_open"
+            ],
+            "consumer": "docs/native-api/willplus.md#Partial"
+          }
+        }
+      ]
+    },
+    {
+      "id": "03-shared-layer",
+      "milestone": "M2-03 共享层专项 ADR（预批）",
+      "responsibility": "共享文本布局 GlyphRun 控制字符统一过滤与共享 Lua 快照债裁定，作为上游公共 PR 交付",
+      "depends_on": [],
+      "interface": "crysirror-text/crysirror-scene 共享提交边界；docs/validation/glyph-control-shared.md 行为证据",
+      "forbidden": "禁止把过滤逻辑私有化到单个引擎适配器；禁止未走共享 ADR 直接修改共享 crate 契约",
+      "capability": "glyph-control-and-l10n-guard",
+      "design_notes": "共享层改动已在 S1 获人类预批 ADR，合并为独立上游公共 PR（模式同 #68）。c7 能力重叠裁决：扩展主 spec glyph-control-and-l10n-guard 的 MODIFIED delta——引擎侧 GlyphRun 防线（主 spec C37）保留，新增共享文本布局统一过滤为上游公共层，不重复实现；Lua 快照债归档为新增条款。",
+      "leaves": [
+        {
+          "id": "03.1",
+          "goal": "共享层 ADR+公共 PR：非 M1 引擎原生未汉化脚本的 GlyphRun 控制字符在共享文本布局提交前统一过滤，场景层防线保留",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-text/src/lib.rs",
+            "crates/crysirror-scene/src/layer.rs",
+            "crates/crysirror-text/tests/glyph_control.rs",
+            "docs/validation/glyph-control-shared.md",
+            "tests/test_open_census_glyph.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_glyph.TestOpenCensusGlyph.test_shared_glyph_filter_covers_non_m1_engines tests.test_open_census_glyph.TestOpenCensusGlyph.test_shared_glyph_filter_rejects_control_glyph -v",
+          "anchors": {
+            "pos": [
+              "test_shared_glyph_filter_covers_non_m1_engines"
+            ],
+            "neg": [
+              "test_shared_glyph_filter_rejects_control_glyph"
+            ],
+            "consumer": "crates/crysirror-scene/src/layer.rs#GlyphRun"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-scene/src/layer.rs",
+            "entry_symbol": "Paint",
+            "e2e_anchor": "test_shared_glyph_filter_covers_non_m1_engines",
+            "failure_anchor": "test_shared_glyph_filter_rejects_control_glyph",
+            "post_disk": "只读校验不写盘",
+            "post_memory": "过滤不保留控制字符状态",
+            "post_retry": "重复布局结果一致",
+            "recovery_anchor": "test_shared_glyph_filter_covers_non_m1_engines"
+          }
+        },
+        {
+          "id": "03.2",
+          "goal": "共享 Lua 快照债 ADR 裁定：不实现全态序列化，Bishop/Artemis 等快照具名拒绝保持并在账本与术语文档归档",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "02-long-tail#02.4",
+            "01-docs-and-inventory#01.4"
+          ],
+          "touches": [
+            "crates/crysirror-bishop/SATD.md",
+            "crates/crysirror-bishop/open-ledger.tsv",
+            "docs/native-api/open-adjudication.md",
+            "tests/test_open_census_snapshot.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_debts_adjudicated tests.test_open_census_snapshot.TestOpenCensusSnapshot.test_shared_snapshot_refusal_stays_named -v",
+          "anchors": {
+            "pos": [
+              "test_shared_snapshot_debts_adjudicated"
+            ],
+            "neg": [
+              "test_shared_snapshot_refusal_stays_named"
+            ],
+            "consumer": "crates/crysirror-bishop/src/adapter.rs#snapshot"
+          },
+          "closure": {
+            "entry_file": "crates/crysirror-bishop/src/adapter.rs",
+            "entry_symbol": "BishopVm",
+            "e2e_anchor": "test_shared_snapshot_debts_adjudicated",
+            "failure_anchor": "test_shared_snapshot_refusal_stays_named",
+            "post_disk": "账本与术语文档只读声明不改运行时磁盘",
+            "post_memory": "无运行时内存态",
+            "post_retry": "重复扫描幂等",
+            "recovery_anchor": "test_shared_snapshot_debts_adjudicated"
+          }
+        }
+      ],
+      "specs": {
+        "glyph-control-and-l10n-guard": {
+          "purpose": "c7 裁决：扩展主 spec glyph-control-and-l10n-guard 的 MODIFIED delta——保留引擎侧 GlyphRun 防线，新增共享文本布局统一过滤与共享 Lua 快照债归档。",
+          "sections": [
+            {
+              "kind": "MODIFIED",
+              "requirements": [
+                {
+                  "name": "CrySirror 引擎侧 GlyphRun 控制字符零崩溃防御",
+                  "statement": "非 M1 引擎原生未汉化脚本的控制字符在共享文本布局提交前统一过滤，场景层对控制字符的具名拒绝防线保留。",
+                  "scenarios": [
+                    {
+                      "name": "共享布局过滤覆盖非 M1 引擎 [C116]",
+                      "when": "共享布局处理含控制字符的位置字形",
+                      "then": "控制字符被过滤且场景层拒绝仍在"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "ADDED",
+              "requirements": [
+                {
+                  "name": "共享 Lua 虚拟快照债裁定",
+                  "statement": "共享 Lua VM 不实现全态序列化，快照保持具名拒绝并在账本与术语文档归档。",
+                  "scenarios": [
+                    {
+                      "name": "共享 Lua 快照债归档 [C117]",
+                      "when": "检查快照拒绝路径与账本",
+                      "then": "具名拒绝保持且账本标 unsupported 归档"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "04-zero-open-gate",
+      "milestone": "M2-04 门禁单层零未裁定切换",
+      "responsibility": "通用清册扫描器与单层零未裁定门禁测试、资源预处理替代绑定、delivery_gate 接入、发布文档与真机证据绑定",
+      "depends_on": [],
+      "interface": "skills/pc2android/scripts/open_census.py scan_engine/unadjudicated 与 tests/test_open_census_core.py",
+      "forbidden": "禁止保留 M2 分层豁免分支；禁止以固定字符串清单替代通用清册扫描",
+      "capability": "delivery-gate",
+      "design_notes": "先立扫描器与红锚测试，再等 01/02 域落账后转绿，最后切入交付评估与真机证据绑定。c7 能力重叠裁决：扩展主 spec delivery-gate 的 MODIFIED delta——旧「零 M1 具名 Open 静态与证据硬门禁」升级为单层零未裁定五类裁定门禁（原 C5 语义被替代）；主 spec「未达标旧包可逆移出与文档延迟更新」（C4）与「五平面真机交互验收与 WillPlus 接入」（C6）条款保留不变。",
+      "leaves": [
+        {
+          "id": "04.1",
+          "goal": "新增通用清册扫描器 skills/pc2android/scripts/open_census.py：五类终态（已实现/Unsupported/宿主替代/静态不可达/资源预处理替代）分类、账本加载与未裁定计数，含夹具单测；拒收负锚钉死真实拒收错误（不得被 NotImplementedError 空转通过）",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [],
+          "touches": [
+            "skills/pc2android/scripts/open_census.py",
+            "tests/test_open_census_core.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence -v",
+          "anchors": {
+            "pos": [
+              "test_census_classifies_rows_into_five_categories"
+            ],
+            "neg": [
+              "test_census_rejects_unknown_category_and_missing_evidence"
+            ],
+            "consumer": "skills/pc2android/scripts/pc2android.py#stage_crysirror_game"
+          },
+          "closure": {
+            "entry_file": "skills/pc2android/scripts/open_census.py",
+            "entry_symbol": "scan_engine",
+            "e2e_anchor": "test_census_classifies_rows_into_five_categories",
+            "failure_anchor": "test_census_rejects_unknown_category_and_missing_evidence",
+            "post_disk": "不写盘（纯只读扫描）",
+            "post_memory": "无内存残留（单次函数返回）",
+            "post_retry": "同输入重复扫描结果一致",
+            "recovery_anchor": "test_census_classifies_rows_into_five_categories"
+          }
+        },
+        {
+          "id": "04.2",
+          "goal": "单层零未裁定门禁：对 fork 基线 live 扫描六台清册断言未裁定=0，且禁止 M2 分层豁免回流（拒绝 tier_exempt 配置）",
+          "symptom_ids": [
+            "P1",
+            "P3"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.1",
+            "01-docs-and-inventory#01.2",
+            "02-long-tail#02.1",
+            "02-long-tail#02.2",
+            "02-long-tail#02.3",
+            "02-long-tail#02.4",
+            "02-long-tail#02.5"
+          ],
+          "touches": [
+            "tests/test_open_census_core.py",
+            "tests/test_zero_open_gate.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_core.TestOpenCensusCore.test_live_census_has_zero_unadjudicated_rows tests.test_open_census_core.TestOpenCensusCore.test_live_census_rejects_tier_exemption -v",
+          "anchors": {
+            "pos": [
+              "test_live_census_has_zero_unadjudicated_rows"
+            ],
+            "neg": [
+              "test_live_census_rejects_tier_exemption"
+            ],
+            "consumer": "skills/pc2android/README.md#evaluate_delivery_steps_zero_open"
+          }
+        },
+        {
+          "id": "04.3",
+          "goal": "资源预处理替代类别绑定：census 校验 preprocess-substitute 行的转换依据在 resource_preprocess 真实存在，补齐缺失转换",
+          "symptom_ids": [
+            "P1",
+            "P2"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.2",
+            "01-docs-and-inventory#01.2",
+            "02-long-tail#02.1",
+            "02-long-tail#02.4"
+          ],
+          "touches": [
+            "skills/pc2android/scripts/resource_preprocess.py",
+            "skills/pc2android/scripts/open_census.py",
+            "tests/test_resource_preprocess.py",
+            "tests/test_open_census_preprocess.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rows_bind_to_real_conversion tests.test_open_census_preprocess.TestOpenCensusPreprocess.test_preprocess_substitute_rejects_unbacked_row -v",
+          "anchors": {
+            "pos": [
+              "test_preprocess_substitute_rows_bind_to_real_conversion"
+            ],
+            "neg": [
+              "test_preprocess_substitute_rejects_unbacked_row"
+            ],
+            "consumer": "skills/pc2android/scripts/resource_preprocess.py#preprocess_assets"
+          },
+          "closure": {
+            "entry_file": "skills/pc2android/scripts/resource_preprocess.py",
+            "entry_symbol": "preprocess_assets",
+            "e2e_anchor": "test_preprocess_substitute_rows_bind_to_real_conversion",
+            "failure_anchor": "test_preprocess_substitute_rejects_unbacked_row",
+            "post_disk": "转换经临时文件原子替换，失败不写半成品",
+            "post_memory": "失败不留内存残留",
+            "post_retry": "重复预处理幂等",
+            "recovery_anchor": "test_preprocess_substitute_rows_bind_to_real_conversion"
+          }
+        },
+        {
+          "id": "04.4",
+          "goal": "delivery_gate 切换实质零 Open 单层规则：stage 步骤产出 open-census 行，evaluate_delivery_steps_zero_open 拒绝任何未裁定或豁免配置",
+          "symptom_ids": [
+            "P1",
+            "P3"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.3"
+          ],
+          "touches": [
+            "skills/pc2android/scripts/pc2android.py",
+            "skills/pc2android/scripts/open_census.py",
+            "tests/test_open_census_delivery.py",
+            "tests/test_delivery_path.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_applies_single_layer_census tests.test_open_census_delivery.TestOpenCensusDelivery.test_delivery_gate_rejects_unadjudicated_open -v",
+          "anchors": {
+            "pos": [
+              "test_delivery_gate_applies_single_layer_census"
+            ],
+            "neg": [
+              "test_delivery_gate_rejects_unadjudicated_open"
+            ],
+            "consumer": "skills/pc2android/scripts/pc2android.py#evaluate_delivery_steps_zero_open"
+          },
+          "closure": {
+            "entry_file": "skills/pc2android/scripts/pc2android.py",
+            "entry_symbol": "evaluate_delivery_steps_zero_open",
+            "e2e_anchor": "test_delivery_gate_applies_single_layer_census",
+            "failure_anchor": "test_delivery_gate_rejects_unadjudicated_open",
+            "post_disk": "步骤行只写入构建报告目录，失败不污染交付目录",
+            "post_memory": "失败返回错误不残留状态",
+            "post_retry": "重复评估幂等",
+            "recovery_anchor": "test_delivery_gate_applies_single_layer_census"
+          }
+        },
+        {
+          "id": "04.5",
+          "goal": "发布文档与口径更新：README 质量契约与 CHANGELOG 记录单层零未裁定门禁与五类裁定口径",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.4",
+            "01-docs-and-inventory#01.4"
+          ],
+          "touches": [
+            "skills/pc2android/CHANGELOG.md",
+            "skills/pc2android/README.md",
+            "tests/test_open_census_release.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_release.TestOpenCensusRelease.test_release_docs_record_m2_single_layer tests.test_open_census_release.TestOpenCensusRelease.test_release_docs_reject_tier_exemption_claim -v",
+          "anchors": {
+            "pos": [
+              "test_release_docs_record_m2_single_layer"
+            ],
+            "neg": [
+              "test_release_docs_reject_tier_exemption_claim"
+            ],
+            "consumer": "skills/pc2android/README.md#evaluate_delivery_steps_zero_open"
+          }
+        },
+        {
+          "id": "04.6",
+          "goal": "真机证据当前构建绑定：六台 APK 与 KiriKiri 证据行重绑最终构建 SHA，artifact==installed 且 gap=0（含五平面验收 harness 步骤裁决对齐：已修复项转通过、原游戏确无项转具名 absent 并附实证）",
+          "symptom_ids": [
+            "P1",
+            "P3"
+          ],
+          "depends_on": [
+            "04-zero-open-gate#04.5",
+            "05-playable-loop-remediation#05.1",
+            "05-playable-loop-remediation#05.2",
+            "05-playable-loop-remediation#05.3",
+            "05-playable-loop-remediation#05.4",
+            "05-playable-loop-remediation#05.5",
+            "05-playable-loop-remediation#05.6",
+            "05-playable-loop-remediation#05.7",
+            "05-playable-loop-remediation#05.8"
+          ],
+          "touches": [
+            "openspec/changes/m2-zero-unadjudicated-open/acceptance/runtime-evidence.tsv",
+            "tests/test_open_census_evidence.py",
+            "tests/test_delivery_path.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_bound_to_current_builds tests.test_open_census_evidence.TestOpenCensusEvidence.test_m2_runtime_evidence_rejects_unbound_sha -v",
+          "anchors": {
+            "pos": [
+              "test_m2_runtime_evidence_bound_to_current_builds"
+            ],
+            "neg": [
+              "test_m2_runtime_evidence_rejects_unbound_sha"
+            ],
+            "consumer": "skills/pc2android/CHANGELOG.md#runtime-evidence"
+          }
+        }
+      ],
+      "specs": {
+        "delivery-gate": {
+          "purpose": "c7 裁决：扩展主 spec delivery-gate 的 MODIFIED delta——「零 M1 具名 Open 静态与证据硬门禁」升级为单层零未裁定五类裁定门禁；旧包可逆移出与五平面验收条款保留。",
+          "sections": [
+            {
+              "kind": "MODIFIED",
+              "requirements": [
+                {
+                  "name": "零 M1 具名 Open 静态与证据硬门禁",
+                  "statement": "六台引擎清册逐行要求五类终态之一（implemented/unsupported/host-substitute/unreachable/preprocess-substitute），单层扫描未裁定数必须为 0，任何分层豁免配置被拒。",
+                  "scenarios": [
+                    {
+                      "name": "通用清册五类裁定扫描器 [C101]",
+                      "when": "调用 open_census.scan_engine 扫描引擎清册",
+                      "then": "五类分布准确且未知类别或空证据行被拒"
+                    },
+                    {
+                      "name": "单层零未裁定门禁 [C102]",
+                      "when": "对 fork 基线六台 live 清册单层扫描",
+                      "then": "未裁定数为 0 且分层豁免配置被拒"
+                    },
+                    {
+                      "name": "交付门单层规则接入 [C104]",
+                      "when": "评估交付步骤行",
+                      "then": "未裁定或豁免配置均阻断交付"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "ADDED",
+              "requirements": [
+                {
+                  "name": "资源预处理替代类别绑定",
+                  "statement": "账本标注 preprocess-substitute 的行必须绑定 resource_preprocess 中真实存在的转换凭据。",
+                  "scenarios": [
+                    {
+                      "name": "资源预处理替代绑定 [C103]",
+                      "when": "扫描 preprocess-substitute 账本行",
+                      "then": "转换凭据缺失即拒收并阻断"
+                    }
+                  ]
+                },
+                {
+                  "name": "M2 发布文档与真机证据绑定",
+                  "statement": "发布文档记录单层零未裁定口径；真机证据行绑定最终构建 source/artifact/installed SHA-256 且 gap=0。",
+                  "scenarios": [
+                    {
+                      "name": "发布文档口径 [C105]",
+                      "when": "读取 README 与 CHANGELOG",
+                      "then": "记录单层零未裁定口径且无豁免声明"
+                    },
+                    {
+                      "name": "真机证据绑定 [C106]",
+                      "when": "校验 runtime-evidence.tsv",
+                      "then": "artifact 与 installed SHA 一致且 gap=0"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "05-playable-loop-remediation",
+      "milestone": "M2-05 M1 未闭环引擎修复（用户扩域裁决）",
+      "responsibility": "对 M1 未正确可玩闭环的引擎在 M2 一并修复：Bishop Game 场景黑屏与缺口、SRPG 渲染、Artemis 双推进与夜间异常、QLIE 长时/存档 panic；WillPlus 输入口径复核",
+      "depends_on": [],
+      "interface": "各引擎适配器修复 + 真机复现/回归证据；runtime-evidence 重绑",
+      "forbidden": "禁止以具名 gap/黑屏未渲染作为通过；禁止跳过真机复现只用静态单测宣称可玩",
+      "capability": "playable-loop",
+      "design_notes": "按 ADR-5 先红后绿：复现取证→修复→真机回归。Artemis 夜间异常需异常原文定位；QLIE native session panic 用长跑/进入存档复现并抓 panic 栈；Bishop/SRPG 渲染修复后需以实拍帧与素材级校验确认非黑屏。",
+      "leaves": [
+        {
+          "id": "05.1",
+          "goal": "修复 Bishop Game 场景黑屏：从数据还原并绘制场景背景/立绘等图像素材，使游玩画面不再只有黑底文字",
+          "symptom_ids": [
+            "P4"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-bishop/src/vm.rs",
+            "crates/crysirror-bishop/src/adapter.rs",
+            "crates/crysirror-bishop/src/image.rs",
+            "tests/test_playable_loop_bishop.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_renders_background tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_play_scene_rejects_black_frame -v",
+          "anchors": {
+            "pos": [
+              "test_bishop_play_scene_renders_background"
+            ],
+            "neg": [
+              "test_bishop_play_scene_rejects_black_frame"
+            ],
+            "consumer": "crates/crysirror-bishop/src/adapter.rs#BishopVm"
+          }
+        },
+        {
+          "id": "05.2",
+          "goal": "闭合 Bishop 可玩缺口：标题/游戏内存读档菜单项、设置、回溯/自动/跳过/回标题等 13 项具名缺口逐项实现或按实证转 absent",
+          "symptom_ids": [
+            "P4"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-bishop/src/vm.rs",
+            "crates/crysirror-bishop/src/title_scene.rs",
+            "crates/crysirror-bishop/src/units/mod.rs",
+            "tests/test_playable_loop_bishop.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_gaps_closed_or_named_absent tests.test_playable_loop_bishop.TestPlayableLoopBishop.test_bishop_rejects_open_menu_gap -v",
+          "anchors": {
+            "pos": [
+              "test_bishop_gaps_closed_or_named_absent"
+            ],
+            "neg": [
+              "test_bishop_rejects_open_menu_gap"
+            ],
+            "consumer": "crates/crysirror-bishop/src/adapter.rs#BishopVm"
+          }
+        },
+        {
+          "id": "05.3",
+          "goal": "对齐 SRPG Studio 渲染修复：真实图片 provider、场景背景、UI selector 与地图绘制落地到 M2 引擎树，实机帧确认非黑屏",
+          "symptom_ids": [
+            "P1",
+            "P3"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-srpgstudio/src/draw.rs",
+            "crates/crysirror-srpgstudio/src/script_js.rs",
+            "crates/crysirror-srpgstudio/src/picture.rs",
+            "tests/test_playable_loop_srpg.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_srpg.TestPlayableLoopSrpg.test_srpg_play_scene_renders_picture tests.test_playable_loop_srpg.TestPlayableLoopSrpg.test_srpg_rejects_placeholder_frame -v",
+          "anchors": {
+            "pos": [
+              "test_srpg_play_scene_renders_picture"
+            ],
+            "neg": [
+              "test_srpg_rejects_placeholder_frame"
+            ],
+            "consumer": "crates/crysirror-srpgstudio/src/script_js.rs#scene_controller"
+          }
+        },
+        {
+          "id": "05.4",
+          "goal": "修复七人（Artemis）每次按压抬起连续过两条对白的双推进：同一物理按压仅消耗一次 `@` 点击等待（跨帧去重）",
+          "symptom_ids": [
+            "P5"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-artemis/src/vm.rs",
+            "crates/crysirror-artemis/src/bindings.rs",
+            "tests/test_playable_loop_artemis.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_press_advances_exactly_one_line tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_double_advance_on_release -v",
+          "anchors": {
+            "pos": [
+              "test_artemis_press_advances_exactly_one_line"
+            ],
+            "neg": [
+              "test_artemis_rejects_double_advance_on_release"
+            ],
+            "consumer": "crates/crysirror-artemis/src/vm.rs#Machine"
+          }
+        },
+        {
+          "id": "05.5",
+          "goal": "定位并修复七人（Artemis）游玩到夜间场景的异常卡死：以异常原文定位根因（未实现 Route/handler 或布局/资源错误）并修复，重过夜场景",
+          "symptom_ids": [
+            "P5"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-artemis/src/vm.rs",
+            "crates/crysirror-artemis/src/host_map.rs",
+            "tests/test_playable_loop_artemis.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_night_scene_runs_without_hang tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_night_scene_exception -v",
+          "anchors": {
+            "pos": [
+              "test_artemis_night_scene_runs_without_hang"
+            ],
+            "neg": [
+              "test_artemis_rejects_night_scene_exception"
+            ],
+            "consumer": "crates/crysirror-artemis/src/host_map.rs#NATIVE_TAGS"
+          }
+        },
+        {
+          "id": "05.6",
+          "goal": "按正确可玩闭环口径复核 Artemis 16 项具名 gap：可实现的实现（存读/菜单/回溯/自动/跳过/回标题/choice/page/transition/modal），原游戏确无者转 absent",
+          "symptom_ids": [
+            "P5",
+            "P1"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-artemis/src/vm.rs",
+            "crates/crysirror-artemis/src/save.rs",
+            "crates/crysirror-artemis/src/host_map.rs",
+            "tests/test_playable_loop_artemis.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_gaps_closed_or_named_absent tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_open_gap -v",
+          "anchors": {
+            "pos": [
+              "test_artemis_gaps_closed_or_named_absent"
+            ],
+            "neg": [
+              "test_artemis_rejects_open_gap"
+            ],
+            "consumer": "crates/crysirror-artemis/src/vm.rs#Machine"
+          }
+        },
+        {
+          "id": "05.7",
+          "goal": "定位并修复 QLIE 长时游玩或进入存档界面的 native session panic（内存泄漏或内存访问冲突）：复现取证抓 panic 栈/内存曲线，修复后长跑与存读回归",
+          "symptom_ids": [
+            "P6"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-qlie/src/machine.rs",
+            "crates/crysirror-qlie/src/adapter.rs",
+            "crates/crysirror-qlie/src/expression.rs",
+            "tests/test_playable_loop_qlie.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_qlie.TestPlayableLoopQlie.test_qlie_long_play_and_save_no_panic tests.test_playable_loop_qlie.TestPlayableLoopQlie.test_qlie_rejects_memory_growth_or_panic -v",
+          "anchors": {
+            "pos": [
+              "test_qlie_long_play_and_save_no_panic"
+            ],
+            "neg": [
+              "test_qlie_rejects_memory_growth_or_panic"
+            ],
+            "consumer": "crates/crysirror-qlie/src/machine.rs#Machine"
+          }
+        },
+        {
+          "id": "05.8",
+          "goal": "复核 WillPlus 指针驱动标题/菜单口径：明确指针点击路径的真实可玩证据并修正交付 harness 步骤口径",
+          "symptom_ids": [
+            "P1"
+          ],
+          "depends_on": [],
+          "touches": [
+            "crates/crysirror-willplus/src/message.rs",
+            "tests/test_playable_loop_willplus.py"
+          ],
+          "verify": "CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_playable_loop_willplus.TestPlayableLoopWillplus.test_willplus_pointer_driven_menu_responds tests.test_playable_loop_willplus.TestPlayableLoopWillplus.test_willplus_rejects_key_only_harness_gap -v",
+          "anchors": {
+            "pos": [
+              "test_willplus_pointer_driven_menu_responds"
+            ],
+            "neg": [
+              "test_willplus_rejects_key_only_harness_gap"
+            ],
+            "consumer": "crates/crysirror-willplus/src/message.rs#ui_frame"
+          }
+        }
+      ]
+    }
+  ],
+  "f_gates": {
+    "allowed_roots": [
+      "openspec",
+      "skills",
+      "tests"
+    ]
+  }
+}

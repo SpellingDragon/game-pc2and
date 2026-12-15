@@ -1,0 +1,101 @@
+test_artemis_night_scene_runs_without_hang (tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_night_scene_runs_without_hang) ... FAIL
+test_artemis_rejects_night_scene_exception (tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_rejects_night_scene_exception) ... ok
+
+======================================================================
+FAIL: test_artemis_night_scene_runs_without_hang (tests.test_playable_loop_artemis.TestPlayableLoopArtemis.test_artemis_night_scene_runs_without_hang)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_artemis.py", line 92, in test_artemis_night_scene_runs_without_hang
+    self.assert_cargo_test_passes(root, "artemis_night_video_layer_plays_without_stalling")
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_artemis.py", line 44, in assert_cargo_test_passes
+    self.assert_cargo_tests_pass(root, f"vm::playable_loop_tests::{name}", [name])
+  File "/private/tmp/wt-m2-pc2/tests/test_playable_loop_artemis.py", line 48, in assert_cargo_tests_pass
+    self.assertEqual(code, 0, f"cargo lib test {filt} failed:\n{output[-4000:]}")
+AssertionError: 101 != 0 : cargo lib test vm::playable_loop_tests::artemis_night_video_layer_plays_without_stalling failed:
+, |n| n.checked_add(1))
+25 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/published_images.rs:166:14
+    |
+166 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+166 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+166 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/published_images.rs:322:14
+    |
+322 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+322 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+322 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-runtime/src/canvas_images.rs:36:17
+   |
+36 |         counter.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+   |                 ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+36 -         counter.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+36 +         counter.try_update(Ordering::AcqRel,Ordering::Acquire,|n|n.checked_add(bytes).filter(|n|*n<=limit))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:178:14
+    |
+178 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+178 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+178 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:227:20
+    |
+227 |         self.count.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+    |                    ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+227 -         self.count.fetch_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+227 +         self.count.try_update(Ordering::AcqRel,Ordering::Acquire,|n|(n<MAX_CAPTURES).then_some(n+1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-runtime/src/canvas_images.rs:254:14
+    |
+254 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+254 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+254 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+    |
+
+warning: `crysirror-runtime` (lib) generated 14 warnings (run `cargo fix --lib -p crysirror-runtime` to apply 14 suggestions)
+   Compiling crysirror-artemis v0.2.0 (/private/tmp/wt-m2-eng/crates/crysirror-artemis)
+    Finished `release` profile [optimized] target(s) in 29.98s
+     Running unittests src/lib.rs (target/release/build/crysirror-artemis/33a76a5cd5fe3852/out/crysirror_artemis-33a76a5cd5fe3852)
+error: test failed, to rerun pass `-p crysirror-artemis --lib`
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 35.245s
+
+FAILED (failures=1)

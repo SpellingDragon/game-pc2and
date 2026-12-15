@@ -1,0 +1,4 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+01.1	tools/native_api_inventory.py	TITLES	test_inventory_profiles_generate_five_engines	test_inventory_rejects_drift	生成仅只读输出与 --check 校验，不改写 docs 投影	无驻留状态	重复生成字节一致	test_inventory_profiles_generate_five_engines	
+01.2	crates/crysirror-pasture/src/rules.rs	BEHAVIOURS	test_pasture_host_rows_relabelled	test_pasture_rejects_open_host_row	账本与文档只读声明，无运行时写盘	无运行时内存态	重复扫描幂等	test_pasture_host_rows_relabelled	
+01.3	crates/crysirror-artemis/src/host_map.rs	Route	test_artemis_unsupported_whitelist_pinned	test_artemis_rejects_unlisted_refusal	无磁盘副作用	无运行时内存态	重复扫描幂等	test_artemis_unsupported_whitelist_pinned	

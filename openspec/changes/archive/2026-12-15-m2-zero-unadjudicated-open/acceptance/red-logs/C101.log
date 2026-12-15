@@ -1,0 +1,24 @@
+# contract C101 mutation: open_census.CATEGORIES drops the canonical 'unreachable' terminal category (5->4) -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence -v
+test_census_classifies_rows_into_five_categories (tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories) ... FAIL
+test_census_rejects_unknown_category_and_missing_evidence (tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence) ... FAIL
+
+======================================================================
+FAIL: test_census_classifies_rows_into_five_categories (tests.test_open_census_core.TestOpenCensusCore.test_census_classifies_rows_into_five_categories)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_core.py", line 53, in test_census_classifies_rows_into_five_categories
+    self.assertEqual(set(CATEGORIES), CANONICAL_CATEGORIES)
+AssertionError: {'preprocess-substitute', 'unsupported', [28 chars]ted'} != frozenset({'unsupported', 'host-substitut[54 chars]le'})
+
+======================================================================
+FAIL: test_census_rejects_unknown_category_and_missing_evidence (tests.test_open_census_core.TestOpenCensusCore.test_census_rejects_unknown_category_and_missing_evidence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_core.py", line 92, in test_census_rejects_unknown_category_and_missing_evidence
+    self.assertEqual(len(CATEGORIES), 5)
+AssertionError: 4 != 5
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.004s
+
+FAILED (failures=2)

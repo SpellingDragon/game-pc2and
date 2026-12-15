@@ -39,6 +39,7 @@ as an error. Conversions use ffmpeg only, resolved as
 conversion without ffmpeg fails closed with a named error.
 """
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -64,6 +65,9 @@ VIDEO_EXTENSIONS = frozenset({
 # ffmpeg-backed converters: extension -> (kind, output suffix, codec args).
 AUDIO_CONVERSIONS = frozenset({'aif', 'aiff', 'wma', 'ape', 'm4a', 'aac', 'au', 'caf'})
 IMAGE_CONVERSIONS = frozenset({'avif', 'jxl'})
+# Conversion entry points implemented in the sibling pc2android.py; each name is
+# checked against that source by `conversion_binding`.
+NAMED_CONVERTERS = frozenset({'transcode_aoi_iv50_movies'})
 STDERR_TAIL_LINES = 5
 
 
@@ -77,6 +81,42 @@ def _conversion(extension):
         return 'audio', '.flac', ('-map_metadata', '-1', '-bitexact', '-c:a', 'flac'), 'flac'
     if extension in IMAGE_CONVERSIONS:
         return 'image', '.png', ('-frames:v', '1'), 'png'
+    return None
+
+
+def _defined_in_pc2android(name):
+    source = Path(__file__).with_name('pc2android.py')
+    if not source.is_file():
+        return False
+    pattern = re.compile(rf'^def {re.escape(name)}\(', re.MULTILINE)
+    return bool(pattern.search(source.read_text(encoding='utf-8')))
+
+
+def conversion_binding(evidence):
+    """Resolve an open-ledger evidence string to a real conversion, or None.
+
+    Accepts an explicit `resource_preprocess:<RULE>:<extension>` token where
+    <RULE> is a module extension set containing an extension that `_conversion`
+    actually routes, or a leading converter name from NAMED_CONVERTERS that is
+    defined as a top-level function in the sibling pc2android.py source.
+    """
+    text = str(evidence or '').strip()
+    if not text:
+        return None
+    tokens = text.split()
+    for token in tokens:
+        parts = token.split(':')
+        if len(parts) != 3 or parts[0] != 'resource_preprocess':
+            continue
+        _, rule_name, extension = parts
+        rule = globals().get(rule_name) if rule_name.isidentifier() else None
+        extension = extension.lower().lstrip('.')
+        if isinstance(rule, (set, frozenset)) and extension in rule \
+                and _conversion(extension) is not None:
+            return f'resource_preprocess:{rule_name}:{extension}'
+    leading = tokens[0]
+    if leading in NAMED_CONVERTERS and _defined_in_pc2android(leading):
+        return leading
     return None
 
 

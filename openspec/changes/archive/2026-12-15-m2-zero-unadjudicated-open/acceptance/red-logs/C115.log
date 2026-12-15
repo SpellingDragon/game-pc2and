@@ -1,0 +1,23 @@
+# contract C115 mutation: willplus.md re-introduces a dangling '| Partial |' verdict row -> CRYSIRROR_SOURCE=/private/tmp/wt-m2-eng python3 -m unittest tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_stays_zero_open tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_rejects_partial_or_open -v
+test_willplus_stays_zero_open (tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_stays_zero_open) ... FAIL
+test_willplus_rejects_partial_or_open (tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_rejects_partial_or_open) ... ok
+
+======================================================================
+FAIL: test_willplus_stays_zero_open (tests.test_open_census_willplus.TestOpenCensusWillplus.test_willplus_stays_zero_open)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/wt-m2-pc2/tests/test_open_census_willplus.py", line 39, in test_willplus_stays_zero_open
+    self.assertEqual(
+AssertionError: Lists differ: ['| Partial | 3 |'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'| Partial | 3 |'
+
+- ['| Partial | 3 |']
++ [] : docs/native-api/willplus.md contains dangling Partial claims: ['| Partial | 3 |']
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.005s
+
+FAILED (failures=1)

@@ -1,0 +1,5 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+02.1	crates/crysirror-aoi/src/syscalls.rs	INVENTORY	test_aoi_long_tail_adjudicated	test_aoi_rejects_reopened_open_row	账本与文档声明不改运行时磁盘	无运行时内存态	重复扫描幂等	test_aoi_long_tail_adjudicated	
+02.2	crates/crysirror-srpgstudio/src/host_api.rs	ROOT_MEMBERS	test_srpg_long_tail_adjudicated	test_srpg_rejects_reopened_open_row	账本与文档声明不改运行时磁盘	无运行时内存态	重复扫描幂等	test_srpg_long_tail_adjudicated	
+02.3	crates/crysirror-artemis/src/host_map.rs	Route	test_artemis_long_tail_adjudicated	test_artemis_rejects_reopened_open_row	账本与文档声明不改运行时磁盘	无运行时内存态	重复扫描幂等	test_artemis_long_tail_adjudicated	
+02.4	crates/crysirror-bishop/src/system.rs	API	test_bishop_long_tail_adjudicated	test_bishop_rejects_reopened_open_row	账本与文档声明不改运行时磁盘	无运行时内存态	重复扫描幂等	test_bishop_long_tail_adjudicated	

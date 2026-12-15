@@ -1,0 +1,3 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+03.1	crates/crysirror-scene/src/layer.rs	Paint	test_shared_glyph_filter_covers_non_m1_engines	test_shared_glyph_filter_rejects_control_glyph	只读校验不写盘	过滤不保留控制字符状态	重复布局结果一致	test_shared_glyph_filter_covers_non_m1_engines	
+03.2	crates/crysirror-bishop/src/adapter.rs	BishopVm	test_shared_snapshot_debts_adjudicated	test_shared_snapshot_refusal_stays_named	账本与术语文档只读声明不改运行时磁盘	无运行时内存态	重复扫描幂等	test_shared_snapshot_debts_adjudicated	

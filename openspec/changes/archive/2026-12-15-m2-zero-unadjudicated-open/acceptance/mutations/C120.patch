@@ -1,0 +1,14 @@
+--- a/../wt-m2-eng/crates/crysirror-srpgstudio/src/draw.rs
++++ b/../wt-m2-eng/crates/crysirror-srpgstudio/src/draw.rs
+@@ -3194,11 +3194,6 @@
+             return Ok(Some(picture));
+         }
+     }
+-    if picture::provider_installed() {
+-        return Err(throw(
+-            "srpgstudio draw: a Picture has no resolved picture source for this graphics record",
+-        ));
+-    }
+     Ok(None)
+ }
+ 

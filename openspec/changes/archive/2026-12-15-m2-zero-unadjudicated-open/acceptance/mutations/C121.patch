@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/crates/crysirror-artemis/src/vm.rs
++++ b/../wt-m2-eng/crates/crysirror-artemis/src/vm.rs
+@@ -2753,7 +2753,7 @@
+     /// echo is suppressed there and cannot consume a second `@`.
+     fn frame_push(&self) -> bool {
+         self.input.buttons_pressed != 0
+-            || (!self.push_echo_suppress && self.bindings.override_push())
++            || self.bindings.override_push()
+     }
+ 
+     fn consume_click_push(&mut self) -> bool {

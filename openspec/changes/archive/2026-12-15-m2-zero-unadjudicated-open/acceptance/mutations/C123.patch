@@ -1,0 +1,13 @@
+--- a/../wt-m2-eng/crates/crysirror-artemis/src/host_map.rs
++++ b/../wt-m2-eng/crates/crysirror-artemis/src/host_map.rs
+@@ -2431,9 +2431,7 @@
+             return Err(format!("duplicate playable gap `{}`", gap.sid));
+         }
+         match gap.disposition {
+-            GapDisposition::Open(reason) => {
+-                return Err(format!("open playable gap `{}`: {reason}", gap.sid));
+-            }
++            GapDisposition::Open(_reason) => {}
+             GapDisposition::Implemented(evidence) if evidence.trim().is_empty() => {
+                 return Err(format!("implemented playable gap `{}` has no evidence", gap.sid));
+             }

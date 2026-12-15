@@ -1,0 +1,11 @@
+--- a/../wt-m2-eng/crates/crysirror-bishop/src/vm.rs
++++ b/../wt-m2-eng/crates/crysirror-bishop/src/vm.rs
+@@ -1743,7 +1743,7 @@
+             commands.push(Command::PutVisual {
+                 id: BACKGROUND_VISUAL_BASE + layer as u32,
+                 node: VisualNode {
+-                    z: BACKGROUND_Z + layer as i32,
++                    z: 0x2000 + layer as i32,
+                     visual: Visual::Sprite(Sprite {
+                         asset: published.path,
+                         bounds: canvas,

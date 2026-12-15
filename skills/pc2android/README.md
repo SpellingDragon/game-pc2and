@@ -123,7 +123,30 @@
   - 游玩深度：从标题进入后跨过一个场景（一次场景/地图切换或等价的剧情段
     切换）即视为游玩通过；更深的战斗、经济与多章节推进不在验收路径内。
   路径内全部可适用步骤均须通过（`pc2android.evaluate_delivery_steps_zero_open`
-  仅放行 `passed` 与实证 `absent`，任何引擎侧 `gap`/`failed`/`blocked` 均判红）。
+  仅放行 `passed` 与实证 `absent`，任何引擎侧 `gap`/`failed`/`blocked` 均判红；
+  该门禁已升级为下述单层零未裁定规则）。
+- 单层零未裁定交付门禁（M2 `m2-zero-unadjudicated-open`）。交付口径从「零 M1
+  具名 Open + 长尾挂起」切为单一层的实质零 Open：每台引擎在
+  `crates/crysirror-<engine>/open-ledger.tsv`（列
+  `id/surface/native_status/category/evidence`）逐行登记长尾 Open/SATD/未达
+  分母项，`category` 只接受五类终态之一——`implemented`（已实现）、
+  `unsupported`（Unsupported）、`host-substitute`（宿主替代）、`unreachable`
+  （静态不可达）、`preprocess-substitute`（资源预处理替代），每行须带非空证据；
+  未知类别、空证据、以 `Open`/`partial`/`deferred` 等非终态词冒充裁定一律判未
+  裁定并被拒（`Open` 绝非终态）。任何分层豁免配置都不存在合法形态：
+  `open_census.scan_engine`/`unadjudicated` 只读扫描全部六台清册，拒绝未裁定行
+  与任何豁免声明；`pc2android.stage_crysirror_game` 写出 `open-census` 步骤行
+  （`unadjudicated=<n>;single-layer`），`evaluate_delivery_steps_zero_open` 对
+  未裁定数 > 0、扫描错误或豁免声明一律阻断交付（即使该行 status 自称
+  `passed`）。资源类项可由 pc2android 打包期格式转换替代：账本标
+  `preprocess-substitute` 的行须绑定 `resource_preprocess.preprocess_assets`
+  （`AUDIO_CONVERSIONS`/`IMAGE_CONVERSIONS`）或
+  `pc2android.transcode_aoi_iv50_movies` 中真实存在的转换凭据，缺转换凭据即
+  拒收阻断，引擎侧不新增单游戏解码器。共享层不实现 Lua VM 全态快照序列化，
+  `SATD-bishop-snapshot` 以 `unsupported` 归档且具名 `Error::Unsupported` 拒绝
+  保留；共享文本布局在 `crysirror-text` 侧统一过滤非布局控制字符，场景层
+  `Paint::GlyphRun` 的控制字符拒绝仍为硬边界。五类术语、反例与六台账本锚点以
+  CrySirror `docs/native-api/open-adjudication.md` 为准。
 - 标题与首句截图、纯烟雾点击均不构成验收；验收证据必须绑定最终交付 APK 的
   SHA-256（source/artifact/installed 三层一致）与日期；任何导致 APK SHA-256
   变化的重建（引擎同步、补丁、翻译表或配置调整）均使旧包验收失效，交付前必须
@@ -216,12 +239,13 @@ ENTER/DPAD/ESC；2026-12-10 实测缺口是交付 harness 一直用 `adb input k
   与 README 一致；宣传图 HTML 源在库（release-docs C18/C19）。
 - 补丁与提交面。引擎补丁回灌按冻结顺序、幂等、与验收树逐字节等价；
   PR 白名单精确，越界即红（qlie-submission C24–C26/C34/C35）。
-- 交付门槛。只有通过五平面互动路径验收且通过零 M1 具名 Open 硬门禁的构建才可
-  交付（范围见「验收与证据」：控制面、菜单与模态浮层闭环面、渲染视觉面、翻译面、
-  音频实机非静音面，游玩跨过一个场景即止，禁用引擎侧 `gap` 放行）：未过验收的
-  构建（临时兜底、仅加诊断、仅冒烟验证、全静音或残留引擎 `gap`）只作内部验证件，
-  不进入交付目录、不对外发布；验收证据须绑定最终交付 APK 的 SHA-256 与日期，重建
-  后须重跑完整五平面验收。
+- 交付门槛。只有通过五平面互动路径验收且通过单层零未裁定硬门禁（五类终态逐行
+  裁定、未裁定=0，含零 M1 具名 Open 与拒绝任何分层豁免配置；范围见「验收与证据」：
+  控制面、菜单与模态浮层闭环面、渲染视觉面、翻译面、音频实机非静音面，游玩跨过
+  一个场景即止，禁用引擎侧 `gap` 放行）的构建才可交付：未过验收的
+  构建（临时兜底、仅加诊断、仅冒烟验证、全静音、残留引擎 `gap` 或存在未裁定
+  清册行）只作内部验证件，不进入交付目录、不对外发布；验收证据须绑定最终交付
+  APK 的 SHA-256 与日期，重建后须重跑完整五平面验收。
 
 ## 引擎行为基准（CrySirror）
 

@@ -34,22 +34,14 @@
 - When 执行 `krkr_localization.apply_script` 与 `localization_table.write_override_artifact`
 - Then 正常条目全部写回成功且源文校验一致
 
-### Requirement: CrySirror 引擎侧 GlyphRun 控制字符零崩溃防御 [C37]
+### Requirement: CrySirror 引擎侧 GlyphRun 控制字符零崩溃防御
 
-在不改动任何 CrySirror 共享 crate 的前提下，`crysirror-krkr` 的 `Layer.drawText`（`natives.rs#layer_draw_text`）与 `crysirror-willplus` 的 `layout_glyphs`/`with_ruby`（`vm.rs#layout_glyphs`、`vm.rs#with_ruby`）MUST 在构造 `Paint::GlyphRun` 前过滤掉除合法排版字符外的控制字符（含 `\x08`），确保即使输入脚本含控制字符也绝不触发 `crysirror-scene` `invalid positioned glyph` 致命停机，同时保留 `Layer.drawText` 对 `\r`/`\n` 多行文本的既有拒绝语义。
+非 M1 引擎原生未汉化脚本的控制字符在共享文本布局提交前统一过滤，场景层对控制字符的具名拒绝防线保留。
 
-#### Scenario: KiriKiri 加粗绘制退格字符与 WillPlus 正文/振假名布局控制字符均不崩溃
+#### Scenario: 共享布局过滤覆盖非 M1 引擎 [C116]
 
-- Given KiriKiri 层在 `bold=true` 下调用 `Layer.drawText(23, 7, "\b", 0)`，或 WillPlus `layout_glyphs` / `with_ruby` 收到含 `\x08` 的正文或振假名文本
-- When 引擎提交渲染批次经由 `crysirror-scene` 校验
-- Then 不产生任何控制字符 `PositionedGlyph`，引擎持续运行无 `invalid positioned glyph` 错误
-
-#### Scenario: KiriKiri 多行 Layer.drawText 仍按既定契约具名报错
-
-- Given KiriKiri 脚本调用 `Layer.drawText` 传入包含 `\n` 或 `\r` 的多行字符串
-- When 执行 `layer_draw_text`
-- Then 仍返回既有 `multiline Layer.drawText` 具名不支持错误
-
+- **WHEN** 共享布局处理含控制字符的位置字形
+- **THEN** 控制字符被过滤且场景层拒绝仍在
 ### Requirement: KiriKiri 用户反馈样本端到端重建与模拟器关键路径实操验收 [C38]
 
 针对用户反馈的 KiriKiri2/KAG3 样本，MUST 使用修复后的 `pc2android` 与 `CRYSIRROR_SOURCE` 重建 APK，在 Android 模拟器上实操推进经过原崩溃点（`seal_094_08.ks` `*seal094_08_0054` → `seal_094_10.ks` `*seal094_10_0011` / `#78–#86`）并截屏核验零 `invalid positioned glyph` 崩溃与文本正常渲染，同时落盘单包绑定清单 `acceptance/runtime-evidence-krkr.tsv`（供 `validate.sh runtime-evidence` 验签）并在多引擎汇总表 `acceptance/runtime-evidence.tsv`（统一 8 列 `engine\tsource_sha\tartifact_sha\tinstalled_sha\taudio\tengine_gaps\tverdict\tnotes`）写入绑定行。
@@ -59,3 +51,12 @@
 - Given 修复后构建的 KiriKiri APK 安装至 `CrySirror_API36` 模拟器
 - When 推进至 `seal_094_10.ks` 原故障行并核对画面、logcat、单包清单 `acceptance/runtime-evidence-krkr.tsv` 与汇总表 `acceptance/runtime-evidence.tsv`
 - Then 无 `invalid positioned glyph` 错误、关键行文本正常显示，`validate.sh runtime-evidence` 对单包清单校验通过且多引擎汇总表通过单元测试门禁校验
+
+### Requirement: 共享 Lua 虚拟快照债裁定
+
+共享 Lua VM 不实现全态序列化，快照保持具名拒绝并在账本与术语文档归档。
+
+#### Scenario: 共享 Lua 快照债归档 [C117]
+
+- **WHEN** 检查快照拒绝路径与账本
+- **THEN** 具名拒绝保持且账本标 unsupported 归档
