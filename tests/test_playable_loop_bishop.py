@@ -32,7 +32,7 @@ def crysirror_root() -> Path:
     for candidate in (Path.home() / ".pc2android" / "crysirror", REPO_ROOT.parent / "crysirror"):
         if (candidate / "crates" / "crysirror-bishop").is_dir():
             return candidate
-    raise AssertionError("CRYSIRROR_SOURCE unavailable for M2 Bishop playable-loop check")
+    raise unittest.SkipTest("CRYSIRROR_SOURCE unavailable for M2 Bishop playable-loop check")
 
 
 def run_cargo_test(root: Path, *args: str) -> str:

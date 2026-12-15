@@ -20,7 +20,7 @@ def crysirror_root() -> Path:
     for candidate in (Path.home() / ".pc2android" / "crysirror", REPO_ROOT.parent / "crysirror"):
         if (candidate / "crates" / "crysirror-qlie").is_dir():
             return candidate
-    raise AssertionError("CRYSIRROR_SOURCE unavailable for QLIE playable loop check")
+    raise unittest.SkipTest("CRYSIRROR_SOURCE unavailable for QLIE playable loop check")
 
 
 def qlie_sources(root: Path):
