@@ -25,8 +25,11 @@ MAX_NGRAM = 14
 HINT_MAX_KANJI_LEN = 14
 MAX_CANDIDATES = 150
 TOP_K = MAX_CANDIDATES
-CACHE_IDENTITY = 'glossary=hybrid-v4'
+CACHE_IDENTITY = 'glossary=hybrid-v5'
 CLEAN_CHUNK = 40
+CONTEXT_LIMIT = 3
+CONTEXT_CLEAN_CHUNK = 10
+CONTEXT_WINDOW = 30
 
 # Single-character baseline: ``CHAR_ALPHA`` is the Laplace prior weight and the
 # block bounds keep the cross-block estimates stable on both tiny and very large
@@ -458,11 +461,36 @@ def _labels(rows):
     return ['【' + label + '】' for label in labels[:24]]
 
 
+def term_contexts(term, rows, limit=CONTEXT_LIMIT, window=CONTEXT_WINDOW):
+    """Context snippets for the first ``limit`` rows containing ``term``, in row (story) order."""
+    found = []
+    seen = set()
+    for row in rows:
+        at = row.find(term)
+        if at < 0:
+            continue
+        start = max(0, at - window)
+        end = min(len(row), at + len(term) + window)
+        snippet = ' '.join(row[start:end].split())
+        snippet = ('…' if start else '') + snippet + ('…' if end < len(row) else '')
+        if snippet not in seen:
+            seen.add(snippet)
+            found.append(snippet)
+            if len(found) >= limit:
+                break
+    return found
+
+
+def context_lines(contexts, indent=''):
+    return '\n'.join(f'{indent}{number}. {snippet}'
+                     for number, snippet in enumerate(contexts, 1))
+
+
 def _rules_glossary(rows, translate_label):
     glossary = []
     for label in _labels(rows):
         try:
-            target = translate_label(label)
+            target = translate_label(label, term_contexts(label, rows))
         except Exception:  # noqa: BLE001 — one label must not abort the bootstrap
             target = ''
         glossary.append((label, target or label))
@@ -802,14 +830,24 @@ def frequency_candidates(rows, top_k=TOP_K):
     return ranked
 
 
-def clean_with_model(candidates, request, language, chunk=CLEAN_CHUNK):
+def clean_with_model(candidates, request, language, chunk=CLEAN_CHUNK, rows=()):
     """Keep/translate candidates with one batched structured request per chunk."""
-    entries = [f'{source}（{count} 次）' for source, count in candidates]
+    if rows:
+        # A 4k-token server slot must hold the prompt and the JSON reply.
+        chunk = min(chunk, CONTEXT_CLEAN_CHUNK)
+    entries = []
+    for source, count in candidates:
+        entry = f'{source}（{count} 次）'
+        contexts = term_contexts(source, rows)
+        if contexts:
+            entry += '\n' + context_lines(contexts, '    ')
+        entries.append(entry)
     kept = []
     for start in range(0, len(entries), chunk):
         block = entries[start:start + chunk]
         prompt = (
-            f'以下是游戏文本中的候选术语（每行一条，括号内为出现次数）。只保留游戏专有名词、'
+            f'以下是游戏文本中的候选术语（每条以候选词开头，括号内为出现次数；其下缩进的编号行是该词'
+            f'在游戏文本中按剧情先后（时间顺序）出现的上下文，仅用于判断词义、指代与译名，不要翻译或输出）。只保留游戏专有名词、'
             f'人名/称谓、地名或需要固定译法的词。优先剔除：高频日常通用词（几乎每逢对话都出现的'
             f'普通名词、代词与寒暄语）、普通动词/形容词/副词、助词、拟声词/拟态词/语气叹词、'
             f'被更长专名截断的残片与首尾残缺的片段、整句或半句。同时出现的更完整专名与其残片只能保留完整者。'
@@ -819,6 +857,7 @@ def clean_with_model(candidates, request, language, chunk=CLEAN_CHUNK):
             + '\n'.join(block))
         schema = {
             'type': 'array',
+            'maxItems': len(block),
             'items': {
                 'type': 'object',
                 'properties': {
@@ -833,7 +872,7 @@ def clean_with_model(candidates, request, language, chunk=CLEAN_CHUNK):
         for item in data:
             source = str(item.get('source', '')).strip()
             target = str(item.get('target', '')).strip()
-            if item.get('keep') and source and target:
+            if item.get('keep') and source and target and source not in {k for k, _ in kept}:
                 kept.append((source, target))
     known = {source for source, _ in candidates}
     return [
@@ -864,7 +903,7 @@ def build(rows, strategy, translate_label, request, language):
         meta['candidates'] = len(candidates)
         if candidates:
             try:
-                kept = clean_with_model(candidates, request, language)
+                kept = clean_with_model(candidates, request, language, rows=rows)
             except Exception:  # noqa: BLE001 — the rule layer must survive a dead cleaner
                 meta['cleaning_failed'] = True
                 kept = []
@@ -916,9 +955,10 @@ def hint_terms(terms):
     return [(source, target) for source, target in terms if is_hint_term(source)]
 
 
-__all__ = ['CACHE_IDENTITY', 'CLEAN_CHUNK', 'DEFAULT_STRATEGY', 'EDGE_FUNC_DF',
+__all__ = ['CACHE_IDENTITY', 'CLEAN_CHUNK', 'CONTEXT_CLEAN_CHUNK', 'CONTEXT_LIMIT',
+           'CONTEXT_WINDOW', 'DEFAULT_STRATEGY', 'EDGE_FUNC_DF',
            'EDGE_FUNC_UNIFORMITY', 'EDGE_UNIFORM_DF', 'EDGE_UNIFORM_UNIFORMITY',
            'HINT_MAX_KANJI_LEN', 'MAX_CANDIDATES', 'MAX_NGRAM',
            'SAME_SCRIPT_LOCK_RATIO', 'SELF_EXTEND_RATIO', 'STRATEGIES',
-           'TOP_K', 'build', 'clean_with_model', 'frequency_candidates',
-           'hint_terms', 'is_hint_term', 'unigram_baseline']
+           'TOP_K', 'build', 'clean_with_model', 'context_lines', 'frequency_candidates',
+           'hint_terms', 'is_hint_term', 'term_contexts', 'unigram_baseline']

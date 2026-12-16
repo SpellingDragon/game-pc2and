@@ -177,9 +177,13 @@ def score(rows, gold, silver, strategy, request):
     long_candidate_ratio = round(long_candidates / max(len(candidate_sources), 1), 4)
     request = request or (lambda prompt, max_tokens, schema=None: '[]')
 
-    def translate_label(label):
-        return request(
-            f'将以下游戏说话人标签翻译成简体中文，只输出译文，不要解释：\n\n{label}', 128)
+    def translate_label(label, contexts):
+        prompt = f'将以下游戏说话人标签翻译成简体中文，只输出译文，不要解释：\n\n{label}'
+        if contexts:
+            prompt += (
+                '\n\n# 标签上下文（按剧情先后顺序排列，仅用于理解身份与语气，不要翻译或输出）\n'
+                + glossary.context_lines(contexts))
+        return request(prompt, 128)
 
     glossary_terms, meta = glossary.build(rows, strategy, translate_label, request, '简体中文')
     final = dict(glossary_terms)

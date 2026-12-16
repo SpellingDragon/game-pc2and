@@ -10444,15 +10444,22 @@ def hymt3_should_upgrade(source, target, glossary, threshold=0.85, agreement=Non
     return hymt3_translation_confidence(source, target, glossary, threshold, agreement, language)['upgrade']
 
 
+def hymt3_label_prompt(label, language, contexts=()):
+    prompt = (
+        f'将以下游戏说话人标签翻译成{hymt3_language_name(language)}，只输出译文，不要解释：\n\n'
+        + label)
+    if contexts:
+        prompt += (
+            '\n\n# 标签上下文（按剧情先后顺序排列，仅用于理解身份与语气，不要翻译或输出）\n'
+            + glossary_lib.context_lines(contexts))
+    return prompt
+
+
 def bootstrap_hymt3_glossary(rows, server, language=studio_options.DEFAULT_TARGET_LANGUAGE):
     """Rules-only glossary bootstrap (labels translated one by one)."""
-    def translate_label(label):
+    def translate_label(label, contexts):
         return clean_hymt3_output(hymt3_request(
-            server,
-            f'将以下游戏说话人标签翻译成{hymt3_language_name(language)}，只输出译文，不要解释：\n\n'
-            + label,
-            128,
-        ))
+            server, hymt3_label_prompt(label, language, contexts), 128))
 
     def clean_request(prompt, max_tokens, schema):
         return hymt3_request(server, prompt, max_tokens, schema)
@@ -10664,13 +10671,9 @@ def prepare_hymt3_catalog(source, args, rows=None, *, translator=None, model=Non
                 context=32768,
                 model_url=model_url,
             )
-        def translate_label(label):
+        def translate_label(label, contexts):
             return clean_hymt3_output(hymt3_request(
-                server,
-                f'将以下游戏说话人标签翻译成{hymt3_language_name(language)}，'
-                '只输出译文，不要解释：\n\n' + label,
-                128,
-            ))
+                server, hymt3_label_prompt(label, language, contexts), 128))
 
         def clean_request(prompt, max_tokens, schema):
             return hymt3_request(server, prompt, max_tokens, schema)

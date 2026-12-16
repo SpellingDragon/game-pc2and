@@ -158,7 +158,7 @@ class TestUnigramBaseline(unittest.TestCase):
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
         self.assertEqual(glossary.MAX_CANDIDATES, glossary.TOP_K)
-        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v5', glossary.CACHE_IDENTITY)
         candidates = glossary.frequency_candidates(rows)
         self.assertTrue(all(len(term) >= 2 for term, _ in candidates))
 
@@ -338,7 +338,7 @@ class TestHintAndBuild(unittest.TestCase):
         built, _ = glossary.build(
             rows,
             'hybrid',
-            lambda label: label,
+            lambda label, contexts: label,
             lambda prompt, max_tokens, schema: (
                 '[{"source":"私立星見学園高等部","target":"私立星见学园高等部","keep":true},'
                 '{"source":"ヴァルプルギス・ナイト","target":"瓦尔普吉斯之夜","keep":true},'
@@ -361,7 +361,7 @@ class TestHintAndBuild(unittest.TestCase):
         for bad_connector in ('・・・', 'ーーー', 'ー・ー', '・アイ', 'アイ・', 'ー星辰', 'Silver  Crown'):
             self.assertFalse(glossary.is_hint_term(bad_connector), bad_connector)
 
-        def failing_label(label):
+        def failing_label(label, contexts):
             raise RuntimeError('offline')
 
         def failing_cleaner(prompt, max_tokens, schema):
@@ -383,7 +383,7 @@ class TestHintAndBuild(unittest.TestCase):
         built_unknown, _ = glossary.build(
             ['【ハルカ】おはよう', 'ハルカ「行くよ」', 'ハルカ「待つよ」'],
             'hybrid',
-            lambda label: label,
+            lambda label, contexts: label,
             lambda prompt, max_tokens, schema: '[{"source":"不存在","target":"无","keep":true}]',
             '简体中文',
         )
@@ -394,12 +394,12 @@ class TestHintAndBuild(unittest.TestCase):
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
         self.assertEqual(glossary.MAX_CANDIDATES, glossary.TOP_K)
-        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v5', glossary.CACHE_IDENTITY)
         rows = _synthetic_corpus()
         _, meta = glossary.build(
             rows,
             'hybrid',
-            lambda label: label,
+            lambda label, contexts: label,
             lambda prompt, max_tokens, schema: '[]',
             '简体中文',
         )

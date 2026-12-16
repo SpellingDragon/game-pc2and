@@ -394,7 +394,7 @@ class TestRespectModelTranslation(unittest.TestCase):
     def test_cache_identity_and_pipeline_version_isolate_legacy_v2(self):
         module = self.module
         self.assertEqual('hy-mt3-single-v4', module.HYMT3_PIPELINE_VERSION)
-        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v5', glossary.CACHE_IDENTITY)
         args = self._make_args(workers=1)
         rows = ['日本語テスト']
         model = self.tmp / 'Hy-MT3-1.8B-Q4_K_M.gguf'

@@ -92,16 +92,26 @@
 
 ### Requirement: 单一真源缓存身份升级与清洗降级容错
 
-`glossary.CACHE_IDENTITY` MUST 升级为 `glossary=hybrid-v4` 以隔离旧管线缓存，同时继续导出 `MAX_NGRAM`、`HINT_MAX_KANJI_LEN`、`MAX_CANDIDATES`、`TOP_K`、`SAME_SCRIPT_LOCK_RATIO` 与 `SELF_EXTEND_RATIO`；`build()` MUST 在 `meta` 中记录确定性统计摘要（`max_ngram`、`unigram_vocab`、`raw_candidates`、`filtered_candidates`），且当 `clean_with_model` 抛出异常时 `glossary.build()` MUST 在内部捕获异常、标记 `meta['cleaning_failed']` 为 `True` 并保留模型翻译的说话人标签层与发现统计摘要返回，同时 MUST 丢弃清洗输出中不在候选集内的未知 `source` 以及未通过目标语主书写系统正交性护栏（`_is_valid_cleaned_target`，拒绝含非目标语脚本残留或对含非目标语脚本原词输出无目标语主脚本的罗马音译名）的条目。
+`glossary.CACHE_IDENTITY` MUST 升级为 `glossary=hybrid-v5` 以隔离旧管线缓存，同时继续导出 `MAX_NGRAM`、`HINT_MAX_KANJI_LEN`、`MAX_CANDIDATES`、`TOP_K`、`SAME_SCRIPT_LOCK_RATIO` 与 `SELF_EXTEND_RATIO`；`build()` MUST 在 `meta` 中记录确定性统计摘要（`max_ngram`、`unigram_vocab`、`raw_candidates`、`filtered_candidates`），且当 `clean_with_model` 抛出异常时 `glossary.build()` MUST 在内部捕获异常、标记 `meta['cleaning_failed']` 为 `True` 并保留模型翻译的说话人标签层与发现统计摘要返回，同时 MUST 丢弃清洗输出中不在候选集内的未知 `source` 以及未通过目标语主书写系统正交性护栏（`_is_valid_cleaned_target`，拒绝含非目标语脚本残留或对含非目标语脚本原词输出无目标语主脚本的罗马音译名）的条目。
 
 #### Scenario: 导出新版缓存身份且清洗抛错时保留模型标签层
 
 - Given 包含说话人标签与可发现候选的样本以及抛出 `RuntimeError` 的模型清洗回调
 - When 读取 `glossary.CACHE_IDENTITY` 并调用 `glossary.build(rows, 'hybrid', ...)`
-- Then `CACHE_IDENTITY` 等于 `glossary=hybrid-v4`，`meta` 包含确定性统计摘要，清洗异常不崩溃且 `meta['cleaning_failed']` 为 `True`，返回结果保留模型译出的说话人标签且无硬编码词条
+- Then `CACHE_IDENTITY` 等于 `glossary=hybrid-v5`，`meta` 包含确定性统计摘要，清洗异常不崩溃且 `meta['cleaning_failed']` 为 `True`，返回结果保留模型译出的说话人标签且无硬编码词条
 
 #### Scenario: 清洗返回的未知源词被丢弃且异常后重跑一致
 
 - Given 返回候选集外 `source` 的模型清洗回调
 - When 连续两次调用 `glossary.build(rows, 'hybrid', ...)`
 - Then 未知 `source` 不进入结果，两次返回逐元素一致
+
+### Requirement: 术语请求按剧情时间顺序附带出现上下文
+
+术语自举阶段的译名请求（说话人标签翻译 `hymt3_label_prompt`、候选批量清洗 `clean_with_model`）MUST 为术语附带其在 `rows` 中最先出现的至多 `CONTEXT_LIMIT`（3）行上下文，编号顺序等于行序（剧情时间顺序）；上下文由 `glossary.term_contexts` 以字符窗口（`CONTEXT_WINDOW=30`）纯本地确定性截取并经 `glossary.context_lines` 格式化，MUST NOT 引入任何源语言词表；提示 MUST 声明上下文只读、不翻译不输出；批量清洗在传入非空 `rows` 时 MUST 将每批条数收窄至 `CONTEXT_CLEAN_CHUNK`（10）并在 JSON schema 设 `maxItems` 且按 `source` 去重；缺少上下文来源（空 `rows` 或空 `contexts`）时 MUST 退回无上下文的原行为；主批翻译的 `# 术语参考` 块保持紧凑 `source → target` 对照，不附加上下文片段。
+
+#### Scenario: 自举请求按行序附上下文且分块去重受控
+
+- Given 同一术语在 `rows` 中按先后顺序出现多行且候选清洗收到重复 `source` 项
+- When 构造标签提示 `hymt3_label_prompt` 与批量清洗请求 `clean_with_model(..., rows=rows)`
+- Then 编号行先后顺序等于行序，有 `rows` 时按 `CONTEXT_CLEAN_CHUNK` 分块且 schema 设 `maxItems` 并按 `source` 去重，未提供上下文时不出现编号行

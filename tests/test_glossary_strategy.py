@@ -20,6 +20,7 @@ for entry in (ROOT, SCRIPTS):
         sys.path.insert(0, str(entry))
 
 import glossary  # noqa: E402
+import glossary_eval  # noqa: E402
 from tests.test_studio_options_symptom import pc2android  # noqa: E402
 
 ROWS = [
@@ -64,10 +65,114 @@ class TestFrequencyCandidates(unittest.TestCase):
         self.assertIn('候选术语', seen[0])
 
 
+class TestChronologicalTermContext(unittest.TestCase):
+
+    def test_contexts_follow_row_order_and_respect_limit(self):
+        rows = ['x1 天狗 a', 'nothing here', 'x2 天狗 b', 'x3 天狗 c', 'x4 天狗 d']
+        self.assertEqual(
+            ['x1 天狗 a', 'x2 天狗 b', 'x3 天狗 c'],
+            glossary.term_contexts('天狗', rows))
+        self.assertEqual(['x1 天狗 a'], glossary.term_contexts('天狗', rows, limit=1))
+        self.assertEqual([], glossary.term_contexts('未知', rows))
+
+    def test_context_window_truncates_with_ellipsis_and_collapses_whitespace(self):
+        row = 'a' * 50 + ' 天狗\n' + 'b' * 50
+        (snippet,) = glossary.term_contexts('天狗', [row], window=5)
+        self.assertTrue(snippet.startswith('…') and snippet.endswith('…'))
+        self.assertNotIn('\n', snippet)
+        self.assertIn('天狗', snippet)
+
+    def test_cleaning_prompt_lists_term_contexts_chronologically(self):
+        seen = []
+
+        def request(prompt, max_tokens, schema):
+            seen.append(prompt)
+            return '[]'
+
+        rows = ['天狗先出现', '无关', '第二次天狗', '第三次天狗现身']
+        glossary.clean_with_model([('天狗', 3)], request, '简体中文', rows=rows)
+        prompt = seen[0]
+        first, second, third = (
+            prompt.index('1. 天狗先出现'),
+            prompt.index('2. 第二次天狗'),
+            prompt.index('3. 第三次天狗现身'),
+        )
+        self.assertLess(first, second)
+        self.assertLess(second, third)
+        self.assertIn('时间顺序', prompt)
+
+    def test_cleaning_without_rows_keeps_bare_entries(self):
+        seen = []
+        glossary.clean_with_model(
+            [('天狗', 3)], lambda prompt, *a: seen.append(prompt) or '[]', '简体中文')
+        self.assertIn('天狗（3 次）', seen[0])
+        self.assertNotIn('1. ', seen[0])
+
+    def test_label_translation_receives_chronological_contexts(self):
+        received = []
+
+        def translate_label(label, contexts):
+            received.append((label, contexts))
+            return '遥'
+
+        rows = ['【ハルカ】おはよう', '地の文', '【ハルカ】さようなら']
+        glossary.build(rows, 'rules', translate_label, lambda *a: '[]', '简体中文')
+        self.assertEqual([('【ハルカ】', ['【ハルカ】おはよう', '【ハルカ】さようなら'])], received)
+
+    def test_label_prompt_appends_ordered_contexts(self):
+        module = pc2android()
+        prompt = module.hymt3_label_prompt('【ハルカ】', 'en', ['【ハルカ】あ', '【ハルカ】い'])
+        self.assertIn('翻译成English', prompt)
+        self.assertLess(prompt.index('1. 【ハルカ】あ'), prompt.index('2. 【ハルカ】い'))
+        bare = module.hymt3_label_prompt('【ハルカ】', 'en')
+        self.assertNotIn('1. ', bare)
+
+    def test_context_cleaning_uses_smaller_chunks_to_fit_a_server_slot(self):
+        seen = []
+        candidates = [(f'語{i:02d}', 2) for i in range(25)]
+        rows = [f'文脈 {source} 文脈' for source, _ in candidates]
+        glossary.clean_with_model(
+            candidates, lambda prompt, *a: seen.append(prompt) or '[]', '简体中文', rows=rows)
+        self.assertEqual(3, len(seen))
+        plain = []
+        glossary.clean_with_model(
+            candidates, lambda prompt, *a: plain.append(prompt) or '[]', '简体中文')
+        self.assertEqual(1, len(plain))
+
+    def test_cleaning_bounds_schema_items_and_deduplicates_sources(self):
+        schemas = []
+
+        def request(prompt, max_tokens, schema):
+            schemas.append(schema)
+            return json.dumps([
+                {'source': '天狗', 'target': '天狗', 'keep': True},
+                {'source': '天狗', 'target': '天狗二号', 'keep': True},
+                {'source': '廊下', 'target': '走廊', 'keep': True},
+            ], ensure_ascii=False)
+
+        kept = glossary.clean_with_model(
+            [('天狗', 3), ('廊下', 2)], request, '简体中文', rows=['天狗の廊下'])
+        self.assertEqual(2, schemas[0]['maxItems'])
+        self.assertEqual([('天狗', '天狗'), ('廊下', '走廊')], kept)
+
+    def test_glossary_eval_label_request_includes_chronological_contexts(self):
+        prompts = []
+
+        def request(prompt, max_tokens, schema=None):
+            prompts.append(prompt)
+            return '遥'
+
+        rows = ['【ハルカ】おはよう', '地の文', '【ハルカ】さようなら']
+        glossary_eval.score(rows, {}, None, 'rules', request)
+        self.assertEqual(1, len(prompts))
+        self.assertIn('# 标签上下文', prompts[0])
+        self.assertLess(prompts[0].index('1. 【ハルカ】おはよう'), prompts[0].index('2. 【ハルカ】さようなら'))
+
+
 class TestHybridBuild(unittest.TestCase):
 
     def test_hybrid_merges_rules_and_cleaned_terms(self):
-        def translate_label(label):
+        def translate_label(label, contexts):
             return '遥'
 
         def request(prompt, max_tokens, schema):
@@ -84,7 +189,7 @@ class TestHybridBuild(unittest.TestCase):
         self.assertGreaterEqual(meta['kept'], 1)
 
     def test_label_translation_failure_falls_back_to_the_label(self):
-        def translate_label(label):
+        def translate_label(label, contexts):
             raise RuntimeError('server down')
 
         built, _ = glossary.build(['【ハルカ】おはよう'], 'rules', translate_label,

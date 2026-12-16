@@ -30,7 +30,7 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
         }
         seen_labels = []
 
-        def translate_label(label):
+        def translate_label(label, contexts):
             seen_labels.append(label)
             return replies[label]
 
@@ -52,7 +52,7 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
         self.assertEqual(6, len(seen_labels))
 
     def test_label_failure_falls_back_and_hardcoded_symbols_removed(self):
-        def failing_label(label):
+        def failing_label(label, contexts):
             raise RuntimeError('model server unavailable')
 
         first, _ = glossary.build(
@@ -114,7 +114,7 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
             self.assertFalse(glossary.is_hint_term(invalid), f'invalid shape accepted: {invalid}')
 
     def test_cache_identity_v3_and_cleaning_fallback_preserves_labels(self):
-        self.assertEqual('glossary=hybrid-v4', glossary.CACHE_IDENTITY)
+        self.assertEqual('glossary=hybrid-v5', glossary.CACHE_IDENTITY)
         self.assertEqual(14, glossary.MAX_NGRAM)
         self.assertEqual(14, glossary.HINT_MAX_KANJI_LEN)
         self.assertEqual(150, glossary.MAX_CANDIDATES)
@@ -129,7 +129,7 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
         def failing_cleaner(prompt, max_tokens, schema):
             raise RuntimeError('cleaner offline')
 
-        built, meta = glossary.build(rows, 'hybrid', lambda label: label, failing_cleaner, '简体中文')
+        built, meta = glossary.build(rows, 'hybrid', lambda label, contexts: label, failing_cleaner, '简体中文')
         self.assertEqual([('【男子】', '【男子】')], built)
         self.assertTrue(meta.get('cleaning_failed'))
         self.assertEqual(0, meta['kept'])
@@ -152,8 +152,8 @@ class TestGlossaryNoHardcoding(unittest.TestCase):
                 '{"source":"星辰盤","target":"星辰盘","keep":true}]'
             )
 
-        first, meta = glossary.build(rows, 'hybrid', lambda label: label, cleaner, '简体中文')
-        second, _ = glossary.build(rows, 'hybrid', lambda label: label, cleaner, '简体中文')
+        first, meta = glossary.build(rows, 'hybrid', lambda label, contexts: label, cleaner, '简体中文')
+        second, _ = glossary.build(rows, 'hybrid', lambda label, contexts: label, cleaner, '简体中文')
         self.assertEqual(first, second)
         mapping = dict(first)
         self.assertNotIn('捏造詞', mapping)
