@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/rgss3_localization.py
++++ b/skills/pc2android/scripts/rgss3_localization.py
+@@ -464,7 +464,7 @@
+         archive = rgss3_archive.Archive(archive_path)
+         for entry in archive.entries:
+             basename = entry.name.split('/')[-1]
+-            if not basename.endswith(suffix) or not _is_text_file(basename):
++            if not basename.endswith('.rvdata2') or not _is_text_file(basename):
+                 continue
+             try:
+                 data = archive.read(entry)

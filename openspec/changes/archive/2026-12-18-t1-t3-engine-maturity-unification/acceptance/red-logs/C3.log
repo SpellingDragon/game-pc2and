@@ -1,0 +1,15 @@
+test_qlie_and_krkr_open_ledgers_zero_unadjudicated (tests.test_open_census_qlie_krkr.TestOpenCensusQlieKrkr.test_qlie_and_krkr_open_ledgers_zero_unadjudicated) ... FAIL
+test_qlie_krkr_rejects_unadjudicated_row (tests.test_open_census_qlie_krkr.TestOpenCensusQlieKrkr.test_qlie_krkr_rejects_unadjudicated_row) ... ok
+
+======================================================================
+FAIL: test_qlie_and_krkr_open_ledgers_zero_unadjudicated (tests.test_open_census_qlie_krkr.TestOpenCensusQlieKrkr.test_qlie_and_krkr_open_ledgers_zero_unadjudicated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_open_census_qlie_krkr.py", line 82, in test_qlie_and_krkr_open_ledgers_zero_unadjudicated
+    self.assertIn("qlie", MANAGED_ENGINES)
+AssertionError: 'qlie' not found in ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop', 'willplus', 'reallive', 'malie', 'siglus')
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.013s
+
+FAILED (failures=1)

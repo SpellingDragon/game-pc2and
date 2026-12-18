@@ -2,7 +2,7 @@
 
 本页是 game-pc2and 自动翻译的总览：为什么这样分层、一次运行发生什么、哪些引擎已覆盖、质量结论到什么程度，以及与本项目相关的上游/参考项目。实现细节以代码为准，并分散在[翻译流程](translation-pipeline.md)、[术语策略与评估](glossary-strategy.md)、[构建断点](build-checkpoints.md)和[翻译 LQA](translation-lqa.md)中。
 
-> 发布范围：`v2.6.0`（旧编号 1.8.0）的自动翻译覆盖 RPG Maker MV/MZ 与 QLIE；`v2.7.0`–`v2.8.2` 补齐 WillPlus/AdvHD、KiriKiri、Aoi/Pasture/SRPG Studio/Artemis/Bishop 适配器、v4 零源语言硬编码管线，以及译文控制字符与结构化泄漏双闸门防御（`tests/test_glyph_control_l10n_guard.py`）。以实际使用的提交或发布页为准。
+> 发布范围：`v2.6.0`（旧编号 1.8.0）的自动翻译覆盖 RPG Maker MV/MZ 与 QLIE；`v2.7.0`–`v2.8.2` 补齐 WillPlus/AdvHD、KiriKiri、Aoi/Pasture/SRPG Studio/Artemis/Bishop 适配器、v4 零源语言硬编码管线及双闸门防御；`v2.10.0` 进一步统一 T3（RealLive/Malie/Siglus）`extract_units` 与运行时覆盖挂载、修正显式 `localization_engine='krkr'` 路由直达 `_KRKR`、扩展 RGSS1/2/3 与 Godot 3/4/C# 全版本本地化（`godot_localization.py` + `TranslationServer` + 中文字体回退）并全部接入 `hymt3`/Studio。以实际使用的提交或发布页为准。
 
 ## 设计原则
 
@@ -74,14 +74,17 @@ XLSX 对照表与标准表同时存在时，XLSX 按原文填，TSV 按 key 覆�
 
 | 引擎 | 抽取 | 回写 | 备注 |
 |---|---|---|---|
-| RPG Maker MV/MZ | `data/*.json` 对话、选项、数据库字段 | 按 key 写回 JSON；控制码保护、行数守卫 | 选项逐项抽取；字体自愈 |
+| RPG Maker MV/MZ | `data/*.json` 对话、选项、数据库字段 | 按 key 写回 JSON；控制码保护、行数守卫 | 选项逐项抽取；字体自愈；仅 `rpgm` 强制等行数 |
+| RGSS1 / RGSS2 / RGSS3 | `Game.rgssad`/`.rgss2a`/`.rgss3a` 与散装 `Data/*.{rxdata,rvdata,rvdata2}` 事件、对话、选项与数据库字段 | 按 key 就地重写 Ruby Marshal 并按原归档版本回封（或写散装副本）；source 漂移守卫 | `post_apply` 注入中文字体（`inject_zh_font`）；三代统一接入 `hymt3` 与 Studio |
+| Godot 3 / 4 / C# | `godot_localization.py` 解析 `.po`/`.csv`/`.tscn`/`.tres`/`.gd`/`.cs` 文本单元 | 生成 `pc2a_l10n.po` 并注册至暂存 `project.godot` 的 `TranslationServer`（含引导脚本），原工程只读 | `post_apply` 处理中文字体回退；支持 Godot 3（`config_version=4`）、Godot 4（`config_version=5`）与 C# 工程 |
 | QLIE | `data*.pack` 剧本行；跳过 `^` 命令、`@@` 标签、反斜杠命令行、非 CJK 行 | 按 key 写覆盖包；source 漂移、选项数守卫 | 无对照表可直接抽取；`^select` 选项数校验属于 QLIE 适配器，不是标准表公共字段 |
 | WillPlus/AdvHD | WS2 V3 的 `0x14` 消息、`0x15` 人名、`0x0F` 选项 | 按 key 重写 WS2；SJIS 隧道编码、跳转地址重映射、重建 ARC | 目标字不可表示时写 `sjis_ext.bin` |
-| KiriKiri | XP3 内 KAG `.ks` 消息行、`name/hint` 属性；跳过 TJS 代码/注释 | 按 key 重写 UTF-8；XP3 原位重建 | 未修改条目逐字节保留 |
-| Aoi / Pasture / SRPG Studio / Artemis / Bishop | 只读解析器：`*.vfs` 的 AOIEV8 脚本行；`game.exe` 的 UTF-16LE 文本池；`data.dts` 记录与 JS 源、项目/UI 文本；`pf8` 卷内 `.ast`/`.lua`/`.iet`；`bsxx.dat` 消息块 | 按 key 写运行时覆盖表 `pc2android-l10n.tsv`（`TextRun` 整串精确替换），原始容器零改写 | 覆盖表按 `build` 指纹防漂移；归档回写逃生门默认关闭 |
-| 其他 CrySirror 引擎 | 无 hymt3 抽取 | 覆盖包 / 脚本回写 | 仍可用 XLSX 或标准表按原文匹配 |
+| KiriKiri | XP3 内 KAG `.ks` 消息行、`name/hint` 属性；跳过 TJS 代码/注释 | 按 key 重写 UTF-8；XP3 v2 原位重建（未修改条目逐字节保留） | 显式 `localization_engine='krkr'` 优先路由至 `_KRKR` 适配器（不落入 `_PACK`），保留完整 `extract` 能力 |
+| Aoi / Pasture / SRPG Studio / Artemis / Bishop | 只读解析器：`*.vfs` 的 AOIEV8 脚本行；`game.exe` 的 UTF-16LE 文本池；`data.dts` 记录与 JS 源、项目/UI 文本；动态 `root.pfs*` 卷内 `.ast`/`.lua`/`.iet`；`bsxx.dat` 消息块 | 按 key 写运行时覆盖表 `pc2android-l10n.tsv`（`TextRun` 整串精确替换），原始容器零改写 | 覆盖表按 `build` 指纹防漂移（Artemis 动态发现任意数量 `root.pfs*` 分卷）；归档回写逃生门默认关闭 |
+| RealLive / Malie / Siglus（T3） | 标准 `extract_units`：RealLive `Seen.txt`/剧本行、Malie `*.lib`/加密剧本、Siglus `Scene.pck` 剧本字符串表 | 产出只读覆盖产物并自动挂载至暂存游戏根：RealLive 散装 `SEENnnnn.TXT`、Malie `*-loc.pack`、Siglus `Scene-loc.pck`（与 `Scene.pck` 并列），原档零改写 | 全面接入 `hymt3` 与 Studio 翻译选项；损坏覆盖包具名报错不静默吞错 |
+| 其他 L1 透传 / 纯前端 WebView（NW.js/Electron） | 无 `hymt3` 抽取（`ensure_hymt3_engine_supported` 抛 `LocalizationEngineError`） | — | NW.js/Electron 与未接本地化适配器的 L1 透传引擎显式拒绝 `hymt3` |
 
-适配器注册表在 `skills/pc2android/scripts/localization_adapters.py`；是否有本地模型翻译能力，取决于适配器是否提供 `extract`，不再散落引擎名判断。
+适配器注册表在 `skills/pc2android/scripts/localization_adapters.py`；是否有本地模型翻译能力，取决于适配器是否提供 `extract`（`adapter.can_extract`），不再散落引擎名判断。
 
 ## 零启动与术语
 

@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -6949,7 +6949,6 @@
+ }
+ 
+ _CARRYOVER_RESOURCE_DERIVERS = {
+-    "aoi": _aoi_expected_resources,
+     "pasture": _pasture_expected_resources,
+     "artemis": _artemis_expected_resources,
+     "bishop": _bishop_expected_resources,

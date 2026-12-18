@@ -12,8 +12,29 @@ CATEGORIES = (
     "preprocess-substitute",
 )
 CANONICAL_CATEGORIES = frozenset(CATEGORIES)
+MANAGED_ENGINES = (
+    "aoi",
+    "pasture",
+    "srpgstudio",
+    "artemis",
+    "bishop",
+    "willplus",
+    "qlie",
+    "krkr",
+    "reallive",
+    "malie",
+    "siglus",
+)
+ENGINE_CRATE_DIRS = {
+    "siglus": "crysirror-siglus-integrated",
+}
 LEDGER_COLUMNS = ("id", "surface", "native_status", "category", "evidence")
 LEDGER_FILENAME = "open-ledger.tsv"
+
+
+def engine_crate_dir(engine):
+    """Directory name under crates/ that holds an engine's open ledger."""
+    return ENGINE_CRATE_DIRS.get(engine, f"crysirror-{engine}")
 
 
 def _is_tier_exempt_token(value):
@@ -44,8 +65,8 @@ def _validate_row(row, location):
     for field in ("id", "surface", "native_status"):
         if not row[field]:
             errors.append(f"{location}: missing required '{field}' in row {row!r}")
-    if _is_tier_exempt_token(row["native_status"]):
-        errors.append(f"{location}: tier_exempt native_status rejected in row {row!r}")
+        elif _is_tier_exempt_token(row[field]):
+            errors.append(f"{location}: tier_exempt {field} rejected in row {row!r}")
     category = row["category"]
     if category not in CANONICAL_CATEGORIES:
         errors.append(
@@ -69,20 +90,23 @@ def _is_adjudicated_row(row):
     evidence = str(row.get("evidence") or "").strip()
     if category not in CANONICAL_CATEGORIES or not evidence:
         return False
-    if _is_tier_exempt_token(row.get("native_status")):
-        return False
+    for field in ("id", "surface", "native_status"):
+        if _is_tier_exempt_token(row.get(field)):
+            return False
     return True
 
 
 def _parse_ledger(ledger_path, *, strict):
     if not ledger_path.is_file():
-        return None, [], 0
+        return None, [], 0, set()
 
     text = ledger_path.read_text(encoding="utf-8-sig")
     header = None
     rows = []
     errors = []
     bad_rows = 0
+    seen_ids = {}
+    bad_indices = set()
 
     for lineno, raw_line in enumerate(text.splitlines(), start=1):
         if not raw_line.strip() or raw_line.lstrip().startswith("#"):
@@ -97,7 +121,7 @@ def _parse_ledger(ledger_path, *, strict):
                 )
                 if strict:
                     raise ValueError(msg)
-                return [], [msg], 1
+                return [], [msg], 1, set()
             header = tuple(cells)
             continue
 
@@ -114,11 +138,21 @@ def _parse_ledger(ledger_path, *, strict):
 
         row = dict(zip(header, cells))
         row_errors = _validate_row(row, location)
+        row_id = row["id"]
+        if row_id:
+            first_lineno = seen_ids.get(row_id)
+            if first_lineno is not None:
+                row_errors.append(
+                    f"{location}: duplicate id {row_id!r} (first seen at line {first_lineno})"
+                )
+            else:
+                seen_ids[row_id] = lineno
         if row_errors:
             if strict:
                 raise ValueError(row_errors[0])
             errors.extend(row_errors)
             bad_rows += 1
+            bad_indices.add(len(rows))
         rows.append(row)
 
     if header is None:
@@ -128,34 +162,39 @@ def _parse_ledger(ledger_path, *, strict):
         )
         if strict:
             raise ValueError(msg)
-        return [], [msg], 1
+        return [], [msg], 1, set()
 
-    return rows, errors, bad_rows
+    return rows, errors, bad_rows, bad_indices
 
 
 def load_ledger(ledger):
     """Parse an engine open-ledger.tsv into row dicts; return None if missing."""
     if ledger is None:
         return None
-    rows, _, _ = _parse_ledger(Path(ledger), strict=True)
+    rows, _, _, _ = _parse_ledger(Path(ledger), strict=True)
     return rows
 
 
-def scan_engine(root, engine):
+def scan_engine(root, engine, *, require_non_empty=False):
     """Read-only scan of an engine's open-ledger.tsv and tier-exemption status."""
     engine_name = str(engine).strip() if engine is not None else ""
     if not engine_name or "/" in engine_name or "\\" in engine_name or ".." in engine_name:
         raise ValueError(f"invalid engine identifier: {engine!r}")
 
     root_path = Path(root)
-    crate_dir = root_path / "crates" / f"crysirror-{engine_name}"
+    crate_dir = root_path / "crates" / engine_crate_dir(engine_name)
     ledger_path = crate_dir / LEDGER_FILENAME
 
-    rows, errors, bad_rows = _parse_ledger(ledger_path, strict=False)
+    rows, errors, bad_rows, bad_indices = _parse_ledger(ledger_path, strict=False)
     exists = rows is not None
     if rows is None:
         rows = []
         errors.insert(0, f"missing open-ledger.tsv for {engine_name}: {ledger_path}")
+        bad_rows = max(bad_rows, 1)
+    elif require_non_empty and not rows:
+        errors.append(
+            f"empty open-ledger.tsv for {engine_name}: {ledger_path} (expected adjudicated rows)"
+        )
         bad_rows = max(bad_rows, 1)
 
     exempt_configs = _find_tier_exempt_configs(root_path, crate_dir)
@@ -165,8 +204,8 @@ def scan_engine(root, engine):
         bad_rows = max(bad_rows, 1)
 
     counts = {category: 0 for category in CATEGORIES}
-    for row in rows:
-        if not _validate_row(row, "row"):
+    for index, row in enumerate(rows):
+        if index not in bad_indices:
             counts[row["category"]] += 1
 
     return {
@@ -200,7 +239,19 @@ def unadjudicated(report):
             return max(explicit, 1 if errors else 0)
         return len(errors) if errors else 1
 
-    row_bad = sum(1 for row in rows if not _is_adjudicated_row(row))
+    row_bad = 0
+    seen_ids = set()
+    for row in rows:
+        duplicate_id = False
+        if isinstance(row, dict):
+            row_id = str(row.get("id") or "").strip()
+            if row_id:
+                if row_id in seen_ids:
+                    duplicate_id = True
+                else:
+                    seen_ids.add(row_id)
+        if duplicate_id or not _is_adjudicated_row(row):
+            row_bad += 1
     if row_bad > 0:
         return max(row_bad, explicit)
     if explicit > 0:

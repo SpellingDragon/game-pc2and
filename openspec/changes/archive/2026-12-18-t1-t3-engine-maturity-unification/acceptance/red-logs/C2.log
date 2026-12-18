@@ -1,0 +1,28 @@
+test_carryover_five_engines_derive_expected_resources (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_carryover_five_engines_derive_expected_resources) ... FAIL
+test_carryover_derivation_rejects_empty_game_dir (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_carryover_derivation_rejects_empty_game_dir) ... FAIL
+
+======================================================================
+FAIL: test_carryover_five_engines_derive_expected_resources (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_carryover_five_engines_derive_expected_resources)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 1559, in test_carryover_five_engines_derive_expected_resources
+    self.assertEqual(derived["status"], "available")
+AssertionError: 'unavailable' != 'available'
+- unavailable
+? --
++ available
+
+
+======================================================================
+FAIL: test_carryover_derivation_rejects_empty_game_dir (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_carryover_derivation_rejects_empty_game_dir)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 1647, in test_carryover_derivation_rejects_empty_game_dir
+    with self.assertRaises(render_evidence.RenderEvidenceError, msg=f"{engine}:{target}"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RenderEvidenceError not raised : aoi:/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-render-gate-5e6k7lrz/empty-game-dir
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.016s
+
+FAILED (failures=2)

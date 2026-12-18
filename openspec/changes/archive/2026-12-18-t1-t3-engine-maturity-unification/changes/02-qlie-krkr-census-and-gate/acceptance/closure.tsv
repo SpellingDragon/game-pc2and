@@ -1,0 +1,4 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+02.1	skills/pc2android/scripts/open_census.py	scan_engine	test_qlie_and_krkr_open_ledgers_zero_unadjudicated	test_qlie_krkr_rejects_unadjudicated_row	只读扫描 open-ledger.tsv，不修改源码	无持久状态	幂等重扫	test_qlie_krkr_rejects_unadjudicated_row	
+02.2	skills/pc2android/scripts/render_evidence.py	expected_assets	test_qlie_and_krkr_derive_expected_resources	test_qlie_krkr_derivation_rejects_missing_archives	只读解析 data*.pack 与 *.xp3/散装目录；只读校验 CrySirror fork 基线，零改写外部 Rust 源码	无持久状态	幂等推导与基线核验	test_qlie_krkr_derivation_rejects_missing_archives	
+02.3	skills/pc2android/scripts/pc2android.py	evaluate_resource_evidence_bound	test_delivery_qlie_and_krkr_registered_and_gate_bound	test_delivery_qlie_krkr_rejects_missing_frame_manifest	产出绑定 artifact_sha 的 qlie/krkr 双 TSV 证据并同步合格 APK	无持久状态	支持整轮幂等重跑	test_delivery_qlie_krkr_rejects_missing_frame_manifest	

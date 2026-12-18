@@ -1,0 +1,31 @@
+# Red reproduction log for C2 (test_near_black_frames_never_pass_visual_plane)
+# Source: minimal semantic mutation acceptance/mutations/C2.patch applied & reverted during archive closure (2026-12-17)
+# Also linked to Day-1 baseline red evidence (2026-12-15): acceptance/red/render-evidence-day1.log
+# Command: python3 -m unittest tests.test_render_evidence_gate.TestRenderEvidenceGate.test_srpg_title_requires_scene_background_asset tests.test_render_evidence_gate.TestRenderEvidenceGate.test_near_black_frames_never_pass_visual_plane tests.test_render_evidence_gate.TestRenderEvidenceGate.test_gate_rejects_self_reported_runtime_evidence_without_frames -v
+# Exit code: 1
+
+
+test_srpg_title_requires_scene_background_asset (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_srpg_title_requires_scene_background_asset) ... FAIL
+test_near_black_frames_never_pass_visual_plane (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_near_black_frames_never_pass_visual_plane) ... FAIL
+test_gate_rejects_self_reported_runtime_evidence_without_frames (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_gate_rejects_self_reported_runtime_evidence_without_frames) ... ok
+
+======================================================================
+FAIL: test_srpg_title_requires_scene_background_asset (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_srpg_title_requires_scene_background_asset)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 279, in test_srpg_title_requires_scene_background_asset
+    self.assertTrue(stats["near_black"], stats)
+AssertionError: False is not true : {'width': 480, 'height': 216, 'size': (480, 216), 'mean': 1.17, 'dark_fraction': 0.9938, 'lit_fraction': 0.0062, 'unique_colors': 5, 'near_black': False, 'near_uniform': False, 'visible': True, 'path': '/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-render-gate-ciqsqi0e/black-text.png'}
+
+======================================================================
+FAIL: test_near_black_frames_never_pass_visual_plane (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_near_black_frames_never_pass_visual_plane)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 325, in test_near_black_frames_never_pass_visual_plane
+    self.assertFalse(stats["visible"], f"{path.name}: {stats}")
+AssertionError: True is not false : text-only.png: {'width': 480, 'height': 216, 'size': (480, 216), 'mean': 1.17, 'dark_fraction': 0.9938, 'lit_fraction': 0.0062, 'unique_colors': 5, 'near_black': False, 'near_uniform': False, 'visible': True, 'path': '/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-render-gate-gtgweaym/text-only.png'}
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.137s
+
+FAILED (failures=2)

@@ -27,16 +27,19 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import font_fallback
+import godot_localization
 import krkr_localization
-import localization
-import localization_dispatch
 import localization_table
+import malie_localization
 import qlie_localization
+import reallive_localization
 import rgss3_localization
 import rpgm_localization
+import siglus_localization
 import willplus_localization
 
 RPGM_ENGINES = ('rmmv', 'rmmz')
+RGSS_ENGINES = ('rgss1', 'rgss2', 'rgss3')
 CRYSIRROR_TEXT_ENGINES = ('aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop')
 
 
@@ -81,13 +84,17 @@ def _rpgm_post_apply(staged_root, table, executable=None):
     return font_fallback.ensure_glyph_coverage(_rpgm_assets(staged_root), text)
 
 
-def _rgss3_extract(game_root, executable=None):
+def _rgss_extract(engine, game_root, executable=None):
     del executable
     units = rgss3_localization.extract_units_for_root(Path(game_root))
     return localization_table.LocalizationTable(
-        engine='rgss3',
+        engine=engine,
         entries=[localization_table.TableEntry(key, text) for key, text in units],
     )
+
+
+def _rgss3_extract(game_root, executable=None):
+    return _rgss_extract('rgss3', game_root, executable)
 
 
 def _rgss3_apply(staged_root, table, executable=None):
@@ -143,12 +150,66 @@ def _krkr_apply(staged_root, table, executable=None):
     return krkr_localization.apply_table(Path(staged_root), table)
 
 
-def _pack_apply(engine):
-    def apply(staged_root, table, executable=None):
-        catalog = localization.LocalizationCatalog.from_exact_map(
-            table.exact_map(), engine, source_name=table.source_name)
-        return localization_dispatch.localize_game(engine, Path(staged_root), catalog, executable)
-    return apply
+def _reallive_extract(game_root, executable=None):
+    units = reallive_localization.extract_units(game_root, executable)
+    return localization_table.LocalizationTable(
+        engine='reallive',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+    )
+
+
+def _reallive_apply(staged_root, table, executable=None):
+    return reallive_localization.apply_table(Path(staged_root), table, executable)
+
+
+def _malie_extract(game_root, executable=None):
+    units = malie_localization.extract_units(game_root, executable)
+    return localization_table.LocalizationTable(
+        engine='malie',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+    )
+
+
+def _malie_apply(staged_root, table, executable=None):
+    return malie_localization.apply_table(Path(staged_root), table, executable)
+
+
+def _siglus_extract(game_root, executable=None):
+    units = siglus_localization.extract_units(game_root, executable)
+    return localization_table.LocalizationTable(
+        engine='siglus',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+    )
+
+
+def _siglus_apply(staged_root, table, executable=None):
+    return siglus_localization.apply_table(Path(staged_root), table, executable)
+
+
+def _godot_extract(game_root, executable=None):
+    del executable
+    root = Path(game_root)
+    units = godot_localization.extract_units(root)
+    return localization_table.LocalizationTable(
+        engine='godot',
+        entries=[localization_table.TableEntry(key, text) for key, text in units],
+        build=godot_localization.project_fingerprint(root),
+    )
+
+
+def _godot_apply(staged_root, table, executable=None):
+    del executable
+    return godot_localization.apply_table(Path(staged_root), table)
+
+
+def _godot_post_apply(staged_root, table, executable=None):
+    del executable
+    text = '\n'.join(table.targets())
+    if not text:
+        return None
+    root = Path(staged_root)
+    return godot_localization.ensure_zh_font(
+        root, text, config_version=godot_localization.project_config_version(root))
 
 
 def _sha256_file(path):
@@ -189,10 +250,29 @@ def _srpgstudio_fingerprint(game_root):
     return _containers_digest('srpgstudio', game_root, ('data.dts',))
 
 
+def _artemis_volumes(game_root):
+    root = Path(game_root)
+    base = root / 'root.pfs'
+    if not base.is_file():
+        raise RuntimeError(f'artemis localization fingerprint requires {base}')
+    numbered = []
+    for path in root.iterdir():
+        if not path.is_file():
+            continue
+        name = path.name
+        if not name.startswith('root.pfs.'):
+            continue
+        suffix = name[len('root.pfs.'):]
+        if not suffix or not (suffix.isascii() and suffix.isdigit()):
+            continue
+        numbered.append((int(suffix), name))
+    numbered.sort()
+    return ('root.pfs', *(name for _, name in numbered))
+
+
 def _artemis_fingerprint(game_root):
-    return _containers_digest(
-        'artemis', game_root,
-        ('root.pfs', 'root.pfs.000', 'root.pfs.001', 'root.pfs.002'))
+    root = Path(game_root)
+    return _containers_digest('artemis', root, _artemis_volumes(root))
 
 
 def _bishop_fingerprint(game_root):
@@ -243,19 +323,31 @@ def _crysirror_adapter(engine):
 
 
 _RPGM = EngineAdapter('rpgm', _rpgm_extract, _rpgm_apply, _rpgm_post_apply, exact_newlines=True)
+_RGSS1 = EngineAdapter(
+    'rgss1', functools.partial(_rgss_extract, 'rgss1'), _rgss3_apply, _rgss3_post_apply)
+_RGSS2 = EngineAdapter(
+    'rgss2', functools.partial(_rgss_extract, 'rgss2'), _rgss3_apply, _rgss3_post_apply)
 _RGSS3 = EngineAdapter('rgss3', _rgss3_extract, _rgss3_apply, _rgss3_post_apply)
 _QLIE = EngineAdapter('qlie', _qlie_extract, _qlie_apply)
 _WILLPLUS = EngineAdapter('willplus', _willplus_extract, _willplus_apply)
 _KRKR = EngineAdapter('krkr', _krkr_extract, _krkr_apply)
+_REALLIVE = EngineAdapter('reallive', _reallive_extract, _reallive_apply)
+_MALIE = EngineAdapter('malie', _malie_extract, _malie_apply)
+_SIGLUS = EngineAdapter('siglus', _siglus_extract, _siglus_apply)
+_GODOT = EngineAdapter(
+    'godot', _godot_extract, _godot_apply, _godot_post_apply,
+    fingerprint=godot_localization.project_fingerprint,
+)
 _PACK = {
-    engine: EngineAdapter(engine, None, _pack_apply(engine))
-    for engine in localization_dispatch.ENGINES
+    'reallive': _REALLIVE,
+    'malie': _MALIE,
+    'siglus': _SIGLUS,
 }
 _CRYSIRROR_TEXT = {engine: _crysirror_adapter(engine) for engine in CRYSIRROR_TEXT_ENGINES}
 _ADAPTERS_BY_NAME = {
     adapter.name: adapter
-    for adapter in (_RPGM, _RGSS3, _QLIE, _WILLPLUS, _KRKR,
-                    *_PACK.values(), *_CRYSIRROR_TEXT.values())
+    for adapter in (*_PACK.values(), _RPGM, _RGSS1, _RGSS2, _RGSS3, _QLIE, _WILLPLUS, _KRKR,
+                    _GODOT, *_CRYSIRROR_TEXT.values())
 }
 
 
@@ -269,11 +361,19 @@ def adapter_for(engine, *, qlie=False, willplus=False, krkr=False, localization_
     """Return the adapter for a detected engine, or ``None`` when it is not localizable."""
     if engine in RPGM_ENGINES:
         return _RPGM
+    if engine == 'rgss1':
+        return _RGSS1
+    if engine == 'rgss2':
+        return _RGSS2
     if engine == 'rgss3':
         return _RGSS3
+    if engine == 'godot':
+        return _GODOT
     if engine == 'crysirror':
         if qlie:
             return _QLIE
+        if localization_engine == 'krkr':
+            return _KRKR
         if localization_engine in _PACK:
             return _PACK[localization_engine]
         if localization_engine in _CRYSIRROR_TEXT:
@@ -334,4 +434,4 @@ def gate_archive_writeback(engine, evidence_path=None):
 
 
 __all__ = ['EngineAdapter', 'adapter_for', 'gate_archive_writeback', 'requires_exact_newlines',
-           'CRYSIRROR_TEXT_ENGINES', 'RPGM_ENGINES', 'WRITEBACK_APPROVED_ENGINES']
+           'CRYSIRROR_TEXT_ENGINES', 'RPGM_ENGINES', 'RGSS_ENGINES', 'WRITEBACK_APPROVED_ENGINES']

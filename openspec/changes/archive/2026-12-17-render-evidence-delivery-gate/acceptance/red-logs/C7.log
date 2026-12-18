@@ -1,0 +1,22 @@
+# Red reproduction log for C7 (test_resource_manifest_completeness_rejects_extra_and_missing)
+# Source: minimal semantic mutation acceptance/mutations/C7.patch applied & reverted during archive closure (2026-12-17)
+# Command: python3 -m unittest tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_completeness_rejects_extra_and_missing tests.test_render_evidence_gate.TestRenderEvidenceGate.test_allowed_format_and_asset_substitution_without_anomaly tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_rejects_unregistered_substitution_anomaly -v
+# Exit code: 1
+
+
+test_resource_manifest_completeness_rejects_extra_and_missing (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_completeness_rejects_extra_and_missing) ... FAIL
+test_allowed_format_and_asset_substitution_without_anomaly (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_allowed_format_and_asset_substitution_without_anomaly) ... ok
+test_resource_manifest_rejects_unregistered_substitution_anomaly (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_rejects_unregistered_substitution_anomaly) ... ok
+
+======================================================================
+FAIL: test_resource_manifest_completeness_rejects_extra_and_missing (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_completeness_rejects_extra_and_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 666, in test_resource_manifest_completeness_rejects_extra_and_missing
+    self.assertIn("resource-unexpected:image:img:extra", errs)
+AssertionError: 'resource-unexpected:image:img:extra' not found in []
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.007s
+
+FAILED (failures=1)

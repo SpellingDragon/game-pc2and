@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/localization_adapters.py
++++ b/skills/pc2android/scripts/localization_adapters.py
+@@ -267,7 +267,7 @@
+             continue
+         numbered.append((int(suffix), name))
+     numbered.sort()
+-    return ('root.pfs', *(name for _, name in numbered))
++    return ('root.pfs',)
+ 
+ 
+ def _artemis_fingerprint(game_root):

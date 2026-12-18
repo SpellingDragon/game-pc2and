@@ -100,6 +100,7 @@ from tests.test_engine_onboarding import (
     build_apk,
     build_out,
     frames,
+    load_module,
     locate_apk,
     observe_state,
     pc2android,
@@ -126,9 +127,12 @@ from tests.test_localization_delivery import (  # noqa: E402
 import localization_table  # noqa: E402
 import crysirror_pad  # noqa: E402
 import render_evidence  # noqa: E402
+import qlie_localization  # noqa: E402
 # 09.1e 的 bsxx.dat 只读解析（首个 0x1d 站点、描述符 6/7）：Bishop 存档夹具的 pc 与
 # 变量数必须来自被测游戏的同一份容器，harness 不写死 0x37b35/168。
 import bishop_localization  # noqa: E402
+rgss_evidence_tool = load_module(
+    'pc2android_rgss_runtime_evidence', ROOT / 'tools' / 'rgss3_runtime_evidence.py')
 from tests.test_engine_onboarding import VALIDATE  # noqa: E402
 ACTIVITY = '{package}/org.crysirror.player.MainActivity'
 DATE = time.strftime('%Y-%m-%d')
@@ -2313,6 +2317,150 @@ def willplus_steps():
     ]
 
 
+def qlie_steps():
+    """QLIE（催眠遊戯）: pointer-driven five-plane delivery path.
+
+    Title/config/dialog widgets take host pointer taps; device coordinates are
+    2400x1080 with the 1280x720 canvas fitted at 1.5x centered
+    (240,0)-(2160,1080), measured on 2026-12-18:
+      title      CONFIG (1334,915) QUIT (1589,915) START (824,915)
+      config     設定リセット (1668,204) RETURN (1974,1008)
+      dialog     いいえ (1410,570)
+    The title CONFIG entry opens the settings menu (lazy loaded about 9 s); the
+    graphic reset button opens the nested 「グラフィック設定を初期状態に戻しますか？」
+    modal, いいえ closes it cleanly back to settings, RETURN closes settings to
+    the title; title QUIT opens 「ゲームを終了しますか？」 and いいえ returns to the
+    title; START enters the story (black transition about 13.5 s, first line by
+    15 s). Each pointer press serves both the control-plane pointer mapping and
+    the menu/modal closure plane (plane='control,menu').
+    """
+    title_point = translation_step('translate-title', '标题')
+    scene_point = translation_step('translate-scene', '场景内文本')
+    menu_point = translation_step('translate-menu', '菜单文案')
+    for point in (title_point, scene_point, menu_point):
+        point.rewrite_probe = True
+        point.note = ('QLIE 译文由构建期回写脚本覆盖包（build.log 的 wrote N localized '
+                      'script files into GameData/data8.pack 行）；运行时无覆盖表、logcat 无 '
+                      'P2ATranslation 行，判据取本次构建回写证据与设备系统字体实测字形覆盖')
+    return [
+        Step('control-up', '控制面 指针：标题 CONFIG → 设置屏', ('press', 1334, 915, 300),
+             settle=13.0, min_delta=0.05, plane='control,menu', context='标题',
+             note='标题 CONFIG 按钮（canvas 730,610 中心锚点→设备 1334,915）打开设置菜单屏；'
+                  '设置屏首次懒加载约 9 s（实测 1-7 s 静止标题、8 s 黑过渡、9 s 设置屏）'),
+        menu_point,
+        Step('control-down', '控制面 指针：设置屏 設定リセット → 确认层', ('press', 1668, 204, 300),
+             settle=3.0, min_delta=0.05, plane='control,menu', context='菜单',
+             note='设置屏 graphic 设定リセット按钮（InitButton[0] canvas 950,140）打开'
+                  '「グラフィック設定を初期状態に戻しますか？」嵌套模态确认层'),
+        Step('control-left', '控制面 指针：设置确认 いいえ 取消回设置屏', ('press', 1410, 570, 300),
+             settle=3.0, min_delta=0.05, plane='control,menu', context='菜单',
+             note='确认层 いいえ（DialogShowAnswer）取消重置回设置屏（模态浮层洁净关闭）'),
+        Step('control-right', '控制面 指针：设置屏 RETURN 返回标题', ('press', 1974, 1008, 300),
+             settle=3.0, min_delta=0.05, plane='control,menu', context='菜单',
+             note='设置屏右下 RETURN（SysButton cancel canvas 1175,660）关闭设置菜单回标题'),
+        Step('control-escape', '控制面 指针：标题 QUIT → 退出确认', ('press', 1589, 915, 300),
+             settle=3.0, min_delta=0.05, plane='control,menu', context='标题',
+             note='标题 QUIT 按钮（canvas 900,610）打开「ゲームを終了しますか？」模态确认层'),
+        Step('control-cancel', '控制面 指针：退出确认 いいえ 取消回标题', ('press', 1410, 570, 300),
+             settle=3.0, min_delta=0.05, plane='control,menu', context='标题',
+             note='确认层 いいえ（canvas 780,380）取消退出回标题（模态浮层洁净关闭）'),
+        title_point,
+        Step('control-enter', '控制面 指针：标题 START 进入正篇', ('press', 824, 915, 300),
+             settle=18.0, min_delta=0.05, plane='control,menu', context='标题',
+             note='标题 START（canvas 390,610）进正篇；实测黑屏约 13.5 s 后 15 s 出首句'
+                  '（settle=18 取稳定帧）'),
+        Step('play-crossing', '游玩面 指针推进对白', ('taps', [(700, 820)] * 3),
+             settle=6.0, min_delta=0.004, plane='play', context='游玩',
+             note='消息窗文本区左按逐行推进对白（单行实测 0.00944），三次推进跨入下一段对白'),
+        scene_point,
+        audio_step(),
+    ]
+
+
+def krkr_steps():
+    """KiriKiri（膣内の異物）: pointer-driven five-plane delivery path.
+
+    Title menus and in-game tool bar are clickable-map / button regions over the
+    800x600 canvas fitted at 1.8x centered (480,0)-(1920,1080); device coordinates
+    were measured on 2026-12-18 from the engine's own region masks and scripts:
+      title     はじめから (646,88) コンフィグ (646,637) 終了 (646,967)
+      config    既読スキップ すべて (1117,302) 既読のみ (930,302) 戻る (1807,1022)
+      dialog    はい (1116,593) いいえ (1259,593)
+      message   セーブ (940,844) ロード (1113,844) Qセーブ (1273,837)
+                 Qロード (1444,837) コンフィグ (1615,837) タイトル (1786,837)
+      save/load 槽位 No.1 (642,239) 戻る (1772,1017)
+    Config toggles select 既読スキップ (default 既読のみ), a nested save modal
+    confirms 「データ1にセーブしますか？」, and the save screen keeps the refreshed
+    thumbnail/time stamp. The load screen opens and returns cleanly; its slot
+    restore is not exercised because KAGParser.restore is an adapter stop.
+    """
+    title_point = translation_step('translate-title', '标题')
+    scene_point = translation_step('translate-scene', '场景内文本')
+    menu_point = translation_step('translate-menu', '菜单文案')
+    for point in (title_point, scene_point, menu_point):
+        point.rewrite_probe = True
+        point.note = ('KiriKiri 译文由构建期回写 KAG 脚本进 XP3 归档（build.log 的 wrote N '
+                      'localized KAG scripts into M XP3 archive(s) 行）；运行时无覆盖表、logcat 无 '
+                      'P2ATranslation 行，判据取本次构建回写证据与设备系统字体实测字形覆盖')
+    return [
+        Step('control-up', '控制面 指针：标题 コンフィグ → 设置屏', ('tap', 646, 637),
+             settle=2.5, min_delta=0.05, plane='control,menu', context='标题',
+             note='标题可点击图 コンフィグ 区域（canvas x23-162,y340-369 中心 92,354 → 设备 646,637）'
+                  '打开系统设置屏（config_bg，实测帧差 0.589）'),
+        menu_point,
+        Step('control-down', '控制面 指针：设置屏 既読スキップ すべて 切换', ('tap', 1117, 302),
+             settle=1.5, min_delta=0.002, plane='control,menu', context='菜单',
+             note='设置屏 既読スキップ「すべて」区（config_skip_x[1]=305,y155 → 设备 1117,302）'
+                  '由默认 既読のみ 切到 すべて 并重绘选中标记（实测帧差 0.0058）'),
+        Step('control-left', '控制面 指针：设置屏 既読スキップ 既読のみ 切回', ('tap', 930, 302),
+             settle=1.5, min_delta=0.002, plane='control,menu', context='菜单',
+             note='设置屏 既読スキップ「既読のみ」区（config_skip_x[0]=201,y155 → 设备 930,302）'
+                  '切回 既読のみ（实测帧差 0.0058）'),
+        Step('control-right', '控制面 指针：设置屏 戻る 返回标题', ('tap', 1807, 1022),
+             settle=2.5, min_delta=0.05, plane='control,menu', context='菜单',
+             note='设置屏右下 戻る（config_return [702,550] 区域中心 → 设备 1807,1022）关闭设置屏回标题'),
+        Step('control-escape', '控制面 指针：标题 終了 → 退出确认层', ('tap', 646, 967),
+             settle=2.5, min_delta=0.01, plane='control,menu', context='标题',
+             note='标题可点击图 終了 区域（canvas x23-162,y523-552 中心 92,537 → 设备 646,967）'
+                  '打开「終了しますか？」模态确认层（实测帧差 0.0328）'),
+        Step('control-cancel', '控制面 指针：退出确认 いいえ 取消回标题', ('tap', 1259, 593),
+             settle=2.5, min_delta=0.01, plane='control,menu', context='标题',
+             note='确认层 いいえ（设备 1259,593）关闭模态层回标题（实测帧差 0.0328）'),
+        title_point,
+        Step('control-enter', '控制面 指针：标题 はじめから 进入正篇', ('tap', 646, 88),
+             settle=6.0, min_delta=0.05, plane='control,menu', context='标题',
+             note='标题可点击图 はじめから 区域（canvas x23-162,y35-64 中心 92,49 → 设备 646,88）'
+                  '进入正篇；黑过渡约 3 s 后 4-5 s 出教室场景与消息窗（settle=6 取稳定帧）'),
+        Step('play-crossing', '游玩面 指针推进对白/场景', ('taps', [(900, 1000)] * 3),
+             settle=4.0, min_delta=0.01, plane='play', context='游玩',
+             note='消息窗文本区左按（设备 900,1000）推进对白，三次推进跨入下一段场景（实测帧差 0.143）'),
+        scene_point,
+        Step('save', '菜单面 指针：工具条 セーブ → 存档屏', ('tap', 940, 844),
+             settle=3.0, min_delta=0.05, plane='menu', context='游玩',
+             note='消息窗工具条 セーブ（canvas 255,469 → 设备 940,844）打开存档屏（实测帧差 0.597）'),
+        Step('save_slot', '菜单面 指针：存档屏 槽位 1 → 确认层', ('tap', 642, 239),
+             settle=2.5, min_delta=0.05, plane='menu', context='菜单',
+             note='点存档屏槽位 No.1（canvas 90,133 → 设备 642,239）弹出「データ1にセーブしますか？」'
+                  '嵌套模态确认层（实测帧差 0.075）'),
+        Step('save_yes', '菜单面 指针：存档确认 はい → 写入槽位 1', ('tap', 1116, 593),
+             settle=3.5, min_delta=0.05, plane='menu', context='菜单',
+             note='确认层 はい（设备 1116,593）写入槽位 1：缩略图刷成当前教室场景、'
+                  '时间戳条目出现（实测帧差 0.075）'),
+        Step('save_return', '菜单面 指针：存档屏 戻る 返回游玩', ('tap', 1772, 1017),
+             settle=2.5, min_delta=0.05, plane='menu', context='菜单',
+             note='存档屏右下 戻る（canvas 718,565 → 设备 1772,1017）关闭存档屏洁净退回消息窗场景'),
+        Step('load', '菜单面 指针：工具条 ロード → 读档屏', ('tap', 1113, 844),
+             settle=3.0, min_delta=0.05, plane='menu', context='游玩',
+             note='消息窗工具条 ロード（canvas 351,469 → 设备 1113,844）打开读档屏，'
+                  '槽位 1 显示已存缩略图与时间戳（实测帧差 0.597）'),
+        Step('load_return', '菜单面 指针：读档屏 戻る 返回游玩', ('tap', 1772, 1017),
+             settle=2.5, min_delta=0.05, plane='menu', context='菜单',
+             note='读档屏右下 戻る（设备 1772,1017）关闭读档屏洁净退回消息窗场景'
+                  '（不点槽位、不触发 KAGParser.restore）'),
+        audio_step(),
+    ]
+
+
 # 2026-12-06 实跑观察（证据 `menu.md`）：
 # aoi — 启动后是可观察的标题帧（`tit_a00.iph` 顶段天空，720x1080 居中，两侧黑边），
 #   屏上无任何菜单文本；中心点按 (1200,540) 前后帧 delta=0.0000（静态帧，ambient 0），
@@ -2340,6 +2488,1074 @@ def willplus_steps():
 #   （title_scene.rs）把标题与 开始 画到共享文本面，读取 列槽并载入重写存档
 #   （02.10.10，`bishop_steps` 的 load 步），开始 后的执行策略把 L07_001 七行推入
 #   L02_000（play 步）；其余菜单项与快存/回溯/自动/跳过/设置等仍是具名缺口。
+def _resolve_willplus_game(home=None, env=None):
+    mapping = os.environ if env is None else env
+    explicit = mapping.get('PC2A_WILLPLUS_GAME')
+    if explicit:
+        return Path(explicit)
+    downloads = (Path.home() if home is None else Path(home)) / 'Downloads'
+    for candidate in (
+        downloads / '九人-jp' / 'Data',
+        downloads / '九人-jp',
+        downloads / '九人' / 'Data',
+        downloads / '九人',
+    ):
+        if (candidate / 'AdvHD.exe').is_file() and any(candidate.glob('*.arc')):
+            return candidate
+    for candidate in (downloads / '九人-jp', downloads / '九人'):
+        if candidate.is_dir():
+            return candidate
+    return downloads / '九人-jp'
+
+
+def _qlie_game_candidate(root):
+    """Inner game dir carrying GameData/data*.pack under a wrapper tree."""
+    root = Path(root)
+    if (root / 'GameData').is_dir() and any((root / 'GameData').glob('data*.pack')):
+        return root
+    for game_data in sorted(root.rglob('GameData')):
+        if game_data.is_dir() and any(game_data.glob('data*.pack')):
+            return game_data.parent
+    return root
+
+
+def _resolve_qlie_game(home=None, env=None):
+    mapping = os.environ if env is None else env
+    explicit = mapping.get('PC2A_QLIE_GAME')
+    if explicit:
+        return _qlie_game_candidate(Path(explicit))
+    downloads = (Path.home() if home is None else Path(home)) / 'Downloads'
+    wrapper = downloads / '上老王论坛当老王-催眠游戏'
+    for candidate in (wrapper / '解压' / 'zzvc' / '01' / '08' / '08', wrapper):
+        if (candidate / 'GameData').is_dir() and any((candidate / 'GameData').glob('data*.pack')):
+            return candidate
+    if wrapper.is_dir():
+        return _qlie_game_candidate(wrapper)
+    return wrapper / '解压' / 'zzvc' / '01' / '08' / '08'
+
+
+def _krkr_game_candidate(root):
+    """Inner game dir carrying *.xp3 under a wrapper tree."""
+    root = Path(root)
+    if any(path.is_file() for path in root.glob('*.xp3')):
+        return root
+    for archive in sorted(root.rglob('*.xp3')):
+        if archive.is_file():
+            return archive.parent
+    return root
+
+
+def _resolve_krkr_game(home=None, env=None):
+    mapping = os.environ if env is None else env
+    explicit = mapping.get('PC2A_KRKR_GAME')
+    if explicit:
+        return _krkr_game_candidate(Path(explicit))
+    downloads = (Path.home() if home is None else Path(home)) / 'Downloads'
+    wrapper = downloads / '膣内の異物-解压'
+    for candidate in (wrapper / 'app', wrapper):
+        if any(path.is_file() for path in candidate.glob('*.xp3')):
+            return candidate
+    if wrapper.is_dir():
+        return _krkr_game_candidate(wrapper)
+    return wrapper / 'app'
+
+
+# QLIE title composite alternate: Script\Title\Back.b is one ABMP container whose
+# abdata13 section holds compressed animation metadata and abimage10 members carry
+# the layer images (Back JPEG plus Chara/Logo nested PNGs and Black/Copyright PNG).
+# render_evidence.qlie_expected_assets picks only the Back JPEG; the engine draws the
+# metadata-timed composite of those members. The helper rebuilds that composite at
+# 160x90 RGB from the container itself as an alternate of the same title-background
+# expectation (match threshold unchanged).
+_QLIE_LAYER_TAGS = ('ablayer15', 'ablayer16', 'ablayer17', 'ablayer18',
+                    'ablayer20', 'ablayer21', 'ablayer22', 'ablayer23', 'ablayer24')
+_QLIE_LAYER_STRIDES = {
+    'ablayer15': 92, 'ablayer16': 145, 'ablayer17': 162, 'ablayer18': 162,
+    'ablayer20': 440, 'ablayer21': 440, 'ablayer22': 440, 'ablayer23': 440,
+    'ablayer24': 440,
+}
+_QLIE_MOTION_TAGS = ('abmotion10', 'abmotion11', 'abmotion12')
+
+
+class _QlieMetaReader:
+    def __init__(self, data):
+        self.data = data
+        self.at = 0
+
+    def take(self, size):
+        chunk = self.data[self.at:self.at + size]
+        if len(chunk) != size:
+            raise ValueError(f'qlie metadata truncated at {self.at}+{size}')
+        self.at += size
+        return chunk
+
+    def byte(self):
+        return self.take(1)[0]
+
+    def word(self):
+        return struct.unpack('<H', self.take(2))[0]
+
+    def u32(self):
+        return struct.unpack('<I', self.take(4))[0]
+
+    def text(self):
+        return self.take(self.word()).decode('cp932', errors='replace')
+
+    def tag(self):
+        return self.take(16).split(b'\0', 1)[0].decode('utf-8', errors='replace')
+
+
+def _qlie_compact_key(raw):
+    if len(raw) != 162:
+        raise ValueError(f'qlie compact key length {len(raw)} != 162')
+    short = lambda at: struct.unpack_from('<h', raw, at)[0]  # noqa: E731
+    wide = lambda at: struct.unpack_from('<i', raw, at)[0]  # noqa: E731
+
+    def native(value):
+        if 32700 <= value <= 32715:
+            return value - 32700 + 0x10000000
+        if 32720 <= value <= 32735:
+            return value - 32720 + 0x10000100
+        return value
+
+    def image(value):
+        return value - 200 + 0x10000000 if 200 <= value <= 215 else value
+
+    def alpha(value):
+        if 256 <= value <= 271:
+            return value - 256 + 0x10000000
+        if 276 <= value <= 291:
+            return value - 276 + 0x10000100
+        return value
+
+    def color(value):
+        if 0x1000000 <= value <= 0x100000f:
+            return value - 0x1000000 + 0x10000000
+        if 16777236 <= value <= 16777251:
+            return value - 16777236 + 0x10000100
+        return value
+
+    values = [0] * 115
+    values[0] = wide(0)
+    for dst, src in [(1, 4), (2, 5), (3, 145), (4, 148), (5, 146), (6, 149),
+                     (7, 62), (8, 63), (11, 60), (12, 61), (18, 45), (19, 46),
+                     (30, 161), (31, 48), (32, 49), (43, 76), (44, 147), (45, 51),
+                     (46, 59), (51, 58), (52, 52), (15, 47), (16, 50)]:
+        values[dst] = raw[src]
+    values[9] = image(raw[6])
+    values[10] = image(raw[7])
+    for dst, src in [(20, 8), (21, 10), (22, 12), (23, 14), (24, 64), (25, 66),
+                     (26, 68), (27, 70), (33, 24), (34, 26), (36, 28), (37, 30),
+                     (38, 150), (39, 72), (40, 74), (41, 34), (42, 32), (53, 137),
+                     (54, 139), (55, 141), (56, 143)]:
+        values[dst] = native(short(src))
+    for dst, src in [(13, 16), (14, 20), (35, 77)]:
+        values[dst] = native(wide(src))
+    values[28] = short(133)
+    values[29] = short(135)
+    values[47] = color(wide(36))
+    values[48] = color(wide(40))
+    values[49] = alpha(short(53))
+    values[50] = alpha(short(55))
+    for index in range(4):
+        src = 81 + 12 * index
+        for offset in range(4):
+            values[57 + 8 * index + offset] = raw[src + offset]
+            values[61 + 8 * index + offset] = native(short(src + 4 + 2 * offset))
+        values[89 + index] = short(152 + 2 * index)
+    values[94] = 6
+    values[95] = 62
+    values[96] = 3
+    values[103] = 50
+    values[105] = 100
+    values[106] = 255
+    return values
+
+
+def _qlie_upgrade_legacy_layer(tag, raw):
+    width = {'ablayer15': 92, 'ablayer16': 145, 'ablayer17': 162}[tag]
+    if len(raw) != width:
+        raise ValueError(f'qlie {tag} frame length {len(raw)} != {width}')
+    padded = bytearray(162)
+    padded[:width] = raw
+
+    def put_short(at, value):
+        struct.pack_into('<h', padded, at, value)
+
+    if tag == 'ablayer15':
+        for selector, x_at, y_at in [(47, 129, 131), (50, 133, 135)]:
+            anchor = padded[selector]
+            padded[selector] = 0
+            put_short(x_at, 50 * (anchor % 3))
+            put_short(y_at, 50 * (anchor // 3))
+        for src, dst in [(53, 137), (54, 139), (55, 141), (56, 143)]:
+            put_short(dst, padded[src])
+        for offset in (84, 96, 108, 120):
+            padded[offset] = 100
+    if tag != 'ablayer17':
+        put_short(150, 100)
+        for offset in (152, 154, 156, 158):
+            put_short(offset, -1)
+    alpha = padded[44]
+    second = padded[57]
+    put_short(53, alpha)
+    put_short(55, second)
+
+    def expression(value):
+        return value - 30000 + 32700 if 30000 <= value < 30100 else value
+
+    for offset in (8, 10, 12, 14, 24, 26, 28, 30, 150, 72, 74, 34):
+        value = struct.unpack_from('<h', padded, offset)[0]
+        put_short(offset, expression(value))
+    for offset in (16, 20, 77):
+        value = struct.unpack_from('<i', padded, offset)[0]
+        struct.pack_into('<i', padded, offset, expression(value))
+    if padded[4] == 18:
+        padded[7] = 255
+        padded[62] = 0
+        padded[63] = 100
+    key = _qlie_compact_key(bytes(padded))
+    key[103] = 50
+    key[105] = 100
+    key[106] = 255
+    if key[1] & 0xff in (3, 4, 7, 13, 18, 19):
+        key[97] = key[10]
+        key[10] = 0
+    flags = key[94]
+    key[94] = (3 if flags & 1 else 0) | (4 if flags & 2 else 0) | (8 if flags & 4 else 0)
+    return key
+
+
+def _qlie_finish_layer_frames(tag, channel, frames):
+    if tag == 'ablayer15' and channel == 1 and all(
+            key[36] == 0 and key[37] == 0 for key in frames):
+        for key in frames:
+            key[36] = 100
+            key[37] = 100
+    if tag not in ('ablayer15', 'ablayer16', 'ablayer17', 'ablayer18',
+                   'ablayer20', 'ablayer21', 'ablayer22', 'ablayer23'):
+        return
+    generator = False
+    for key in frames:
+        kind = key[1] & 0xff
+        if kind in (20, 21) or generator:
+            key[107], key[108], key[109], key[110] = key[20], key[21], key[22], key[51]
+            key[111], key[112], key[113], key[114] = key[24], key[25], key[26], key[27]
+            key[104], key[105], key[106] = key[18], key[19], 0
+            if key[94] & 4:
+                key[106] = 0x0f
+            if key[94] & 8:
+                key[106] = 0xf0
+            for index in range(18, 28):
+                key[index] = 0
+            key[51] = 0
+            generator = generator or kind in (20, 21)
+        else:
+            key[104], key[105], key[106] = 0, 100, 255
+
+
+def _qlie_parse_animation(data):
+    reader = _QlieMetaReader(data)
+    name = reader.text()
+    version = reader.u32()
+    if version > 2:
+        raise ValueError(f'qlie animation version {version} is unsupported')
+    size = [reader.u32(), reader.u32()]
+    depth = reader.u32()
+    if version == 1:
+        reader.u32()
+        reader.u32()
+    meta = reader.text()
+    external = [0.0] * 32
+    scale = [1.0] * 32
+    for line in meta.splitlines():
+        line = line.strip()
+        if not line.startswith('*value['):
+            continue
+        rest = line[len('*value['):]
+        index, rest = rest.split(']', 1)
+        if not rest.startswith('='):
+            continue
+        index = int(index.strip())
+        fields = [field.strip() for field in rest[1:].split(',')]
+        default = float(fields[0])
+        factor = float(fields[2]) if len(fields) > 2 and fields[2] else 1.0
+        if index < 32:
+            external[index] = default
+            scale[index] = factor
+    count = reader.byte()
+    motions = []
+    for _ in range(count):
+        tag = reader.tag()
+        if tag not in _QLIE_MOTION_TAGS:
+            raise ValueError(f'qlie motion tag {tag!r} is unsupported')
+        if tag != 'abmotion10':
+            reader.u32()
+        motion_name = reader.text()
+        duration = None
+        if tag != 'abmotion10':
+            reader.u32()
+            duration = reader.u32()
+        if tag == 'abmotion12':
+            reader.u32()
+        layer_count = reader.byte()
+        layers = []
+        for _ in range(layer_count):
+            layer_tag = reader.tag()
+            layer_name = reader.text()
+            enabled = reader.byte() != 0
+            frame_count = reader.byte() if layer_tag in _QLIE_LAYER_TAGS else reader.u32()
+            channel = reader.byte()
+            stride = _QLIE_LAYER_STRIDES.get(layer_tag)
+            if stride is None and layer_tag == 'ablayer25':
+                stride = reader.u32()
+            if stride not in (162, 440, 460):
+                raise ValueError(f'qlie layer {layer_tag!r} stride {stride} is unsupported')
+            frames = []
+            for _ in range(frame_count):
+                raw = reader.take(stride)
+                if layer_tag in ('ablayer15', 'ablayer16', 'ablayer17'):
+                    values = _qlie_upgrade_legacy_layer(layer_tag, raw)
+                elif stride == 162:
+                    values = _qlie_compact_key(raw)
+                else:
+                    values = [0] * 115
+                    words = struct.unpack('<%di' % (stride // 4), raw)
+                    values[:len(words)] = list(words)
+                if stride < 460 and layer_tag not in (
+                        'ablayer15', 'ablayer16', 'ablayer17', 'ablayer24'):
+                    if layer_tag == 'ablayer20':
+                        values[94], values[95], values[96] = 6, 62, 3
+                    if layer_tag != 'ablayer23' and (values[1] & 0xff) in (
+                            3, 4, 7, 13, 18, 19):
+                        values[97] = values[10]
+                        values[10] = 0
+                    if layer_tag != 'ablayer23':
+                        old = values[94]
+                        values[94] = ((3 if old & 1 else 0)
+                                      | (4 if old & 2 else 0)
+                                      | (8 if old & 4 else 0))
+                    if (values[1] & 0xff) in (20, 21):
+                        values[103] = 50
+                frames.append(values)
+            if stride < 460:
+                _qlie_finish_layer_frames(layer_tag, channel, frames)
+            layers.append({
+                'tag': layer_tag, 'name': layer_name, 'enabled': enabled,
+                'channel': channel, 'frames': frames,
+            })
+        motions.append({'name': motion_name, 'duration': duration, 'layers': layers})
+    if reader.at != len(data):
+        raise ValueError(f'qlie metadata trailing bytes at {reader.at}/{len(data)}')
+    return {'name': name, 'size': size, 'depth': depth, 'external': external,
+            'scale': scale, 'motions': motions}
+
+
+def _qlie_abmp_animation_payload(raw):
+    at = 16
+    total = len(raw)
+    while at < total:
+        tag = raw[at:at + 16].split(b'\0', 1)[0]
+        at += 16
+        if tag.startswith(b'abdata'):
+            size = struct.unpack_from('<I', raw, at)[0]
+            return raw[at + 4:at + 4 + size]
+        count = raw[at]
+        at += 1
+        for _ in range(count):
+            subtag = raw[at:at + 16].split(b'\0', 1)[0]
+            at += 16
+            name_len = struct.unpack_from('<H', raw, at)[0]
+            at += 2 + name_len
+            if subtag in (b'absnddat11', b'abimgdat11', b'abimgdat13', b'abimgdat14'):
+                hash_len = struct.unpack_from('<H', raw, at)[0]
+                at += 2 + hash_len
+            at += 1
+            if subtag == b'abimgdat14':
+                at += 76
+            if subtag == b'abimgdat13':
+                at += 12
+            size = struct.unpack_from('<I', raw, at)[0]
+            at += 4 + size
+    raise ValueError('qlie ABMP container has no abdata payload')
+
+
+def _qlie_abmp_members(blob):
+    members = {}
+    for record in render_evidence._qlie_abmp_images(blob):
+        if record['kind'] == 6 and record['bytes']:
+            for sub in render_evidence._qlie_abmp_images(record['bytes']):
+                if sub['kind'] in (1, 2, 3) and sub['bytes']:
+                    members.setdefault(record['name'].lower(), sub['bytes'])
+        elif record['kind'] in (1, 2, 3) and record['bytes']:
+            members.setdefault(record['name'].lower(), record['bytes'])
+    return members
+
+
+def _qlie_animation_value(value, external):
+    if 0x10000000 <= value <= 0x1000001f:
+        return external[value - 0x10000000]
+    if 0x10000100 <= value <= 0x1000011f:
+        return float(value - 0x10000100) + 1.0
+    return float(value)
+
+
+def _qlie_title_alternate(game_dir):
+    root, _packs, _resources, locators, _bounds = render_evidence._qlie_scan(game_dir)
+    key_material = render_evidence._qlie_key_material(root)
+    candidates = render_evidence._qlie_title_candidates(locators)
+    if not candidates:
+        raise ValueError('qlie: no title candidate locator')
+    locator = candidates[0]
+    if locator['pack'] is not None:
+        raw = render_evidence._qlie_entry_payload(
+            locator['pack'], locator['entry'], locator['seed'],
+            locator['entries'], key_material)
+    else:
+        raw = Path(locator['path']).read_bytes()
+    if raw[:4] != b'abmp':
+        raise ValueError('qlie: title candidate is not an ABMP container')
+    meta_payload = _qlie_abmp_animation_payload(raw)
+    meta_size = struct.unpack_from('<I', meta_payload, 8)[0]
+    animation = _qlie_parse_animation(
+        qlie_localization._decompress(meta_payload, meta_size))
+    members = _qlie_abmp_members(raw)
+    back = members.get('back')
+    if back is None or not animation['motions']:
+        raise ValueError('qlie: ABMP title container has no Back member/motion')
+    motion = next(
+        (item for item in animation['motions']
+         if any(layer['name'].lower() == 'back' for layer in item['layers'])),
+        animation['motions'][0])
+    anim_w, anim_h = animation['size']
+    external = [animation['external'][i] * animation['scale'][i] for i in range(32)]
+    back_decoded = render_evidence.decode_image(back)
+    width, height, bpp, pixels = back_decoded['image']
+    canvas = [[0.0, 0.0, 0.0] for _ in range(width * height)]
+    for y in range(height):
+        for x in range(width):
+            sx = x
+            sy = y
+            offset = (sy * width + sx) * bpp
+            canvas[y * width + x] = [
+                float(pixels[offset]), float(pixels[offset + 1]), float(pixels[offset + 2])]
+    settle_time = 10000
+    for layer in motion['layers']:
+        if not layer['enabled'] or layer['name'].lower() == 'back':
+            continue
+        frame = None
+        for item in layer['frames']:
+            if item[0] <= settle_time:
+                frame = item
+        if frame is None and layer['frames']:
+            frame = layer['frames'][0]
+        if frame is None or (frame[1] & 0xff) == 0:
+            continue
+        member = members.get(layer['name'].lower())
+        if not member:
+            continue
+        decoded = render_evidence.decode_image(member)
+        iw, ih, ibpp, idata = decoded['image']
+        pos_x = _qlie_animation_value(frame[33], external)
+        pos_y = _qlie_animation_value(frame[34], external)
+        scale_x = _qlie_animation_value(frame[36], external) / 100.0
+        scale_y = _qlie_animation_value(frame[37], external) / 100.0
+        anchor_x = int(round(iw * _qlie_animation_value(frame[28], external) / 100.0))
+        anchor_y = int(round(ih * _qlie_animation_value(frame[29], external) / 100.0))
+        left = pos_x - anchor_x * scale_x
+        top = pos_y - anchor_y * scale_y
+        alpha_layer = _qlie_animation_value(frame[49], external) / 255.0
+        if alpha_layer <= 0 or scale_x <= 0 or scale_y <= 0:
+            continue
+        for ty in range(height):
+            cy = (ty + 0.5) * anim_h / height
+            if cy < top or cy >= top + ih * scale_y:
+                continue
+            for tx in range(width):
+                cx = (tx + 0.5) * anim_w / width
+                if cx < left or cx >= left + iw * scale_x:
+                    continue
+                ux = int((cx - left) / scale_x)
+                uy = int((cy - top) / scale_y)
+                if ux < 0 or ux >= iw or uy < 0 or uy >= ih:
+                    continue
+                offset = (uy * iw + ux) * ibpp
+                alpha = (idata[offset + 3] / 255.0 * alpha_layer) if ibpp == 4 else alpha_layer
+                if alpha <= 0:
+                    continue
+                pixel = canvas[ty * width + tx]
+                pixel[0] = pixel[0] * (1 - alpha) + idata[offset] * alpha
+                pixel[1] = pixel[1] * (1 - alpha) + idata[offset + 1] * alpha
+                pixel[2] = pixel[2] * (1 - alpha) + idata[offset + 2] * alpha
+    rgb = bytes(max(0, min(255, int(round(value)))) for pixel in canvas for value in pixel)
+    return render_evidence._encode_png_rgb(width, height, rgb)
+
+
+def _attach_qlie_title_alternate(expected_assets, game_dir):
+    spec = (expected_assets or {}).get('assets', {}).get('title-background')
+    if not isinstance(spec, dict):
+        return None
+    try:
+        alternate = _qlie_title_alternate(game_dir)
+    except (render_evidence.RenderEvidenceError, ValueError, struct.error,
+            KeyError, OSError, RuntimeError) as error:
+        print(f'  [qlie] title composite alternate unavailable: {error}', flush=True)
+        return None
+    if alternate:
+        spec.setdefault('alternates', []).append(alternate)
+    return alternate
+
+
+def rgss_steps(engine):
+    """RGSS1/2/3 五平面步骤构造：真机样本坐标/通道未实测处记具名缺口。"""
+    reason = f'{engine} 真机样本坐标与键位尚未实测（合成夹具仅覆盖统一 TSV 证据链）'
+    translation_reason = f'{engine} 运行时翻译通道尚未实测（合成夹具阶段）'
+    steps = [
+        control_step('up', None, reason=reason),
+        control_step('down', None, reason=reason),
+        control_step('left', None, reason=reason),
+        control_step('right', None, reason=reason),
+        control_step('escape', None, reason=reason),
+        control_step('enter', None, reason=reason),
+        control_step('cancel', None, reason=reason),
+        Step('menu-open', '菜单面 RGSS 标题菜单', None, plane='menu',
+             context='标题', gap=f'{engine} 真机标题菜单坐标尚未实测'),
+        translation_step('translate-title', '标题', reason=translation_reason),
+        translation_step('translate-menu', '菜单文案', reason=translation_reason),
+        translation_step('translate-scene', '场景内文本', reason=translation_reason),
+        Step('play-crossing', '游玩面 RGSS 场景切换', None, plane='play',
+             context='游玩', gap=f'{engine} 真机场景切换尚未实测'),
+        audio_step(),
+    ]
+    return steps
+
+
+RGSS_DELIVERY_SPEC = {
+    'rgss1': {
+        'name': 'RGSS1',
+        'package': 'com.pc2android.rgss1',
+        'engine': 'rgss1',
+        'archive': 'Game.rgssad',
+        'data_suffix': '.rxdata',
+        'steps': rgss_steps('rgss1'),
+    },
+    'rgss2': {
+        'name': 'RGSS2',
+        'package': 'com.pc2android.rgss2',
+        'engine': 'rgss2',
+        'archive': 'Game.rgss2a',
+        'data_suffix': '.rvdata',
+        'steps': rgss_steps('rgss2'),
+    },
+    'rgss3': {
+        'name': 'RGSS3',
+        'package': 'com.pc2android.rgss3',
+        'engine': 'rgss3',
+        'archive': 'Game.rgss3a',
+        'data_suffix': '.rvdata2',
+        'steps': rgss_steps('rgss3'),
+    },
+}
+
+
+def rgss_delivery_evidence(engine, source, artifact, out_dir, **kwargs):
+    """RGSS 统一 TSV 证据产出：委托 tools/rgss3_runtime_evidence.py 统一写入器。"""
+    if engine not in RGSS_DELIVERY_SPEC:
+        raise ValueError(f'unknown RGSS delivery engine: {engine}')
+    return rgss_evidence_tool.write_unified_tsv_evidence(
+        source=source, artifact=artifact, out_dir=out_dir, engine=engine, **kwargs)
+
+
+def rgss_delivery_gate(engine, out_dir, artifact_sha=None, source=None):
+    """RGSS 统一 TSV 门禁辅助：runtime-evidence + 帧/资源 TSV 绑定校验。"""
+    if engine not in RGSS_DELIVERY_SPEC:
+        raise ValueError(f'unknown RGSS delivery engine: {engine}')
+    return rgss_evidence_tool.verify_unified_tsv_evidence(
+        out_dir, engine, artifact_sha=artifact_sha, game_dir=source)
+
+
+def _load_godot_backend():
+    global _godot_backend_module
+    if _godot_backend_module is None:
+        _godot_backend_module = load_module(
+            'pc2android_godot_backend_module', SCRIPTS / 'godot_backend.py')
+    return _godot_backend_module
+
+
+_godot_backend_module = None
+
+
+def godot_steps():
+    reason = 'godot 真机样本坐标与键位尚未实测（合成夹具仅覆盖统一 TSV 证据链）'
+    translation_reason = 'godot 运行时翻译通道尚未实测（合成夹具阶段）'
+    steps = [
+        control_step('up', None, reason=reason),
+        control_step('down', None, reason=reason),
+        control_step('left', None, reason=reason),
+        control_step('right', None, reason=reason),
+        control_step('escape', None, reason=reason),
+        control_step('enter', None, reason=reason),
+        control_step('cancel', None, reason=reason),
+        Step('menu-open', '菜单面 Godot 标题菜单', None, plane='menu',
+             context='标题', gap='godot 真机标题菜单坐标尚未实测'),
+        translation_step('translate-title', '标题', reason=translation_reason),
+        translation_step('translate-menu', '菜单文案', reason=translation_reason),
+        translation_step('translate-scene', '场景内文本', reason=translation_reason),
+        Step('play-crossing', '游玩面 Godot 场景切换', None, plane='play',
+             context='游玩', gap='godot 真机场景切换尚未实测'),
+        audio_step(),
+    ]
+    return steps
+
+
+GODOT_DELIVERY_SPEC = {
+    'godot': {
+        'name': 'Godot',
+        'engine': 'godot',
+        'steps': godot_steps(),
+    },
+}
+
+
+def godot_delivery_evidence(source, artifact, out_dir, **kwargs):
+    backend = _load_godot_backend().GodotBackend()
+    return backend.write_unified_evidence(
+        source=source, artifact=artifact, out_dir=out_dir, **kwargs)
+
+
+def godot_delivery_gate(out_dir, artifact_sha=None, source=None):
+    backend = _load_godot_backend().GodotBackend()
+    return backend.verify_unified_evidence(
+        out_dir, artifact_sha=artifact_sha, source=source)
+
+
+def webview_steps(engine):
+    reason = f'{engine} 真机样本坐标与键位尚未实测（合成夹具仅覆盖统一 TSV 证据链）'
+    translation_reason = f'{engine} 运行时翻译通道尚未实测（合成夹具阶段）'
+    return [
+        control_step('up', None, reason=reason),
+        control_step('down', None, reason=reason),
+        control_step('left', None, reason=reason),
+        control_step('right', None, reason=reason),
+        control_step('escape', None, reason=reason),
+        control_step('enter', None, reason=reason),
+        control_step('cancel', None, reason=reason),
+        Step('menu-open', f'菜单面 {engine} 标题菜单', None, plane='menu',
+             context='标题', gap=f'{engine} 真机标题菜单坐标尚未实测'),
+        translation_step('translate-title', '标题', reason=translation_reason),
+        translation_step('translate-menu', '菜单文案', reason=translation_reason),
+        translation_step('translate-scene', '场景内文本', reason=translation_reason),
+        Step('play-crossing', f'游玩面 {engine} 场景切换', None, plane='play',
+             context='游玩', gap=f'{engine} 真机场景切换尚未实测'),
+        audio_step(),
+    ]
+
+
+WEBVIEW_DELIVERY_SPEC = {
+    'rmmv': {
+        'name': 'RPG Maker MV',
+        'engine': 'rmmv',
+        'steps': webview_steps('rmmv'),
+    },
+    'rmmz': {
+        'name': 'RPG Maker MZ',
+        'engine': 'rmmz',
+        'steps': webview_steps('rmmz'),
+    },
+    'electron': {
+        'name': 'Electron',
+        'engine': 'electron',
+        'steps': webview_steps('electron'),
+    },
+}
+
+WEBVIEW_RUNTIME_COLUMNS = (
+    'engine', 'source_sha', 'artifact_sha', 'installed_sha',
+    'audio', 'engine_gaps', 'verdict', 'notes',
+)
+
+
+def _webview_source_digest(source):
+    path = Path(source).expanduser().resolve()
+    digest = hashlib.sha256()
+    if path.is_file():
+        digest.update(path.name.encode('utf-8'))
+        digest.update(b'\x00')
+        with path.open('rb') as handle:
+            for block in iter(lambda: handle.read(1 << 20), b''):
+                digest.update(block)
+        return digest.hexdigest().lower()
+    if not path.is_dir():
+        raise RuntimeError(f'WebView source not found: {path}')
+    for current, directories, files in os.walk(path):
+        directories[:] = sorted(
+            name for name in directories
+            if not name.startswith('.') and name not in ('__pycache__', 'node_modules')
+        )
+        cur = Path(current)
+        for name in sorted(files):
+            item = cur / name
+            if item.is_symlink() or not item.is_file():
+                continue
+            rel = item.relative_to(path).as_posix()
+            digest.update(rel.encode('utf-8'))
+            digest.update(b'\x00')
+            with item.open('rb') as handle:
+                for block in iter(lambda: handle.read(1 << 20), b''):
+                    digest.update(block)
+            digest.update(b'\n')
+    return digest.hexdigest().lower()
+
+
+def _webview_synthetic_play_png(width=18, height=12):
+    rgb = bytearray()
+    for y in range(height):
+        for x in range(width):
+            rgb.extend((
+                24 + ((x * 210) // max(1, width - 1)),
+                220 - ((y * 180) // max(1, height - 1)),
+                45 + (((x + y * 2) % 3) * 90),
+            ))
+    return render_evidence._encode_png_rgb(width, height, bytes(rgb))
+
+
+def _webview_resolve_frame_captures(out_dir, engine, frames):
+    captures = []
+    for entry in frames:
+        if isinstance(entry, dict):
+            step = str(entry.get('step') or '').strip()
+            frame_ref = entry.get('frame') or entry.get('path')
+        else:
+            step, frame_ref = entry
+            step = str(step).strip()
+        if not step or not frame_ref:
+            raise RuntimeError(f'{engine}: malformed frame capture entry {entry!r}')
+        frame_path = Path(frame_ref)
+        if not frame_path.is_absolute():
+            frame_path = out_dir / frame_path
+        if not frame_path.is_file():
+            raise RuntimeError(f'{engine}: frame capture missing: {frame_path}')
+        captures.append((step, frame_path))
+    return captures
+
+
+def _webview_build_frame_rows(stage_dir, out_dir, engine, assets, frames):
+    generated_files = []
+    if frames is None:
+        title_spec = (assets.get('assets') or {}).get('title-background')
+        if not title_spec or not title_spec.get('bytes'):
+            raise RuntimeError(f'{engine}: derived title-background bytes missing')
+        title_path = stage_dir / f'{engine}-title.png'
+        title_path.write_bytes(title_spec['bytes'])
+        play_path = stage_dir / f'{engine}-play-after.png'
+        play_path.write_bytes(_webview_synthetic_play_png())
+        captures = [('title', title_path), ('play-scene', play_path)]
+        generated_files.extend([title_path, play_path])
+    else:
+        captures = _webview_resolve_frame_captures(out_dir, engine, frames)
+    rows = []
+    out_resolved = out_dir.resolve()
+    stage_resolved = stage_dir.resolve()
+    for step, frame_path in captures:
+        verdict, score, _detail = render_evidence.evaluate_frame(
+            engine, step, frame_path, expected=assets)
+        asset_name = (
+            render_evidence.title_asset_name(assets, engine)
+            if step == 'title' else 'visible'
+        )
+        parent_resolved = frame_path.parent.resolve()
+        if parent_resolved == stage_resolved:
+            rel_name = frame_path.name
+        elif parent_resolved == out_resolved:
+            rel_name = frame_path.name
+            staged_copy = stage_dir / frame_path.name
+            if not staged_copy.exists():
+                shutil.copy2(frame_path, staged_copy)
+        else:
+            rel_name = str(frame_path)
+        rows.append({
+            'engine': engine,
+            'step': step,
+            'frame': rel_name,
+            'sha256': render_evidence.sha256_file(frame_path),
+            'asset': asset_name,
+            'score': round(float(score), 4),
+            'verdict': verdict,
+        })
+    return rows, generated_files
+
+
+def _format_webview_runtime_manifest(existing_path, row_dict):
+    existing = []
+    target = Path(existing_path)
+    if target.is_file():
+        lines = [line for line in target.read_text(encoding='utf-8').splitlines() if line.strip()]
+        for line in lines[1:]:
+            cols = line.split('\t')
+            if cols and cols[0].strip() != row_dict['engine']:
+                existing.append(line)
+    row_line = '\t'.join(str(row_dict[col]) for col in WEBVIEW_RUNTIME_COLUMNS)
+    return '\n'.join(['\t'.join(WEBVIEW_RUNTIME_COLUMNS), *existing, row_line]) + '\n'
+
+
+def _atomic_write_bytes(target, payload):
+    target = Path(target)
+    tmp = target.with_name(f'.{target.name}.{os.getpid()}.tmp')
+    try:
+        tmp.write_bytes(payload)
+        os.replace(tmp, target)
+    except Exception:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+    return target
+
+
+def _write_webview_runtime_manifest(path, row_dict):
+    target = Path(path)
+    content = _format_webview_runtime_manifest(target, row_dict)
+    return _atomic_write_bytes(target, content.encode('utf-8'))
+
+
+def _parse_webview_runtime_manifest(manifest_path, engine):
+    if not manifest_path.is_file():
+        return False, [], False
+    lines = [line for line in manifest_path.read_text(encoding='utf-8').splitlines() if line.strip()]
+    if not lines:
+        return True, [], False
+    header = tuple(col.strip() for col in lines[0].split('\t'))
+    header_ok = header == WEBVIEW_RUNTIME_COLUMNS
+    matches = []
+    for line in lines[1:]:
+        cols = line.split('\t')
+        if cols and cols[0].strip() == engine:
+            matches.append(cols)
+    return True, matches, header_ok
+
+
+def _webview_runtime_row(manifest_path, engine):
+    exists, matches, header_ok = _parse_webview_runtime_manifest(manifest_path, engine)
+    if not exists or not header_ok or len(matches) != 1:
+        return None
+    return matches[0]
+
+
+def webview_delivery_evidence(engine, source, artifact, out_dir, *,
+                              installed_sha=None, frames=None,
+                              observations=None, audio=None,
+                              engine_gaps=None, verdict=None, notes=None,
+                              allow_synthetic_frames=False):
+    if engine not in WEBVIEW_DELIVERY_SPEC:
+        raise ValueError(f'unknown WebView delivery engine: {engine}')
+    source_root = Path(source)
+    artifact_path = Path(artifact)
+    if not artifact_path.is_file():
+        raise RuntimeError(f'artifact missing: {artifact_path}')
+    if installed_sha is None or not str(installed_sha).strip():
+        raise RuntimeError(
+            'installed_sha is required: pass the measured installed base.apk sha256')
+    installed = str(installed_sha).lower().strip()
+    if not render_evidence.SHA256_RE.match(installed):
+        raise RuntimeError(f'installed_sha expects 64-hex SHA-256: {installed!r}')
+    synthetic = bool(allow_synthetic_frames)
+    if frames is None and not synthetic:
+        raise RuntimeError(
+            'frames require real frame captures; '
+            'allow_synthetic_frames=True is for no-device synthetic fixtures only')
+    if synthetic:
+        if audio is None:
+            audio = 'non-silent'
+        if engine_gaps is None:
+            engine_gaps = 0
+    audio_value = str(audio).strip() if audio is not None else 'unverified'
+    if audio_value not in ('non-silent', 'silent', 'unverified'):
+        raise RuntimeError(f'invalid audio observation: {audio_value!r}')
+    if engine_gaps is None:
+        engine_gaps_value = 'unverified'
+    else:
+        try:
+            gaps_int = int(engine_gaps)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(f'invalid engine_gaps: {engine_gaps!r}') from exc
+        if gaps_int < 0:
+            raise RuntimeError(f'invalid engine_gaps: {gaps_int}')
+        engine_gaps_value = gaps_int
+    if observations and not isinstance(observations, dict):
+        raise RuntimeError('observations should be a mapping')
+    if verdict is not None and verdict not in ('pass', 'fail'):
+        raise RuntimeError(f'invalid verdict: {verdict!r}')
+    out = Path(out_dir)
+    if frames is not None:
+        _webview_resolve_frame_captures(out, engine, frames)
+    try:
+        assets = render_evidence.expected_assets(engine, source_root)
+        resources = render_evidence.derive_expected_resources(engine, source_root)
+    except render_evidence.RenderEvidenceError as exc:
+        raise RuntimeError(f'{engine} evidence derivation failed: {exc}') from exc
+    source_sha = _webview_source_digest(source_root)
+    artifact_sha = render_evidence.sha256_file(artifact_path)
+
+    with tempfile.TemporaryDirectory(prefix=f'webview-ev-{engine}-') as stage_tmp:
+        stage = Path(stage_tmp)
+        try:
+            frame_rows, generated_files = _webview_build_frame_rows(
+                stage, out, engine, assets, frames)
+            stage_frames_manifest = render_evidence.write_frames_manifest(
+                stage / f'delivery-frames-{engine}.tsv', frame_rows,
+                engine=engine, artifact_sha=artifact_sha)
+            audio_records = (
+                [{'non_silent': True, 'open_error': ''}]
+                if audio_value == 'non-silent' else []
+            )
+            observations_doc = {
+                'frames': frame_rows,
+                'audio': {'records': audio_records, 'errors': []},
+                'translation': (
+                    [{'step': 'translate-title', 'state': 'passed',
+                      'counts': {'matched': 1, 'missed': 0, 'missing_glyphs': 0}}]
+                    if synthetic else []
+                ),
+                'video': [],
+                'substitutions': [],
+            }
+            if observations:
+                for key, value in observations.items():
+                    if key in ('frames', 'audio'):
+                        continue
+                    observations_doc[key] = value
+            resource_rows, inventory_source = render_evidence.build_resource_manifest_rows(
+                engine, resources, observations_doc)
+            if inventory_source != 'derived':
+                raise RuntimeError(
+                    f"expected inventory_source='derived' for {engine}, got {inventory_source!r}")
+            stage_resources_manifest = render_evidence.write_resources_manifest(
+                stage / f'delivery-resources-{engine}.tsv', resource_rows,
+                engine=engine, artifact_sha=artifact_sha,
+                inventory_source=inventory_source)
+            frame_errors = render_evidence.verify_frames_manifest(
+                stage_frames_manifest, engine, artifact_sha=artifact_sha)
+            resource_errors = render_evidence.verify_resource_manifest(
+                stage_resources_manifest, engine, artifact_sha=artifact_sha,
+                game_dir=source_root)
+        except render_evidence.RenderEvidenceError as exc:
+            raise RuntimeError(f'{engine} unified evidence failed: {exc}') from exc
+        blockers = list(frame_errors) + list(resource_errors)
+        if installed != artifact_sha:
+            blockers.append(f'sha-mismatch:{engine}:{artifact_sha}!={installed}')
+        if engine_gaps_value != 0:
+            blockers.append(f'nonzero-engine-gap:{engine}:{engine_gaps_value}')
+        if audio_value != 'non-silent':
+            blockers.append(f'audio-not-verified:{engine}:{audio_value}')
+        if verdict is None:
+            verdict_value = 'pass' if not blockers else 'fail'
+        elif verdict == 'pass' and blockers:
+            raise RuntimeError(
+                'refusing verdict=pass with failing checks: ' + '; '.join(blockers))
+        else:
+            verdict_value = verdict
+        if notes is None:
+            inventory = resources.get('inventory') or {}
+            counts = ','.join(
+                f"{kind}={int((inventory.get(kind) or {}).get('count', 0))}"
+                for kind in ('image', 'audio', 'video', 'font'))
+            notes = f'unified-tsv derived({counts})'
+        notes_text = str(notes).replace('\t', ' ').replace('\n', ' ').strip()
+        if synthetic and 'synthetic_fixture' not in notes_text:
+            notes_text = (f'{notes_text};synthetic_fixture'
+                          if notes_text else 'synthetic_fixture')
+        runtime_content = _format_webview_runtime_manifest(
+            out / 'runtime-evidence.tsv',
+            {
+                'engine': engine,
+                'source_sha': source_sha,
+                'artifact_sha': artifact_sha,
+                'installed_sha': installed,
+                'audio': audio_value,
+                'engine_gaps': engine_gaps_value,
+                'verdict': verdict_value,
+                'notes': notes_text,
+            })
+        frames_bytes = stage_frames_manifest.read_bytes()
+        resources_bytes = stage_resources_manifest.read_bytes()
+        generated_payloads = [(path.name, path.read_bytes()) for path in generated_files]
+
+        out.mkdir(parents=True, exist_ok=True)
+        for name, payload in generated_payloads:
+            _atomic_write_bytes(out / name, payload)
+        frames_manifest = _atomic_write_bytes(
+            out / f'delivery-frames-{engine}.tsv', frames_bytes)
+        resources_manifest = _atomic_write_bytes(
+            out / f'delivery-resources-{engine}.tsv', resources_bytes)
+        runtime_path = _atomic_write_bytes(
+            out / 'runtime-evidence.tsv', runtime_content.encode('utf-8'))
+
+    return {
+        'engine': engine,
+        'source_sha': source_sha,
+        'artifact_sha': artifact_sha,
+        'installed_sha': installed,
+        'verdict': verdict_value,
+        'blockers': blockers,
+        'frames_manifest': str(frames_manifest),
+        'resources_manifest': str(resources_manifest),
+        'runtime_manifest': str(runtime_path),
+    }
+
+
+def webview_delivery_gate(engine, out_dir, artifact_sha=None, source=None):
+    if engine not in WEBVIEW_DELIVERY_SPEC:
+        raise ValueError(f'unknown WebView delivery engine: {engine}')
+    base = Path(out_dir)
+    manifest = base / 'runtime-evidence.tsv'
+    blockers = []
+    exists, rows, header_ok = _parse_webview_runtime_manifest(manifest, engine)
+    if not exists:
+        blockers.append(f'missing-runtime-evidence:{engine}')
+    else:
+        if not header_ok:
+            blockers.append(f'malformed-runtime-evidence:{engine}:header')
+        if not rows:
+            blockers.append(f'engine-not-bound:{engine}')
+        else:
+            if len(rows) > 1:
+                blockers.append(f'duplicate-runtime-evidence:{engine}')
+            expected_src = _webview_source_digest(source) if source is not None else None
+            for row in rows:
+                if len(row) < len(WEBVIEW_RUNTIME_COLUMNS):
+                    blockers.append(f'malformed-runtime-evidence:{engine}')
+                    continue
+                src_sha = row[1].strip().lower()
+                if not render_evidence.SHA256_RE.match(src_sha):
+                    blockers.append(f'malformed-runtime-evidence:{engine}:source_sha')
+                if expected_src is not None and src_sha != expected_src:
+                    blockers.append(f'source-sha-mismatch:{engine}:{src_sha}!={expected_src}')
+                art_sha = row[2].strip().lower()
+                inst_sha = row[3].strip().lower()
+                if not render_evidence.SHA256_RE.match(art_sha):
+                    blockers.append(f'malformed-runtime-evidence:{engine}:artifact_sha')
+                if not render_evidence.SHA256_RE.match(inst_sha):
+                    blockers.append(f'malformed-runtime-evidence:{engine}:installed_sha')
+                if art_sha != inst_sha:
+                    blockers.append(f'sha-mismatch:{engine}:{art_sha}!={inst_sha}')
+                if artifact_sha is not None and art_sha != str(artifact_sha).lower():
+                    blockers.append(
+                        f'runtime-artifact-sha-mismatch:{engine}:{art_sha}!={str(artifact_sha).lower()}')
+                if row[4].strip() != 'non-silent':
+                    blockers.append(f'audio-not-verified:{engine}:{row[4].strip()}')
+                if row[5].strip() != '0':
+                    blockers.append(f'nonzero-engine-gap:{engine}:{row[5].strip()}')
+                if row[6].strip() != 'pass':
+                    blockers.append(f'verdict-not-pass:{engine}:{row[6].strip()}')
+    blockers.extend(pc2android.evaluate_render_evidence_bound(manifest, engine, base))
+    blockers.extend(pc2android.evaluate_resource_evidence_bound(
+        manifest, engine, base, game_dir=source))
+    deduped = []
+    for item in blockers:
+        if item not in deduped:
+            deduped.append(item)
+    return deduped
+
+
 DELIVERY = {
     'aoi': {
         'name': 'Dragon',
@@ -2395,11 +3611,29 @@ DELIVERY = {
     'willplus': {
         'name': '九人',
         'package': 'com.pc2android.willplus',
-        'game': Path(os.environ.get('PC2A_WILLPLUS_GAME') or (Path.home() / 'Downloads' / '九人')),
+        'game': _resolve_willplus_game(),
         'adapter': 'crates/crysirror-willplus/src/adapter.rs',
         'observe': 600,
         'title': 'frame',
         'steps': willplus_steps(),
+    },
+    'qlie': {
+        'name': '上老王论坛当老王-催眠游戏',
+        'package': 'com.pc2android.qlie',
+        'game': _resolve_qlie_game(),
+        'adapter': 'crates/crysirror-qlie/src/adapter.rs',
+        'observe': 900,
+        'title': 'frame',
+        'steps': qlie_steps(),
+    },
+    'krkr': {
+        'name': '膣内の異物',
+        'package': 'com.pc2android.krkr',
+        'game': _resolve_krkr_game(),
+        'adapter': 'crates/crysirror-krkr/src/adapter.rs',
+        'observe': 900,
+        'title': 'frame',
+        'steps': krkr_steps(),
     },
 }
 
@@ -2480,8 +3714,12 @@ def hymt3_build_command(name, package, source, out, engine):
     cmd = [sys.executable, str(SCRIPT), '--engine', 'crysirror', '--source', str(source),
            '--out', str(out), '--name', name, '--application-id', package,
            '--localization-source', 'hymt3', '--fresh']
-    if engine != 'willplus':
+    # willplus 与 qlie 由游戏目录布局自动识别，不传 --localization-engine
+    if engine not in ('willplus', 'qlie'):
         cmd.extend(['--localization-engine', engine])
+    hymt3_cache = os.environ.get('PC2A_HYMT3_CACHE')
+    if hymt3_cache:
+        cmd.extend(['--hymt3-cache', hymt3_cache])
     return cmd
 
 
@@ -2535,6 +3773,25 @@ TRANSLATION_TAG = 'P2ATranslation'
 TRANSLATION_COUNTS = re.compile(r'matched=(\d+) missed=(\d+) missing_glyphs=(\d+)')
 # 运行时逐 key 首命中行，经 `crysirror-mobile` 的 android_logger 落同一 tag。
 TRANSLATION_KEY = re.compile(r'translation: matched (\S+)')
+# 构建期回写路线（运行时无覆盖表、logcat 无 P2ATranslation 行）：每条重写路线
+# 以 build.log 的真实回写行 + 设备系统字体实测字形覆盖作为翻译面判据。
+REWRITE_EVIDENCE = {
+    'willplus': (
+        re.compile(r'wrote (\d+) localized WS2 scripts across (\d+) Pulltop ARC files'),
+        'wrote {0} localized WS2 scripts across {1} Pulltop ARC files（本次构建 build.log：译文在构建期回写 '
+        'WS2 进 ARC，运行时无覆盖表、logcat 无 P2ATranslation 行）',
+    ),
+    'qlie': (
+        re.compile(r'wrote (\d+) localized script files into (\S+) \((\d+) bytes\)'),
+        'wrote {0} localized script files into {1} ({2} bytes)（本次构建 build.log：译文在构建期回写 '
+        'QLIE 脚本进覆盖包，运行时无覆盖表、logcat 无 P2ATranslation 行）',
+    ),
+    'krkr': (
+        re.compile(r'wrote (\d+) localized KAG scripts into (\d+) XP3 archive\(s\)'),
+        'wrote {0} localized KAG scripts into {1} XP3 archive(s)（本次构建 build.log：译文在构建期回写 '
+        'KAG 脚本进 XP3 归档，运行时无覆盖表、logcat 无 P2ATranslation 行）',
+    ),
+}
 
 
 def logcat_window(pid, started):
@@ -2602,6 +3859,205 @@ def translation_status(device, started):
     if counts is None and not matched:
         return None
     return {'matched': matched, 'counts': counts}
+
+
+ANDROID_SYSTEM_FONTS = (
+    '/system/fonts/NotoSansCJK-Regular.ttc',
+    '/system/fonts/Roboto-Regular.ttf',
+)
+
+
+def _unescape_table_cell(cell):
+    """Undo `localization_table._escape` (matches crysirror-runtime/src/translation.rs)."""
+    out = []
+    idx = 0
+    length = len(cell)
+    while idx < length:
+        ch = cell[idx]
+        if ch == '\\' and idx + 1 < length:
+            nxt = cell[idx + 1]
+            if nxt == 't':
+                out.append('\t')
+                idx += 2
+                continue
+            if nxt == 'r':
+                out.append('\r')
+                idx += 2
+                continue
+            if nxt == 'n':
+                out.append('\n')
+                idx += 2
+                continue
+            if nxt == '\\':
+                out.append('\\')
+                idx += 2
+                continue
+        out.append(ch)
+        idx += 1
+    return ''.join(out)
+
+
+def _parse_sfnt_face0_cmap(font_path):
+    """Return Unicode codepoints mapped to non-zero glyph IDs in SFNT/TTC face 0.
+
+    Matches CrySirror Android's `TextSystem::add_font` (face_index=0) and
+    `crysirror-runtime/src/translation.rs::missing_glyphs` (`glyph_id != 0`).
+    """
+    data = Path(font_path).read_bytes()
+    if len(data) < 12:
+        raise ValueError(f'font too short: {font_path}')
+    offset = 0
+    if data[:4] == b'ttcf':
+        if len(data) < 16:
+            raise ValueError(f'truncated TTC header: {font_path}')
+        num_fonts = struct.unpack_from('>I', data, 8)[0]
+        if num_fonts == 0:
+            raise ValueError(f'empty TTC: {font_path}')
+        offset = struct.unpack_from('>I', data, 12)[0]
+    _sfnt_ver, num_tables = struct.unpack_from('>IH', data, offset)
+    cmap_off = None
+    for idx in range(num_tables):
+        tag, _chk, toff, _tlen = struct.unpack_from('>4sIII', data, offset + 12 + idx * 16)
+        if tag == b'cmap':
+            cmap_off = toff
+            break
+    if cmap_off is None:
+        raise ValueError(f'font missing cmap table: {font_path}')
+    _ver, num_sub = struct.unpack_from('>HH', data, cmap_off)
+    chosen = None
+    for idx in range(num_sub):
+        pid, eid, soff = struct.unpack_from('>HHI', data, cmap_off + 4 + idx * 8)
+        sub = cmap_off + soff
+        fmt = struct.unpack_from('>H', data, sub)[0]
+        if fmt == 12 and ((pid == 3 and eid == 10) or pid == 0):
+            chosen = (12, sub)
+            break
+        if fmt == 4 and ((pid == 3 and eid == 1) or pid == 0) and chosen is None:
+            chosen = (4, sub)
+    if chosen is None:
+        raise ValueError(f'font missing Unicode format 4/12 cmap: {font_path}')
+    covered = set()
+    fmt, sub = chosen
+    if fmt == 12:
+        ngroups = struct.unpack_from('>I', data, sub + 12)[0]
+        for idx in range(ngroups):
+            start_c, end_c, start_gid = struct.unpack_from('>III', data, sub + 16 + idx * 12)
+            for cp in range(start_c, end_c + 1):
+                if start_gid + (cp - start_c) != 0:
+                    covered.add(cp)
+    else:
+        seg_count = struct.unpack_from('>H', data, sub + 6)[0] // 2
+        end_off = sub + 14
+        start_off = end_off + 2 * seg_count + 2
+        delta_off = start_off + 2 * seg_count
+        range_off = delta_off + 2 * seg_count
+        for idx in range(seg_count):
+            end_c = struct.unpack_from('>H', data, end_off + 2 * idx)[0]
+            start_c = struct.unpack_from('>H', data, start_off + 2 * idx)[0]
+            delta = struct.unpack_from('>h', data, delta_off + 2 * idx)[0]
+            ro = struct.unpack_from('>H', data, range_off + 2 * idx)[0]
+            if start_c == 0xFFFF and end_c == 0xFFFF:
+                continue
+            for cp in range(start_c, end_c + 1):
+                if ro == 0:
+                    gid = (cp + delta) & 0xFFFF
+                else:
+                    idx_off = range_off + 2 * idx + ro + 2 * (cp - start_c)
+                    gid = struct.unpack_from('>H', data, idx_off)[0]
+                    if gid != 0:
+                        gid = (gid + delta) & 0xFFFF
+                if gid != 0:
+                    covered.add(cp)
+    return covered
+
+
+def _audit_rewrite_missing_glyphs(device, evidence, build_log_text):
+    """Audit real glyph coverage of build-time rewritten translations against device font.
+
+    For engines like WillPlus that rewrite localized scripts directly into game archives
+    at build time (without mounting runtime `pc2android-l10n.tsv`), CrySirror Android
+    renders text with `crysirror_launch::detect::system_font()` (first present in
+    `ANDROID_SYSTEM_FONTS`, face index 0). Pull that real font from `device` and check
+    every non-whitespace, non-control character in the build's dumped `*.table.tsv`.
+    """
+    cache = getattr(device, '_rewrite_glyph_audit_cache', None)
+    if cache is not None:
+        return cache
+
+    table_path = None
+    table_match = re.search(r'\[table\]\s+wrote\s+(.+?\.table\.tsv)', build_log_text)
+    if table_match:
+        candidate = Path(table_match.group(1).strip())
+        if candidate.is_file():
+            table_path = candidate
+    if table_path is None:
+        for directory in (evidence / 'build', evidence):
+            if directory.is_dir():
+                found = sorted(directory.glob('*.table.tsv'))
+                if found:
+                    table_path = found[0]
+                    break
+    if table_path is None:
+        result = (None, '未找到构建期译文表 *.table.tsv，无法核验设备字形覆盖')
+        setattr(device, '_rewrite_glyph_audit_cache', result)
+        return result
+
+    local_font = evidence / '.device-system-font.bin'
+    remote_used = None
+    for remote in ANDROID_SYSTEM_FONTS:
+        if local_font.exists():
+            local_font.unlink(missing_ok=True)
+        pulled = device.run('pull', remote, str(local_font), check=False, timeout=180)
+        if getattr(pulled, 'returncode', 1) == 0 and local_font.is_file() and local_font.stat().st_size > 0:
+            remote_used = remote
+            break
+    if remote_used is None:
+        result = (None, f'未能从设备拉取 Android 默认系统字体（{", ".join(ANDROID_SYSTEM_FONTS)}）')
+        setattr(device, '_rewrite_glyph_audit_cache', result)
+        return result
+    try:
+        covered = _parse_sfnt_face0_cmap(local_font)
+    except (OSError, ValueError, struct.error) as exc:
+        result = (None, f'设备字体 {remote_used} cmap 解析失败：{exc}')
+        setattr(device, '_rewrite_glyph_audit_cache', result)
+        return result
+    finally:
+        local_font.unlink(missing_ok=True)
+
+    rows = 0
+    missing_occ = 0
+    missing_samples = []
+    seen_missing = set()
+    for line in table_path.read_text(encoding='utf-8').splitlines()[1:]:
+        cols = line.split('\t')
+        if len(cols) < 3:
+            continue
+        target = _unescape_table_cell(cols[2])
+        if not target:
+            continue
+        rows += 1
+        for ch in target:
+            cp = ord(ch)
+            if ch.isspace() or cp < 0x20 or (0x7F <= cp <= 0x9F):
+                continue
+            if cp not in covered:
+                missing_occ += 1
+                if ch not in seen_missing:
+                    seen_missing.add(ch)
+                    if len(missing_samples) < 8:
+                        missing_samples.append(f'{ch}(U+{cp:04X})')
+    if rows == 0:
+        result = (None, f'构建期译文表 {table_path.name} 无有效译文行')
+        setattr(device, '_rewrite_glyph_audit_cache', result)
+        return result
+    counts = {'matched': rows, 'missed': 0, 'missing_glyphs': missing_occ}
+    summary = (f'设备系统字体 {remote_used}（face 0，{len(covered)} 码位）实测核验 '
+               f'{table_path.name} 共 {rows} 行译文：missing_glyphs={missing_occ}')
+    if missing_samples:
+        summary += f'（缺字样本：{", ".join(missing_samples)}）'
+    result = (counts, summary)
+    setattr(device, '_rewrite_glyph_audit_cache', result)
+    return result
 
 
 AUDIO_OPEN_ERROR = re.compile(
@@ -2848,6 +4304,11 @@ class TestDeliveryPath(unittest.TestCase):
                     time.sleep(TAP_GAP)
                 texts.append(self._act(device, sub))
             return 'seq ' + ' + '.join(texts)
+        if kind == 'press':
+            x, y = action[1], action[2]
+            duration = action[3] if len(action) > 3 else 300
+            device.shell('input', 'swipe', str(x), str(y), str(x), str(y), str(duration))
+            return f'press {x},{y} {duration}ms'
         if kind == 'key':
             if os.environ.get(PAD_ENV):
                 pressed = pad_press(device, action[1])
@@ -3009,9 +4470,16 @@ class TestDeliveryPath(unittest.TestCase):
         before_sha = sha256(before2)
         after_sha = sha256(after)
         requires_change = not (step.gap or step.counters or step.log_probe
-                               or step.bg_edges or getattr(step, 'story_hold', False))
+                               or step.bg_edges or getattr(step, 'story_hold', False)
+                               or step.check is not None)
         change_zero = (before_sha == after_sha) or (change_value < 1e-6)
         if frame_rows is not None and engine:
+            is_play_step = 'play' in [p.strip() for p in step.plane.split(',')]
+            after_step_name = (
+                f'play-{step.sid}'
+                if is_play_step and not step.sid.startswith('play')
+                else step.sid
+            )
             frame_rows.append({
                 'engine': engine, 'step': step.sid, 'frame': before2.name,
                 'sha256': before_sha, 'asset': 'visible',
@@ -3022,7 +4490,7 @@ class TestDeliveryPath(unittest.TestCase):
             if not after_stats['visible'] or (requires_change and change_zero):
                 after_verdict = 'failed'
             frame_rows.append({
-                'engine': engine, 'step': step.sid, 'frame': after.name,
+                'engine': engine, 'step': after_step_name, 'frame': after.name,
                 'sha256': after_sha, 'asset': 'visible',
                 'score': round(1.0 - after_stats['dark_fraction'], 4),
                 'verdict': after_verdict,
@@ -3199,16 +4667,23 @@ class TestDeliveryPath(unittest.TestCase):
             build_log = evidence / 'build.log'
             text = (build_log.read_text(encoding='utf-8', errors='replace')
                     if build_log.is_file() else '')
-            wrote = re.search(r'wrote (\d+) localized WS2 scripts across (\d+) Pulltop ARC files',
-                              text)
+            rewrite = REWRITE_EVIDENCE.get(key)
+            wrote = rewrite[0].search(text) if rewrite is not None else None
             if wrote and int(wrote.group(1)) > 0:
-                observe('passed', None)
+                rewrite_counts, glyph_summary = _audit_rewrite_missing_glyphs(
+                    device, evidence, text)
+                if rewrite_counts is None or rewrite_counts['missing_glyphs'] > 0:
+                    observe('failed', rewrite_counts)
+                    return ('failed',
+                            f'构建期回写译文已验证写入（{rewrite[1].format(*wrote.groups())}），'
+                            f'但设备字形覆盖核验未通过：'
+                            f'{glyph_summary}；观测点「{step.translate}」({shots}，live-delta={moved:.4f})',
+                            'observe', f'{moved:.4f}', '-')
+                observe('passed', rewrite_counts)
                 return ('passed',
-                        f'构建期回写 WS2 译文：wrote {wrote.group(1)} localized WS2 scripts across '
-                        f'{wrote.group(2)} Pulltop ARC files（本次构建 build.log：译文在构建期回写 '
-                        f'WS2 进 ARC，运行时无覆盖表、logcat 无 P2ATranslation 行）；观测点'
-                        f'「{step.translate}」的 before/after 已归档（{shots}，live-delta={moved:.4f}），'
-                        '判据取构建产物回写证据，不拿像素差冒充译文落位',
+                        f'构建期回写译文：{rewrite[1].format(*wrote.groups())}；{glyph_summary}；'
+                        f'观测点「{step.translate}」的 before/after 已归档（{shots}，live-delta={moved:.4f}），'
+                        '判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位',
                         'observe', f'{moved:.4f}', '-')
             observe('gap', None)
             return ('gap',
@@ -3321,6 +4796,8 @@ class TestDeliveryPath(unittest.TestCase):
                 wrote = re.search(
                     rf'prepared \w+ override pack {re.escape(localization_table.OVERRIDE_NAME)} '
                     rf'\((\d+) translated catalog sources\)', result.stdout)
+            if wrote is None and key in REWRITE_EVIDENCE:
+                wrote = REWRITE_EVIDENCE[key][0].search(result.stdout)
             self.assertIsNotNone(wrote,
                                  '构建日志没有写出机翻覆盖产物：译文没进包，翻译面仍不可观测')
             self.assertGreater(int(wrote.group(1)), 0, '机翻覆盖产物 0 行')
@@ -3340,6 +4817,8 @@ class TestDeliveryPath(unittest.TestCase):
             expected_assets = render_evidence.expected_assets(key, game)
         except render_evidence.RenderEvidenceError as error:
             self.fail(f'{key} 期望素材推导失败：{error}')
+        if key == 'qlie':
+            _attach_qlie_title_alternate(expected_assets, game)
         try:
             expected_resources = render_evidence.derive_expected_resources(key, game)
         except render_evidence.RenderEvidenceError as error:
@@ -3458,6 +4937,15 @@ class TestDeliveryPath(unittest.TestCase):
                     if step.check is not None:
                         if numbers['failure']:
                             state, detail = 'failed', f'适配器具名停点：{numbers["failure"]}'
+                        elif numbers.get('after_near_black'):
+                            stats = numbers.get('after_stats') or {}
+                            state, detail = (
+                                'failed',
+                                f'操作后画面近黑（dark_fraction={stats.get("dark_fraction", "?")} '
+                                f'lit_fraction={stats.get("lit_fraction", "?")}）：素材级渲染证据不通过',
+                            )
+                        elif numbers.get('after_near_uniform'):
+                            state, detail = 'failed', '操作后画面近乎均匀（纯色帧）：素材级渲染证据不通过'
                         else:
                             ok, check_detail = step.check(device, evidence)
                             if ok:
@@ -3585,6 +5073,12 @@ class TestDeliveryPath(unittest.TestCase):
     def test_willplus_delivery_path(self):
         self._run_delivery('willplus')
 
+    def test_qlie_delivery_path(self):
+        self._run_delivery('qlie')
+
+    def test_krkr_delivery_path(self):
+        self._run_delivery('krkr')
+
 
 class TestDeliveryPlanes(unittest.TestCase):
     """Host-side checks for the four-plane shape: no device, no build, no adb.
@@ -3618,9 +5112,9 @@ class TestDeliveryPlanes(unittest.TestCase):
 
     def test_every_engine_covers_the_four_planes(self):
         self.assertEqual(
-            {'aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop', 'willplus'},
+            {'aoi', 'pasture', 'srpgstudio', 'artemis', 'bishop', 'willplus', 'qlie', 'krkr'},
             set(DELIVERY.keys()),
-            '五平面交付必须覆盖全部六台 CrySirror 引擎',
+            '五平面交付必须覆盖全部八台 CrySirror 引擎',
         )
         for key, spec in DELIVERY.items():
             with self.subTest(engine=key):
@@ -3641,6 +5135,349 @@ class TestDeliveryPlanes(unittest.TestCase):
                 self.assertEqual(1, len(play), f'{key} 游玩面不是一次场景切换')
                 audio = [step for step in steps if 'audio' in step.plane]
                 self.assertEqual(1, len(audio), f'{key} 音频面不是一次实机非静音核验')
+
+    def test_rgss_delivery_specs_and_unified_tsv_evidence(self):
+        self.assertEqual({'rgss1', 'rgss2', 'rgss3'}, set(RGSS_DELIVERY_SPEC.keys()))
+        for engine, spec in RGSS_DELIVERY_SPEC.items():
+            with self.subTest(engine=engine):
+                self.assertEqual(spec['engine'], engine)
+                self.assertTrue(spec['data_suffix'].startswith('.'))
+                steps = spec['steps']
+                planes = {plane for step in steps for plane in step.plane.split(',')}
+                self.assertEqual(
+                    {'control', 'menu', 'translation', 'play', 'audio'}, planes)
+                control = {step.sid for step in steps if 'control' in step.plane}
+                self.assertEqual(set(self.CONTROL), control)
+                translation = [step for step in steps if 'translation' in step.plane]
+                self.assertEqual(3, len(translation))
+                text = ' '.join(
+                    step.label + step.gap + step.translate for step in translation)
+                for point in ('菜单文案', '场景内文本', '标题'):
+                    self.assertIn(point, text)
+                self.assertEqual(1, len([step for step in steps if 'play' in step.plane]))
+                self.assertEqual(1, len([step for step in steps if 'audio' in step.plane]))
+                ids = [step.sid for step in steps]
+                self.assertEqual(len(ids), len(set(ids)))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / 'rgss3-fixture'
+            (game / 'Data').mkdir(parents=True)
+            (game / 'Graphics' / 'Titles1').mkdir(parents=True)
+            (game / 'Audio' / 'BGM').mkdir(parents=True)
+            (game / 'Data' / 'notes.txt').write_text('non-media', encoding='utf-8')
+            (game / 'Game.ini').write_text('[Game]\r\n', encoding='utf-8')
+            rgb = bytearray()
+            for y in range(12):
+                for x in range(16):
+                    rgb.extend((
+                        (x * 255) // 15,
+                        (y * 255) // 11,
+                        40 + ((x + y) % 2) * 180,
+                    ))
+            (game / 'Graphics' / 'Titles1' / 'title.png').write_bytes(
+                render_evidence._encode_png_rgb(16, 12, bytes(rgb)))
+            (game / 'Audio' / 'BGM' / 'theme.ogg').write_bytes(b'OggS' + b'\x00' * 20)
+            artifact = root / 'rgss3.apk'
+            artifact.write_bytes(b'rgss3-artifact')
+            sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            ev_dir = root / 'evidence'
+            written = rgss_delivery_evidence(
+                'rgss3', game, artifact, ev_dir,
+                installed_sha=sha, allow_synthetic_frames=True)
+            self.assertEqual(written['artifact_sha'], sha)
+            self.assertTrue((ev_dir / 'delivery-frames-rgss3.tsv').is_file())
+            self.assertTrue((ev_dir / 'delivery-resources-rgss3.tsv').is_file())
+            self.assertTrue((ev_dir / 'runtime-evidence.tsv').is_file())
+            self.assertEqual(rgss_delivery_gate('rgss3', ev_dir, sha, game), [])
+            self.assertEqual(
+                render_evidence.verify_frames_manifest(
+                    ev_dir / 'delivery-frames-rgss3.tsv', 'rgss3', artifact_sha=sha), [])
+            self.assertEqual(
+                render_evidence.verify_resource_manifest(
+                    ev_dir / 'delivery-resources-rgss3.tsv', 'rgss3',
+                    artifact_sha=sha, game_dir=game), [])
+            self.assertEqual(
+                pc2android.evaluate_render_evidence_bound(
+                    ev_dir / 'runtime-evidence.tsv', 'rgss3', ev_dir), [])
+            self.assertEqual(
+                pc2android.evaluate_resource_evidence_bound(
+                    ev_dir / 'runtime-evidence.tsv', 'rgss3', ev_dir, game_dir=game), [])
+
+    def test_godot_delivery_spec_and_unified_tsv_evidence(self):
+        self.assertEqual({'godot'}, set(GODOT_DELIVERY_SPEC.keys()))
+        spec = GODOT_DELIVERY_SPEC['godot']
+        self.assertEqual(spec['engine'], 'godot')
+        steps = spec['steps']
+        planes = {plane for step in steps for plane in step.plane.split(',')}
+        self.assertEqual(
+            {'control', 'menu', 'translation', 'play', 'audio'}, planes)
+        control = {step.sid for step in steps if 'control' in step.plane}
+        self.assertEqual(set(self.CONTROL), control)
+        translation = [step for step in steps if 'translation' in step.plane]
+        self.assertEqual(3, len(translation))
+        text = ' '.join(
+            step.label + step.gap + step.translate for step in translation)
+        for point in ('菜单文案', '场景内文本', '标题'):
+            self.assertIn(point, text)
+        self.assertEqual(1, len([step for step in steps if 'play' in step.plane]))
+        self.assertEqual(1, len([step for step in steps if 'audio' in step.plane]))
+        ids = [step.sid for step in steps]
+        self.assertEqual(len(ids), len(set(ids)))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / 'godot-fixture'
+            (game / 'art').mkdir(parents=True)
+            (game / 'audio').mkdir()
+            (game / 'fonts').mkdir()
+            (game / 'project.godot').write_text(
+                'config_version=4\n\n'
+                '[application]\n'
+                'config/name="GodotFixture"\n'
+                'run/main_scene="res://main.tscn"\n'
+                'config/features=PoolStringArray("3.5", "GLES2")\n'
+                'config/icon="res://art/title.png"\n'
+                'boot_splash/image="res://art/title.png"\n',
+                encoding='utf-8')
+            (game / 'main.tscn').write_text(
+                '[gd_scene format=2]\n', encoding='utf-8')
+            (game / 'main.gd').write_text('extends Node\n', encoding='utf-8')
+            rgb = bytearray()
+            for y in range(12):
+                for x in range(16):
+                    rgb.extend((
+                        (x * 255) // 15,
+                        (y * 255) // 11,
+                        40 + ((x + y) % 2) * 180,
+                    ))
+            (game / 'art' / 'title.png').write_bytes(
+                render_evidence._encode_png_rgb(16, 12, bytes(rgb)))
+            (game / 'audio' / 'theme.ogg').write_bytes(b'OggS' + b'\x00' * 20)
+            (game / 'fonts' / 'ui.ttf').write_bytes(
+                b'\x00\x01\x00\x00' + b'\x00' * 32)
+            artifact = root / 'GodotProbe.apk'
+            artifact.write_bytes(b'godot-unified-artifact')
+            sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            ev_dir = root / 'evidence'
+            written = godot_delivery_evidence(
+                game, artifact, ev_dir, installed_sha=sha,
+                allow_synthetic_frames=True)
+            self.assertEqual(written['verdict'], 'pass', written['blockers'])
+            self.assertEqual(written['artifact_sha'], sha)
+            self.assertTrue((ev_dir / 'delivery-frames-godot.tsv').is_file())
+            self.assertTrue((ev_dir / 'delivery-resources-godot.tsv').is_file())
+            self.assertTrue((ev_dir / 'runtime-evidence.tsv').is_file())
+            self.assertEqual(godot_delivery_gate(ev_dir, sha, game), [])
+            self.assertEqual(
+                render_evidence.verify_frames_manifest(
+                    ev_dir / 'delivery-frames-godot.tsv', 'godot',
+                    artifact_sha=sha), [])
+            self.assertEqual(
+                render_evidence.verify_resource_manifest(
+                    ev_dir / 'delivery-resources-godot.tsv', 'godot',
+                    artifact_sha=sha, game_dir=game), [])
+            self.assertEqual(
+                pc2android.evaluate_render_evidence_bound(
+                    ev_dir / 'runtime-evidence.tsv', 'godot', ev_dir), [])
+            self.assertEqual(
+                pc2android.evaluate_resource_evidence_bound(
+                    ev_dir / 'runtime-evidence.tsv', 'godot', ev_dir,
+                    game_dir=game), [])
+            no_frames_dir = root / 'evidence-no-frames'
+            with self.assertRaises(RuntimeError):
+                godot_delivery_evidence(
+                    game, artifact, no_frames_dir, installed_sha=sha)
+            self.assertFalse((no_frames_dir / 'delivery-frames-godot.tsv').exists())
+            self.assertFalse((no_frames_dir / 'runtime-evidence.tsv').exists())
+
+    def test_webview_delivery_spec_and_unified_tsv_evidence(self):
+        self.assertEqual({'rmmv', 'rmmz', 'electron'}, set(WEBVIEW_DELIVERY_SPEC.keys()))
+        for engine, spec in WEBVIEW_DELIVERY_SPEC.items():
+            self.assertEqual(spec['engine'], engine)
+            steps = spec['steps']
+            planes = {plane for step in steps for plane in step.plane.split(',')}
+            self.assertEqual(
+                {'control', 'menu', 'translation', 'play', 'audio'}, planes, engine)
+            control = {step.sid for step in steps if 'control' in step.plane}
+            self.assertEqual(set(self.CONTROL), control, engine)
+            translation = [step for step in steps if 'translation' in step.plane]
+            self.assertEqual(3, len(translation), engine)
+            text = ' '.join(
+                step.label + step.gap + step.translate for step in translation)
+            for point in ('菜单文案', '场景内文本', '标题'):
+                self.assertIn(point, text, engine)
+            self.assertEqual(1, len([step for step in steps if 'play' in step.plane]), engine)
+            self.assertEqual(1, len([step for step in steps if 'audio' in step.plane]), engine)
+            ids = [step.sid for step in steps]
+            self.assertEqual(len(ids), len(set(ids)), engine)
+
+        def make_png(seed):
+            rgb = bytearray()
+            for y in range(12):
+                for x in range(16):
+                    rgb.extend((
+                        (x * 255) // 15,
+                        (y * 255) // 11,
+                        (seed + ((x + y) % 2) * 180) % 256,
+                    ))
+            return render_evidence._encode_png_rgb(16, 12, bytes(rgb))
+
+        def encrypt_rpgm(raw, key_hex):
+            key = bytes.fromhex(key_hex)
+            head = bytes(raw[i] ^ key[i] for i in range(16))
+            return b'RPGMV\x00\x00\x00\x00\x03\x01\x00\x00\x00\x00\x00' + head + raw[16:]
+
+        def write_asar(path, files):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tree = {}
+            payload = bytearray()
+            for name in sorted(files):
+                data = files[name]
+                if isinstance(data, str):
+                    data = data.encode('utf-8')
+                elif isinstance(data, dict):
+                    data = json.dumps(data).encode('utf-8')
+                parts = name.split('/')
+                node = tree
+                for part in parts[:-1]:
+                    node = node.setdefault(part, {'files': {}})['files']
+                node[parts[-1]] = {'size': len(data), 'offset': str(len(payload))}
+                payload.extend(data)
+            header_json = json.dumps({'files': tree}, separators=(',', ':')).encode('utf-8')
+            pad = (4 - (len(header_json) % 4)) % 4
+            header_pickle = struct.pack('<II', 4 + len(header_json) + pad, len(header_json)) + header_json + b'\x00' * pad
+            size_pickle = struct.pack('<II', 4, len(header_pickle))
+            path.write_bytes(size_pickle + header_pickle + bytes(payload))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key_hex = '0123456789abcdef0123456789abcdef'
+
+            rmmv = root / 'rmmv-fixture'
+            for sub in ('www/data', 'www/js', 'www/img/titles1', 'www/audio/bgm', 'www/fonts'):
+                (rmmv / sub).mkdir(parents=True)
+            (rmmv / 'www/index.html').write_text('<html></html>', encoding='utf-8')
+            (rmmv / 'www/js/rpg_core.js').write_text('// mv\n', encoding='utf-8')
+            (rmmv / 'www/data/System.json').write_text(json.dumps({
+                'gameTitle': 'MVFixture', 'title1Name': 'Castle',
+                'hasEncryptedImages': True, 'encryptionKey': key_hex,
+            }), encoding='utf-8')
+            (rmmv / 'www/img/titles1/Castle.rpgmvp').write_bytes(encrypt_rpgm(make_png(20), key_hex))
+            (rmmv / 'www/audio/bgm/theme.rpgmvo').write_bytes(b'RPGMV' + b'\x00' * 32)
+            (rmmv / 'www/fonts/game.ttf').write_bytes(b'\x00\x01\x00\x00' + b'\x00' * 32)
+
+            rmmz = root / 'rmmz-fixture'
+            for sub in ('data', 'js', 'img/titles1', 'audio/bgm', 'fonts'):
+                (rmmz / sub).mkdir(parents=True)
+            (rmmz / 'index.html').write_text('<html></html>', encoding='utf-8')
+            (rmmz / 'js/rmmz_core.js').write_text('// mz\n', encoding='utf-8')
+            (rmmz / 'data/System.json').write_text(json.dumps({
+                'gameTitle': 'MZFixture', 'title1Name': 'TitleBg',
+                'hasEncryptedImages': True, 'encryptionKey': key_hex,
+            }), encoding='utf-8')
+            (rmmz / 'img/titles1/TitleBg.png_').write_bytes(encrypt_rpgm(make_png(60), key_hex))
+            (rmmz / 'audio/bgm/theme.ogg_').write_bytes(b'RPGMV' + b'\x00' * 32)
+            (rmmz / 'fonts/game.woff2').write_bytes(b'wOF2' + b'\x00' * 32)
+
+            electron = root / 'electron-fixture'
+            write_asar(electron / 'resources/app.asar', {
+                'package.json': {'name': 'elec-fixture', 'main': 'main.js'},
+                'main.js': "win.loadFile('index.html');\n",
+                'index.html': '<html><body><img src="assets/title.png"></body></html>',
+                'assets/title.png': make_png(100),
+                'assets/bgm.ogg': b'OggS' + b'\x00' * 24,
+                'assets/ui.ttf': b'\x00\x01\x00\x00' + b'\x00' * 32,
+            })
+
+            for engine, game in (('rmmv', rmmv), ('rmmz', rmmz), ('electron', electron)):
+                artifact = root / f'{engine}-probe.apk'
+                artifact.write_bytes(f'{engine}-unified-artifact'.encode('utf-8'))
+                sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+                ev_dir = root / f'evidence-{engine}'
+                written = webview_delivery_evidence(
+                    engine, game, artifact, ev_dir,
+                    installed_sha=sha, allow_synthetic_frames=True)
+                self.assertEqual(written['verdict'], 'pass', (engine, written['blockers']))
+                self.assertEqual(written['artifact_sha'], sha)
+                self.assertIn(
+                    'synthetic_fixture',
+                    (ev_dir / 'runtime-evidence.tsv').read_text(encoding='utf-8'))
+                self.assertEqual(webview_delivery_gate(engine, ev_dir, sha, game), [], engine)
+                self.assertEqual(
+                    pc2android.evaluate_render_evidence_bound(
+                        ev_dir / 'runtime-evidence.tsv', engine, ev_dir), [], engine)
+                self.assertEqual(
+                    pc2android.evaluate_resource_evidence_bound(
+                        ev_dir / 'runtime-evidence.tsv', engine, ev_dir, game_dir=game), [], engine)
+                no_frames_dir = root / f'no-frames-{engine}'
+                with self.assertRaises(RuntimeError):
+                    webview_delivery_evidence(engine, game, artifact, no_frames_dir, installed_sha=sha)
+                self.assertFalse(no_frames_dir.exists())
+                missing_frame_dir = root / f'missing-frame-{engine}'
+                with self.assertRaises(RuntimeError):
+                    webview_delivery_evidence(
+                        engine, game, artifact, missing_frame_dir,
+                        installed_sha=sha,
+                        frames=[('title', root / f'nonexistent-{engine}.png')])
+                self.assertFalse(missing_frame_dir.exists())
+                bad_sha_dir = root / f'bad-sha-{engine}'
+                with self.assertRaises(RuntimeError):
+                    webview_delivery_evidence(
+                        engine, game, artifact, bad_sha_dir,
+                        installed_sha='bad', allow_synthetic_frames=True)
+                self.assertFalse(bad_sha_dir.exists())
+                mismatch_dir = root / f'mismatch-pass-{engine}'
+                with self.assertRaises(RuntimeError):
+                    webview_delivery_evidence(
+                        engine, game, artifact, mismatch_dir,
+                        installed_sha='0' * 64, verdict='pass',
+                        allow_synthetic_frames=True)
+                self.assertFalse(mismatch_dir.exists())
+
+                # Failed write against an existing evidence dir preserves prior files untouched.
+                prior_snapshot = {
+                    p.relative_to(ev_dir).as_posix(): p.read_bytes()
+                    for p in sorted(ev_dir.rglob('*')) if p.is_file()
+                }
+                with self.assertRaises(RuntimeError):
+                    webview_delivery_evidence(
+                        engine, game, artifact, ev_dir,
+                        installed_sha='0' * 64, verdict='pass',
+                        allow_synthetic_frames=True)
+                with self.assertRaises(RuntimeError):
+                    webview_delivery_evidence(
+                        engine, game, artifact, ev_dir,
+                        installed_sha=sha,
+                        frames=[('title', root / f'still-missing-{engine}.png')])
+                after_snapshot = {
+                    p.relative_to(ev_dir).as_posix(): p.read_bytes()
+                    for p in sorted(ev_dir.rglob('*')) if p.is_file()
+                }
+                self.assertEqual(prior_snapshot, after_snapshot, engine)
+                self.assertEqual(webview_delivery_gate(engine, ev_dir, sha, game), [], engine)
+
+                # Tampered runtime-evidence.tsv header or duplicate engine rows block gate.
+                runtime_tsv = ev_dir / 'runtime-evidence.tsv'
+                saved_runtime = runtime_tsv.read_text(encoding='utf-8')
+                runtime_lines = saved_runtime.splitlines()
+                runtime_tsv.write_text(
+                    '\n'.join(['engine\tbad_col\tartifact_sha\tinstalled_sha\taudio\tengine_gaps\tverdict\tnotes',
+                               *runtime_lines[1:]]) + '\n',
+                    encoding='utf-8')
+                header_blockers = webview_delivery_gate(engine, ev_dir, sha, game)
+                self.assertTrue(
+                    any(f'malformed-runtime-evidence:{engine}:header' in b for b in header_blockers),
+                    header_blockers)
+
+                dup_fail_row = f'{engine}\t{"a" * 64}\t{sha}\t{sha}\tsilent\t1\tfail\tdup'
+                runtime_tsv.write_text(
+                    saved_runtime + dup_fail_row + '\n', encoding='utf-8')
+                dup_blockers = webview_delivery_gate(engine, ev_dir, sha, game)
+                self.assertTrue(
+                    any(f'duplicate-runtime-evidence:{engine}' in b for b in dup_blockers),
+                    dup_blockers)
+                runtime_tsv.write_text(saved_runtime, encoding='utf-8')
+                self.assertEqual(webview_delivery_gate(engine, ev_dir, sha, game), [], engine)
+
 
     def test_audio_probe_and_zero_open_gate_block_silence_and_gaps(self):
         class _AudioDevice:
@@ -3794,6 +5631,60 @@ class TestDeliveryPlanes(unittest.TestCase):
                          '正式机翻构建：hymt3 路线，无需预填面表')
         self.assertIn('--fresh', command)
         self.assertNotIn('workbook', command)
+
+    def test_willplus_default_path_resolves_jp_and_legacy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jp_data = root / 'Downloads' / '九人-jp' / 'Data'
+            jp_data.mkdir(parents=True)
+            (jp_data / 'AdvHD.exe').write_bytes(b'MZ')
+            (jp_data / 'SysGraphic.arc').write_bytes(b'')
+            self.assertEqual(jp_data, _resolve_willplus_game(home=root, env={}))
+            self.assertEqual(
+                Path('/custom/willplus'),
+                _resolve_willplus_game(home=root, env={'PC2A_WILLPLUS_GAME': '/custom/willplus'}),
+            )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            legacy = root / 'Downloads' / '九人'
+            legacy.mkdir(parents=True)
+            (legacy / 'AdvHD.exe').write_bytes(b'MZ')
+            (legacy / 'Chip1.arc').write_bytes(b'')
+            self.assertEqual(legacy, _resolve_willplus_game(home=root, env={}))
+
+    def test_qlie_and_krkr_default_paths_resolve_inner_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper = root / 'Downloads' / '上老王论坛当老王-催眠游戏'
+            inner = wrapper / '解压' / 'zzvc' / '01' / '08' / '08'
+            (inner / 'GameData').mkdir(parents=True)
+            (inner / 'GameData' / 'data0.pack').write_bytes(b'')
+            self.assertEqual(inner, _resolve_qlie_game(home=root, env={}))
+            self.assertEqual(
+                Path('/custom/qlie'),
+                _resolve_qlie_game(home=root, env={'PC2A_QLIE_GAME': '/custom/qlie'}),
+            )
+            self.assertEqual(
+                inner,
+                _resolve_qlie_game(home=root, env={'PC2A_QLIE_GAME': str(wrapper)}),
+                '显式给外层包装目录时下探到承载 GameData/data*.pack 的真实游戏根',
+            )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wrapper = root / 'Downloads' / '膣内の異物-解压'
+            inner = wrapper / 'app'
+            inner.mkdir(parents=True)
+            (inner / 'data.xp3').write_bytes(b'')
+            self.assertEqual(inner, _resolve_krkr_game(home=root, env={}))
+            self.assertEqual(
+                Path('/custom/krkr'),
+                _resolve_krkr_game(home=root, env={'PC2A_KRKR_GAME': '/custom/krkr'}),
+            )
+            self.assertEqual(
+                inner,
+                _resolve_krkr_game(home=root, env={'PC2A_KRKR_GAME': str(wrapper)}),
+                '显式给外层包装目录时下探到承载 *.xp3 的真实游戏根',
+            )
 
     def test_mount_l10n_source_fills_the_clone_table(self):
         from unittest import mock
@@ -5102,6 +6993,216 @@ class TestDeliveryPlanes(unittest.TestCase):
         numbers['change_zero'] = False
         state, detail = TestDeliveryPath._judge(None, step, numbers)
         self.assertEqual('passed', state)
+
+    def test_press_device_check_allows_unchanged_visible_frame_but_rejects_near_black(self):
+        from unittest import mock
+        work = Path(tempfile.mkdtemp(prefix='p2a-press-check-'))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        visible_rows = self._title_frame_rows(64, 48, text=True)
+        for y in range(48):
+            for x in range(64):
+                visible_rows[y][x * 3:(x + 1) * 3] = bytes(
+                    ((x * 7 + 40) % 256, (y * 9 + 60) % 256, ((x + y) * 5 + 80) % 256))
+        visible_png = work / 'visible.png'
+        self._write_rgb_png(visible_png, 64, 48, visible_rows)
+        black_png = work / 'black.png'
+        self._write_rgb_png(black_png, 64, 48, [bytearray(64 * 3) for _ in range(48)])
+
+        class _FakeDev:
+            def __init__(self, payloads):
+                self._payloads = list(payloads)
+                self._idx = 0
+                self.pad_size = None
+            def screenshot(self, path):
+                data = self._payloads[min(self._idx, len(self._payloads) - 1)]
+                self._idx += 1
+                Path(path).write_bytes(data)
+            def ui_texts(self):
+                return []
+            def pid(self):
+                return 123
+            def focus(self):
+                return 'com.pc2android.bishop'
+
+        step = Step('save', '存', ('key', 59), settle=0.0,
+                    check=lambda _d, _e: (True, 'ok'))
+        spec = {'package': 'com.pc2android.bishop'}
+        harness = object.__new__(TestDeliveryPath)
+        with mock.patch.object(TestDeliveryPath, '_act', return_value='key:59'), \
+             mock.patch.object(time, 'sleep', return_value=None), \
+             mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(PAD_ENV, None)
+            rows = []
+            nums = TestDeliveryPath._press(
+                harness, _FakeDev([visible_png.read_bytes()] * 3), spec, step,
+                work, '15-save', engine='bishop', frame_rows=rows)
+            self.assertFalse(nums['requires_change'])
+            self.assertEqual(['passed', 'passed'], [r['verdict'] for r in rows])
+
+            rows_black = []
+            nums_black = TestDeliveryPath._press(
+                harness, _FakeDev([visible_png.read_bytes(), visible_png.read_bytes(),
+                                   black_png.read_bytes()]),
+                spec, step, work, '15-save-black', engine='bishop', frame_rows=rows_black)
+            self.assertTrue(nums_black['after_near_black'])
+            self.assertEqual(['passed', 'failed'], [r['verdict'] for r in rows_black])
+
+    def test_rewrite_probe_audits_device_font_missing_glyphs(self):
+        """WillPlus 构建期回写翻译面：必须用设备系统字体真实核验译文字形覆盖，绝不写假零。"""
+        from unittest import mock
+
+        def _minimal_ttf(codepoints):
+            cps = sorted(set(codepoints))
+            # Build a minimal valid SFNT with a single Format 4 Unicode cmap subtable.
+            segs = []
+            for cp in cps:
+                if segs and cp == segs[-1][1] + 1:
+                    segs[-1][1] = cp
+                else:
+                    segs.append([cp, cp])
+            segs.append([0xFFFF, 0xFFFF])
+            seg_count = len(segs)
+            end_codes = b''.join(struct.pack('>H', s[1]) for s in segs)
+            start_codes = b''.join(struct.pack('>H', s[0]) for s in segs)
+            deltas = []
+            gid = 1
+            for s, e in segs:
+                if s == 0xFFFF:
+                    deltas.append(1)
+                else:
+                    deltas.append((gid - s) & 0xFFFF)
+                    gid += (e - s + 1)
+            id_delta = b''.join(struct.pack('>H', d) for d in deltas)
+            id_range = b'\x00\x00' * seg_count
+            subtable_body = (
+                struct.pack('>HHHHHH', 4, 14 + 2 + 8 * seg_count, 0, seg_count * 2, 2, 0)
+                + struct.pack('>H', 0)
+                + end_codes + b'\x00\x00' + start_codes + id_delta + id_range
+            )
+            cmap = struct.pack('>HH', 0, 1) + struct.pack('>HHI', 3, 1, 12) + subtable_body
+            offset = 12 + 16
+            header = struct.pack('>IHHHH', 0x00010000, 1, 16, 0, 0)
+            entry = struct.pack('>4sIII', b'cmap', 0, offset, len(cmap))
+            return header + entry + cmap
+
+        work = Path(tempfile.mkdtemp(prefix='p2a-rewrite-glyph-'))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        font_bytes = _minimal_ttf([ord(c) for c in '就算烂嘴皮子。'])
+        (work / 'build').mkdir()
+        table = work / 'build' / '九人.table.tsv'
+        table.write_text(
+            'key\tsource\ttarget\tcontext\tterms\n'
+            'willplus:Rio.arc#0\t原\t就算烂嘴皮子。\t\t\n',
+            encoding='utf-8')
+        (work / 'build.log').write_text(
+            f'[table] wrote {table}\n'
+            '[remediation] wrote 188 localized WS2 scripts across 13 Pulltop ARC files\n',
+            encoding='utf-8')
+
+        visible_rows = self._title_frame_rows(32, 24, text=True)
+        for y in range(24):
+            for x in range(32):
+                visible_rows[y][x * 3:(x + 1) * 3] = bytes(
+                    ((x * 11 + 30) % 256, (y * 13 + 50) % 256, ((x + y) * 7 + 70) % 256))
+        visible_png = work / 'vis.png'
+        self._write_rgb_png(visible_png, 32, 24, visible_rows)
+        png_bytes = visible_png.read_bytes()
+
+        class _FakeDevice:
+            def __init__(self, font_payload):
+                self._font_payload = font_payload
+            def screenshot(self, path):
+                Path(path).write_bytes(png_bytes)
+            def pid(self):
+                return 100
+            def run(self, *args, **kwargs):
+                if args and args[0] == 'pull' and self._font_payload is not None:
+                    Path(args[2]).write_bytes(self._font_payload)
+                    return mock.Mock(returncode=0, stdout='', stderr='')
+                return mock.Mock(returncode=1, stdout='', stderr='absent')
+
+        step = Step('translate-scene', '翻译面', None, plane='translation', translate='场景内文本')
+        step.rewrite_probe = True
+        harness = object.__new__(TestDeliveryPath)
+        with mock.patch.object(time, 'sleep', return_value=None):
+            # Positive: every translated character is covered by device font face 0.
+            obs_ok = []
+            state, detail, *_ = TestDeliveryPath._translation_point(
+                harness, _FakeDevice(font_bytes), 'willplus', step, work, '09-ok',
+                started=1.0, resource_observations=obs_ok)
+            self.assertEqual('passed', state, detail)
+            self.assertEqual(0, obs_ok[0]['counts']['missing_glyphs'])
+            self.assertEqual(1, obs_ok[0]['counts']['matched'])
+
+            # Negative: uncovered character triggers real missing_glyphs > 0 failure.
+            table.write_text(
+                'key\tsource\ttarget\tcontext\tterms\n'
+                'willplus:Rio.arc#0\t原\t就算\uE000\t\t\n',
+                encoding='utf-8')
+            obs_miss = []
+            state_m, detail_m, *_ = TestDeliveryPath._translation_point(
+                harness, _FakeDevice(font_bytes), 'willplus', step, work, '09-miss',
+                started=1.0, resource_observations=obs_miss)
+            self.assertEqual('failed', state_m, detail_m)
+            self.assertEqual(1, obs_miss[0]['counts']['missing_glyphs'])
+
+            # Negative: missing device font cannot pass.
+            obs_nofont = []
+            state_nf, detail_nf, *_ = TestDeliveryPath._translation_point(
+                harness, _FakeDevice(None), 'willplus', step, work, '09-nofont',
+                started=1.0, resource_observations=obs_nofont)
+            self.assertEqual('failed', state_nf, detail_nf)
+            self.assertIsNone(obs_nofont[0]['counts'])
+
+    def test_play_plane_step_with_non_play_sid_emits_play_frame_row(self):
+        """pasture(page)/aoi(choice) 属 menu,play 平面，帧清单的 after 帧须带 play- 前缀且受 duplicate-of-title 校验。"""
+        from unittest import mock
+
+        work = Path(tempfile.mkdtemp(prefix='p2a-play-sid-'))
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        rows1 = self._title_frame_rows(32, 24, text=True)
+        rows2 = self._title_frame_rows(32, 24, text=True)
+        for y in range(24):
+            for x in range(32):
+                rows1[y][x * 3:(x + 1) * 3] = bytes(((x * 7 + 30) % 256, (y * 9 + 50) % 256, 120))
+                rows2[y][x * 3:(x + 1) * 3] = bytes(((x * 13 + 90) % 256, (y * 5 + 110) % 256, 200))
+        title_png = work / 'title.png'
+        after_png = work / 'after_src.png'
+        self._write_rgb_png(title_png, 32, 24, rows1)
+        self._write_rgb_png(after_png, 32, 24, rows2)
+
+        class _FakeDev:
+            def __init__(self, payloads):
+                self._payloads = list(payloads)
+                self._idx = 0
+                self.pad_size = None
+            def screenshot(self, path):
+                Path(path).write_bytes(self._payloads[min(self._idx, len(self._payloads) - 1)])
+                self._idx += 1
+            def ui_texts(self):
+                return []
+            def pid(self):
+                return 99
+            def focus(self):
+                return 'com.pc2android.prison'
+
+        step = Step('page', '场景切页', ('tap', 100, 100), settle=0.0, plane='menu,play')
+        harness = object.__new__(TestDeliveryPath)
+        frame_rows = [{
+            'engine': 'pasture', 'step': 'title', 'frame': 'title.png',
+            'sha256': sha256(title_png), 'asset': 'title-background',
+            'score': 0.8, 'verdict': 'passed',
+        }]
+        with mock.patch.object(TestDeliveryPath, '_act', return_value='tap 100,100'), \
+             mock.patch.object(time, 'sleep', return_value=None):
+            TestDeliveryPath._press(
+                harness, _FakeDev([title_png.read_bytes(), title_png.read_bytes(), after_png.read_bytes()]),
+                {'package': 'com.pc2android.prison'}, step, work, '34-page',
+                engine='pasture', frame_rows=frame_rows)
+        self.assertEqual(['title', 'page', 'play-page'], [r['step'] for r in frame_rows])
+        manifest = work / 'delivery-frames-pasture.tsv'
+        render_evidence.write_frames_manifest(manifest, frame_rows, engine='pasture', artifact_sha='a' * 64)
+        self.assertEqual([], render_evidence.verify_frames_manifest(manifest, 'pasture', artifact_sha='a' * 64))
 
 
 def setUpModule():

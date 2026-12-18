@@ -8,11 +8,11 @@ about engines: conditions are resolved once, here.
 import re
 from pathlib import Path
 
-from localization_adapters import CRYSIRROR_TEXT_ENGINES
+from localization_adapters import adapter_for
 
 OPTION_IDS = ('dry_run', 'keep_work', 'cheat', 'localization', 'target_lang')
 WEBVIEW_ENGINES = ('rmmv', 'rmmz', 'nwjs', 'electron')
-RPGM_ENGINES = ('rmmv', 'rmmz')
+RGSS_ENGINES = ('rgss1', 'rgss2', 'rgss3')
 DEFAULT_LOCALIZATION = 'auto'
 DEFAULT_TARGET_LANGUAGE = 'zh-Hans'
 
@@ -30,11 +30,14 @@ def flag_for(option_id):
 
 
 def translation_capable(info):
-    engine = info.get('engine')
-    return engine in RPGM_ENGINES or engine == 'rgss3' or (
-        engine == 'crysirror'
-        and (bool(info.get('qlie')) or bool(info.get('willplus')) or bool(info.get('krkr'))
-             or info.get('localization_engine') in CRYSIRROR_TEXT_ENGINES))
+    adapter = adapter_for(
+        info.get('engine'),
+        qlie=bool(info.get('qlie')),
+        willplus=bool(info.get('willplus')),
+        krkr=bool(info.get('krkr')),
+        localization_engine=info.get('localization_engine'),
+    )
+    return adapter is not None and adapter.can_extract
 
 
 def build_options(info):
@@ -55,7 +58,7 @@ def build_options(info):
             'default': False,
         },
     ]
-    if engine in WEBVIEW_ENGINES:
+    if engine in WEBVIEW_ENGINES or engine in RGSS_ENGINES:
         options.append({
             'id': 'cheat', 'flag': flag_for('cheat'), 'type': 'bool', 'group': 'build',
             'label': '价格/经验作弊',
@@ -72,7 +75,7 @@ def build_options(info):
         localization = {
             'id': 'localization', 'flag': flag_for('localization'), 'type': 'choice', 'group': 'localize',
             'label': '翻译',
-            'help': '自动=有对照表用现成译文、无表不翻；本地模型翻译=用 Hy-MT3 翻译游戏文本（RPG Maker、QLIE、WillPlus、KiriKiri 与 CrySirror 文本引擎均从游戏数据抽取原文），首次启用自动下载模型。',
+            'help': '自动=有对照表用现成译文、无表不翻；本地模型翻译=用 Hy-MT3 翻译游戏文本（RPG Maker、RGSS、Godot、QLIE、WillPlus、KiriKiri 与 CrySirror 文本引擎均从游戏数据抽取原文），首次启用自动下载模型。',
             'default': DEFAULT_LOCALIZATION,
             'choices': choices,
         }

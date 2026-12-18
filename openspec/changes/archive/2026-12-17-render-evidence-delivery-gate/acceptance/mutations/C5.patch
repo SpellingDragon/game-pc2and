@@ -1,0 +1,12 @@
+--- a/../../../.pc2android/crysirror/crates/crysirror-srpgstudio/src/picture.rs
++++ b/../../../.pc2android/crysirror/crates/crysirror-srpgstudio/src/picture.rs
+@@ -511,7 +511,8 @@
+     division: u32,
+     provider: &PictureProvider,
+ ) -> Result<Option<Arc<ResolvedPicture>>> {
+-    provider.resolve_ui(selector, group, index, division)
++    let _ = (selector, group, index, division, provider);
++    Ok(None)
+ }
+ 
+ thread_local! {

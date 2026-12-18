@@ -1,0 +1,25 @@
+[remediation] prepared reallive override pack game.reallive-override (10 translated catalog sources); runtime override table sits in the staged game root (host Options.translation)
+[remediation] prepared reallive override pack game.reallive-override (10 translated catalog sources); runtime override table sits in the staged game root (host Options.translation)
+test_t3_staging_override_and_resource_derivation_e2e (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_staging_override_and_resource_derivation_e2e) ... FAIL
+test_t3_staging_preserves_source_archive_unchanged (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_staging_preserves_source_archive_unchanged) ... FAIL
+
+======================================================================
+FAIL: test_t3_staging_override_and_resource_derivation_e2e (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_staging_override_and_resource_derivation_e2e)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_t3_l10n_unification.py", line 438, in test_t3_staging_override_and_resource_derivation_e2e
+    self.assertTrue(
+AssertionError: False is not true : ['prepared reallive override pack game.reallive-override (10 translated catalog sources); runtime override table sits in the staged game root (host Options.translation)']
+
+======================================================================
+FAIL: test_t3_staging_preserves_source_archive_unchanged (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_staging_preserves_source_archive_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_t3_l10n_unification.py", line 629, in test_t3_staging_preserves_source_archive_unchanged
+    self.assertTrue(any(destination.glob('SEEN*.TXT')), engine)
+AssertionError: False is not true : reallive
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.029s
+
+FAILED (failures=2)

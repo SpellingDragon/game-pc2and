@@ -1,4 +1,4 @@
-"""RGSSAD v1/v3 archive reader and v3 writer (RPG Maker XP/VX/VX Ace).
+"""RGSSAD v1/v3 archive reader and writer (RPG Maker XP/VX/VX Ace).
 
 Layout (v3): b"RGSSAD" + version byte, then u32 base magic; entry key is
 ``base * 9 + 3`` (u32). Each entry header stores offset/size/key/name length
@@ -75,13 +75,19 @@ class Archive:
             raise ArchiveError(f'unsupported archive version {self.version}')
 
     def _load_v3(self, data):
+        if len(data) < 12:
+            raise ArchiveError(f'archive header truncated: {self.path}')
         base = _u32(data, 8)
         key = (base * 9 + 3) & 0xFFFFFFFF
         pos = 12
-        while pos + 16 <= len(data):
+        while True:
+            if pos + 4 > len(data):
+                raise ArchiveError(f'truncated entry directory at {pos}')
             offset = _u32(data, pos) ^ key
             if offset == 0:
                 break
+            if pos + 16 > len(data):
+                raise ArchiveError(f'truncated entry header at {pos}')
             size = _u32(data, pos + 4) ^ key
             entry_key = _u32(data, pos + 8) ^ key
             name_len = _u32(data, pos + 12) ^ key
@@ -92,26 +98,34 @@ class Archive:
                 data[pos + i] ^ _name_key_byte(key, i) for i in range(name_len))
             name = name_bytes.decode('utf-8', errors='replace').replace('\\', '/')
             pos += name_len
+            if offset + size > len(data):
+                raise ArchiveError(f'truncated entry {name}')
             self.entries.append(Entry(name, offset, size, entry_key))
 
     def _load_v1(self, data):
         key = 0xDEADCAFE
         pos = 8
-        while pos + 4 <= len(data):
+        while pos < len(data):
+            if pos + 4 > len(data):
+                raise ArchiveError(f'truncated v1 entry header at {pos}')
             name_len = _u32(data, pos) ^ key
             key = (key * 7 + 3) & 0xFFFFFFFF
             pos += 4
             if not 0 < name_len <= 4096 or pos + name_len > len(data):
-                break
+                raise ArchiveError(f'bad v1 entry name length at {pos}')
             name_bytes = bytearray(data[pos:pos + name_len])
             for i in range(name_len):
                 name_bytes[i] ^= key & 0xFF
                 key = (key * 7 + 3) & 0xFFFFFFFF
             name = name_bytes.decode('utf-8', errors='replace').replace('\\', '/')
             pos += name_len
+            if pos + 4 > len(data):
+                raise ArchiveError(f'truncated v1 entry size at {pos}')
             size = _u32(data, pos) ^ key
             key = (key * 7 + 3) & 0xFFFFFFFF
             pos += 4
+            if pos + size > len(data):
+                raise ArchiveError(f'truncated v1 entry {name}')
             self.entries.append(Entry(name, pos, size, key))
             pos += size
 
@@ -130,12 +144,40 @@ class Archive:
         return crypt_data(raw, entry.key)
 
 
-def build(entries, base_magic=0x6D6B7870):
-    """Pack ``[(name, plain_bytes)]`` into an RGSSAD v3 archive.
+def build_v1(entries):
+    """Pack ``[(name, plain_bytes)]`` into an RGSSAD v1 archive.
+
+    v1 is the on-disk container for both ``Game.rgssad`` (RGSS1) and
+    ``Game.rgss2a`` (RGSS2). The rolling directory key and per-entry payload
+    encryption mirror ``_load_v1`` exactly, so round-trips are byte-faithful.
+    """
+    out = bytearray(MAGIC + b'\x00\x01')
+    key = 0xDEADCAFE
+    for name, payload in entries:
+        name_bytes = name.replace('/', '\\').encode('utf-8')
+        if not 0 < len(name_bytes) <= 4096:
+            raise ArchiveError(f'bad v1 entry name length {len(name_bytes)}: {name!r}')
+        out += struct.pack('<I', len(name_bytes) ^ key)
+        key = (key * 7 + 3) & 0xFFFFFFFF
+        for byte in name_bytes:
+            out.append(byte ^ (key & 0xFF))
+            key = (key * 7 + 3) & 0xFFFFFFFF
+        out += struct.pack('<I', len(payload) ^ key)
+        key = (key * 7 + 3) & 0xFFFFFFFF
+        out += crypt_data(payload, key)
+    return bytes(out)
+
+
+def build(entries, base_magic=0x6D6B7870, version=3):
+    """Pack ``[(name, plain_bytes)]`` into an RGSSAD v3 (or v1) archive.
 
     Every entry re-encrypts under its own rolling key while stored names keep
     the archive-level XOR; non-listed entries are the caller's responsibility.
     """
+    if version == 1:
+        return build_v1(entries)
+    if version != 3:
+        raise ArchiveError(f'unsupported archive version {version}')
     key = (base_magic * 9 + 3) & 0xFFFFFFFF
     prepared = []
     for name, payload in entries:
@@ -161,4 +203,4 @@ def build(entries, base_magic=0x6D6B7870):
     return bytes(out)
 
 
-__all__ = ['Archive', 'ArchiveError', 'Entry', 'build', 'crypt_data', 'MAGIC']
+__all__ = ['Archive', 'ArchiveError', 'Entry', 'build', 'build_v1', 'crypt_data', 'MAGIC']

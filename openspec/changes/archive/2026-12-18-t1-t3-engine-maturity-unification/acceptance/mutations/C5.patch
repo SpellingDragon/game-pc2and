@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/reallive_localization.py
++++ b/skills/pc2android/scripts/reallive_localization.py
+@@ -812,7 +812,7 @@
+     """Return unique, deterministic ``(key, text)`` rows for a RealLive game."""
+     scripts = extract_scripts(game_root, executable)
+     units = []
+-    for number in sorted(scripts):
++    for number in sorted(scripts)[:1]:
+         units.extend(_script_units(number, scripts[number]))
+     if not units:
+         raise RuntimeError(f'RealLive localization found no text under {game_root}')

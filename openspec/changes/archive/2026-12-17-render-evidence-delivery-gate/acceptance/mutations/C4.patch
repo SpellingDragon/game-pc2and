@@ -1,0 +1,10 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -1459,6 +1459,7 @@
+             manifest, engine, evidence_dir=evidence_dir, game_dir=game_dir,
+             expected_resources=expected_resources))
+         return _dedupe(blockers)
++    return []
+     return _dedupe(
+         verify_frames_manifest(frames_path, engine, artifact_sha=artifact_sha)
+         + evaluate_resource_evidence_bound(

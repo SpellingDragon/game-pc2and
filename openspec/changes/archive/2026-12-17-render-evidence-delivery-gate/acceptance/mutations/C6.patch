@@ -1,0 +1,11 @@
+--- a/../../../.pc2android/crysirror/crates/crysirror-srpgstudio/src/draw.rs
++++ b/../../../.pc2android/crysirror/crates/crysirror-srpgstudio/src/draw.rs
+@@ -3064,7 +3064,7 @@
+     picture_shell_object(
+         ctx,
+         resolved.name.clone(),
+-        Some((token, resolved.width, resolved.height)),
++        Some((token, 160, 160)),
+     )
+ }
+ 

@@ -1,0 +1,34 @@
+# engine=willplus
+# artifact_sha=e20064c935ac6342f59683ce01b3a133741c65c233c6f1e0af1d36c9f89ea253
+engine	step	frame	sha256	asset	score	verdict
+willplus	title	title.png	024889ed0f4eb2bf2bb71eb76dc5d2147721a430583a879bb421dbc707671ab2	title-background	0.5040	passed
+willplus	control-up	02-control-up-before2.png	024889ed0f4eb2bf2bb71eb76dc5d2147721a430583a879bb421dbc707671ab2	visible	0.5629	passed
+willplus	control-up	02-control-up-after.png	236300440ca55311527af3602f7aac2d321b88579709eefe6968973ce27e43eb	visible	0.6534	passed
+willplus	control-down	03-control-down-before2.png	236300440ca55311527af3602f7aac2d321b88579709eefe6968973ce27e43eb	visible	0.6534	passed
+willplus	control-down	03-control-down-after.png	797727be04a61885c2621ee06ddb11fbda42035264543f694be15cae240d6706	visible	0.6700	passed
+willplus	control-left	04-control-left-before2.png	a72b12fe652ccdc2ec6bc8448a598e4c9036058c5cd687bb05bcf7da07d44b77	visible	0.6700	passed
+willplus	control-left	04-control-left-after.png	c0bbcb9485252c5fc3bc1f5ecb96d873625515c02c0ff690edb4f124a926d303	visible	0.6587	passed
+willplus	control-right	05-control-right-before2.png	c0bbcb9485252c5fc3bc1f5ecb96d873625515c02c0ff690edb4f124a926d303	visible	0.6587	passed
+willplus	control-right	05-control-right-after.png	236300440ca55311527af3602f7aac2d321b88579709eefe6968973ce27e43eb	visible	0.6534	passed
+willplus	control-escape	06-control-escape-before2.png	236300440ca55311527af3602f7aac2d321b88579709eefe6968973ce27e43eb	visible	0.6534	passed
+willplus	control-escape	06-control-escape-after.png	024889ed0f4eb2bf2bb71eb76dc5d2147721a430583a879bb421dbc707671ab2	visible	0.5629	passed
+willplus	translate-title	07-translate-title-before.png	024889ed0f4eb2bf2bb71eb76dc5d2147721a430583a879bb421dbc707671ab2	visible	0.5629	passed
+willplus	translate-title	07-translate-title-after.png	024889ed0f4eb2bf2bb71eb76dc5d2147721a430583a879bb421dbc707671ab2	visible	0.5629	passed
+willplus	control-enter	08-control-enter-before2.png	024889ed0f4eb2bf2bb71eb76dc5d2147721a430583a879bb421dbc707671ab2	visible	0.5629	passed
+willplus	control-enter	08-control-enter-after.png	281fa3a5f8e9f044d8cc5ff3cc9657b8c18713aac1fa31baef0b3bee38053e0e	visible	0.7958	passed
+willplus	translate-scene	09-translate-scene-before.png	d1c490c636cf685767ed19952485207fa56318e516a200c14195b76e21f204af	visible	0.7917	passed
+willplus	translate-scene	09-translate-scene-after.png	d1c490c636cf685767ed19952485207fa56318e516a200c14195b76e21f204af	visible	0.7917	passed
+willplus	play-crossing	10-play-crossing-before2.png	395d25809a247feb50962eebf31e7c91211ceadf7bbc5f245b18e65e0e69d90a	visible	0.7917	passed
+willplus	play-crossing	10-play-crossing-after.png	e47fce59ae749787cd7f1f63addd17de41629c761aeeff8a60ccbd4d44cafa54	visible	0.7541	passed
+willplus	control-cancel	11-control-cancel-before2.png	0e5e6e4edcca12f644a510ea42a05e362a92ff6230f6f8a5988ed532d4d64030	visible	0.7198	passed
+willplus	control-cancel	11-control-cancel-after.png	45ed135c3f3377ffabd516bd95ee19a3180a922c2672f84cd2f481d0bc1ed62e	visible	0.7187	passed
+willplus	save	12-save-before2.png	45ed135c3f3377ffabd516bd95ee19a3180a922c2672f84cd2f481d0bc1ed62e	visible	0.7187	passed
+willplus	save	12-save-after.png	589bff0fda1d40f1bb0efaa596ab3fd3a5ba5aa267791a0483849fd147d4a822	visible	0.6699	passed
+willplus	load	13-load-before2.png	589bff0fda1d40f1bb0efaa596ab3fd3a5ba5aa267791a0483849fd147d4a822	visible	0.6699	passed
+willplus	load	13-load-after.png	725751e06c7cdb3df88953212e0a4fc4fb5536fee915b419b7c5dd5e2ea6ddcf	visible	0.7472	passed
+willplus	config	14-config-before2.png	c2eef27b8f39d07b313894ce6f91a841cbf251a1e58134a74d956b2237af21ff	visible	0.7198	passed
+willplus	config	14-config-after.png	b4c931fd7cada9a85e976d182e495c6a1a0aba652a6534e8602873ace8790403	visible	0.6564	passed
+willplus	translate-menu	15-translate-menu-before.png	b4c931fd7cada9a85e976d182e495c6a1a0aba652a6534e8602873ace8790403	visible	0.6564	passed
+willplus	translate-menu	15-translate-menu-after.png	b4c931fd7cada9a85e976d182e495c6a1a0aba652a6534e8602873ace8790403	visible	0.6564	passed
+willplus	return_title	16-return_title-before2.png	b4c931fd7cada9a85e976d182e495c6a1a0aba652a6534e8602873ace8790403	visible	0.6564	passed
+willplus	return_title	16-return_title-after.png	38056b204825d0a4a65946d9da053edae56bf4efaebbcf5f6de0d565f215b398	visible	0.5633	passed

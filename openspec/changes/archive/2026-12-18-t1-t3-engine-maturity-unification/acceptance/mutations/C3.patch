@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/open_census.py
++++ b/skills/pc2android/scripts/open_census.py
+@@ -19,8 +19,6 @@
+     "artemis",
+     "bishop",
+     "willplus",
+-    "qlie",
+-    "krkr",
+     "reallive",
+     "malie",
+     "siglus",

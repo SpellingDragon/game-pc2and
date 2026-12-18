@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/webview_preflight.py
++++ b/skills/pc2android/scripts/webview_preflight.py
+@@ -25,7 +25,7 @@
+ WEBVIEW_ENGINE_PREFLIGHT_MODES = {
+     'rmmv': 'rpgm',
+     'rmmz': 'rpgm',
+-    'nwjs': 'generic',
++    'nwjs': 'rpgm',
+     'electron': 'generic',
+ }
+ 

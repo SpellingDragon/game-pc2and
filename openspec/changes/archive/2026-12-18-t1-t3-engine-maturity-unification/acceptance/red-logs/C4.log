@@ -1,0 +1,41 @@
+test_delivery_qlie_and_krkr_registered_and_gate_bound (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_qlie_and_krkr_registered_and_gate_bound)
+QLIE 与 KiriKiri 纳管统一素材级门禁：DELIVERY/APK_ENGINE_MAP 注册、 ... FAIL
+test_delivery_qlie_krkr_rejects_missing_frame_manifest (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_qlie_krkr_rejects_missing_frame_manifest)
+负锚：qlie/krkr 缺帧/资源清单、unavailable 资源清单、visible 标题帧、 ... FAIL
+
+======================================================================
+FAIL: test_delivery_qlie_and_krkr_registered_and_gate_bound (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_qlie_and_krkr_registered_and_gate_bound)
+QLIE 与 KiriKiri 纳管统一素材级门禁：DELIVERY/APK_ENGINE_MAP 注册、
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 1883, in test_delivery_qlie_and_krkr_registered_and_gate_bound
+    self.assertEqual(evaluate_frame_evidence_bound(manifest, engine), [])
+AssertionError: Lists differ: ['frame-evidence-sha-mismatch:qlie:1111111[120 chars]aaa'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'frame-evidence-sha-mismatch:qlie:1111111111111111111111111111111111111111111111111111111111111111!=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+
+- ['frame-evidence-sha-mismatch:qlie:1111111111111111111111111111111111111111111111111111111111111111!=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']
++ []
+
+======================================================================
+FAIL: test_delivery_qlie_krkr_rejects_missing_frame_manifest (tests.test_zero_open_gate.TestZeroOpenGate.test_delivery_qlie_krkr_rejects_missing_frame_manifest)
+负锚：qlie/krkr 缺帧/资源清单、unavailable 资源清单、visible 标题帧、
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 2000, in test_delivery_qlie_krkr_rejects_missing_frame_manifest
+    self.assertEqual(pc2android.evaluate_render_evidence_bound(manifest, engine), [])
+AssertionError: Lists differ: ['frame-evidence-sha-mismatch:qlie:3333333[120 chars]bbb'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'frame-evidence-sha-mismatch:qlie:3333333333333333333333333333333333333333333333333333333333333333!=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+
+- ['frame-evidence-sha-mismatch:qlie:3333333333333333333333333333333333333333333333333333333333333333!=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb']
++ []
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.007s
+
+FAILED (failures=2)

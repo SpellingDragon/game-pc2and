@@ -1,0 +1,73 @@
+test_carryover_five_engines_frame_and_resource_bound (tests.test_zero_open_gate.TestZeroOpenGate.test_carryover_five_engines_frame_and_resource_bound)
+结转五台（aoi/pasture/artemis/bishop/willplus）全部接入帧/资源绑定门禁， ... FAIL
+test_downloads_apk_sha_matches_latest_evidence (tests.test_zero_open_gate.TestZeroOpenGate.test_downloads_apk_sha_matches_latest_evidence)
+核对 6 枚交付 CrySirror APK（五台结转 + SRPG）与最新绑定证据 SHA-256 严丝合缝。 ... FAIL
+test_downloads_gate_rejects_stale_m2_sha (tests.test_zero_open_gate.TestZeroOpenGate.test_downloads_gate_rejects_stale_m2_sha)
+负锚：旧 M2 漂移 SHA、缺失帧/资源 TSV、inventory_source=unavailable 或非素材标题帧一律阻断。 ... FAIL
+
+======================================================================
+FAIL: test_carryover_five_engines_frame_and_resource_bound (tests.test_zero_open_gate.TestZeroOpenGate.test_carryover_five_engines_frame_and_resource_bound)
+结转五台（aoi/pasture/artemis/bishop/willplus）全部接入帧/资源绑定门禁，
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 1538, in test_carryover_five_engines_frame_and_resource_bound
+    self.assertEqual(evaluate_frame_evidence_bound(manifest, eng), [])
+AssertionError: Lists differ: ['resource-sha-mismatch:aoi:00000000000000[113 chars]aaa'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'resource-sha-mismatch:aoi:0000000000000000000000000000000000000000000000000000000000000001!=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+
+- ['resource-sha-mismatch:aoi:0000000000000000000000000000000000000000000000000000000000000001!=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']
++ []
+
+======================================================================
+FAIL: test_downloads_apk_sha_matches_latest_evidence (tests.test_zero_open_gate.TestZeroOpenGate.test_downloads_apk_sha_matches_latest_evidence)
+核对 6 枚交付 CrySirror APK（五台结转 + SRPG）与最新绑定证据 SHA-256 严丝合缝。
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 1670, in test_downloads_apk_sha_matches_latest_evidence
+    self.assertEqual(
+AssertionError: Lists differ: ['unqualified-apk-still-in-downloads:Drago[424 chars]apk'] != []
+
+First list contains 8 additional elements.
+First extra element 0:
+'unqualified-apk-still-in-downloads:Dragon-CrySirror.apk'
+
++ []
+- ['unqualified-apk-still-in-downloads:Dragon-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:被隔离的人们-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:新説魔法少女-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:黒の教室-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:七人の孕女-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:九人-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:上老王论坛当老王-催眠游戏-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:膣内の異物-CrySirror.apk']
+
+======================================================================
+FAIL: test_downloads_gate_rejects_stale_m2_sha (tests.test_zero_open_gate.TestZeroOpenGate.test_downloads_gate_rejects_stale_m2_sha)
+负锚：旧 M2 漂移 SHA、缺失帧/资源 TSV、inventory_source=unavailable 或非素材标题帧一律阻断。
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_zero_open_gate.py", line 1776, in test_downloads_gate_rejects_stale_m2_sha
+    self.assertEqual(evaluate_downloads_clean(dl, st, evidence_manifest=manifest), [])
+AssertionError: Lists differ: ['unqualified-apk-still-in-downloads:Drago[424 chars]apk'] != []
+
+First list contains 8 additional elements.
+First extra element 0:
+'unqualified-apk-still-in-downloads:Dragon-CrySirror.apk'
+
++ []
+- ['unqualified-apk-still-in-downloads:Dragon-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:被隔离的人们-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:新説魔法少女-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:黒の教室-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:七人の孕女-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:九人-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:上老王论坛当老王-催眠游戏-CrySirror.apk',
+-  'unqualified-apk-still-in-downloads:膣内の異物-CrySirror.apk']
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.025s
+
+FAILED (failures=3)

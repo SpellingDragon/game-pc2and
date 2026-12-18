@@ -1,0 +1,29 @@
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmphod14w1v/b1-neg-source-dir",
+  "engine": "godot",
+  "name": "SourceNeg",
+  "application_id": "com.example.sourceneg",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmphod14w1v/b1-neg-source-dir"
+  ],
+  "source_kind": "source_dir",
+  "major_version": 4,
+  "config_version": 5,
+  "is_csharp": false
+}
+test_godot_l10n_resource_derivation_and_unified_gate (tests.test_godot_l10n_and_gate.TestGodotL10nAndGate.test_godot_l10n_resource_derivation_and_unified_gate) ... FAIL
+test_godot_gate_rejects_missing_evidence (tests.test_godot_l10n_and_gate.TestGodotL10nAndGate.test_godot_gate_rejects_missing_evidence) ... Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmphod14w1v/b1-neg-out/.SourceNeg-Godot-work-ua00hf40
+ok
+
+======================================================================
+FAIL: test_godot_l10n_resource_derivation_and_unified_gate (tests.test_godot_l10n_and_gate.TestGodotL10nAndGate.test_godot_l10n_resource_derivation_and_unified_gate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_godot_l10n_and_gate.py", line 1291, in test_godot_l10n_resource_derivation_and_unified_gate
+    self.assertTrue((staged_direct / 'pc2a_l10n.po').is_file(), name)
+AssertionError: False is not true : godot3
+
+----------------------------------------------------------------------
+Ran 2 tests in 4.491s
+
+FAILED (failures=1)

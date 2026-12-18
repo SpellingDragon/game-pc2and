@@ -1,0 +1,63 @@
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-clean"}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-clean",
+  "engine": "electron",
+  "name": "Testelecdata",
+  "application_id": "com.example.testelecdata"
+}
+不翻译：未识别到对照表
+Dry run complete. Staged project: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/out-electron-data-clean/.android-port-work
+STUDIO_EVENT {"contract": 1, "phase": "dry-run", "engine": "electron", "staged": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/out-electron-data-clean/.android-port-work"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-top-evil-node"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-top-extra-asar"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-top-steam-dll"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-bad-dll"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/electron-data-bad-asar"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "rmmz", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/rmmz-tool-dll"}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/rmmz-tool-dll",
+  "engine": "rmmz",
+  "name": "Testrmmztool",
+  "application_id": "com.example.testrmmztool"
+}
+不翻译：未识别到对照表
+Dry run complete. Staged project: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/out-rmmz-tool-dll/.android-port-work
+STUDIO_EVENT {"contract": 1, "phase": "dry-run", "engine": "rmmz", "staged": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/out-rmmz-tool-dll/.android-port-work"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "rmmz", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/rmmz-node"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "rmmz", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/rmmz-ffi"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "rmmz", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/rmmz-so"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "nwjs", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/bad-nwjs-native"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "nwjs", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/bad-nwjs-native"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/bad-electron-native"}
+STUDIO_EVENT {"contract": 1, "phase": "inspect", "engine": "electron", "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-webview-owf2cbgc/bad-electron-native"}
+test_engine_tier_catalog_cli_and_webview_unified_gate (tests.test_engine_tiers.TestEngineTiers.test_engine_tier_catalog_cli_and_webview_unified_gate) ... FAIL
+test_l1_passthrough_not_labeled_tier1 (tests.test_engine_tiers.TestEngineTiers.test_l1_passthrough_not_labeled_tier1) ... FAIL
+test_pc2android_preflight_and_inspect_block_native_addons (tests.test_webview_preflight.TestWebViewPreflight.test_pc2android_preflight_and_inspect_block_native_addons) ... /Users/pengweiye/Documents/codes/game-pc2and/skills/pc2android/scripts/pc2android.py:1880: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  opaque = [pixel for pixel in image.getdata() if pixel[3] > 200]
+ok
+
+======================================================================
+FAIL: test_engine_tier_catalog_cli_and_webview_unified_gate (tests.test_engine_tiers.TestEngineTiers.test_engine_tier_catalog_cli_and_webview_unified_gate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_tiers.py", line 269, in test_engine_tier_catalog_cli_and_webview_unified_gate
+    self.assertTrue(all(r['tier'] == tier_label for r in rows))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_l1_passthrough_not_labeled_tier1 (tests.test_engine_tiers.TestEngineTiers.test_l1_passthrough_not_labeled_tier1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_engine_tiers.py", line 456, in test_l1_passthrough_not_labeled_tier1
+    self.assertEqual('Tier 3', record['tier'], record)
+AssertionError: 'Tier 3' != 'Tier 1'
+- Tier 3
+?      ^
++ Tier 1
+?      ^
+ : {'id': 'aoi', 'name': 'Aoi/AGS', 'tier': 'Tier 1', 'maturity': 'production', 'backend': 'crysirror', 'localization': 'crysirror-override', 'delivery_gate': 'unified-tsv', 'signatures': ('Aoi/AGS',), 'notes': '生产主力：素材级帧/资源门禁、零未裁定清册与真机闭环已通过'}
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.680s
+
+FAILED (failures=2)

@@ -24,6 +24,8 @@ import struct
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from localization import LocalizationCatalog
+
 SCENE_PACK_NAME = 'Scene.pck'
 DATA_SCENE_PACK_NAME = 'Data/Scene.pck'
 OVERRIDE_PACK_NAME = 'Scene-loc.pck'
@@ -596,6 +598,24 @@ def extract_scripts(game_root, executable=None, pack=None):
     return scripts
 
 
+def _script_units(script):
+    for string_id, text in enumerate(script.strings):
+        if not text or not text.strip():
+            continue
+        yield f'siglus:{script.name}#{string_id}', text
+
+
+def extract_units(game_root, executable=None):
+    """Return unique, deterministic ``(key, text)`` rows for a Siglus game."""
+    scripts = extract_scripts(game_root, executable)
+    units = []
+    for script in sorted(scripts.values(), key=lambda item: item.index):
+        units.extend(_script_units(script))
+    if not units:
+        raise RuntimeError(f'Siglus localization found no scene text under {game_root}')
+    return units
+
+
 def apply_catalog(scripts, catalog):
     """Return one entry per scene plus the match statistics."""
     if catalog.adapter != 'siglus':
@@ -764,3 +784,33 @@ def localize_siglus_game(game_root, catalog, executable=None):
         'original_unchanged': True,
         'encoding': ENCODING,
     }
+
+
+def apply_table(game_root, table, executable=None):
+    """Validate a keyed table against the scenes and write the override pack."""
+    root = Path(game_root)
+    if getattr(table, 'engine', '') and table.engine != 'siglus':
+        raise RuntimeError(f'Siglus localization received a {table.engine} table')
+    scripts = extract_scripts(root, executable)
+    sources = {}
+    for script in scripts.values():
+        for key, source in _script_units(script):
+            sources[key] = source
+    mapping = {}
+    for entry in table.entries:
+        if entry.key not in sources:
+            raise RuntimeError(f'Siglus table key not found in game scenes: {entry.key}')
+        if entry.source != sources[entry.key]:
+            raise RuntimeError(f'Siglus table source drift: {entry.key}')
+        target = entry.target or ''
+        if not target.strip() or target == entry.source:
+            continue
+        mapping[entry.source] = target
+    if not mapping:
+        raise RuntimeError(
+            'Siglus localization matched no catalog text in the game scenes; '
+            'check that the translation workbook belongs to this game'
+        )
+    catalog = LocalizationCatalog.from_exact_map(
+        mapping, 'siglus', source_name=getattr(table, 'source_name', ''))
+    return localize_siglus_game(root, catalog, executable)

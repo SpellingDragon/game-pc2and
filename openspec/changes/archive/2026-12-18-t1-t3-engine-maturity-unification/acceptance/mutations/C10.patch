@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/godot_localization.py
++++ b/skills/pc2android/scripts/godot_localization.py
+@@ -680,8 +680,6 @@
+     po_path = root / PO_NAME
+     boot_path = root / BOOT_NAME
+     if rows:
+-        if _write_if_changed(po_path, _render_po(rows, locale)):
+-            changed = True
+         if _write_if_changed(boot_path, _render_boot(locale)):
+             changed = True
+         settings = {

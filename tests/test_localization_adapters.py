@@ -137,8 +137,10 @@ class TestQlieExtraction(unittest.TestCase):
         self.assertEqual(('qlie', True),
                          (adapters.adapter_for('crysirror', qlie=True).name,
                           adapters.adapter_for('crysirror', qlie=True).can_extract))
-        pack = adapters.adapter_for('crysirror', localization_engine='krkr')
-        self.assertEqual(('krkr', False), (pack.name, pack.can_extract))
+        krkr = adapters.adapter_for('crysirror', localization_engine='krkr')
+        self.assertEqual(('krkr', True), (krkr.name, krkr.can_extract))
+        pack = adapters.adapter_for('crysirror', localization_engine='reallive')
+        self.assertEqual(('reallive', True), (pack.name, pack.can_extract))
         self.assertIsNone(adapters.adapter_for('nwjs'))
         self.assertEqual('qlie', module.ensure_hymt3_engine_supported('crysirror', qlie=True))
         with self.assertRaises(module.LocalizationEngineError):
@@ -272,12 +274,98 @@ class TestCrysirrorTextAdapters(unittest.TestCase):
         with self.assertRaises(module.LocalizationEngineError):
             module.ensure_hymt3_engine_supported(
                 'crysirror', localization_engine='unity')
-        # The pack-only names still cannot drive a model run.
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             module.parse_args([
                 '--source', str(root), '--engine', 'crysirror',
-                '--localization-engine', 'krkr',
+                '--localization-engine', 'unity',
                 '--localization-source', 'hymt3'])
+        nwjs_args = module.parse_args([
+            '--source', str(root), '--engine', 'nwjs',
+            '--localization-source', 'hymt3', '--dry-run'])
+        with self.assertRaises(module.LocalizationEngineError):
+            module.plan_localization(root, nwjs_args)
+        accepted = module.parse_args([
+            '--source', str(root), '--engine', 'crysirror',
+            '--localization-engine', 'reallive',
+            '--localization-source', 'hymt3', '--dry-run'])
+        self.assertEqual(('reallive', 'hymt3'),
+                         (accepted.localization_engine, accepted.localization_source))
+
+    def test_artemis_fingerprint_discovers_dynamic_pfs_volumes(self):
+        adapter = localization_adapters.adapter_for(
+            'crysirror', localization_engine='artemis')
+        self.assertIsNotNone(adapter)
+        digests = {}
+        volume_sets = {
+            1: ('root.pfs',),
+            2: ('root.pfs', 'root.pfs.000'),
+            5: ('root.pfs', 'root.pfs.000', 'root.pfs.001',
+                'root.pfs.002', 'root.pfs.003'),
+        }
+        for count, names in volume_sets.items():
+            root = self.tmp / f'artemis-{count}'
+            root.mkdir()
+            for index, name in enumerate(names):
+                (root / name).write_bytes(f'pf8\x00vol-{index}'.encode('ascii'))
+            before = hash_tree(root)
+            first = adapter.fingerprint(root)
+            second = localization_adapters._artemis_fingerprint(root)
+            self.assertRegex(first, r'^artemis:[0-9a-f]{64}$')
+            self.assertEqual(first, second)
+            self.assertEqual(before, hash_tree(root))
+            (root / 'root.pfs.bak').write_bytes(b'ignored-backup')
+            (root / 'root.pfs.patch').write_bytes(b'ignored-non-numeric')
+            (root / 'root.pfs.999').mkdir()
+            self.assertEqual(first, adapter.fingerprint(root))
+            digests[count] = first
+        self.assertEqual(3, len(set(digests.values())))
+        root_five = self.tmp / 'artemis-5'
+        (root_five / 'root.pfs.003').write_bytes(b'pf8\x00mutated-vol-3')
+        self.assertNotEqual(digests[5], adapter.fingerprint(root_five))
+        numeric_root = self.tmp / 'artemis-numeric-order'
+        numeric_root.mkdir()
+        (numeric_root / 'root.pfs').write_bytes(b'pf8\x00base')
+        (numeric_root / 'root.pfs.10').write_bytes(b'pf8\x00ten')
+        (numeric_root / 'root.pfs.2').write_bytes(b'pf8\x00two')
+        expected = localization_adapters._containers_digest(
+            'artemis', numeric_root, ('root.pfs', 'root.pfs.2', 'root.pfs.10'))
+        self.assertEqual(expected, adapter.fingerprint(numeric_root))
+
+    def test_artemis_fingerprint_rejects_missing_pfs(self):
+        adapter = localization_adapters.adapter_for(
+            'crysirror', localization_engine='artemis')
+        empty = self.tmp / 'artemis-empty'
+        empty.mkdir()
+        with self.assertRaisesRegex(RuntimeError, r'root\.pfs'):
+            adapter.fingerprint(empty)
+        patch_only = self.tmp / 'artemis-patch-only'
+        patch_only.mkdir()
+        (patch_only / 'root.pfs.000').write_bytes(b'pf8\x00\x00\x00\x00')
+        with self.assertRaisesRegex(RuntimeError, r'root\.pfs'):
+            localization_adapters._artemis_fingerprint(patch_only)
+        missing = self.tmp / 'artemis-missing-dir'
+        with self.assertRaisesRegex(RuntimeError, r'root\.pfs'):
+            adapter.fingerprint(missing)
+
+    def test_explicit_krkr_adapter_retains_extract(self):
+        explicit = localization_adapters.adapter_for(
+            'crysirror', localization_engine='krkr')
+        self.assertIsNotNone(explicit)
+        self.assertEqual('krkr', explicit.name)
+        self.assertTrue(explicit.can_extract)
+        self.assertIs(localization_adapters._krkr_extract, explicit.extract)
+        self.assertIs(localization_adapters._KRKR, explicit)
+        self.assertIs(
+            localization_adapters._KRKR,
+            localization_adapters._ADAPTERS_BY_NAME['krkr'])
+        detected = localization_adapters.adapter_for('crysirror', krkr=True)
+        self.assertIs(explicit, detected)
+        for pack_engine in ('reallive', 'malie', 'siglus'):
+            pack = localization_adapters.adapter_for(
+                'crysirror', localization_engine=pack_engine)
+            self.assertIsNotNone(pack, pack_engine)
+            self.assertEqual(pack_engine, pack.name)
+            self.assertTrue(pack.can_extract, pack_engine)
 
     def test_stage_crysirror_game_writes_the_five_override_artifacts(self):
         module = pc2android()

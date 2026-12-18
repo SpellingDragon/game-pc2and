@@ -1,0 +1,20 @@
+step	action	change	ambient	state	detail
+title	observe	-	-	passed	[title] 标题帧已绘制且无失败文本且素材级渲染证据通过 (2400x1080 mean=64.9 colours=1992 lit=0.54104 dark=0.5188；asset=title-background name=image/title_bg.png kind=png score=0.9494 threshold=0.45 region=(480, 0, 1920, 1080) (fit) luma_corr=0.943 hist=0.938 colour=0.969 near_black=False near_uniform=False)
+control-up	tap 646,637	0.5702	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；标题可点击图 コンフィグ 区域（canvas x23-162,y340-369 中心 92,354 → 设备 646,637）打开系统设置屏（config_bg，实测帧差 0.589）
+translate-menu	observe	0.0000	-	passed	[translation] 构建期回写译文：wrote 32 localized KAG scripts into 1 XP3 archive(s)（本次构建 build.log：译文在构建期回写 KAG 脚本进 XP3 归档，运行时无覆盖表、logcat 无 P2ATranslation 行）；设备系统字体 /system/fonts/NotoSansCJK-Regular.ttc（face 0，44776 码位）实测核验 膣内の異物.table.tsv 共 12415 行译文：missing_glyphs=0；观测点「菜单文案」的 before/after 已归档（03-translate-menu-before.png/03-translate-menu-after.png，live-delta=0.0000），判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位
+control-down	tap 1117,302	0.0059	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；设置屏 既読スキップ「すべて」区（config_skip_x[1]=305,y155 → 设备 1117,302）由默认 既読のみ 切到 すべて 并重绘选中标记（实测帧差 0.0058）
+control-left	tap 930,302	0.0059	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；设置屏 既読スキップ「既読のみ」区（config_skip_x[0]=201,y155 → 设备 930,302）切回 既読のみ（实测帧差 0.0058）
+control-right	tap 1807,1022	0.5702	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；设置屏右下 戻る（config_return [702,550] 区域中心 → 设备 1807,1022）关闭设置屏回标题
+control-escape	tap 646,967	0.0310	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；标题可点击图 終了 区域（canvas x23-162,y523-552 中心 92,537 → 设备 646,967）打开「終了しますか？」模态确认层（实测帧差 0.0328）
+control-cancel	tap 1259,593	0.0310	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；确认层 いいえ（设备 1259,593）关闭模态层回标题（实测帧差 0.0328）
+translate-title	observe	0.0000	-	passed	[translation] 构建期回写译文：wrote 32 localized KAG scripts into 1 XP3 archive(s)（本次构建 build.log：译文在构建期回写 KAG 脚本进 XP3 归档，运行时无覆盖表、logcat 无 P2ATranslation 行）；设备系统字体 /system/fonts/NotoSansCJK-Regular.ttc（face 0，44776 码位）实测核验 膣内の異物.table.tsv 共 12415 行译文：missing_glyphs=0；观测点「标题」的 before/after 已归档（09-translate-title-before.png/09-translate-title-after.png，live-delta=0.0000），判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位
+control-enter	tap 646,88	0.5929	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；标题可点击图 はじめから 区域（canvas x23-162,y35-64 中心 92,49 → 设备 646,88）进入正篇；黑过渡约 3 s 后 4-5 s 出教室场景与消息窗（settle=6 取稳定帧）
+play-crossing	taps 900,1000 900,1000 900,1000	0.1144	0.0002	passed	[play] 可见状态已按预期变化且无失败文本；消息窗文本区左按（设备 900,1000）推进对白，三次推进跨入下一段场景（实测帧差 0.143）
+translate-scene	observe	0.0000	-	passed	[translation] 构建期回写译文：wrote 32 localized KAG scripts into 1 XP3 archive(s)（本次构建 build.log：译文在构建期回写 KAG 脚本进 XP3 归档，运行时无覆盖表、logcat 无 P2ATranslation 行）；设备系统字体 /system/fonts/NotoSansCJK-Regular.ttc（face 0，44776 码位）实测核验 膣内の異物.table.tsv 共 12415 行译文：missing_glyphs=0；观测点「场景内文本」的 before/after 已归档（12-translate-scene-before.png/12-translate-scene-after.png，live-delta=0.0000），判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位
+save	tap 940,844	0.5886	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；消息窗工具条 セーブ（canvas 255,469 → 设备 940,844）打开存档屏（实测帧差 0.597）
+save_slot	tap 642,239	0.0682	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；点存档屏槽位 No.1（canvas 90,133 → 设备 642,239）弹出「データ1にセーブしますか？」嵌套模态确认层（实测帧差 0.075）
+save_yes	tap 1116,593	0.0686	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；确认层 はい（设备 1116,593）写入槽位 1：缩略图刷成当前教室场景、时间戳条目出现（实测帧差 0.075）
+save_return	tap 1772,1017	0.5866	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；存档屏右下 戻る（canvas 718,565 → 设备 1772,1017）关闭存档屏洁净退回消息窗场景
+load	tap 1113,844	0.5866	0.0002	passed	[menu] 可见状态已按预期变化且无失败文本；消息窗工具条 ロード（canvas 351,469 → 设备 1113,844）打开读档屏，槽位 1 显示已存缩略图与时间戳（实测帧差 0.597）
+load_return	tap 1772,1017	0.5866	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；读档屏右下 戻る（设备 1772,1017）关闭读档屏洁净退回消息窗场景（不点槽位、不触发 KAGParser.restore）
+audio-playback	audio-probe	-	-	passed	[audio] 音频面非静音核验通过（records=1）

@@ -4,22 +4,106 @@
 设而无 adb/设备/预置包→Fatal fail，不假绿）。预置包（PC2A_RGSS3_PKG 指定）
 由 03 域装配产出，设备锚在装配后执行。
 """
+import hashlib
 import os
 import re
 import shutil
+import struct
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
+import zlib
 from pathlib import Path
 
 ANDROID_FORK = Path(os.environ.get(
     "RGSS3_FORK_ROOT", Path.home() / "Documents/codes/mkxp-z-android-reworked"))
 PRESET_PKG = os.environ.get("PC2A_RGSS3_PKG", "com.p2a.rgss3.preset")
 
+ROOT = Path(__file__).resolve().parents[1]
+for _entry in (ROOT / "skills" / "pc2android" / "scripts", ROOT / "tools"):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+import pc2android  # noqa: E402
+import render_evidence  # noqa: E402
+import rgss3_archive  # noqa: E402
+import rgss3_runtime_evidence  # noqa: E402
+
 
 def read_text(path):
     return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _rgss_png(width=32, height=24):
+    rows = []
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            row.extend((
+                (x * 255) // max(1, width - 1),
+                (y * 255) // max(1, height - 1),
+                40 + (((x // 2) + (y // 2)) % 2) * 180,
+            ))
+        rows.append(row)
+
+    def chunk(tag, payload):
+        body = tag + payload
+        return (struct.pack(">I", len(payload)) + body
+                + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF))
+
+    raw = b"".join(b"\x00" + bytes(row) for row in rows)
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 1))
+            + chunk(b"IEND", b""))
+
+
+def _rgss_fixnum(value):
+    if value == 0:
+        return b"\x00"
+    if 0 < value < 123:
+        return bytes([value + 5])
+    if value > 0:
+        length = (value.bit_length() + 7) // 8
+        return bytes([length]) + value.to_bytes(length, "little")
+    length = ((value ^ -1).bit_length() + 7) // 8
+    return bytes([256 - length]) + (value & ((1 << (8 * length)) - 1)).to_bytes(
+        length, "little")
+
+
+def _rgss_symbol(name):
+    payload = name.encode("utf-8")
+    return b":" + _rgss_fixnum(len(payload)) + payload
+
+
+def _rgss_string(text, ivar=False):
+    payload = text.encode("utf-8")
+    body = b'"' + _rgss_fixnum(len(payload)) + payload
+    if not ivar:
+        return body
+    return b"I" + body + _rgss_fixnum(1) + _rgss_symbol("E") + b"T"
+
+
+def _rgss_object(cls, ivars):
+    body = b"".join(_rgss_symbol(name) + value for name, value in ivars)
+    return b"o" + _rgss_symbol(cls) + _rgss_fixnum(len(ivars)) + body
+
+
+def _rgss_marshal(node):
+    return b"\x04\x08" + node
+
+
+def _rgss_tree_digest(root):
+    digest = hashlib.sha256()
+    root = Path(root)
+    for path in sorted(
+            (item for item in root.rglob("*") if item.is_file()),
+            key=lambda item: item.relative_to(root).as_posix()):
+        rel = path.relative_to(root).as_posix()
+        digest.update(rel.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()
 
 
 class TestRgss3Device(unittest.TestCase):
@@ -208,6 +292,456 @@ class TestRgss3Device(unittest.TestCase):
             "print k.call('Nope', 'X', 77, './Game.ini'), ',', "
             "k.call('AudioVol', 'BGM', 88, './Missing.ini')")
         self.assertEqual("77,88", stdout)
+
+    # ---------------------------------------------------------------- 04.3
+
+    def _rgss_unified_fixture(self, root, engine):
+        root = Path(root)
+        root.mkdir(parents=True, exist_ok=True)
+        if engine == "rgss1":
+            system = _rgss_marshal(_rgss_object("RPG::System", [
+                ("@title_name", _rgss_string("HeroTitle")),
+            ]))
+            (root / "Game.rgssad").write_bytes(rgss3_archive.build_v1([
+                ("Data/System.rxdata", system),
+                ("Graphics/Titles/HeroTitle.png", _rgss_png(24, 16)),
+                ("Graphics/Titles/Other.png", _rgss_png(9, 9)),
+                ("Audio/BGM/theme.ogg", b"OggS" + b"\x00" * 24),
+            ]))
+        elif engine == "rgss2":
+            system = _rgss_marshal(_rgss_object("RPG::System", [
+                ("@game_title", _rgss_string("VxGame")),
+            ]))
+            (root / "Game.rgss2a").write_bytes(rgss3_archive.build_v1([
+                ("Data/System.rvdata", system),
+                ("Graphics/System/Title.png", _rgss_png(20, 12)),
+                ("Audio/BGM/theme.ogg", b"OggS" + b"\x00" * 24),
+            ]))
+        elif engine == "rgss3":
+            (root / "Data").mkdir(parents=True, exist_ok=True)
+            (root / "Fonts").mkdir(parents=True, exist_ok=True)
+            system = _rgss_marshal(_rgss_object("RPG::System", [
+                ("@title1_name", _rgss_string("TitleOne", True)),
+                ("@title2_name", _rgss_string("TitleTwo", True)),
+            ]))
+            (root / "Data" / "System.rvdata2").write_bytes(system)
+            (root / "Fonts" / "GameFont.ttf").write_bytes(
+                b"\x00\x01\x00\x00" + b"\x00" * 24)
+            (root / "Game.rgss3a").write_bytes(rgss3_archive.build([
+                ("Graphics/Titles1/TitleOne.png", _rgss_png(32, 20)),
+                ("Graphics/Titles2/TitleTwo.png", _rgss_png(12, 12)),
+                ("Audio/BGM/theme.ogg", b"OggS" + b"\x00" * 24),
+            ]))
+        else:
+            raise AssertionError(f"unknown engine: {engine}")
+        (root / "Game.ini").write_bytes(
+            b"[Game]\r\nLibrary=System\\RGSS301.dll\r\n"
+            b"Scripts=Data\\Scripts.rvdata2\r\n")
+        return root
+
+    def test_rgss_unified_tsv_render_evidence_gate(self):
+        """正锚：RGSS1/2/3 合成样例走通期望推导 → 统一 TSV → 生产门禁与幂等重绑定。"""
+        cases = [
+            ("rgss1", {"image": 2, "audio": 1, "video": 0, "font": 0},
+             "Game.rgssad:Graphics/Titles/HeroTitle.png"),
+            ("rgss2", {"image": 1, "audio": 1, "video": 0, "font": 0},
+             "Game.rgss2a:Graphics/System/Title.png"),
+            ("rgss3", {"image": 2, "audio": 1, "video": 0, "font": 1},
+             "Game.rgss3a:Graphics/Titles1/TitleOne.png"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            ev_dir = base / "evidence"
+            ev_dir.mkdir()
+            artifacts = {}
+            game_dirs = {}
+            old_shas = {}
+            for engine, expected_counts, expected_title in cases:
+                game = self._rgss_unified_fixture(base / f"game-{engine}", engine)
+                game_dirs[engine] = game
+                before = _rgss_tree_digest(game)
+                assets = render_evidence.expected_assets(engine, game)
+                derived = render_evidence.derive_expected_resources(engine, game)
+                derived_again = render_evidence.derive_expected_resources(engine, game)
+                self.assertEqual(_rgss_tree_digest(game), before,
+                                 f"{engine}: game_dir modified by derivation")
+                self.assertEqual(derived, derived_again,
+                                 f"{engine}: non-deterministic derivation")
+                self.assertEqual(assets["status"], "available")
+                self.assertEqual(derived["status"], "available")
+                self.assertEqual(derived["inventory_source"], "derived")
+                title_spec = assets["assets"]["title-background"]
+                self.assertEqual(title_spec["step"], "title")
+                self.assertEqual(title_spec["resource"], expected_title)
+                self.assertEqual(title_spec["kind"], "png")
+                self.assertEqual(
+                    derived["key_resources"].get("title-background"),
+                    expected_title)
+                actual_counts = {
+                    kind: derived["inventory"][kind]["count"]
+                    for kind in ("image", "audio", "video", "font")
+                }
+                self.assertEqual(actual_counts, expected_counts, engine)
+
+                artifact = base / f"{engine}.apk"
+                artifact.write_bytes(f"rgss-artifact-{engine}-v1".encode("utf-8"))
+                artifacts[engine] = artifact
+                artifact_sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+                old_shas[engine] = artifact_sha
+                written = rgss3_runtime_evidence.write_unified_tsv_evidence(
+                    source=game, artifact=artifact, out_dir=ev_dir, engine=engine,
+                    installed_sha=artifact_sha, allow_synthetic_frames=True)
+                self.assertEqual(written["artifact_sha"], artifact_sha)
+                self.assertEqual(written["installed_sha"], artifact_sha)
+                frames_tsv = ev_dir / f"delivery-frames-{engine}.tsv"
+                resources_tsv = ev_dir / f"delivery-resources-{engine}.tsv"
+                runtime_tsv = ev_dir / "runtime-evidence.tsv"
+                frames_text = frames_tsv.read_text(encoding="utf-8")
+                self.assertIn(f"# engine={engine}", frames_text)
+                self.assertIn(f"# artifact_sha={artifact_sha}", frames_text)
+                resources_text = resources_tsv.read_text(encoding="utf-8")
+                self.assertIn(f"# engine={engine}", resources_text)
+                self.assertIn(f"# artifact_sha={artifact_sha}", resources_text)
+                self.assertIn("# inventory_source=derived", resources_text)
+                self.assertEqual(
+                    render_evidence.verify_frames_manifest(
+                        frames_tsv, engine, artifact_sha=artifact_sha), [])
+                self.assertEqual(
+                    render_evidence.verify_resource_manifest(
+                        resources_tsv, engine, artifact_sha=artifact_sha,
+                        game_dir=game), [])
+                self.assertEqual(
+                    pc2android.evaluate_render_evidence_bound(
+                        runtime_tsv, engine, ev_dir), [])
+                self.assertEqual(
+                    pc2android.evaluate_resource_evidence_bound(
+                        runtime_tsv, engine, ev_dir, game_dir=game), [])
+                self.assertEqual(
+                    rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                        ev_dir, engine, artifact_sha=artifact_sha, game_dir=game),
+                    [])
+                self.assertEqual(_rgss_tree_digest(game), before,
+                                 f"{engine}: game_dir modified by writer")
+
+            snapshot = {
+                path.name: path.read_bytes()
+                for path in sorted(ev_dir.iterdir()) if path.is_file()
+            }
+            for engine, _counts, _title in cases:
+                rgss3_runtime_evidence.write_unified_tsv_evidence(
+                    source=game_dirs[engine], artifact=artifacts[engine],
+                    out_dir=ev_dir, engine=engine,
+                    installed_sha=old_shas[engine], allow_synthetic_frames=True)
+            self.assertEqual(
+                snapshot,
+                {path.name: path.read_bytes()
+                 for path in sorted(ev_dir.iterdir()) if path.is_file()},
+                "same inputs must be byte-identical (idempotent rewrite)")
+
+            runtime_lines = [
+                line for line in (ev_dir / "runtime-evidence.tsv").read_text(
+                    encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("engine\t")
+            ]
+            self.assertEqual(len(runtime_lines), len(cases))
+            for line in runtime_lines:
+                cols = line.split("\t")
+                self.assertEqual(len(cols), 8)
+                self.assertEqual(cols[2], cols[3])
+                self.assertEqual(cols[4], "non-silent")
+                self.assertEqual(cols[5], "0")
+                self.assertEqual(cols[6], "pass")
+                self.assertIn("synthetic_fixture", cols[7])
+
+            for engine, _counts, _title in cases:
+                game = game_dirs[engine]
+                artifact = artifacts[engine]
+                artifact.write_bytes(f"rgss-artifact-{engine}-v2".encode("utf-8"))
+                new_sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+                self.assertNotEqual(new_sha, old_shas[engine])
+                rgss3_runtime_evidence.write_unified_tsv_evidence(
+                    source=game, artifact=artifact, out_dir=ev_dir, engine=engine,
+                    installed_sha=new_sha, allow_synthetic_frames=True)
+                frames_tsv = ev_dir / f"delivery-frames-{engine}.tsv"
+                resources_tsv = ev_dir / f"delivery-resources-{engine}.tsv"
+                runtime_tsv = ev_dir / "runtime-evidence.tsv"
+                self.assertIn(f"# artifact_sha={new_sha}",
+                              frames_tsv.read_text(encoding="utf-8"))
+                self.assertIn(f"# artifact_sha={new_sha}",
+                              resources_tsv.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    render_evidence.verify_frames_manifest(
+                        frames_tsv, engine, artifact_sha=new_sha), [])
+                self.assertEqual(
+                    render_evidence.verify_resource_manifest(
+                        resources_tsv, engine, artifact_sha=new_sha,
+                        game_dir=game), [])
+                self.assertEqual(
+                    pc2android.evaluate_render_evidence_bound(
+                        runtime_tsv, engine, ev_dir), [])
+                self.assertEqual(
+                    pc2android.evaluate_resource_evidence_bound(
+                        runtime_tsv, engine, ev_dir, game_dir=game), [])
+                self.assertEqual(
+                    rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                        ev_dir, engine, artifact_sha=new_sha, game_dir=game), [])
+                old_errors = render_evidence.verify_frames_manifest(
+                    frames_tsv, engine, artifact_sha=old_shas[engine])
+                self.assertTrue(
+                    any("frame-evidence-sha-mismatch" in err for err in old_errors),
+                    f"{engine}: old sha accepted: {old_errors}")
+                old_res_errors = render_evidence.verify_resource_manifest(
+                    resources_tsv, engine, artifact_sha=old_shas[engine],
+                    game_dir=game)
+                self.assertTrue(
+                    any("resource-sha-mismatch" in err for err in old_res_errors),
+                    f"{engine}: old resource sha accepted: {old_res_errors}")
+                self.assertTrue(
+                    rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                        ev_dir, engine, artifact_sha=old_shas[engine],
+                        game_dir=game))
+
+    def test_rgss_gate_rejects_unbound_sha_tsv(self):
+        """负锚：未绑定/缺失/篡改 SHA 与 unavailable 资源清单及缺归档源目录被阻断；
+        无帧/缺 installed_sha/失败帧与 CLI --source-only --tsv-dir 均不得假绿。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            game = self._rgss_unified_fixture(base / "game", "rgss3")
+            artifact = base / "rgss3.apk"
+            artifact.write_bytes(b"rgss3-artifact-v1")
+            sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            tool = ROOT / "tools" / "rgss3_runtime_evidence.py"
+            title_spec = render_evidence.expected_assets("rgss3", game)[
+                "assets"]["title-background"]
+            play_png = _rgss_png(17, 12)
+
+            with self.assertRaises(
+                    rgss3_runtime_evidence.UnifiedEvidenceError,
+                    msg="B1: frames=None 不得静默合成全绿帧"):
+                rgss3_runtime_evidence.write_unified_tsv_evidence(
+                    source=game, artifact=artifact, out_dir=base / "no-frames",
+                    engine="rgss3", installed_sha=sha)
+
+            with self.assertRaises(
+                    rgss3_runtime_evidence.UnifiedEvidenceError,
+                    msg="B1: 缺 installed_sha 不得拿 artifact_sha 冒充"):
+                rgss3_runtime_evidence.write_unified_tsv_evidence(
+                    source=game, artifact=artifact, out_dir=base / "no-sha",
+                    engine="rgss3",
+                    frames=[("title", title_spec["bytes"]),
+                            ("play-scene", play_png)],
+                    audio="non-silent", engine_gaps=0)
+
+            black_png = render_evidence._encode_png_rgb(
+                16, 16, bytes(16 * 16 * 3))
+            black_dir = base / "black-frame"
+            rgss3_runtime_evidence.write_unified_tsv_evidence(
+                source=game, artifact=artifact, out_dir=black_dir, engine="rgss3",
+                installed_sha=sha,
+                frames=[("title", black_png), ("play-scene", play_png)],
+                audio="non-silent", engine_gaps=0)
+            black_rows = [
+                line.split("\t") for line in (
+                    black_dir / "runtime-evidence.tsv").read_text(
+                        encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("engine\t")
+            ]
+            self.assertEqual(len(black_rows), 1)
+            self.assertEqual(black_rows[0][6], "fail",
+                             "B1: 全黑失败帧不得写出 verdict=pass")
+            self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                black_dir / "runtime-evidence.tsv", "rgss3", black_dir),
+                "B1: 失败帧证据不得穿透生产渲染门禁")
+            with self.assertRaises(
+                    rgss3_runtime_evidence.UnifiedEvidenceError,
+                    msg="B1: 帧失败时强传 verdict=pass 须拒绝"):
+                rgss3_runtime_evidence.write_unified_tsv_evidence(
+                    source=game, artifact=artifact, out_dir=base / "force-pass",
+                    engine="rgss3", installed_sha=sha,
+                    frames=[("title", black_png), ("play-scene", play_png)],
+                    audio="non-silent", engine_gaps=0, verdict="pass")
+
+            cli_dir = base / "cli-tsv"
+            proc = subprocess.run(
+                [sys.executable, str(tool),
+                 "--source", str(game), "--artifact", str(artifact),
+                 "--json", str(base / "cli-source-only.json"),
+                 "--source-only", "--tsv-dir", str(cli_dir)],
+                capture_output=True, text=True, timeout=120)
+            self.assertNotEqual(
+                proc.returncode, 0,
+                "B2: --source-only --tsv-dir 须阻断而非产出假绿统一证据")
+            runtime_cli = cli_dir / "runtime-evidence.tsv"
+            if runtime_cli.is_file():
+                self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                    runtime_cli, "rgss3", cli_dir),
+                    "B2: CLI 不得产出穿透生产渲染门禁的全绿 TSV")
+            else:
+                self.assertFalse(
+                    cli_dir.is_dir() and any(cli_dir.iterdir()),
+                    "B2: 被阻断的 CLI 不应写出 TSV 产物")
+            proc2 = subprocess.run(
+                [sys.executable, str(tool),
+                 "--source", str(game), "--artifact", str(artifact),
+                 "--json", str(base / "cli-no-frames.json"),
+                 "--tsv-dir", str(base / "cli-no-frames")],
+                capture_output=True, text=True, timeout=120)
+            self.assertNotEqual(
+                proc2.returncode, 0,
+                "B2: 缺实拍帧与音频的 --tsv-dir 调用须阻断")
+            cli_no_frames_runtime = base / "cli-no-frames" / "runtime-evidence.tsv"
+            if cli_no_frames_runtime.is_file():
+                self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                    cli_no_frames_runtime, "rgss3", base / "cli-no-frames"),
+                    "B2: 缺帧 CLI 不得产出全绿 TSV")
+            ev_dir = base / "evidence"
+            rgss3_runtime_evidence.write_unified_tsv_evidence(
+                source=game, artifact=artifact, out_dir=ev_dir, engine="rgss3",
+                installed_sha=sha, allow_synthetic_frames=True)
+            runtime_tsv = ev_dir / "runtime-evidence.tsv"
+            frames_tsv = ev_dir / "delivery-frames-rgss3.tsv"
+            resources_tsv = ev_dir / "delivery-resources-rgss3.tsv"
+            self.assertEqual(
+                pc2android.evaluate_render_evidence_bound(
+                    runtime_tsv, "rgss3", ev_dir), [])
+            self.assertEqual(
+                pc2android.evaluate_resource_evidence_bound(
+                    runtime_tsv, "rgss3", ev_dir, game_dir=game), [])
+            saved_frames = frames_tsv.read_text(encoding="utf-8")
+            saved_resources = resources_tsv.read_text(encoding="utf-8")
+            saved_runtime = runtime_tsv.read_text(encoding="utf-8")
+
+            frames_tsv.write_text(
+                saved_frames.replace(
+                    f"# artifact_sha={sha}", f"# artifact_sha={'1' * 64}"),
+                encoding="utf-8")
+            errs = render_evidence.verify_frames_manifest(
+                frames_tsv, "rgss3", artifact_sha=sha)
+            self.assertTrue(
+                any("frame-evidence-sha-mismatch" in e for e in errs), errs)
+            self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir))
+            self.assertTrue(
+                rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                    ev_dir, "rgss3", artifact_sha=sha, game_dir=game))
+            frames_tsv.write_text(saved_frames, encoding="utf-8")
+
+            frames_tsv.write_text(
+                "\n".join(
+                    line for line in saved_frames.splitlines()
+                    if not line.startswith("# artifact_sha=")) + "\n",
+                encoding="utf-8")
+            errs = render_evidence.verify_frames_manifest(
+                frames_tsv, "rgss3", artifact_sha=sha)
+            self.assertTrue(
+                any("frame-evidence-missing-sha" in e for e in errs), errs)
+            self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir))
+            frames_tsv.write_text(saved_frames, encoding="utf-8")
+
+            resources_tsv.write_text(
+                saved_resources.replace(
+                    f"# artifact_sha={sha}", f"# artifact_sha={'2' * 64}"),
+                encoding="utf-8")
+            errs = render_evidence.verify_resource_manifest(
+                resources_tsv, "rgss3", artifact_sha=sha, game_dir=game)
+            self.assertTrue(
+                any("resource-sha-mismatch" in e for e in errs), errs)
+            self.assertTrue(pc2android.evaluate_resource_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir, game_dir=game))
+            resources_tsv.write_text(saved_resources, encoding="utf-8")
+            resources_tsv.write_text(
+                "\n".join(
+                    line for line in saved_resources.splitlines()
+                    if not line.startswith("# artifact_sha=")) + "\n",
+                encoding="utf-8")
+            errs = render_evidence.verify_resource_manifest(
+                resources_tsv, "rgss3", artifact_sha=sha, game_dir=game)
+            self.assertTrue(
+                any("resource-evidence-missing-sha" in e for e in errs), errs)
+            resources_tsv.write_text(saved_resources, encoding="utf-8")
+
+            tampered_runtime = saved_runtime.replace(
+                f"\t{sha}\t{sha}\t", f"\t{sha}\t{'9' * 64}\t")
+            self.assertNotEqual(tampered_runtime, saved_runtime)
+            runtime_tsv.write_text(tampered_runtime, encoding="utf-8")
+            errs = rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                ev_dir, "rgss3", artifact_sha=sha, game_dir=game)
+            self.assertTrue(
+                any(e.startswith("sha-mismatch:rgss3") for e in errs), errs)
+            runtime_tsv.write_text(saved_runtime, encoding="utf-8")
+
+            frames_tsv.unlink()
+            errs = render_evidence.verify_frames_manifest(
+                frames_tsv, "rgss3", artifact_sha=sha)
+            self.assertTrue(
+                any(e.startswith("missing-frame-evidence:rgss3") for e in errs),
+                errs)
+            self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir))
+            self.assertTrue(
+                rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                    ev_dir, "rgss3", artifact_sha=sha, game_dir=game))
+            frames_tsv.write_text(saved_frames, encoding="utf-8")
+
+            resources_tsv.unlink()
+            errs = render_evidence.verify_resource_manifest(
+                resources_tsv, "rgss3", artifact_sha=sha)
+            self.assertTrue(
+                any(e.startswith("missing-resource-evidence:rgss3")
+                    for e in errs), errs)
+            self.assertTrue(pc2android.evaluate_resource_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir))
+            self.assertTrue(
+                rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                    ev_dir, "rgss3", artifact_sha=sha, game_dir=game))
+            resources_tsv.write_text(saved_resources, encoding="utf-8")
+
+            resources_tsv.write_text(
+                saved_resources.replace(
+                    "# inventory_source=derived",
+                    "# inventory_source=unavailable"),
+                encoding="utf-8")
+            errs = render_evidence.verify_resource_manifest(
+                resources_tsv, "rgss3", artifact_sha=sha)
+            self.assertTrue(
+                any("inventory_source=unavailable(expected-derived)" in e
+                    for e in errs), errs)
+            self.assertTrue(pc2android.evaluate_resource_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir))
+            self.assertTrue(pc2android.evaluate_render_evidence_bound(
+                runtime_tsv, "rgss3", ev_dir))
+            self.assertTrue(
+                rgss3_runtime_evidence.verify_unified_tsv_evidence(
+                    ev_dir, "rgss3", artifact_sha=sha, game_dir=game))
+            resources_tsv.write_text(saved_resources, encoding="utf-8")
+
+            empty = base / "empty-game"
+            empty.mkdir()
+            stray = base / "stray-game"
+            stray.mkdir()
+            (stray / "readme.txt").write_text("no game", encoding="utf-8")
+            empty_loose = base / "empty-loose"
+            (empty_loose / "Data").mkdir(parents=True)
+            (empty_loose / "Graphics").mkdir()
+            corrupt = base / "corrupt-game"
+            corrupt.mkdir()
+            (corrupt / "Game.rgss3a").write_bytes(b"not an archive" * 4)
+            for engine in ("rgss1", "rgss2", "rgss3"):
+                for target in (empty, stray, base / "missing-game"):
+                    with self.assertRaises(
+                            render_evidence.RenderEvidenceError,
+                            msg=f"{engine}:{target}"):
+                        render_evidence.derive_expected_resources(engine, target)
+                    with self.assertRaises(
+                            render_evidence.RenderEvidenceError,
+                            msg=f"{engine}:{target}"):
+                        render_evidence.expected_assets(engine, target)
+                with self.assertRaises(
+                        render_evidence.RenderEvidenceError, msg=engine):
+                    render_evidence.derive_expected_resources(engine, empty_loose)
+            with self.assertRaises(render_evidence.RenderEvidenceError):
+                render_evidence.derive_expected_resources("rgss3", corrupt)
 
 
 if __name__ == "__main__":

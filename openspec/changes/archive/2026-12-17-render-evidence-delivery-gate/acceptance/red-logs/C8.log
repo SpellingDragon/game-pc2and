@@ -1,0 +1,39 @@
+# Red reproduction log for C8 (test_allowed_format_and_asset_substitution_without_anomaly)
+# Source: minimal semantic mutation acceptance/mutations/C8.patch applied & reverted during archive closure (2026-12-17)
+# Command: python3 -m unittest tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_completeness_rejects_extra_and_missing tests.test_render_evidence_gate.TestRenderEvidenceGate.test_allowed_format_and_asset_substitution_without_anomaly tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_rejects_unregistered_substitution_anomaly -v
+# Exit code: 1
+
+
+test_resource_manifest_completeness_rejects_extra_and_missing (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_completeness_rejects_extra_and_missing) ... ok
+test_allowed_format_and_asset_substitution_without_anomaly (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_allowed_format_and_asset_substitution_without_anomaly) ... FAIL
+test_resource_manifest_rejects_unregistered_substitution_anomaly (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_rejects_unregistered_substitution_anomaly) ... FAIL
+
+======================================================================
+FAIL: test_allowed_format_and_asset_substitution_without_anomaly (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_allowed_format_and_asset_substitution_without_anomaly)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 750, in test_allowed_format_and_asset_substitution_without_anomaly
+    self.assertEqual(
+AssertionError: Lists differ: ['resource-substitution-unregistered:audio[182 chars]wed'] != []
+
+First list contains 3 additional elements.
+First extra element 0:
+'resource-substitution-unregistered:audio:aud:se:type=format-not-allowed'
+
++ []
+- ['resource-substitution-unregistered:audio:aud:se:type=format-not-allowed',
+-  'resource-substitution-unregistered:font:font:main:type=asset-not-allowed',
+-  'resource-substitution-unregistered:image:img:title:type=format-not-allowed']
+
+======================================================================
+FAIL: test_resource_manifest_rejects_unregistered_substitution_anomaly (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_resource_manifest_rejects_unregistered_substitution_anomaly)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 816, in test_resource_manifest_rejects_unregistered_substitution_anomaly
+    self.assertTrue(any(e.startswith("resource-substitution-unregistered:font:font:main")
+AssertionError: False is not true : ['resource-substitution-unregistered:audio:aud:se:type=format-not-allowed', 'resource-substitution-unregistered:image:img:title:type=format-not-allowed']
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.007s
+
+FAILED (failures=2)

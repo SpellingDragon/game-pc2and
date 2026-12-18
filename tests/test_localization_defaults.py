@@ -151,9 +151,18 @@ class TestLocalizationDefaults(unittest.TestCase):
         module = self.module
         self.assertEqual('rpgm', module.ensure_hymt3_engine_supported('rmmv'))
         self.assertEqual('rpgm', module.ensure_hymt3_engine_supported('rmmz'))
+        self.assertEqual('rgss1', module.ensure_hymt3_engine_supported('rgss1'))
+        self.assertEqual('rgss2', module.ensure_hymt3_engine_supported('rgss2'))
+        self.assertEqual('rgss3', module.ensure_hymt3_engine_supported('rgss3'))
+        self.assertEqual('godot', module.ensure_hymt3_engine_supported('godot'))
         self.assertEqual('qlie', module.ensure_hymt3_engine_supported('crysirror', qlie=True))
+        for t3 in ('reallive', 'malie', 'siglus'):
+            self.assertEqual(
+                t3,
+                module.ensure_hymt3_engine_supported('crysirror', localization_engine=t3),
+            )
         for engine, qlie in (('crysirror', False), ('nwjs', False), ('electron', False),
-                             ('godot', False), ('windows', False), ('unknown', False), (None, False)):
+                             ('windows', False), ('unknown', False), (None, False)):
             with self.subTest(engine=engine):
                 with self.assertRaises(module.LocalizationEngineError) as caught:
                     module.ensure_hymt3_engine_supported(engine, qlie)
@@ -165,6 +174,19 @@ class TestLocalizationDefaults(unittest.TestCase):
         self.assertEqual('hymt3', module.plan_localization(qlie, self.parse(qlie, '--localization-source', 'hymt3'))['route'])
         rpgm = self.rpgm_game('rpgm')
         self.assertEqual('hymt3', module.plan_localization(rpgm, self.parse(rpgm, '--localization-source', 'hymt3'))['route'])
+        godot_game = self.tmp / 'godot_game'
+        godot_game.mkdir()
+        (godot_game / 'project.godot').write_text(
+            'config_version=5\n[application]\nconfig/name="Demo"\n', encoding='utf-8')
+        (godot_game / 'main.gd').write_text(
+            'extends Node\nfunc _ready():\n\tprint(tr("こんにちは"))\n', encoding='utf-8')
+        self.assertEqual(
+            'hymt3',
+            module.plan_localization(
+                godot_game,
+                self.parse(godot_game, '--engine', 'godot', '--localization-source', 'hymt3'),
+            )['route'],
+        )
         nwjs = self.tmp / 'nwjs'
         nwjs.mkdir()
         (nwjs / 'package.json').write_text('{}', encoding='utf-8')
@@ -176,7 +198,6 @@ class TestLocalizationDefaults(unittest.TestCase):
         self.assertEqual('crysirror', module.detect_engine(kirikiri))
         self.assertEqual('hymt3', module.plan_localization(
             kirikiri, self.parse(kirikiri, '--localization-source', 'hymt3'))['route'])
-        godot = self.parse(nwjs, '--engine', 'godot', '--localization-source', 'hymt3')
         for game, engine in ((nwjs, 'nwjs'),):
             args = self.parse(game, '--localization-source', 'hymt3')
             self.assertEqual(engine, module.detect_engine(game))
@@ -184,9 +205,10 @@ class TestLocalizationDefaults(unittest.TestCase):
                 with self.assertRaises(module.LocalizationEngineError) as caught:
                     module.plan_localization(game, args)
                 self.assertIn(engine, str(caught.exception))
+        electron_args = self.parse(nwjs, '--engine', 'electron', '--localization-source', 'hymt3')
         with self.assertRaises(module.LocalizationEngineError) as caught:
-            module.plan_localization(nwjs, godot)
-        self.assertIn('godot', str(caught.exception))
+            module.plan_localization(nwjs, electron_args)
+        self.assertIn('electron', str(caught.exception))
         for source in ('auto', 'none'):
             self.assertEqual('none', module.plan_localization(
                 nwjs, self.parse(nwjs, '--localization-source', source))['route'])

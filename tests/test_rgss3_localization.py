@@ -181,6 +181,96 @@ class TestRgss3Localization(unittest.TestCase):
         actors = L.extract_units(make_actor_rvdata([('アリス', '説明')]), 'Actors.rvdata2')
         self.assertEqual(['アリス', '説明'], [text for _, text, _, _ in actors])
 
+    def test_rgss_extract_rejects_corrupt_marshal(self):
+        """负锚：坏版本头/截断流/未知类型/坏长度/坏归档全部显式抛错，不静默空表。"""
+        good_map = make_map_rvdata([(401, enc_array([enc_str('テスト')]))])
+        corrupt_streams = [
+            b'',                                                      # 空流
+            b'\x04\x07' + good_map[2:],                               # 非 4.8 版本头
+            b'\x04\x08i',                                             # 截断整数
+            b'\x04\x08"' + enc_fixnum(5) + b'ab',                     # 截断字符串
+            b'\x04\x08I"' + enc_fixnum(1) + b'a' + enc_fixnum(1)
+            + enc_sym('E'),                                           # 截断 I 串 IVAR
+            b'\x04\x08[' + enc_fixnum(3) + enc_int(1),                # 截断数组
+            b'\x04\x08[' + enc_fixnum(-1),                            # 负长度数组
+            b'\x04\x08o' + enc_sym('RPG::System') + enc_fixnum(2),    # 截断对象
+            b'\x04\x08\xff',                                          # 未知类型字节
+            b'\x04\x08;' + enc_fixnum(3),                             # 越界符号链接
+            b'\x04\x08@' + enc_fixnum(0),                             # 越界对象引用
+            b'\x04\x08"' + enc_fixnum(-2),                            # 负字符串长度
+        ]
+        for stream in corrupt_streams:
+            with self.assertRaises(L.MarshalError):
+                L.extract_units(stream, 'Map001.rxdata')
+        for name in ('Map001.rvdata', 'System.rvdata2'):
+            with self.assertRaises(L.MarshalError):
+                L.extract_units(b'\x04\x08\xff', name)
+
+        archive_dir = self.tmp / 'corrupt-archives'
+        archive_dir.mkdir()
+        v1_good = rgss3_archive.build_v1([
+            ('Data/Map001.rxdata', good_map),
+            ('Data/Items.rxdata', make_item_rvdata([(10, '薬')])),
+        ])
+        v1_header_only = b'RGSSAD\x00\x01'
+        v1_corrupt = (
+            v1_header_only + b'\x01\x02',                                   # 残缺 header
+            v1_header_only + (100 ^ 0xDEADCAFE).to_bytes(4, 'little'),      # 坏条目名长
+            v1_good[:12],                                                   # 截断条目名
+            v1_good[:-4],                                                   # 截断载荷
+        )
+        for index, payload in enumerate(v1_corrupt):
+            path = archive_dir / f'bad-v1-{index}.rgssad'
+            path.write_bytes(payload)
+            with self.assertRaises(rgss3_archive.ArchiveError):
+                rgss3_archive.Archive(path)
+
+        v3_good = rgss3_archive.build([('Data/Map001.rvdata2', good_map)])
+        base = 0x12345678
+        key = (base * 9 + 3) & 0xFFFFFFFF
+        v3_corrupt = (
+            b'RGSSAD\x00\x03' + b'\x01\x02',                                # 残缺 header
+            b'RGSSAD\x00\x03' + base.to_bytes(4, 'little'),                 # 缺目录项
+            b'RGSSAD\x00\x03' + base.to_bytes(4, 'little')                  # 坏条目名长
+            + (16 ^ key).to_bytes(4, 'little')
+            + (0 ^ key).to_bytes(4, 'little')
+            + (0 ^ key).to_bytes(4, 'little')
+            + (0 ^ key).to_bytes(4, 'little'),
+            v3_good[:20],                                                   # 截断条目头
+            v3_good[:-3],                                                   # 截断载荷
+        )
+        for index, payload in enumerate(v3_corrupt):
+            path = archive_dir / f'bad-v3-{index}.rgss3a'
+            path.write_bytes(payload)
+            with self.assertRaises(rgss3_archive.ArchiveError):
+                rgss3_archive.Archive(path)
+
+        bad_v1_root = self.tmp / 'bad-v1-root'
+        bad_v1_root.mkdir()
+        (bad_v1_root / 'Game.rgssad').write_bytes(v1_good[:-4])
+        with self.assertRaises((rgss3_archive.ArchiveError, L.MarshalError)):
+            L.extract_units_for_root(bad_v1_root)
+
+        bad_v3_root = self.tmp / 'bad-v3-root'
+        bad_v3_root.mkdir()
+        (bad_v3_root / 'Game.rgss3a').write_bytes(
+            b'RGSSAD\x00\x03' + base.to_bytes(4, 'little'))
+        with self.assertRaises((rgss3_archive.ArchiveError, L.MarshalError)):
+            L.extract_units_for_root(bad_v3_root)
+
+        bad_marshal_archive = self.tmp / 'bad-marshal-archive'
+        bad_marshal_archive.mkdir()
+        (bad_marshal_archive / 'Game.rgssad').write_bytes(rgss3_archive.build_v1([
+            ('Data/Map001.rxdata', b'\x04\x07' + good_map[2:])]))
+        with self.assertRaises(L.MarshalError):
+            L.extract_units_for_root(bad_marshal_archive)
+
+        bad_loose = self.tmp / 'bad-loose'
+        (bad_loose / 'Data').mkdir(parents=True)
+        (bad_loose / 'Data' / 'Map001.rvdata').write_bytes(b'\x04\x08\xff')
+        with self.assertRaises(L.MarshalError):
+            L.extract_units_for_root(bad_loose)
+
     def test_non_text_bytes_changed(self):
         """负锚：结构损坏必须被拒绝；非文本字节变化可被检出。"""
         data = make_map_rvdata([(401, enc_array([enc_str('テスト')]))])

@@ -1,0 +1,276 @@
+
+running 8 tests
+test expression::tests::native_comparison_and_error_records ... ok
+test expression::playable_loop_qlie_tests::malformed_expressions_never_panic ... ok
+test machine::selffilename_tests::self_filename_reports_the_inline_branch_reader ... ok
+test machine::sub_parameter_tests::sub_option_captions_do_not_need_a_script_file ... ok
+test machine::sub_parameter_tests::variable_names_ignore_ascii_case ... ok
+test machine::playable_loop_qlie_tests::rejects_unbounded_transient_and_missing_module_without_panic ... ok
+test machine::playable_loop_qlie_tests::long_play_injected_branch_jumps_stay_bounded ... ok
+test machine::playable_loop_qlie_tests::save_screen_array_churn_and_checkpoint_round_trip ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+warning: unused workspace dependency `crysirror-bgi`
+   --> Cargo.toml:180:1
+    |
+180 | crysirror-bgi = { path = "crates/crysirror-bgi" }
+    | ^^^^^^^^^^^^^
+    |
+    = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `crysirror-bgi`
+warning: unused workspace dependency `crysirror-bgi-vm`
+   --> Cargo.toml:178:1
+    |
+178 | crysirror-bgi-vm = { path = "crates/crysirror-bgi-vm" }
+    | ^^^^^^^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `crysirror-bgi-vm`
+warning: workspace (manifest) generated 2 warnings
+warning: crates/crysirror-softpal/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-softpal` (manifest) generated 1 warning
+warning: crates/crysirror-reallive/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive` (manifest) generated 1 warning
+warning: crates/crysirror-bgi/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi` (manifest) generated 1 warning
+warning: crates/crysirror-codec-omv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-omv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-amv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-amv` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-native/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-native` (manifest) generated 1 warning
+warning: crates/crysirror-avg32/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-avg32` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-integrated/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-integrated` (manifest) generated 1 warning
+warning: crates/crysirror-reallive-dll/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive-dll` (manifest) generated 1 warning
+warning: crates/crysirror-codec-mpeg/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-mpeg` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-vm` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-vm` (manifest) generated 1 warning
+warning: crates/crysirror-codec-wmv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-wmv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-theora/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-theora` (manifest) generated 1 warning
+warning: crates/crysirror-codec-emote/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-emote` (manifest) generated 1 warning
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/context.rs:291:18
+    |
+291 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |                  ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+291 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+291 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/file.rs:157:14
+    |
+157 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+157 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+157 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/registry.rs:106:14
+    |
+106 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+106 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+106 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: `crysirror-resource` (lib) generated 3 warnings (run `cargo fix --lib -p crysirror-resource` to apply 3 suggestions)
+warning: methods `reset_system_globals`, `global_bindings`, `remove_global_array`, and `global_object_roots` are never used
+   --> crates/crysirror-qlie/src/machine/banks.rs:15:19
+    |
+ 14 | impl Machine {
+    | ------------ methods in this implementation
+ 15 |     pub(crate) fn reset_system_globals(&mut self) {
+    |                   ^^^^^^^^^^^^^^^^^^^^
+...
+ 20 |     pub(crate) fn global_bindings(&self) -> impl Iterator<Item = (String, &Value)> {
+    |                   ^^^^^^^^^^^^^^^
+...
+122 |     pub(crate) fn remove_global_array(&mut self, name: &str) {
+    |                   ^^^^^^^^^^^^^^^^^^^
+...
+148 |     pub(crate) fn global_object_roots(&self) -> impl Iterator<Item = &Value> {
+    |                   ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Checkpoint` is never constructed
+ --> crates/crysirror-qlie/src/machine/checkpoint.rs:7:8
+  |
+7 | struct Checkpoint {
+  |        ^^^^^^^^^^
+
+warning: struct `SharedBank` is never constructed
+  --> crates/crysirror-qlie/src/machine/checkpoint.rs:22:8
+   |
+22 | struct SharedBank {
+   |        ^^^^^^^^^^
+
+warning: multiple methods are never used
+   --> crates/crysirror-qlie/src/machine/checkpoint.rs:30:19
+    |
+ 28 | impl Machine {
+    | ------------ methods in this implementation
+ 29 |     /// A fresh logical identity, used to rename restored saved objects.
+ 30 |     pub(crate) fn allocate_object_identity(&mut self) -> Result<String> {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 38 |     pub(crate) fn shared_bank_state(&self) -> Result<serde_json::Value> {
+    |                   ^^^^^^^^^^^^^^^^^
+...
+ 49 |     pub(crate) fn reset_to(&mut self, file: &str, label: &str) -> Result<()> {
+    |                   ^^^^^^^^
+...
+ 58 |     pub(crate) fn clear_shared_bank(&mut self) {
+    |                   ^^^^^^^^^^^^^^^^^
+...
+ 62 |     pub(crate) fn restore_shared_bank(&mut self, state: serde_json::Value) -> Result<()> {
+    |                   ^^^^^^^^^^^^^^^^^^^
+...
+ 88 |     pub(crate) fn game_checkpoint(&self, advance: bool) -> Result<Vec<u8>> {
+    |                   ^^^^^^^^^^^^^^^
+...
+143 |     pub(crate) fn restore_game_checkpoint(&mut self, bytes: &[u8]) -> Result<()> {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `reset_system_globals`, `global_bindings`, and `global_object_roots` are never used
+   --> crates/crysirror-qlie/src/machine/banks.rs:15:19
+    |
+ 14 | impl Machine {
+    | ------------ methods in this implementation
+ 15 |     pub(crate) fn reset_system_globals(&mut self) {
+    |                   ^^^^^^^^^^^^^^^^^^^^
+...
+ 20 |     pub(crate) fn global_bindings(&self) -> impl Iterator<Item = (String, &Value)> {
+    |                   ^^^^^^^^^^^^^^^
+...
+148 |     pub(crate) fn global_object_roots(&self) -> impl Iterator<Item = &Value> {
+    |                   ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `allocate_object_identity`, `shared_bank_state`, `reset_to`, `clear_shared_bank`, and `restore_shared_bank` are never used
+  --> crates/crysirror-qlie/src/machine/checkpoint.rs:30:19
+   |
+28 | impl Machine {
+   | ------------ methods in this implementation
+29 |     /// A fresh logical identity, used to rename restored saved objects.
+30 |     pub(crate) fn allocate_object_identity(&mut self) -> Result<String> {
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^
+...
+38 |     pub(crate) fn shared_bank_state(&self) -> Result<serde_json::Value> {
+   |                   ^^^^^^^^^^^^^^^^^
+...
+49 |     pub(crate) fn reset_to(&mut self, file: &str, label: &str) -> Result<()> {
+   |                   ^^^^^^^^
+...
+58 |     pub(crate) fn clear_shared_bank(&mut self) {
+   |                   ^^^^^^^^^^^^^^^^^
+...
+62 |     pub(crate) fn restore_shared_bank(&mut self, state: serde_json::Value) -> Result<()> {
+   |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: `crysirror-qlie` (lib) generated 4 warnings
+warning: `crysirror-qlie` (lib test) generated 3 warnings (1 duplicate)
+    Finished `release` profile [optimized] target(s) in 0.35s
+     Running unittests src/lib.rs (target/release/build/crysirror-qlie/853dfe061a6c8e93/out/crysirror_qlie-853dfe061a6c8e93)
+   Doc-tests crysirror_qlie
+test_qlie_and_krkr_derive_expected_resources (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_qlie_and_krkr_derive_expected_resources) ... FAIL
+test_qlie_krkr_derivation_rejects_missing_archives (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_qlie_krkr_derivation_rejects_missing_archives) ... FAIL
+test_verify_crysirror_fork_baseline_accepts_merged_and_rejects_stale (tests.test_crysirror_qlie_patch.TestCrysirrorForkBaseline.test_verify_crysirror_fork_baseline_accepts_merged_and_rejects_stale) ... ok
+
+======================================================================
+FAIL: test_qlie_and_krkr_derive_expected_resources (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_qlie_and_krkr_derive_expected_resources)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 1758, in test_qlie_and_krkr_derive_expected_resources
+    self.assertEqual(derived["status"], "available")
+AssertionError: 'unavailable' != 'available'
+- unavailable
+? --
++ available
+
+
+======================================================================
+FAIL: test_qlie_krkr_derivation_rejects_missing_archives (tests.test_render_evidence_gate.TestRenderEvidenceGate.test_qlie_krkr_derivation_rejects_missing_archives)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_render_evidence_gate.py", line 1860, in test_qlie_krkr_derivation_rejects_missing_archives
+    with self.assertRaises(render_evidence.RenderEvidenceError,
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RenderEvidenceError not raised : qlie:/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/p2a-render-gate-4yfjvzub/empty-game-dir
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.032s
+
+FAILED (failures=2)

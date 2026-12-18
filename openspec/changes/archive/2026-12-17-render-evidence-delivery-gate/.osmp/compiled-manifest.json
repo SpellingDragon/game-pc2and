@@ -1,0 +1,31 @@
+{
+  "files": {
+    "ORCHESTRATION.md": "9a9a772d3a690d5e9745268ff0b222944a4a399f969b168fac70fa0d9ec8e76a",
+    "acceptance/claims.tsv": "ba7ac2c2dbefa4e506e541bafc087c1ced27784ce11c6b3a2b75d9d02c9e3112",
+    "acceptance/closure.tsv": "eb69000a3bbf9cbaf7d311bb23a1a95b206aaac9cda49b3e9e4fa0e732860808",
+    "acceptance/derived.tsv": "0a2d2b0061c9af7c7d32bef6d9d6161e2b059e468919233e6820db4c86a57621",
+    "changes/01-delivery-evidence-gate/acceptance/closure.tsv": "8d2ff84fa4ef1581efa35484e1638dbc0052cd76418eb05b74db2e2af52d5fd5",
+    "changes/01-delivery-evidence-gate/acceptance/derived.tsv": "0a2d2b0061c9af7c7d32bef6d9d6161e2b059e468919233e6820db4c86a57621",
+    "changes/01-delivery-evidence-gate/design.md": "c2928e6002542058d62cf8f222956125ada5938c1dbcda2e4e8d3fc398c730d6",
+    "changes/01-delivery-evidence-gate/proposal.md": "c0b4021f6feb606ee514e24d2a7dcd04df1a4e14b10df79d8af0bdff4a7dc906",
+    "changes/01-delivery-evidence-gate/specs/delivery-evidence/spec.md": "4c20870c27a172291346ad3d09782db10bd219f1c8134b5d40d259ba4624c282",
+    "changes/01-delivery-evidence-gate/tasks.md": "b0468ecdb45c7b2b5d23516e272fc36e5f6aa96c086872f3838162231314960e",
+    "changes/02-srpgstudio-render/acceptance/closure.tsv": "a697ff4cd24d5d0a21dd39f655f1d9f5f0d49f779b3d99eea7cc000ce1725c01",
+    "changes/02-srpgstudio-render/acceptance/derived.tsv": "0a2d2b0061c9af7c7d32bef6d9d6161e2b059e468919233e6820db4c86a57621",
+    "changes/02-srpgstudio-render/design.md": "f70d44154f93dba13e972d11203a5acba0ba9137b0e6f9e927ebe203cc2c0a9f",
+    "changes/02-srpgstudio-render/proposal.md": "71fc27a1292198714ce46968ce1f2b80e686cb68892dadc14b17faa6f567cb5f",
+    "changes/02-srpgstudio-render/specs/srpgstudio-render/spec.md": "3052290f187f18fc6d489934720cd1a94ba77b9ad7255a6242a3016b7e3eceba",
+    "changes/02-srpgstudio-render/tasks.md": "be74e2d3c020d6fcdd3c18a0f786a1c7e8d7c9ce03e66c5780ab5b88aa6df7a0",
+    "changes/03-engine-regression/acceptance/closure.tsv": "5a5b332a54b8a770b0dd0556b99d1721ec4caeb2be156ffd9a727cbdcc43b4c7",
+    "changes/03-engine-regression/acceptance/derived.tsv": "0a2d2b0061c9af7c7d32bef6d9d6161e2b059e468919233e6820db4c86a57621",
+    "changes/03-engine-regression/design.md": "27448a55dc29dd239fc941da070cbec379e26aee732ce9586fbf101209649c87",
+    "changes/03-engine-regression/proposal.md": "0e20b2c32c2042c166fd61e87d2303cb6842bde958037a9c3a520495f77dd5b7",
+    "changes/03-engine-regression/specs/engine-regression/spec.md": "4c3a3f0e49c18a5454601afd83332438609c008239f4456f4e6f00283add5d94",
+    "changes/03-engine-regression/tasks.md": "98012fb3ff744403151376e6c8680379ac424a90942ee976b87bd9cec8e31b59",
+    "design.md": "1355d5ec85385661ddcd5de09cca01eec134f480ed664e168cc304ac137e6ba4",
+    "proposal.md": "bfdb3216111e29f59be25220b238aed3756ff3caf7a39097ba4ed36f8a43d926",
+    "specs/orchestration/spec.md": "93b9e22392c5e054ef8c4bb049b5ee018d74c69d0ddb77cd858b2e915a73be83",
+    "tasks.md": "dc92976aac9f0ea23620520630ccbab38e757be7cdc2a710f3550ce616143d59"
+  },
+  "semantic_sha256": "9163688f716f32810cfd527db9a38f89ebf7cb16e01dee5cb6419efd8c8c3817"
+}

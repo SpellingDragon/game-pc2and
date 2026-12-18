@@ -325,12 +325,20 @@ class GodotBackendTests(unittest.TestCase):
         self.assertEqual(summary['failed'], 0)
         self.assertEqual(summary['lossy_imports'], 1)
         self.assertEqual(summary['scripts'], 1)
+        self.assertEqual(summary['major_version'], 4)
+        self.assertEqual(summary['config_version'], 5)
+        self.assertFalse(summary['is_csharp'])
         with self.assertRaisesRegex(godot.GodotBackendError, 'failed item'):
             godot.validate_recovery_report(recovery_report(failed=[{'message': 'broken'}]))
-        with self.assertRaisesRegex(godot.GodotBackendError, 'C#'):
-            godot.validate_recovery_report(recovery_report(mono_detected=True))
-        with self.assertRaisesRegex(godot.GodotBackendError, 'Godot 4'):
-            godot.validate_recovery_report(recovery_report(ver='3.5.2'))
+        csharp_summary = godot.validate_recovery_report(recovery_report(mono_detected=True))
+        self.assertTrue(csharp_summary['is_csharp'])
+        self.assertEqual(csharp_summary['major_version'], 4)
+        v3_summary = godot.validate_recovery_report(recovery_report(ver='3.5.2'))
+        self.assertEqual(v3_summary['engine_version'], '3.5.2')
+        self.assertEqual(v3_summary['major_version'], 3)
+        self.assertEqual(v3_summary['config_version'], 4)
+        with self.assertRaisesRegex(godot.GodotBackendError, 'Godot 3.x and 4.x'):
+            godot.validate_recovery_report(recovery_report(ver='2.1.0'))
         with self.assertRaisesRegex(godot.GodotBackendError, 'unconverted'):
             godot.validate_recovery_report(recovery_report(not_converted=[{'message': 'missing'}]))
         with self.assertRaisesRegex(godot.GodotBackendError, 'unsupported'):
@@ -566,17 +574,26 @@ class GodotBackendTests(unittest.TestCase):
         with self.assertRaisesRegex(godot.GodotBackendError, 'libgodot_android.so'):
             godot.GodotBackend._verify_apk_contents(apk)
 
-    def test_csharp_and_gdextension_are_rejected(self):
+    def test_csharp_supported_and_gdextension_rejected(self):
         project = self.root / 'project'
         project.mkdir()
         (project / 'main.gd').write_text('extends Node\n', encoding='utf-8')
         (project / 'main.cs').write_text('class Main {}', encoding='utf-8')
-        with self.assertRaisesRegex(godot.GodotBackendError, 'C#'):
-            godot._validate_project_support(project, {})
+        (project / 'Game.csproj').write_text('<Project/>', encoding='utf-8')
+        self.assertTrue(godot._validate_project_support(project, {}))
+        csharp_only = self.root / 'project_csharp'
+        csharp_only.mkdir()
+        (csharp_only / 'Program.cs').write_text('class Program {}', encoding='utf-8')
+        self.assertTrue(godot._validate_project_support(csharp_only, {}))
         (project / 'main.cs').unlink()
+        (project / 'Game.csproj').unlink()
         (project / 'addon.gdextension').write_text('[configuration]', encoding='utf-8')
         with self.assertRaisesRegex(godot.GodotBackendError, 'GDExtension'):
             godot._validate_project_support(project, {})
+        empty = self.root / 'project_empty'
+        empty.mkdir()
+        with self.assertRaisesRegex(godot.GodotBackendError, 'no GDScript or C# sources'):
+            godot._validate_project_support(empty, {})
 
 
 if __name__ == '__main__':

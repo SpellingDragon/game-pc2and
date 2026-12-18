@@ -1,0 +1,12 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -540,8 +540,7 @@
+         raise RenderEvidenceError("frame_stats: every sampled pixel is masked out")
+     dark_fraction = dark / total
+     lit_fraction = lit / total
+-    near_black = (dark_fraction >= NEAR_BLACK_DARK_FRACTION
+-                  and lit_fraction < NEAR_BLACK_LIT_FRACTION)
++    near_black = False
+     near_uniform = len(colours) <= UNIFORM_MAX_COLOURS
+     return {
+         "width": width,

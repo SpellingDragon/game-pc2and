@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -2431,7 +2431,7 @@
+     for key in sorted(observed_map):
+         if key not in consumed_observed:
+             kind, name = key
+-            blockers.append(f"resource-unexpected:{kind}:{name}")
++            pass
+     return _dedupe(blockers)
+ 
+ 

@@ -1,0 +1,22 @@
+test_t3_engines_support_extract_units_hymt3_and_studio (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_engines_support_extract_units_hymt3_and_studio) ... FAIL
+test_t3_extract_rejects_corrupt_archive (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_extract_rejects_corrupt_archive) ... ok
+
+======================================================================
+FAIL: test_t3_engines_support_extract_units_hymt3_and_studio (tests.test_t3_l10n_unification.TestT3L10nUnification.test_t3_engines_support_extract_units_hymt3_and_studio)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_t3_l10n_unification.py", line 309, in test_t3_engines_support_extract_units_hymt3_and_studio
+    self.assertEqual(
+AssertionError: Items in the first set but not the second:
+'是'
+'啊啊\u3000呀呀'
+'乗丂'
+'否'
+'「这是未翻译的行」'
+'普通的句子'
+'呜呜'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.043s
+
+FAILED (failures=1)

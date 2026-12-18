@@ -1,0 +1,4 @@
+leaf_id	entry_file	entry_symbol	e2e_anchor	failure_anchor	post_disk	post_memory	post_retry	recovery_anchor	derived
+04.1	skills/pc2android/scripts/rgss3_archive.py	build_v1	test_rgss1_rgss2_rgss3_archive_and_marshal_roundtrip	test_rgss_extract_rejects_corrupt_marshal	仅写入暂存归档，原游戏目录只读零改写	无持久状态	重复打包确定性一致	test_rgss_extract_rejects_corrupt_marshal	
+04.2	skills/pc2android/scripts/studio_options.py	build_options	test_rgss_exposes_cheat_and_localization	test_rgss_rejects_missing_scripts_and_archive	断点状态落盘 .pc2android-state.json（与 pipeline_state.py:18 STATE_NAME 一致）	无驻留状态	中断后按检查点续跑或参数变更后安全失效重跑	test_rgss_rejects_missing_scripts_and_archive	
+04.3	tools/rgss3_runtime_evidence.py	write_unified_tsv_evidence	test_rgss_unified_tsv_render_evidence_gate	test_rgss_gate_rejects_unbound_sha_tsv	输出兼容统一门禁的 delivery-frames-rgss*.tsv / delivery-resources-rgss*.tsv / runtime-evidence.tsv	无持久状态	幂等重写并重新绑定最新 APK SHA	test_rgss_gate_rejects_unbound_sha_tsv	

@@ -1,0 +1,141 @@
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpxqmaoyep/game",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpxqmaoyep/game/base.pck",
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpxqmaoyep/game/patch.pck"
+  ],
+  "source_kind": "directory",
+  "major_version": 4,
+  "config_version": 5,
+  "is_csharp": false
+}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpgwjcd7yt/game",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpgwjcd7yt/game/base.pck",
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpgwjcd7yt/game/patch.pck"
+  ],
+  "source_kind": "directory",
+  "major_version": 4,
+  "config_version": 5,
+  "is_csharp": false
+}
+APK=/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpgwjcd7yt/out/Game-Godot.apk
+SHA256=3d623a011d53d5ab4aca9bdb65862895a59b1a617c15d153298ce0ea1acc0ef3
+Godot=4.7.2
+Recovery report: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpgwjcd7yt/out/Game-Godot-recovery/gdre_export.json
+RecoveryLossy=1
+WARNING: GDRE reported lossy imports; this recovery is not lossless.
+Scope=Godot 4 GDScript GL Compatibility; build/signature/alignment/content verified; device preflight not performed
+Workdir=/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpgwjcd7yt/out/.Game-Godot-work-h7n65_0b
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v3_src",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v3_src"
+  ],
+  "source_kind": "source_dir",
+  "major_version": 3,
+  "config_version": 4,
+  "is_csharp": false
+}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v4_csharp",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v4_csharp"
+  ],
+  "source_kind": "source_dir",
+  "major_version": 4,
+  "config_version": 5,
+  "is_csharp": false
+}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v3_csharp",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v3_csharp"
+  ],
+  "source_kind": "source_dir",
+  "major_version": 3,
+  "config_version": 4,
+  "is_csharp": false
+}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v4_csharp",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v4_csharp"
+  ],
+  "source_kind": "source_dir",
+  "major_version": 4,
+  "config_version": 5,
+  "is_csharp": false
+}
+{
+  "source": "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v3_csharp",
+  "engine": "godot",
+  "name": "Game",
+  "application_id": "com.example.game",
+  "inputs": [
+    "/private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/gate_v3_csharp"
+  ],
+  "source_kind": "source_dir",
+  "major_version": 3,
+  "config_version": 4,
+  "is_csharp": false
+}
+test_android_patches_are_applied_once_and_preserve_project (tests.test_godot_backend.GodotBackendTests.test_android_patches_are_applied_once_and_preserve_project) ... ok
+test_apk_content_contract_rejects_missing_native_library (tests.test_godot_backend.GodotBackendTests.test_apk_content_contract_rejects_missing_native_library) ... ok
+test_base_hint_wins_when_patch_also_contains_project_config (tests.test_godot_backend.GodotBackendTests.test_base_hint_wins_when_patch_also_contains_project_config) ... ok
+test_csharp_supported_and_gdextension_rejected (tests.test_godot_backend.GodotBackendTests.test_csharp_supported_and_gdextension_rejected) ... ok
+test_detect_rejects_non_godot (tests.test_godot_backend.GodotBackendTests.test_detect_rejects_non_godot) ... ok
+test_detect_standalone_embedded_and_directory (tests.test_godot_backend.GodotBackendTests.test_detect_standalone_embedded_and_directory) ... ok
+test_editor_setup_script_uses_bound_settings_api (tests.test_godot_backend.GodotBackendTests.test_editor_setup_script_uses_bound_settings_api) ... ok
+test_engine_version_reconciliation_prefers_matching_pack_and_project (tests.test_godot_backend.GodotBackendTests.test_engine_version_reconciliation_prefers_matching_pack_and_project) ... ok
+test_export_preset_rendering (tests.test_godot_backend.GodotBackendTests.test_export_preset_rendering) ... ok
+test_gdre_version_accepts_nonzero_exit_with_matching_output (tests.test_godot_backend.GodotBackendTests.test_gdre_version_accepts_nonzero_exit_with_matching_output) ... ok
+test_license_assets_are_written_with_versions (tests.test_godot_backend.GodotBackendTests.test_license_assets_are_written_with_versions) ... ok
+test_main_auto_detection_and_dry_run_accept_godot_files (tests.test_godot_backend.GodotBackendTests.test_main_auto_detection_and_dry_run_accept_godot_files) ... ok
+test_pinned_gore_install_uses_download_checksum_and_version (tests.test_godot_backend.GodotBackendTests.test_pinned_gore_install_uses_download_checksum_and_version) ... ok
+test_pipeline_fails_on_gore_checksum_warning (tests.test_godot_backend.GodotBackendTests.test_pipeline_fails_on_gore_checksum_warning) ... ok
+test_pipeline_fails_when_export_produces_no_apk (tests.test_godot_backend.GodotBackendTests.test_pipeline_fails_when_export_produces_no_apk) ... Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpxqmaoyep/out/.Game-Godot-work-w518ao36
+ok
+test_pipeline_success_contract_offline (tests.test_godot_backend.GodotBackendTests.test_pipeline_success_contract_offline) ... ok
+test_recovery_report_contract_and_lossy_warning_data (tests.test_godot_backend.GodotBackendTests.test_recovery_report_contract_and_lossy_warning_data) ... ok
+test_tpz_export_templates_are_extracted_as_zip (tests.test_godot_backend.GodotBackendTests.test_tpz_export_templates_are_extracted_as_zip) ... ok
+test_version_and_template_paths (tests.test_godot_backend.GodotBackendTests.test_version_and_template_paths) ... ok
+test_godot_v3_v4_csharp_detection_compat_and_touch_overlay (tests.test_godot_multi_version.TestGodotMultiVersion.test_godot_v3_v4_csharp_detection_compat_and_touch_overlay) ... FAIL
+test_godot_missing_v3_or_dotnet_toolchain_fails_explicitly (tests.test_godot_multi_version.TestGodotMultiVersion.test_godot_missing_v3_or_dotnet_toolchain_fails_explicitly) ... Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/out-missing-godot3/.Game-Godot-work-pkt_m36q
+Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/out-missing-dotnet-v4/.Game-Godot-work-gmynq13e
+Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/out-missing-mono-v3/.Game-Godot-work-7teysgrk
+Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/out-missing-dotnet-editor/.Game-Godot-work-bebwhbi1
+Godot workdir retained for diagnostics: /private/var/folders/6x/nhts7g654qd9_91w1c6m2zym0000gn/T/tmpqsh96ro5/out-missing-mono-editor/.Game-Godot-work-e_0ldqe_
+ok
+
+======================================================================
+FAIL: test_godot_v3_v4_csharp_detection_compat_and_touch_overlay (tests.test_godot_multi_version.TestGodotMultiVersion.test_godot_v3_v4_csharp_detection_compat_and_touch_overlay)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_godot_multi_version.py", line 151, in test_godot_v3_v4_csharp_detection_compat_and_touch_overlay
+    self.assertEqual(detected.is_csharp, is_csharp)
+AssertionError: False != True
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.130s
+
+FAILED (failures=1)

@@ -21,6 +21,8 @@ import struct
 from bisect import bisect_right
 from pathlib import Path
 
+from localization import LocalizationCatalog
+
 SOURCE_ENCODING = 'cp932'
 TARGET_ENCODING = 'gbk'
 ENGINE = 'reallive'
@@ -780,6 +782,43 @@ def extract_scripts(game_root, executable=None):
     return dict(sorted(scripts.items()))
 
 
+def _unit_key(number, ordinal):
+    return f'reallive:SEEN{number:04d}.TXT#{ordinal}'
+
+
+def _script_units(number, data):
+    header = _parse_scenario(data)
+    char_len = _encoding_tools(header['encoding'])
+    _, _, spans = _scan(header['code'], char_len)
+    for ordinal, (kind, start, end) in enumerate(spans):
+        raw = _unit_text(header['code'], kind, start, end, char_len)
+        if not raw:
+            continue
+        try:
+            source = raw.decode(header['encoding'])
+        except UnicodeDecodeError as error:
+            raise RuntimeError(
+                f'RealLive scene {number} unit {ordinal} is not valid '
+                f'{header["encoding"]}'
+            ) from error
+        if not source.strip():
+            continue
+        if kind == 'text' and source.startswith(SCENE_END_TEXT):
+            continue
+        yield _unit_key(number, ordinal), source
+
+
+def extract_units(game_root, executable=None):
+    """Return unique, deterministic ``(key, text)`` rows for a RealLive game."""
+    scripts = extract_scripts(game_root, executable)
+    units = []
+    for number in sorted(scripts):
+        units.extend(_script_units(number, scripts[number]))
+    if not units:
+        raise RuntimeError(f'RealLive localization found no text under {game_root}')
+    return units
+
+
 def _encoding_tools(encoding):
     if encoding == TARGET_ENCODING:
         return _char_len_gbk
@@ -997,3 +1036,33 @@ def localize_reallive_game(game_root, catalog, executable=None):
         'original_unchanged': before == after,
         'encoding': TARGET_ENCODING,
     }
+
+
+def apply_table(game_root, table, executable=None):
+    """Validate a keyed table against the scenarios and write the override."""
+    root = Path(game_root)
+    if getattr(table, 'engine', '') and table.engine != ENGINE:
+        raise RuntimeError(f'RealLive localization received a {table.engine} table')
+    scripts = extract_scripts(root, executable)
+    sources = {}
+    for number in sorted(scripts):
+        for key, source in _script_units(number, scripts[number]):
+            sources[key] = source
+    mapping = {}
+    for entry in table.entries:
+        if entry.key not in sources:
+            raise RuntimeError(f'RealLive table key not found in game scripts: {entry.key}')
+        if entry.source != sources[entry.key]:
+            raise RuntimeError(f'RealLive table source drift: {entry.key}')
+        target = entry.target or ''
+        if not target.strip() or target == entry.source:
+            continue
+        mapping[entry.source] = target
+    if not mapping:
+        raise RuntimeError(
+            'RealLive localization matched no catalog text in the game scripts; '
+            'check that the translation workbook belongs to this game'
+        )
+    catalog = LocalizationCatalog.from_exact_map(
+        mapping, ENGINE, source_name=getattr(table, 'source_name', ''))
+    return localize_reallive_game(root, catalog, executable)

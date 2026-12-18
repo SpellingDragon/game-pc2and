@@ -1,0 +1,26 @@
+# engine=qlie
+# artifact_sha=a0f6c2b5ebad0afafc20425cc222073e25fb3a9c581c98f760bd8c43dfe73af6
+engine	step	frame	sha256	asset	score	verdict
+qlie	title	title.png	6979d3c2273d37d6d4fa10337b1cad2b2816f8ab784b036ddfe70f2e98b6fa2e	title-background	0.9238	passed
+qlie	control-up	02-control-up-before2.png	6979d3c2273d37d6d4fa10337b1cad2b2816f8ab784b036ddfe70f2e98b6fa2e	visible	0.6285	passed
+qlie	control-up	02-control-up-after.png	6e7d18b3036923d66730c0c612d22bed970100758485e4a6373d12abe2ba3e51	visible	0.6287	passed
+qlie	translate-menu	03-translate-menu-before.png	1521cbcebf62c77be998461e436784cab3af3d04212b18748d6f327ce068ff47	visible	0.7903	passed
+qlie	translate-menu	03-translate-menu-after.png	1521cbcebf62c77be998461e436784cab3af3d04212b18748d6f327ce068ff47	visible	0.7903	passed
+qlie	control-down	04-control-down-before2.png	1521cbcebf62c77be998461e436784cab3af3d04212b18748d6f327ce068ff47	visible	0.8050	passed
+qlie	control-down	04-control-down-after.png	59915983ffb031c0d5a32078484c3944103370b35bdf3fcea012ca16b51aacb1	visible	0.8096	passed
+qlie	control-left	05-control-left-before2.png	59915983ffb031c0d5a32078484c3944103370b35bdf3fcea012ca16b51aacb1	visible	0.8096	passed
+qlie	control-left	05-control-left-after.png	1521cbcebf62c77be998461e436784cab3af3d04212b18748d6f327ce068ff47	visible	0.8050	passed
+qlie	control-right	06-control-right-before2.png	1521cbcebf62c77be998461e436784cab3af3d04212b18748d6f327ce068ff47	visible	0.8050	passed
+qlie	control-right	06-control-right-after.png	3edeefbb84f2b6a7b7f3c2ae76af04cbdd7cc3e017abacb86a8e9f35d3e201c3	visible	0.6306	passed
+qlie	control-escape	07-control-escape-before2.png	3edeefbb84f2b6a7b7f3c2ae76af04cbdd7cc3e017abacb86a8e9f35d3e201c3	visible	0.6306	passed
+qlie	control-escape	07-control-escape-after.png	2e21775a358ed57016095eadb538dcbc47b2585f43f9001ef7d5bd1fcf800a1e	visible	0.6978	passed
+qlie	control-cancel	08-control-cancel-before2.png	2e21775a358ed57016095eadb538dcbc47b2585f43f9001ef7d5bd1fcf800a1e	visible	0.6978	passed
+qlie	control-cancel	08-control-cancel-after.png	a81d9662a539e75cb781528c3d3f42caaeed09158cd1c07fc1887dfe7d7099f6	visible	0.6266	passed
+qlie	translate-title	09-translate-title-before.png	a81d9662a539e75cb781528c3d3f42caaeed09158cd1c07fc1887dfe7d7099f6	visible	0.6145	passed
+qlie	translate-title	09-translate-title-after.png	a81d9662a539e75cb781528c3d3f42caaeed09158cd1c07fc1887dfe7d7099f6	visible	0.6145	passed
+qlie	control-enter	10-control-enter-before2.png	a81d9662a539e75cb781528c3d3f42caaeed09158cd1c07fc1887dfe7d7099f6	visible	0.6266	passed
+qlie	control-enter	10-control-enter-after.png	0bb11c147ad84691a53139e9aec450d46d87dd4228b3a24c88a91e2541b31680	visible	0.8026	passed
+qlie	play-crossing	11-play-crossing-before2.png	0bb11c147ad84691a53139e9aec450d46d87dd4228b3a24c88a91e2541b31680	visible	0.8026	passed
+qlie	play-crossing	11-play-crossing-after.png	e54baaab910b3e128ca6ed89de46ccc8643e9d29b048dbe85718edc6124d6aac	visible	0.8028	passed
+qlie	translate-scene	12-translate-scene-before.png	e54baaab910b3e128ca6ed89de46ccc8643e9d29b048dbe85718edc6124d6aac	visible	0.7882	passed
+qlie	translate-scene	12-translate-scene-after.png	e54baaab910b3e128ca6ed89de46ccc8643e9d29b048dbe85718edc6124d6aac	visible	0.7882	passed

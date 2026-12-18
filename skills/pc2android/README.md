@@ -127,28 +127,45 @@
   路径内全部可适用步骤均须通过（`pc2android.evaluate_delivery_steps_zero_open`
   仅放行 `passed` 与实证 `absent`，任何引擎侧 `gap`/`failed`/`blocked` 均判红；
   该门禁已升级为下述单层零未裁定规则）。
-- 单层零未裁定交付门禁（M2 `m2-zero-unadjudicated-open`）。交付口径从「零 M1
-  具名 Open + 长尾挂起」切为单一层的实质零 Open：每台引擎在
-  `crates/crysirror-<engine>/open-ledger.tsv`（列
+- 单层零未裁定交付门禁（M2 `m2-zero-unadjudicated-open` → M6 全量扩展至 11 台）。交付口径从「零 M1
+  具名 Open + 长尾挂起」切为单一层的实质零 Open，覆盖全部 11 台 CrySirror 托管引擎
+  （`aoi`/`pasture`/`srpgstudio`/`artemis`/`bishop`/`willplus`/`qlie`/`krkr`/
+  `reallive`/`malie`/`siglus`，`siglus` 对应 `crates/crysirror-siglus-integrated`）：
+  每台引擎在 `crates/<engine-crate>/open-ledger.tsv`（列
   `id/surface/native_status/category/evidence`）逐行登记长尾 Open/SATD/未达
   分母项，`category` 只接受五类终态之一——`implemented`（已实现）、
   `unsupported`（Unsupported）、`host-substitute`（宿主替代）、`unreachable`
   （静态不可达）、`preprocess-substitute`（资源预处理替代），每行须带非空证据；
   未知类别、空证据、以 `Open`/`partial`/`deferred` 等非终态词冒充裁定一律判未
   裁定并被拒（`Open` 绝非终态）。任何分层豁免配置都不存在合法形态：
-  `open_census.scan_engine`/`unadjudicated` 只读扫描全部六台清册，拒绝未裁定行
-  与任何豁免声明；`pc2android.stage_crysirror_game` 写出 `open-census` 步骤行
-  （`unadjudicated=<n>;single-layer`），`evaluate_delivery_steps_zero_open` 对
-  未裁定数 > 0、扫描错误或豁免声明一律阻断交付（即使该行 status 自称
-  `passed`）。资源类项可由 pc2android 打包期格式转换替代：账本标
+  `open_census.scan_engine`/`unadjudicated` 只读扫描全部 11 台清册，拒绝未裁定行
+  与任何豁免声明；`pc2android.stage_crysirror_game` 依次扫描 `CRYSIRROR_CENSUS_ENGINES`
+  写出 `open-census` 步骤行（`unadjudicated=<n>;single-layer`），
+  `evaluate_delivery_steps_zero_open` 对未裁定数 > 0、扫描错误或豁免声明一律阻断交付
+  （即使该行 status 自称 `passed`）。资源类项可由 pc2android 打包期格式转换替代：账本标
   `preprocess-substitute` 的行须绑定 `resource_preprocess.preprocess_assets`
   （`AUDIO_CONVERSIONS`/`IMAGE_CONVERSIONS`）或
   `pc2android.transcode_aoi_iv50_movies` 中真实存在的转换凭据，缺转换凭据即
   拒收阻断，引擎侧不新增单游戏解码器。共享层不实现 Lua VM 全态快照序列化，
   `SATD-bishop-snapshot` 以 `unsupported` 归档且具名 `Error::Unsupported` 拒绝
   保留；共享文本布局在 `crysirror-text` 侧统一过滤非布局控制字符，场景层
-  `Paint::GlyphRun` 的控制字符拒绝仍为硬边界。五类术语、反例与六台账本锚点以
+  `Paint::GlyphRun` 的控制字符拒绝仍为硬边界。五类术语、反例与账本锚点以
   CrySirror `docs/native-api/open-adjudication.md` 为准。
+- 全引擎统一 TSV 交付门禁（`t1-t3-engine-maturity-unification`）：
+  - `render_evidence.DERIVED_RESOURCE_ENGINES` 统一纳管结转 5 台（`aoi`/`pasture`/
+    `artemis`/`bishop`/`willplus`）、`srpgstudio`、主力 `qlie`/`krkr`、T3
+    （`reallive`/`malie`/`siglus`）、`rgss1`/`rgss2`/`rgss3`、`godot` 与 WebView
+    （`rmmv`/`rmmz`/`electron`/`nwjs`）；统一输出三份绑定最终 `artifact_sha` 的 TSV
+    （`delivery-frames-<engine>.tsv`、`delivery-resources-<engine>.tsv`、`runtime-evidence.tsv`），
+    经 `pc2android.evaluate_render_evidence_bound` 与 `pc2android.evaluate_resource_evidence_bound`
+    联合校验。`inventory_source=unavailable`、帧/资源 SHA 漂移或 `allow_synthetic_frames=True`
+    冒充真机交付一律阻断。
+  - WebView 预检与原生插件阻断（`skills/pc2android/scripts/webview_preflight.py`）：
+    `select_webview_preflight_mode` 强制 `nwjs`/`electron` 走 `generic` 预检、仅 `rmmv`/`rmmz`
+    走 `rpgm` 预检；`scan_webview_native_addons` 只读扫描物理树、多/单 `*.asar` 头部索引与
+    `package.json`/JS `require`，检出 `.node`、`ffi-napi`/`greenworks`/`steamworks` 等原生绑定或
+    非运行壳框架动态库（`.dll`/`.so`/`.dylib`）时在 `studio_inspect`、`--dry-run`、构建前与
+    `preflight_apk` 全链路抛 `WebViewNativeAddonError` 具名阻断且不产出 APK。
 - 渲染素材证据（素材级渲染证据，堵住纸面通过）。「非空帧」不再算渲染通过：
   ① 期望素材由引擎逻辑推导：SRPG Studio 标题背景来自 scene table `titleback` →
   `runtime.rts` PoolSet A slot 11 record 0「风景」（retail 为 640x480 基线 JPEG；
@@ -319,6 +336,59 @@ ENTER/DPAD/ESC；2026-12-10 实测缺口是交付 harness 一直用 `adb input k
   构建（临时兜底、仅加诊断、仅冒烟验证、全静音、残留引擎 `gap` 或存在未裁定
   清册行）只作内部验证件，不进入交付目录、不对外发布；验收证据须绑定最终交付
   APK 的 SHA-256 与日期，重建后须重跑完整五平面验收。
+
+## 引擎支持分层（Tier 1 / Tier 2 / Tier 3 / L0）
+
+权威单一事实来源为 `skills/pc2android/scripts/engine_tiers.py`（`ENGINE_TIER_CATALOG`），通过 `pc2android.py --list-engines`（支持 `--json`）与 `studio_inspect.support_tier` 统一对外暴露。L1 透传引擎明确划归 Tier 3，不得标示为 Tier 1 生产引擎。
+
+### Tier 1（14 台：生产主力，统一门禁 + 零未裁定清册 / 闭环）
+
+| ID | 名称 | 后端 | 本地化 | 交付门禁 | 签名 | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `aoi` | Aoi/AGS | `crysirror` | `crysirror-override` | `unified-tsv` | `Aoi/AGS` | 生产主力：素材级帧/资源门禁、零未裁定清册与真机闭环已通过 |
+| `pasture` | Pasture (Prison) | `crysirror` | `crysirror-override` | `unified-tsv` | `Prison` | 生产主力：CRYSIRROR 清册 id 为 pasture，签名名为 Prison |
+| `srpgstudio` | SRPG Studio | `crysirror` | `crysirror-override` | `unified-tsv` | `SRPG Studio` | 生产主力：素材推导、双 TSV 门禁与真机闭环已通过 |
+| `artemis` | Artemis | `crysirror` | `crysirror-override` | `unified-tsv` | `Artemis` | 生产主力：动态 `root.pfs*` 分卷指纹与真机闭环已通过 |
+| `bishop` | Bishop/BSX | `crysirror` | `crysirror-override` | `unified-tsv` | `Bishop/BSX` | 生产主力：真机五平面闭环与素材门禁已通过 |
+| `willplus` | WillPlus/AdvHD | `crysirror` | `extract-units` | `unified-tsv` | `WillPlus/AdvHD` | 生产主力：标准 `extract_units` 与真机闭环已通过 |
+| `qlie` | QLIE | `crysirror` | `extract-units` | `unified-tsv` | `QLIE` | 生产主力：零未裁定清册、资源推导与真机闭环已通过 |
+| `krkr` | KiriKiri | `crysirror` | `extract-units` | `unified-tsv` | `KiriKiri` | 生产主力：零未裁定清册、资源推导与真机闭环已通过 |
+| `rmmv` | RPG Maker MV | `webview-android` | `rpgm-adapter` | `unified-tsv` | `RPG Maker MV` | 生产主力：`rpgm` preflight、资产门禁与真机闭环已通过 |
+| `rmmz` | RPG Maker MZ | `webview-android` | `rpgm-adapter` | `unified-tsv` | `RPG Maker MZ` | 生产主力：`rpgm` preflight、资产门禁与真机闭环已通过 |
+| `rgss1` | RGSS1 (RPG Maker XP) | `mkxp-z-android` | `rgss-adapter` | `unified-tsv` | `RPG Maker XP` | 生产主力：RGSSAD v1、散装 `Data/` 与统一 TSV 门禁已通过 |
+| `rgss2` | RGSS2 (RPG Maker VX) | `mkxp-z-android` | `rgss-adapter` | `unified-tsv` | `RPG Maker VX` | 生产主力：RGSSAD v2（`.rgss2a`）与统一 TSV 门禁已通过 |
+| `rgss3` | RGSS3 (RPG Maker VX Ace) | `mkxp-z-android` | `rgss-adapter` | `unified-tsv` | `RPG Maker VX Ace` | 生产主力：RGSSAD v3、断点续跑与统一 TSV 门禁已通过 |
+| `godot` | Godot 3/4 (GDScript/C#) | `godot-android` | `godot-l10n` | `unified-tsv` | `Godot` | 生产主力：Godot 3/4 与 C# 多版本、本地化与统一门禁已落地 |
+
+### Tier 2（5 台：条件支持）
+
+| ID | 名称 | 后端 | 本地化 | 交付门禁 | 签名 | 说明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `reallive` | RealLive | `crysirror` | `extract-units` | `fixture-closed-loop` | `RealLive` | T3 引擎：标准 `extract_units` 与 `SEEN*.TXT` 覆盖挂载，合成夹具闭环 |
+| `malie` | Malie | `crysirror` | `extract-units` | `fixture-closed-loop` | `Malie` | T3 引擎：标准 `extract_units` 与 `*-loc.pack` 原生覆盖挂载，合成夹具闭环 |
+| `siglus` | Siglus | `crysirror` | `extract-units` | `fixture-closed-loop` | `Siglus` | T3 引擎：标准 `extract_units` 与 `Scene-loc.pck` 优先覆盖挂载，合成夹具闭环 |
+| `electron` | Electron | `webview-android` | `none` | `unified-tsv-conditional` | `Electron` | 条件支持：仅纯 JS/HTML 的 `app.asar`；`webview_preflight` 阻断原生 `.node`/FFI 插件，`generic` preflight |
+| `nwjs` | NW.js | `webview-android` | `none` | `unified-tsv-conditional` | `NW.js` | 条件支持：仅纯 JS/HTML 源码目录；禁止 `.node`/FFI 原生插件，强制 `generic` preflight |
+
+### Tier 3（22 台：实验性 L1 透传，非生产引擎）
+
+仅 CrySirror 签名识别透传（`maturity=experimental-passthrough`，`backend=crysirror`，`localization=none`，`delivery_gate=none`），无门禁与本地化闭环：
+`avg32`（AVG32）、`bgi`（BGI/Ethornell）、`softpal`（SoftPAL）、`rfvp`（RFVP）、`nscripter`（NScripter）、`circus`（Circus）、`catsystem2`（CatSystem2）、`majiro`（Majiro）、`alicesoft4`（AliceSoft System 4）、`systemnnn`（System-NNN）、`sugarpot`（SugarPot）、`codex`（codeX RScript）、`nsystem`（N-System）、`n2system`（N2System）、`cmvs`（CMVS）、`exhibit`（ExHibit）、`minori`（minori）、`cvns`（CVNS）、`cm3d2`（CM3D2）、`com3d2`（COM3D2）、`amanatsulocation`（AmanatsuLocation）、`kirikiri_plugins`（KiriKiri plugins）。
+
+### L0（10 项：显式不支持边界，具名阻断）
+
+| ID | 名称 | 签名 | 说明 |
+| --- | --- | --- | --- |
+| `renpy` | Ren'Py | `Ren'Py` | CrySirror 上游新增未接引擎，未接入维护 fork，显式 L0 边界 |
+| `unity` | Unity | `Unity` | 原生 Unity 运行时（IL2CPP/Mono）不在支持范围内，显式 L0 边界 |
+| `tyrano` | TyranoScript | `TyranoScript` | CrySirror 上游新增未接引擎，未接入维护 fork，显式 L0 边界 |
+| `cocos2d` | Cocos2d | `Cocos2d` | CrySirror 上游新增未接引擎，未接入维护 fork，显式 L0 边界 |
+| `naughty_dog` | Naughty Dog | `Naughty Dog` | CrySirror 上游新增未接引擎，未接入维护 fork，显式 L0 边界 |
+| `unreal` | Unreal Engine | `Unreal` | Unreal 原生运行时不受支持，显式 L0 边界 |
+| `gdextension` | Godot GDExtension/GDNative | `GDExtension`, `GDNative` | Godot 含 `.gdextension`/`.gdnlib` 原生扩展时明确拒绝，显式 L0 边界 |
+| `windows` | Windows native x86 executable | `Win32`, `Windows executable` | 原生 x86 Win32 可执行不在支持范围内，应使用 Winlator |
+| `webview_native_addon` | Electron/NW.js native .node/FFI addons | `native addon` | 含原生 `.node`/FFI/动态库插件的 Electron/NW.js 包由 `webview_preflight` 具名阻断 |
+| `unknown` | Unknown engine | — | 未识别引擎，按显式不支持边界（L0）处理 |
 
 ## 引擎行为基准（CrySirror）
 

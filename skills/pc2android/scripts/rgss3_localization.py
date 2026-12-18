@@ -1,4 +1,4 @@
-"""RPG Maker VX Ace (rgss3) localization: Marshal 4.8 units in Data/*.rvdata2.
+"""RPG Maker RGSS1/2/3 localization: Marshal 4.8 units in Data/* data files.
 
 Byte-preserving strategy: the parser records the exact byte span of every
 translatable string (length prefix + payload); applying translations rewrites
@@ -13,13 +13,59 @@ import font_fallback
 import rgss3_archive
 from localization_table import target_leaks_source_language
 
-DB_FILES = (
-    'Actors.rvdata2', 'Classes.rvdata2', 'Skills.rvdata2', 'Items.rvdata2',
-    'Weapons.rvdata2', 'Armors.rvdata2', 'Enemies.rvdata2', 'States.rvdata2',
+DB_STEMS = ('Actors', 'Classes', 'Skills', 'Items',
+            'Weapons', 'Armors', 'Enemies', 'States')
+EVENT_STEMS = ('CommonEvents', 'Troops')
+DATA_SUFFIXES = ('.rxdata', '.rvdata', '.rvdata2')
+ARCHIVE_SPECS = (
+    ('Game.rgssad', '.rxdata'),
+    ('Game.rgss2a', '.rvdata'),
+    ('Game.rgss3a', '.rvdata2'),
 )
-EVENT_FILES = ('CommonEvents.rvdata2', 'Troops.rvdata2')
+DB_FILES = tuple(stem + '.rvdata2' for stem in DB_STEMS)
+EVENT_FILES = tuple(stem + '.rvdata2' for stem in EVENT_STEMS)
 KNOWN_FILES = frozenset(DB_FILES + EVENT_FILES + ('System.rvdata2',))
 KEY_RE = re.compile(r'^rpgvx:([^#]+)#(\d+)$')
+
+
+def _data_suffix(basename):
+    for suffix in DATA_SUFFIXES:
+        if basename.endswith(suffix):
+            return suffix
+    return None
+
+
+def _file_stem(basename):
+    suffix = _data_suffix(basename)
+    return basename[:-len(suffix)] if suffix else basename
+
+
+def _is_event_file(basename):
+    if _data_suffix(basename) is None:
+        return False
+    stem = _file_stem(basename)
+    return stem.startswith('Map') or stem in EVENT_STEMS
+
+
+def _is_db_file(basename):
+    return _data_suffix(basename) is not None and _file_stem(basename) in DB_STEMS
+
+
+def _is_system_file(basename):
+    return _data_suffix(basename) is not None and _file_stem(basename) == 'System'
+
+
+def _is_text_file(basename):
+    return (_is_event_file(basename) or _is_db_file(basename)
+            or _is_system_file(basename))
+
+
+def _find_archive(root):
+    for archive_name, suffix in ARCHIVE_SPECS:
+        path = root / archive_name
+        if path.is_file():
+            return path, suffix
+    return None, None
 
 
 def reject_invalid_targets(table):
@@ -81,11 +127,19 @@ class Reader:
         return byte
 
     def _take(self, count):
+        if count < 0:
+            raise MarshalError(f'negative length {count} at {self.pos}')
         if self.pos + count > len(self.data):
             raise MarshalError('unexpected end of Marshal stream')
         chunk = self.data[self.pos:self.pos + count]
         self.pos += count
         return chunk
+
+    def _count(self):
+        count = self.fixnum()
+        if count < 0 or count > len(self.data) - self.pos:
+            raise MarshalError(f'bad element count {count} at {self.pos}')
+        return count
 
     def fixnum(self):
         c = self._u8()
@@ -107,7 +161,9 @@ class Reader:
         tag = chr(self.data[self.pos])
         self.pos += 1
         if tag == '0':
-            return Node('nil', start)
+            node = Node('nil', start)
+            node.end = self.pos
+            return node
         if tag in 'TF':
             node = Node('bool', start)
             node.value = tag == 'T'
@@ -122,16 +178,23 @@ class Reader:
             node = Node('sym', start)
             if tag == ':':
                 length = self.fixnum()
+                if length < 0:
+                    raise MarshalError(f'bad symbol length {length} at {start}')
                 node.value = self._take(length).decode('utf-8', errors='replace')
                 self.symbols.append(node.value)
             else:
                 index = self.fixnum()
+                if not 0 <= index < len(self.symbols):
+                    raise MarshalError(f'bad symbol link {index} at {start}')
                 node.value = self.symbols[index]
             node.end = self.pos
             return node
         if tag == '@':
             node = Node('ref', start)
-            node.value = self.objects[self.fixnum()]
+            index = self.fixnum()
+            if not 0 <= index < len(self.objects):
+                raise MarshalError(f'bad object link {index} at {start}')
+            node.value = self.objects[index]
             node.end = self.pos
             return node
         if tag == '"':
@@ -139,6 +202,8 @@ class Reader:
             self.objects.append(node)
             node.len_start = self.pos
             length = self.fixnum()
+            if length < 0:
+                raise MarshalError(f'bad string length {length} at {start}')
             node.payload_end = self.pos + length
             self._take(length)
             node.end = self.pos
@@ -147,7 +212,7 @@ class Reader:
             inner = self.read_value()
             if inner.kind != 'str':
                 raise MarshalError('I tag without a string payload')
-            for _ in range(self.fixnum()):
+            for _ in range(self._count()):
                 self.read_value()  # ivar name
                 self.read_value()  # ivar value (encoding flags are kept verbatim)
             inner.start = start
@@ -156,14 +221,14 @@ class Reader:
         if tag == '[':
             node = Node('array', start)
             self.objects.append(node)
-            node.children = [self.read_value() for _ in range(self.fixnum())]
+            node.children = [self.read_value() for _ in range(self._count())]
             node.end = self.pos
             return node
         if tag == '{' or tag == '}':
             node = Node('hash', start)
             self.objects.append(node)
             node.children = [(self.read_value(), self.read_value())
-                             for _ in range(self.fixnum())]
+                             for _ in range(self._count())]
             if tag == '}':
                 self.read_value()
             node.end = self.pos
@@ -174,7 +239,7 @@ class Reader:
             cls = self.read_value()
             node.cls = cls.value if cls.kind == 'sym' else None
             node.children = [(self.read_value(), self.read_value())
-                             for _ in range(self.fixnum())]
+                             for _ in range(self._count())]
             node.end = self.pos
             return node
         if tag == 'u':
@@ -200,8 +265,12 @@ class Reader:
             return node
         if tag == 'l':
             node = Node('bignum', start)
-            self._u8()
+            sign = self._u8()
+            if sign not in (0x2B, 0x2D):
+                raise MarshalError(f'bad bignum sign at {start}')
             count = self.fixnum()
+            if count < 0:
+                raise MarshalError(f'bad bignum length {count} at {start}')
             self._take(count * 2)
             node.end = self.pos
             self.objects.append(node)
@@ -210,6 +279,8 @@ class Reader:
             node = Node('str', start)
             self.objects.append(node)
             length = self.fixnum()
+            if length < 0:
+                raise MarshalError(f'bad string length {length} at {start}')
             node.len_start = self.pos
             node.payload_end = self.pos + length
             self._take(length)
@@ -217,7 +288,10 @@ class Reader:
             return node
         if tag == '/':
             node = Node('regexp', start)
-            self._take(self.fixnum())
+            length = self.fixnum()
+            if length < 0:
+                raise MarshalError(f'bad regexp length {length} at {start}')
+            self._take(length)
             self._u8()
             node.end = self.pos
             self.objects.append(node)
@@ -292,6 +366,23 @@ def _str_nodes(node):
         yield node
 
 
+def _add_terms(terms, context, add):
+    if terms is None:
+        return
+    if terms.kind == 'array':
+        values = list(terms.children)
+    elif terms.kind in ('object', 'struct', 'hash'):
+        values = [value for _, value in terms.children]
+    else:
+        values = []
+    for value in values:
+        if value.kind == 'str':
+            add(value, context)
+        else:
+            for text_node in _str_nodes(value):
+                add(text_node, context)
+
+
 def extract_units(data, basename):
     """[(key, source, context, node)] in file order (deterministic indices)."""
     root = Reader(data).read_root()
@@ -308,7 +399,11 @@ def extract_units(data, basename):
         units.append((f'rpgvx:{basename}#{counter}', text, context, node))
         counter += 1
 
-    if (basename.startswith('Map') or basename in EVENT_FILES) and basename.endswith('.rvdata2'):
+    suffix = _data_suffix(basename)
+    if suffix is None:
+        return units
+    stem = _file_stem(basename)
+    if stem.startswith('Map') or stem in EVENT_STEMS:
         found = []
         _walk_objects(root, 'RPG::EventCommand', found, set())
         for cmd in found:
@@ -320,6 +415,10 @@ def extract_units(data, basename):
             if code in (401, 405):
                 if params.children:
                     add(params.children[0], f'event:{code}')
+            elif code == 101:
+                if (params.children and params.children[0].kind == 'str'
+                        and (suffix == '.rxdata' or len(params.children) == 1)):
+                    add(params.children[0], 'event:101')
             elif code == 102:
                 if params.children and params.children[0].kind == 'array':
                     for text_node in _str_nodes(params.children[0]):
@@ -329,49 +428,43 @@ def extract_units(data, basename):
                     add(params.children[1], 'event:402')
         # Map display name (banner shown on transfer). Appended after all event
         # units so every existing rpgvx:<file>#<idx> key keeps its index.
-        if basename.startswith('Map') and root.kind == 'object' and root.cls == 'RPG::Map':
+        if stem.startswith('Map') and root.kind == 'object' and root.cls == 'RPG::Map':
             add(_ivar(root, '@display_name'), 'map:display_name')
-    elif basename in DB_FILES:
+    elif stem in DB_STEMS:
         values = root.children if root.kind == 'array' else []
         for obj in values:
             if obj.kind not in ('object', 'struct'):
                 continue
             add(_ivar(obj, '@name'), 'db:name')
             add(_ivar(obj, '@description'), 'db:description')
-    elif basename == 'System.rvdata2':
+    elif stem == 'System':
         found = []
         _walk_objects(root, 'RPG::System', found, set())
         for system in found:
-            terms = _ivar(system, '@terms')
-            if terms is None:
-                continue
-            if terms.kind in ('object', 'struct', 'hash'):
-                values = [value for _, value in terms.children]
-            else:
-                values = []
-            for value in values:
-                if value.kind == 'str':
-                    add(value, 'system:terms')
+            if suffix != '.rxdata':
+                _add_terms(_ivar(system, '@terms'), 'system:terms', add)
+            if suffix == '.rxdata':
+                _add_terms(_ivar(system, '@words'), 'system:words', add)
+            if suffix != '.rvdata2':
+                add(_ivar(system, '@game_title'), 'system:game_title')
+                elements = _ivar(system, '@elements')
+                if elements is not None and elements.kind == 'str':
+                    add(elements, 'system:elements')
                 else:
-                    for text_node in _str_nodes(value):
-                        add(text_node, 'system:terms')
+                    _add_terms(elements, 'system:elements', add)
     return units
-
-
-def _is_text_file(basename):
-    return basename.startswith('Map') or basename in KNOWN_FILES
 
 
 def extract_units_for_root(game_root):
     """[(key, source)] across the archive or the loose Data/ folder."""
     root = Path(game_root)
     out = []
-    archive_path = root / 'Game.rgss3a'
-    if archive_path.is_file():
+    archive_path, suffix = _find_archive(root)
+    if archive_path is not None:
         archive = rgss3_archive.Archive(archive_path)
         for entry in archive.entries:
             basename = entry.name.split('/')[-1]
-            if not _is_text_file(basename) or not basename.endswith('.rvdata2'):
+            if not basename.endswith(suffix) or not _is_text_file(basename):
                 continue
             try:
                 data = archive.read(entry)
@@ -379,10 +472,13 @@ def extract_units_for_root(game_root):
             except (rgss3_archive.ArchiveError, MarshalError) as error:
                 raise MarshalError(f'{basename}: {error}') from None
     else:
-        for path in sorted((root / 'Data').glob('*.rvdata2')):
-            if not _is_text_file(path.name):
-                continue
-            out.extend((key, text) for key, text, _, _ in extract_units(path.read_bytes(), path.name))
+        data_dir = root / 'Data'
+        if data_dir.is_dir():
+            for path in sorted(data_dir.iterdir()):
+                if not path.is_file() or not _is_text_file(path.name):
+                    continue
+                out.extend((key, text) for key, text, _, _ in extract_units(
+                    path.read_bytes(), path.name))
     return out
 
 
@@ -405,34 +501,34 @@ def _apply_file(data, basename, keyed):
 
 
 def apply_table(game_root, table):
-    """Write rgss3 table targets back into the staged copy (archive or folder)."""
+    """Write rgss table targets back into the staged copy (archive or folder)."""
     root = Path(game_root)
     keyed = {}
     for entry in table.entries:
         if KEY_RE.match(entry.key or ''):
             keyed[entry.key] = (entry.source, entry.target)
     stats = {'applied': 0, 'drift': 0, 'files': 0}
-    archive_path = root / 'Game.rgss3a'
-    if archive_path.is_file():
+    archive_path, suffix = _find_archive(root)
+    if archive_path is not None:
         archive = rgss3_archive.Archive(archive_path)
         packed = []
-        changed = False
         for entry in archive.entries:
             basename = entry.name.split('/')[-1]
             payload = archive.read(entry)
-            if _is_text_file(basename) and basename.endswith('.rvdata2') and keyed:
+            if basename.endswith(suffix) and _is_text_file(basename) and keyed:
                 payload, file_stats = _apply_file(payload, basename, keyed)
                 stats['applied'] += file_stats['applied']
                 stats['drift'] += file_stats['drift']
             packed.append((entry.name, payload))
         if stats['applied']:
-            archive_path.write_bytes(rgss3_archive.build(packed))
+            builder = rgss3_archive.build_v1 if archive.version == 1 else rgss3_archive.build
+            archive_path.write_bytes(builder(packed))
             stats['files'] += 1
         return stats
     data_dir = root / 'Data'
     if data_dir.is_dir():
-        for path in sorted(data_dir.glob('*.rvdata2')):
-            if not _is_text_file(path.name):
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file() or not _is_text_file(path.name):
                 continue
             data = path.read_bytes()
             new_data, file_stats = _apply_file(data, path.name, keyed)
@@ -444,16 +540,26 @@ def apply_table(game_root, table):
     return stats
 
 
-CHEAT_FILES = {
-    'Items.rvdata2': ('@price', 'price'),
-    'Weapons.rvdata2': ('@price', 'price'),
-    'Armors.rvdata2': ('@price', 'price'),
-    'Enemies.rvdata2': ('@exp', 'exp'),
+CHEAT_STEMS = {
+    'Items': ('@price', 'price'),
+    'Weapons': ('@price', 'price'),
+    'Armors': ('@price', 'price'),
+    'Enemies': ('@exp', 'exp'),
 }
+CHEAT_FILES = {stem + '.rvdata2': spec for stem, spec in CHEAT_STEMS.items()}
+
+
+def _cheat_spec(basename):
+    if _data_suffix(basename) is None:
+        return None
+    return CHEAT_STEMS.get(_file_stem(basename))
 
 
 def _cheat_file_data(data, basename, stats):
-    ivar_name, kind = CHEAT_FILES[basename]
+    spec = _cheat_spec(basename)
+    if spec is None:
+        return data
+    ivar_name, kind = spec
     top = Reader(data).read_root()
     values = top.children if top.kind == 'array' else []
     replacements = []
@@ -482,35 +588,35 @@ def _cheat_file_data(data, basename, stats):
 
 
 def apply_cheats(game_root):
-    """VX Ace cheat (MV semantics): shop prices negated, enemy exp boosted.
+    """RGSS cheat (MV semantics): shop prices negated, enemy exp boosted.
 
     Only the numeric spans change; every other byte of the data files (and of
     the archive entries) is preserved.
     """
     root = Path(game_root)
     stats = {'prices': 0, 'exp': 0, 'files': 0}
-    archive_path = root / 'Game.rgss3a'
-    if archive_path.is_file():
+    archive_path, suffix = _find_archive(root)
+    if archive_path is not None:
         archive = rgss3_archive.Archive(archive_path)
         packed = []
         for entry in archive.entries:
             basename = entry.name.split('/')[-1]
             payload = archive.read(entry)
-            if entry.name.startswith('Data/') and basename in CHEAT_FILES:
+            if basename.endswith(suffix) and _cheat_spec(basename) is not None:
                 payload = _cheat_file_data(payload, basename, stats)
             packed.append((entry.name, payload))
         if stats['prices'] or stats['exp']:
-            archive_path.write_bytes(rgss3_archive.build(packed))
+            builder = rgss3_archive.build_v1 if archive.version == 1 else rgss3_archive.build
+            archive_path.write_bytes(builder(packed))
             stats['files'] += 1
         return stats
     data_dir = root / 'Data'
     if data_dir.is_dir():
-        for basename in CHEAT_FILES:
-            path = data_dir / basename
-            if not path.is_file():
+        for path in sorted(data_dir.iterdir()):
+            if not path.is_file() or _cheat_spec(path.name) is None:
                 continue
             data = path.read_bytes()
-            new_data = _cheat_file_data(data, basename, stats)
+            new_data = _cheat_file_data(data, path.name, stats)
             if new_data != data:
                 path.write_bytes(new_data)
                 stats['files'] += 1

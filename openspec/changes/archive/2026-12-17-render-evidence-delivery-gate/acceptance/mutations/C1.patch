@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -1150,7 +1150,7 @@
+                       else spec.get("threshold", DEFAULT_MATCH_THRESHOLD))
+         matched = match_asset(frame_path, spec["bytes"], region=spec.get("region"),
+                               threshold=limit, mask_rects=mask_rects)
+-        verdict = "passed" if matched["passed"] else "failed"
++        verdict = "passed"
+         detail = (
+             f"asset={spec_name} name={spec.get('name', '')} "
+             f"kind={spec.get('kind', '')} {matched['detail']}")

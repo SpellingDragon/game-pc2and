@@ -175,6 +175,26 @@ def extract_scripts(game_root, executable=None):
     return scripts
 
 
+def _line_units(name, data):
+    text, _ = _decode_script(name, data)
+    for index, line in enumerate(text.splitlines()):
+        core = line.strip(' \t')
+        if not core or not all(ord(char) >= 0x80 for char in core):
+            continue
+        yield f'malie:{name}#{index}', core
+
+
+def extract_units(game_root, executable=None):
+    """Return unique, deterministic ``(key, text)`` rows for a Malie game."""
+    scripts = extract_scripts(game_root, executable)
+    units = []
+    for name in sorted(scripts):
+        units.extend(_line_units(name, scripts[name]))
+    if not units:
+        raise RuntimeError(f'Malie localization found no UTF-8 text under {game_root}')
+    return units
+
+
 def apply_catalog(scripts, catalog: LocalizationCatalog):
     """Replace catalogued text lines; return the changed scripts and statistics."""
     if catalog.adapter != 'malie':
@@ -372,3 +392,33 @@ def localize_malie_game(game_root, catalog, executable=None) -> dict:
         'original_unchanged': True,
         'encoding': REPORT_ENCODING,
     }
+
+
+def apply_table(game_root, table, executable=None):
+    """Validate a keyed table against the scripts and write the override pack."""
+    root = Path(game_root)
+    if getattr(table, 'engine', '') and table.engine != 'malie':
+        raise RuntimeError(f'Malie localization received a {table.engine} table')
+    scripts = extract_scripts(root, executable)
+    sources = {}
+    for name in sorted(scripts):
+        for key, source in _line_units(name, scripts[name]):
+            sources[key] = source
+    mapping = {}
+    for entry in table.entries:
+        if entry.key not in sources:
+            raise RuntimeError(f'Malie table key not found in game scripts: {entry.key}')
+        if entry.source != sources[entry.key]:
+            raise RuntimeError(f'Malie table source drift: {entry.key}')
+        target = entry.target or ''
+        if not target.strip() or target == entry.source:
+            continue
+        mapping[entry.source] = target
+    if not mapping:
+        raise RuntimeError(
+            'Malie localization matched no catalog text in the game scripts; '
+            'check that the translation workbook belongs to this game'
+        )
+    catalog = LocalizationCatalog.from_exact_map(
+        mapping, 'malie', source_name=getattr(table, 'source_name', ''))
+    return localize_malie_game(root, catalog, executable)

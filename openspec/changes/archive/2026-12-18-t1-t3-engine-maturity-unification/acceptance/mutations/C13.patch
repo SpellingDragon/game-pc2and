@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -8848,7 +8848,7 @@
+     row = _runtime_evidence_row(manifest, engine)
+     artifact_sha = None
+     if row is not None and len(row) >= 3:
+-        candidate = row[2].strip().lower()
++        candidate = row[1].strip().lower()
+         if SHA256_RE.match(candidate):
+             artifact_sha = candidate
+     if artifact_sha is None:

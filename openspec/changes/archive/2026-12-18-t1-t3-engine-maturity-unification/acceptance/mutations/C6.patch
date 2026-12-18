@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/pc2android.py
++++ b/skills/pc2android/scripts/pc2android.py
+@@ -4711,7 +4711,7 @@
+         else:
+             translations = localization.get('matched_sources', localization.get('matched', 0))
+             override_name = Path(localization['override_path']).name
+-            if adapter.name == 'reallive':
++            if False:
+                 installed = install_reallive_override(destination, localization['override_path'])
+                 record_remediation(
+                     f'prepared reallive override pack {override_name} '

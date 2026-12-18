@@ -1,0 +1,18 @@
+step	action	change	ambient	state	detail
+title	observe	-	-	passed	[title] 标题帧已绘制且无失败文本且素材级渲染证据通过 (2400x1080 mean=88.0 colours=2039 lit=0.67500 dark=0.4371；asset=title-background name=SYS_Title.pna kind=png score=0.5040 threshold=0.45 region=(240, 0, 2160, 1080) (fit) luma_corr=0.457 hist=0.615 colour=0.483 near_black=False near_uniform=False)
+control-up	tap 624,715	0.7583	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；指针左按标题 コンフィグ（onLButtonDown/Up 的指针命中驱动；标题菜单自上而下はじめから(624,538)/つづきから(624,624,禁用灰)/コンフィグ(624,715)/ギャラリー(624,806)/ゲーム終了(624,898)）→ 系统屏（システム）打开：整屏替换
+control-down	tap 360,221	0.2738	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；系统屏左侧页签 テキスト（指针命中）→ 页内容切换（文本设定页）
+control-left	tap 360,318	0.2545	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；系统屏左侧页签 サウンド（指针命中）→ 页内容切换（音量页）
+control-right	tap 360,120	0.1913	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；系统屏左侧页签 システム（指针命中）→ 页内容切回系统页
+control-escape	tap 2099,132	0.7583	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；系统屏右上 ゲームに戻る（指针命中）→ 关闭系统屏回标题画面（整屏）
+translate-title	observe	0.0000	-	passed	[translation] 构建期回写 WS2 译文：wrote 188 localized WS2 scripts across 13 Pulltop ARC files（本次构建 build.log：译文在构建期回写 WS2 进 ARC，运行时无覆盖表、logcat 无 P2ATranslation 行）；设备系统字体 /system/fonts/NotoSansCJK-Regular.ttc（face 0，44776 码位）实测核验 九人.table.tsv 共 36373 行译文：missing_glyphs=0；观测点「标题」的 before/after 已归档（07-translate-title-before.png/07-translate-title-after.png，live-delta=0.0000），判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位
+control-enter	tap 624,538	0.7990	0.0000	passed	[control,menu] 可见状态已按预期变化且无失败文本；标题 はじめから 的左按（onLButtonDown/Up 指针命中 → 标题按钮动作）→ 进入正篇首幕（标题层撤下、场景与消息窗入帧）
+translate-scene	observe	0.0000	-	passed	[translation] 构建期回写 WS2 译文：wrote 188 localized WS2 scripts across 13 Pulltop ARC files（本次构建 build.log：译文在构建期回写 WS2 进 ARC，运行时无覆盖表、logcat 无 P2ATranslation 行）；设备系统字体 /system/fonts/NotoSansCJK-Regular.ttc（face 0，44776 码位）实测核验 九人.table.tsv 共 36373 行译文：missing_glyphs=0；观测点「场景内文本」的 before/after 已归档（09-translate-scene-before.png/09-translate-scene-after.png，live-delta=0.0000），判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位
+play-crossing	taps 1200,480 1200,480 1200,480 1200,480	0.7423	0.0002	passed	[play] 可见状态已按预期变化且无失败文本；消息窗上的左按推进对白（ui_frame: 未暂停且无命中时点击推进文本）→ 四次推进跨入下一场景（海→街→田园，背景整帧更换）；跨入后的背景镜头缓移约 10 s 才停（2026-12-15 实测每秒帧差 0.43→0.0002），settle=12 取动画停稳帧，后续 ambient 测量不落在动画窗内
+control-cancel	keyevent 4	0.1121	0.0001	passed	[control] 可见状态已按预期变化且无失败文本；BACK → 宿主 MOUSE_RIGHT 脉冲 → ui_frame 的 onRButtonUp：右クリックの動作取 メッセージウィンドウ消去，游玩中消息窗隐藏（整屏去框）；标题处右按无动作
+save	seq tap 1200,480 + tap 1270,845 + tap 683,352	0.7628	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；点击消息区恢复消息窗（BACK 消去后），点工具条 セーブ 图标 → 存档屏；点槽位 001 直接写入（缩略图 + New + 时间戳出现）
+load	seq tap 360,974 + tap 683,352 + tap 1032,426	0.7831	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；存档屏左下 ロード 页签（360,974）→ 读档屏；点已存槽位 001 弹确认「データをロードします よろしいですか？」；はい(1032,426) 载入回到已存台词；读档恢复后背景镜头缓移从起点重放约 10 s（与场景进入同一缓移，2026-12-15 实测载入 +5s 仍 0.51 帧差、+10s 后 0.0001），settle=14 取停稳帧
+config	tap 1730,845	0.7686	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；消息窗工具条齿轮（設定）图标 → 系统屏（游戏内模式）打开，缩略图为当前场景
+translate-menu	observe	0.0000	-	passed	[translation] 构建期回写 WS2 译文：wrote 188 localized WS2 scripts across 13 Pulltop ARC files（本次构建 build.log：译文在构建期回写 WS2 进 ARC，运行时无覆盖表、logcat 无 P2ATranslation 行）；设备系统字体 /system/fonts/NotoSansCJK-Regular.ttc（face 0，44776 码位）实测核验 九人.table.tsv 共 36373 行译文：missing_glyphs=0；观测点「菜单文案」的 before/after 已归档（15-translate-menu-before.png/15-translate-menu-after.png，live-delta=0.0000），判据取构建产物回写证据与设备系统字体实测字形覆盖，不拿像素差冒充译文落位
+return_title	seq tap 2099,828 + tap 1032,426	0.7586	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；系统屏右侧 タイトルに戻る → 确认「タイトルに戻ります よろしいですか？」；はい(1032,426) → 回到标题画面
+audio-playback	audio-probe	-	-	passed	[audio] 音频面非静音核验通过（records=1）

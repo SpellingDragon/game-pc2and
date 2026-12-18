@@ -1,0 +1,4 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+t3_runtime_override_packs	原始游戏归档（只读零改写）+ LocalizationTable 译文表	extract_units	extract_units	skills/pc2android/scripts/reallive_localization.py
+godot_l10n_projection	原始 PCK/源码工程文本单元 + LocalizationTable + 通用触屏模板	apply_android_compatibility	apply_android_compatibility	skills/pc2android/scripts/godot_backend.py
+webview_addon_diagnostic	游戏目录、package.json、JS require 与 *.asar 头部索引只读扫描	scan_webview_native_addons	scan_webview_native_addons	skills/pc2android/scripts/webview_preflight.py

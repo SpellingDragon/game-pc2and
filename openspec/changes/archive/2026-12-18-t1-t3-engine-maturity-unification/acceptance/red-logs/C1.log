@@ -1,0 +1,299 @@
+
+running 3 tests
+test crop_math_preserves_repeat_and_perspective_and_rejects_bad_rectangles ... ok
+test crop_remaps_atlas_uvs_before_rotation_and_preserves_children_and_content_size ... ok
+test own_crop_is_transactional_scoped_and_intersects_per_glyph_without_reflow ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+warning: unused workspace dependency `crysirror-bgi`
+   --> Cargo.toml:180:1
+    |
+180 | crysirror-bgi = { path = "crates/crysirror-bgi" }
+    | ^^^^^^^^^^^^^
+    |
+    = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `crysirror-bgi`
+warning: unused workspace dependency `crysirror-bgi-vm`
+   --> Cargo.toml:178:1
+    |
+178 | crysirror-bgi-vm = { path = "crates/crysirror-bgi-vm" }
+    | ^^^^^^^^^^^^^^^^
+    |
+help: consider removing the workspace dependency `crysirror-bgi-vm`
+warning: workspace (manifest) generated 2 warnings
+warning: crates/crysirror-softpal/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-softpal` (manifest) generated 1 warning
+warning: crates/crysirror-reallive/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive` (manifest) generated 1 warning
+warning: crates/crysirror-bgi/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi` (manifest) generated 1 warning
+warning: crates/crysirror-codec-omv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-omv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-amv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-amv` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-native/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-native` (manifest) generated 1 warning
+warning: crates/crysirror-avg32/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-avg32` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-integrated/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-integrated` (manifest) generated 1 warning
+warning: crates/crysirror-reallive-dll/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-reallive-dll` (manifest) generated 1 warning
+warning: crates/crysirror-codec-mpeg/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-mpeg` (manifest) generated 1 warning
+warning: crates/crysirror-rfvp-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-rfvp-vm` (manifest) generated 1 warning
+warning: crates/crysirror-bgi-vm/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-bgi-vm` (manifest) generated 1 warning
+warning: crates/crysirror-codec-wmv/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-wmv` (manifest) generated 1 warning
+warning: crates/crysirror-codec-theora/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-theora` (manifest) generated 1 warning
+warning: crates/crysirror-codec-emote/Cargo.toml: only one of `license` or `license-file` is necessary
+`license` should be used if the package license can be expressed with a standard SPDX expression.
+`license-file` should be used if the package uses a non-standard license.
+See https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields for more information.
+warning: `crysirror-codec-emote` (manifest) generated 1 warning
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/context.rs:291:18
+    |
+291 |                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |                  ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+291 -                 .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+291 +                 .try_update(Ordering::Relaxed, Ordering::Relaxed, |old| old
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/file.rs:157:14
+    |
+157 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+157 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+157 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-resource/src/registry.rs:106:14
+    |
+106 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+106 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+106 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+    |
+
+warning: `crysirror-resource` (lib) generated 3 warnings (run `cargo fix --lib -p crysirror-resource` to apply 3 suggestions)
+warning: unnecessary parentheses around block return value
+   --> crates/crysirror-image/src/radial_wave_pair.rs:146:21
+    |
+146 |                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+    |                     ^                                                                             ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+146 -                     ((i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16)
+146 +                     (i32::from(word(lane * 4 + axis * 2) as i16) * i32::from(displacement)) >> 16
+    |
+
+warning: variable does not need to be mutable
+   --> crates/crysirror-image/src/fixed_raster.rs:154:13
+    |
+154 |         let mut out = |c: usize, sum: &[i32; 4], dst: &mut [u8]| {
+    |             ----^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `start` is never read
+   --> crates/crysirror-image/src/integer_raster/perspective_blit.rs:184:25
+    |
+184 |         let mut start = self.end;
+    |                         ^^^^^^^^ this value is reassigned later and never used
+...
+190 |             start = self.end;
+    |             ---------------- `start` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `make_pattern` is never used
+   --> crates/crysirror-image/src/wipe_mask.rs:149:4
+    |
+149 | fn make_pattern<const N: usize>(
+    |    ^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `mul_progress` is never used
+   --> crates/crysirror-image/src/fixed_projection.rs:199:12
+    |
+199 |         fn mul_progress(delta: i32, progress: i32) -> i32 {
+    |            ^^^^^^^^^^^^
+
+warning: method `remaining` is never used
+   --> crates/crysirror-image/src/cbg/cbg.rs:845:8
+    |
+836 | impl<'a> Reader<'a> {
+    | ------------------- method in this implementation
+...
+845 |     fn remaining(&self) -> &'a [u8] {
+    |        ^^^^^^^^^
+
+warning: `crysirror-image` (lib) generated 6 warnings (run `cargo fix --lib -p crysirror-image` to apply 2 suggestions)
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-scene/src/input_routes.rs:21:10
+   |
+21 |         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |          ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+21 -         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+21 +         .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/crysirror-scene/src/layer/render_target.rs:112:14
+    |
+112 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+112 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+112 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> crates/crysirror-scene/src/layer/external_motion.rs:86:14
+   |
+86 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |              ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+86 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+86 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+    --> crates/crysirror-scene/src/layer/queued.rs:1151:14
+     |
+1151 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+     |              ^^^^^^^^^^^^
+     |
+help: replace the use of the deprecated method
+     |
+1151 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+1151 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
+     |
+
+warning: unused variable: `frames`
+   --> crates/crysirror-scene/src/layer/queued.rs:583:26
+    |
+583 |                 channel, frames, ..
+    |                          ^^^^^^ help: try ignoring the field: `frames: _`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `start_degrees`
+   --> crates/crysirror-scene/src/layer/queued.rs:979:25
+    |
+979 |                         start_degrees,
+    |                         ^^^^^^^^^^^^^ help: try ignoring the field: `start_degrees: _`
+
+warning: method `tick_owner` is never used
+   --> crates/crysirror-scene/src/layer/motion.rs:405:19
+    |
+258 | impl MotionTracks {
+    | ----------------- method in this implementation
+...
+405 |     pub(crate) fn tick_owner(
+    |                   ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `crysirror-scene` (lib) generated 7 warnings (run `cargo fix --lib -p crysirror-scene` to apply 6 suggestions)
+warning: variable does not need to be mutable
+  --> crates/crysirror-scene/tests/source_crop.rs:29:6
+   |
+29 |  let mut restored:LayerSystem=serde_json::from_slice(&before).unwrap();restored.validate().unwrap();assert_eq!(restored.get(A,1).unw...
+   |      ----^^^^^^^^
+   |      |
+   |      help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `crysirror-scene` (test "source_crop") generated 1 warning (run `cargo fix --test "source_crop" -p crysirror-scene` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.91s
+     Running tests/source_crop.rs (target/release/build/crysirror-scene/d2ce3b7c22bb9d3c/out/source_crop-d2ce3b7c22bb9d3c)
+test_artemis_fingerprint_discovers_dynamic_pfs_volumes (tests.test_localization_adapters.TestCrysirrorTextAdapters.test_artemis_fingerprint_discovers_dynamic_pfs_volumes) ... FAIL
+test_artemis_fingerprint_rejects_missing_pfs (tests.test_localization_adapters.TestCrysirrorTextAdapters.test_artemis_fingerprint_rejects_missing_pfs) ... ok
+test_explicit_krkr_adapter_retains_extract (tests.test_localization_adapters.TestCrysirrorTextAdapters.test_explicit_krkr_adapter_retains_extract) ... ok
+
+======================================================================
+FAIL: test_artemis_fingerprint_discovers_dynamic_pfs_volumes (tests.test_localization_adapters.TestCrysirrorTextAdapters.test_artemis_fingerprint_discovers_dynamic_pfs_volumes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_localization_adapters.py", line 321, in test_artemis_fingerprint_discovers_dynamic_pfs_volumes
+    self.assertEqual(3, len(set(digests.values())))
+AssertionError: 3 != 1
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+FAILED (failures=1)

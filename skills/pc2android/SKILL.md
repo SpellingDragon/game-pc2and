@@ -1,6 +1,6 @@
 ---
 name: pc2android
-description: 将 PC 上的 HTML5 / RPG Maker MV/MZ（NW.js）/ RPG Maker VX Ace（rgss3）/ Electron、CrySirror 支持的 VN 与 Godot GDScript 游戏一键打包为单个 Android APK。Use when the user wants to convert a PC game to Android, build an APK, port RPG Maker MV/MZ, NW.js, Electron, supported VN or Godot projects, run pc2android, or needs automatic JDK/Android SDK/Gradle/Chrome/Rust/NDK/GDRE/Godot setup with strict build verification. 触发词：安卓打包、APK、单包安装、RPG Maker、VX Ace、rgss3、NW.js、Electron、CrySirror、KiriKiri、Siglus、RealLive、Godot、一键移植、本地预检。可选 RPG Maker 作弊：物品价格取负、敌人经验最高位前加 1。
+description: 将 PC 上的 HTML5 / RPG Maker MV/MZ（NW.js）/ RPG Maker XP/VX/VX Ace（RGSS1/2/3）/ 纯 JS Electron、CrySirror 支持的 VN 与 Godot 3/4（GDScript/C#）游戏一键打包为单个 Android APK。Use when the user wants to convert a PC game to Android, build an APK, port RPG Maker MV/MZ/XP/VX/VX Ace, NW.js, Electron, supported VN or Godot projects, list supported engine tiers (--list-engines), run pc2android, or needs automatic JDK/Android SDK/Gradle/Chrome/Rust/NDK/GDRE/Godot setup with strict build verification. 触发词：安卓打包、APK、单包安装、RPG Maker、RGSS1、RGSS2、RGSS3、VX Ace、NW.js、Electron、CrySirror、KiriKiri、Siglus、RealLive、Malie、Godot、一键移植、本地预检、引擎分层。可选 RPG Maker 作弊：物品价格取负、敌人经验最高位前加 1。
 license: MIT
 metadata:
   author: SpellingDragon
@@ -97,6 +97,15 @@ APK 构建通过不等于可玩；真机之外可在 Apple Silicon 模拟器完�
 
    参考 `docs/device-demo.sh`。
 
+## 引擎支持分层（Tier 1 / Tier 2 / Tier 3 / L0）
+
+运行 `python3 <skill-dir>/scripts/pc2android.py --list-engines`（或 `--list-engines --json`）即可查询权威分档目录（与 `studio_inspect.support_tier` 同源，完整清单见 `skills/pc2android/README.md`）：
+
+- **Tier 1（生产主力，14 台）**：CrySirror 主力 8 台（`aoi`/`pasture`/`srpgstudio`/`artemis`/`bishop`/`willplus`/`qlie`/`krkr`）、`rmmv`/`rmmz`、`rgss1`/`rgss2`/`rgss3`、`godot`（Godot 3/4 GDScript & C#）；统一接入素材推导/双 TSV 门禁与本地化。
+- **Tier 2（条件支持，5 台）**：T3 文本引擎 `reallive`/`malie`/`siglus`（标准 `extract_units` + `hymt3` + 运行时覆盖包挂载，合成夹具闭环）与纯 JS/HTML 的 `electron`/`nwjs`（强制 `generic` 预检，含原生 `.node`/FFI 插件时具名阻断）。
+- **Tier 3（实验性 L1 透传，22 台）**：其余 CrySirror 签名识别引擎（`avg32`/`bgi`/`softpal`/`nscripter`/`catsystem2` 等），仅签名透传、无门禁与本地化闭环，绝不标示为 Tier 1。
+- **L0（显式不支持边界，10 项）**：`webview_native_addon`（含 `.node`/FFI/非框架动态库的 Electron/NW.js）、`gdextension`（Godot `.gdextension`/`.gdnlib`）、`unity`/`unreal`/`renpy`/`tyrano`/`cocos2d`/`naughty_dog`/`windows`/`unknown`。
+
 ## Godot 恢复导出后端
 
 命令不变，不加参数：
@@ -105,7 +114,17 @@ APK 构建通过不等于可玩；真机之外可在 Apple Silicon 模拟器完�
 python3 <skill-dir>/scripts/pc2android.py /path/to/game
 ```
 
-自动识别 Godot 内嵌 exe、独立 PCK 与补丁包；首版支持 GDScript + GL Compatibility，C#、GDExtension 和无法恢复的工程明确失败。流程使用 gore 定位/解密 PCK、GDRE Tools 恢复工程、匹配版本 Godot 编辑器与 Android templates 导出，生成 `<name>-Godot.apk`。自动应用 Android 纹理压缩、`user://` 存档和桌面补丁扫描兼容处理，并校验恢复 0 失败、导出、签名、对齐、native libs 与 assets。GDRE 的有损转换会写入报告，不承诺位级无损。点击式 UI 使用原生触控；动作游戏需单独配置虚拟按键。
+自动识别 Godot 4、Godot 3（GLES2/GLES3、`PoolStringArray`、`.import/`、`--no-window`）、Godot 3/4 C#（`.csproj`，前置校验 Mono/.NET 工具链）以及源码工程目录、内嵌 exe、独立 PCK 与补丁包；含 GDExtension/GDNative（`.gdextension`/`.gdnlib`）的工程按 L0 明确拒绝。流程使用 gore 定位/解密 PCK、GDRE Tools 恢复工程、匹配版本 Godot 编辑器与 Android templates 导出，生成 `<name>-Godot.apk`。自动应用 Android 纹理压缩、`user://` 存档、桌面补丁扫描与通用 Android 触屏输入 Autoload 模板，支持 `godot_localization.py`（`.po`/`.csv`/`.tscn`/`.tres`/`.gd`/`.cs` 抽取、`pc2a_l10n.po` + `TranslationServer` 注册与中文字体回退）及 `hymt3`/Studio 本地化，并校验恢复 0 失败、导出、签名、对齐、native libs 与 assets。GDRE 的有损转换会写入报告，不承诺位级无损。
+
+## RGSS1 / RGSS2 / RGSS3（RPG Maker XP / VX / VX Ace）后端
+
+自动识别 `Game.rgssad`（RGSS1）、`Game.rgss2a`（RGSS2）、`Game.rgss3a`（RGSS3）与散装 `Data/`+`Graphics/` 工程，经 `mkxp-z-android` 打包为单个 APK；全三代统一支持 `--cheat`、`hymt3`/对照表本地化（含中文字体注入）、阶段断点续跑（`.pc2android-state.json`）与统一 TSV 门禁。
+
+## WebView 预检与原生插件阻断（NW.js / Electron / RMMV / RMMZ）
+
+- 预检模式严格分流：`rmmv`/`rmmz` 走 `rpgm` 预检，`nwjs`/`electron` 强制走 `generic` 预检（NW.js 不会误落入 `run_rpgm_preflight`）。
+- Electron 通用暂存同时支持标准单 `resources/app.asar` 与多 `Data/resources/{base,app}.asar`（并自动跳过桌面壳 `Data/` 运行时目录），不再绑定单一游戏布局。
+- `webview_preflight` 在 `studio_inspect`、`--dry-run`、构建前与 `preflight_apk` 全链路只读扫描 `.node`、`ffi-napi`/`greenworks`/`steamworks` 与非框架动态库（含 `.asar` 内嵌二进制），检出即抛 `WebViewNativeAddonError` 具名阻断且不构建 APK。
 
 ## 本地翻译（对照表与本地模型）
 
@@ -202,7 +221,8 @@ WebView 与 CrySirror 打包时均生成 `assets/input-profile.json`（可用 `-
   - 图片/WebGL/字体错误：不要绕过；检查对应资源与插件兼容性。
 - **不支持的 Windows 原生引擎**：先看是否属于 CrySirror 支持列表；不支持时改用 Winlator，不要强行打包。
 - **Godot 恢复失败**：保留 GDRE 报告；C#、GDExtension、缺失脚本或资源转换失败时不要用旧包冒充成功。
-- **Electron 壳不同**：当前适配 `GameMain.html` + `base.asar`；其他壳可能需要调整脚本。
+- **Electron / NW.js 含原生插件**：`webview_preflight` 检出 `.node` / `ffi-napi` / `greenworks` / 非框架动态库后会按 L0 具名阻断，此类包无法在 Android WebView 运行，不要强行跳过预检。
+- **Electron 壳不同**：已通用适配标准单 `app.asar` 与多 `Data/resources/{base,app}.asar`；非常规加密或自定义主进程协议仍需检查入口脚本。
 
 ## 高级用法
 
@@ -219,7 +239,8 @@ python3 <skill-dir>/scripts/pc2android.py \
 
 `--name` 与 `--application-id` 均可省略：缺省时从游戏目录推导并在 stderr 打印 `[identity]` 行。
 
-- `--engine auto|rmmz|rmmv|nwjs|electron|crysirror|godot`
+- `--engine auto|rmmz|rmmv|rgss1|rgss2|rgss3|nwjs|electron|crysirror|godot`
+- `--list-engines`（可配 `--json`）：打印权威引擎支持分层目录（Tier 1/2/3 与 L0）后退出
 - `--dry-run`：只检测与暂存
 - 省略 `--preflight`：只构建并校验
 - `--browser <path>`：指定 Chromium

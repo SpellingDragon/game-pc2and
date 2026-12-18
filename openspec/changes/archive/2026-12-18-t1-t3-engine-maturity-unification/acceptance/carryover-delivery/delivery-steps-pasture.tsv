@@ -1,0 +1,42 @@
+step	action	change	ambient	state	detail
+title	observe	-	-	passed	[title] 标题帧已绘制且无失败文本且素材级渲染证据通过 (2400x1080 mean=28.7 colours=712 lit=0.77425 dark=0.5067；asset=title-background name=title.tad#0 kind=png score=0.8073 threshold=0.45 region=(240, 0, 2160, 1080) (fit) luma_corr=0.639 hist=0.924 colour=0.962 near_black=False near_uniform=False)
+control-up	keyevent 19	0.0041	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；历史缺口（attempt4/5）：修复前方向键在原生指针门（0x25bb5）前被跳过、选中飘带不入帧，实测 0 像素按静态 gap 记；现为断言步——52646dc5 的 DELIVERY_KEYS + da483f28 的越门采样与锁存已落地，低于阈值记 failed 并带实测数
+control-down	keyevent 20	0.0072	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；历史缺口（attempt4/5）：修复前方向键在原生指针门（0x25bb5）前被跳过、选中飘带不入帧，实测 0 像素按静态 gap 记；现为断言步——52646dc5 的 DELIVERY_KEYS + da483f28 的越门采样与锁存已落地，低于阈值记 failed 并带实测数
+control-left	keyevent 21	0.0072	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；历史缺口（attempt4/5）：修复前方向键在原生指针门（0x25bb5）前被跳过、选中飘带不入帧，实测 0 像素按静态 gap 记；现为断言步——52646dc5 的 DELIVERY_KEYS + da483f28 的越门采样与锁存已落地，低于阈值记 failed 并带实测数
+control-right	keyevent 22	0.0072	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；历史缺口（attempt4/5）：修复前方向键在原生指针门（0x25bb5）前被跳过、选中飘带不入帧，实测 0 像素按静态 gap 记；现为断言步——52646dc5 的 DELIVERY_KEYS + da483f28 的越门采样与锁存已落地，低于阈值记 failed 并带实测数
+enter	tap 1740,357	0.7550	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+translate-title	observe	0.0000	-	passed	[translation] logcat 翻译计数：matched=2886 missed=4329 missing_glyphs=0，其中引擎前缀命中 1 个（pasture:9c5f86d6448d#seg:56e48），本面 key #seg:56e48 已命中（07-translate-title-before.png/07-translate-title-after.png，live-delta=0.0000）；观测点「标题后首屏」译文落位且无缺字
+first_line	tap 1200,540	0.0060	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+translate-scene	observe	0.0000	-	passed	[translation] logcat 翻译计数：matched=6142 missed=9213 missing_glyphs=0，其中引擎前缀命中 2 个（pasture:9c5f86d6448d#seg:56e48, pasture:9c5f86d6448d#seg:56e80），本面 key #seg:56e80 已命中（09-translate-scene-before.png/09-translate-scene-after.png，live-delta=0.0000）；观测点「场景内文本」译文落位且无缺字
+control-enter	tap 1200,540	0.0063	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；本台键位表的确认 = VK 0x01（LButton），触摸投递：一按推进一行（未译行实测 0.0058、挂表后的中文行 0.0019，ambient 均 0.0000）；intro 边界调 0x488a78 行并播 se 7
+story-briefing	taps 1200,540 1200,540 1200,540 1200,540 1200,540	0.0051	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；briefing 页 [0x01, 0x00 x5, 0x16]（docs/native-api/pasture.md §16.2）：5 次确认走完 5 行到边界，0x488340 行（transition 0x0f）走 prologue gate 载入 0x488ad8 首行
+story-prologue	taps 1200,540	0.0070	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；prologue 页 [0x01, 0x00, 0x16] 一次确认到边界；0x488ad8 行 Load 0x488ec8 （prologue tail）并写屏幕态 0/hover 0
+story-tail	taps 1200,540 1200,540 1200,540 1200,540	0.0063	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；prologue tail 页 [0x01, 0x00 x4, 0x16] 四次确认走完 4 行到边界；0x488ec8 行写 transition 0x10 → rest screen 页 0x488100 首行上屏
+choice	taps 1200,540 1200,540 1200,540 1200,540 1200,540 1200,540 1200,540	0.0051	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；rest screen 页 0x488100 [0x01, 0x00, 0x01, 0x00 x3, 0x01, 0x00 x2, 0x07 x3, 0x00 x2, 0x16] 前 6 行确认后呈现三选项（关于病原体/关于感染者/可以了。）；第 7 次确认落在第三行 (1200,540)=画布 (640,360)，在 0x07 行带 y 305..375 内 → select_choice(2) 经 TUTORIAL_ANSWERS[2]=0x488e38 分支 answer_choice 载入该页首行（story.rs TUTORIAL_ANSWERS/answer_choice，§16.2 rest screen 行）
+story-rest	taps 1200,540 1200,540 1200,540 1200,540 1200,540 1200,540 1200,540	0.1818	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；选项分支页 0x488e38 的文本行逐次确认到页末；页状态归零、enter_game 的 bar_gate=1 （0x408381/0x408578）→ command_bar_gate (script_state==0) 打开，游戏屏命令条六图标入帧（gap 7 次确认后整屏变化）
+item-box	tap 2050,326	0.4035	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；命令条槽 1 的点击分派 0x42a1d1 存屏幕态 5 → 物品箱体 0x415280；面板 908x533 客户区（game.rs PANEL）整块换掉游戏帧；槽 1 设备像素 (2050,326)（09.4 run4 实证）
+translate-menu	observe	0.0000	-	passed	[translation] logcat 翻译计数：matched=19017 missed=31490 missing_glyphs=0，其中引擎前缀命中 27 个（pasture:9c5f86d6448d#seg:56e48, pasture:9c5f86d6448d#seg:56e80, pasture:9c5f86d6448d#seg:585f4），本面 key #seg:75178 已命中（17-translate-menu-before.png/17-translate-menu-after.png，live-delta=0.0000）；观测点「菜单文案」译文落位且无缺字
+control-escape	keyevent 111	0.4057	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；ESC 在物品箱上：ItemScreen::update 的 back 旗标走 input::escape_pressed（ESC 位）即关箱（game.rs：back 无条件 close；0x4154db 的右键是原生回退，ESC 位由端口自绑）→ 面板离帧、游戏帧与命令条回来
+item-box-reopen	tap 2050,326	0.4057	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；第二次开箱：escape 与 cancel 是同一物品箱段的两条取消路径，各需一次开箱
+control-cancel	keyevent 4	0.4057	0.0000	passed	[control] 可见状态已按预期变化且无失败文本；BACK（keyevent 4）→ 宿主 OnBackInvokedCallback 投 MOUSE_RIGHT 脉冲（8246b8f）；物品箱 update 的 hover==0 && right_pressed 走原生 0x4154db 关箱（game.rs：ESC 走 back 旗标，右键仍守 hover 守卫）→ 面板离帧即断言；标题无取消消费方（面向屏为 DATA/设置/物品箱），只在标题侧记注记、不判红
+command-commissions	tap 2050,202	0.4072	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；命令条槽 0 = 委托屏（原生屏）。2026-12-09 owner 核验：真机按首个图标即撞适配器的具名 Open、整局冻住——委托屏实现上游在途。落地前本步按红，不记 absent/gap：原生屏在，缺的是适配器。判据：委托屏整帧替换游戏帧与命令条（整屏，取 1%）。矩阵：槽 1 = item-box 步、槽 4 = save/load 对、槽 5 = config 步；本块补槽 0 与槽 2/3。随后 command-commissions-close 用 BACK 关屏（ESC 是备选），槽 2/3 要回到命令条上按
+command-commissions-close	keyevent 4	0.4084	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；关委托屏：BACK（keyevent 4）投 MOUSE_RIGHT 脉冲（宿主 OnBackInvokedCallback，8246b8f），与 item-box 的 control-cancel 同一右键路径；适配器实现若只吃 ESC(111，ESCAPE 位) 则改这一步的 action。判据：委托屏离帧、游戏帧与命令条回来（整帧，取 1%）——槽 2/3 的按压必须落在命令条上
+command-network	tap 2050,448	0.4084	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；命令条槽 2 = 网络屏（原生屏态 6，适配器已实现：8 解锁字/5 服务标签/关闭盒+右键）。判据：网络屏整帧替换游戏帧（整屏，取 1%）。坐标：图标列设备 x 2050、槽 2 槽心 y 448（适配器几何 135+82*2 的 1.5 倍，与已实证的槽 1/4/5 同心列）
+command-network-close	keyevent 4	0.4075	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；网络屏关闭路径=关闭盒/任意右键（0x41a6f5 族同构）；BACK→MOUSE_RIGHT 脉冲关屏。2026-12-09 设备轮：未关屏时随后的技能槽按压被网络屏吞掉（change=0.0000），本步为技能槽清场
+command-skills	tap 2050,571	0.4045	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；命令条槽 3 = 技能页（原生屏态 7，适配器已实现：9 行静态表/图标/关闭盒+右键）。判据：技能页整帧替换游戏帧（整屏，取 1%）。坐标：图标列设备 x 2050、槽 3 槽心 y 571（适配器几何 135+82*3 的 1.5 倍）
+command-skills-close	keyevent 4	0.4044	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；技能页关闭盒/右键双路径（0x41f5f0 族）；BACK 关屏使会话停在剧情屏
+save	taps 2050,694 1200,650 1560,650	0.4176	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+modal-occupied-slot	seq tap 1200,650 + tap 1085,908	0.0735	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；存窗由 save 步留在屏上；占用行点击（(1200,650)=逻辑 (640,433)，row3 行带内）出现动作条（保存 ACTION_X 563，y 570..640）；点保存动作 (1085,908) 置 DataDialog::SaveOverwrite（0x424060 分支）——after 截图即嵌套覆盖确认框，交人工审图
+modal-confirm-write	tap 1560,650	0.0735	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本；对话框确认钮 (1560,650)=逻辑 (880,433)：CONFIRM_X 880、行 y±19 内，index 0 = confirm() 写盘（save_overwrite 分支）；after 为写后帧（写后窗仍开），与上一帧的确认框差异即证据
+modal-blank-nonpassthrough	tap 1200,180	0.0000	0.0000	passed	[menu] 浮层空白非穿透：进出浮层对白一致 对白带前后差 change=0.0000（阈值 0.0015；浮层计数只作旁证 before=(32680, 78606, 0) after=(33508, 87714, 0)）
+load	taps 1812,182 2050,694 1200,650 1392,908 1560,650	0.4167	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+config	taps 2050,817 1657,405 1657,502	0.4024	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+return_title	taps 1668,834 1368,834	0.6028	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+page	taps 1740,357 1200,540 1200,540	0.7547	0.0000	passed	[menu,play] 可见状态已按预期变化且无失败文本；场景切换（play 面）：0x438f6f 的边界测试调 0x4315a0 清当前页，即本台的场景段切换；页为 intro 边界后 briefing 首行
+skip	keyevent --longpress 113	0.0095	0.0000	passed	[menu] 可见状态已按预期变化且无失败文本
+quicksave	absent	-	-	absent	[menu] 原生无快存/快读：窗口过程仅轮询三修饰键与三鼠标键，无 F5/F9 键源（game.rs 文档；08 域矩阵）
+quickload	absent	-	-	absent	[menu] 原生无快存/快读：窗口过程仅轮询三修饰键与三鼠标键，无 F5/F9 键源（game.rs 文档；08 域矩阵）
+backlog	absent	-	-	absent	[menu] 原生无回溯：故事对象 0xC4CF388 只存当前名/行/选项指针，行指针字 0xc4cf39c 恰 8 处引用（1 写 7 读）无环形缓冲；故事体 0x436bd0–0x439130 不读滚轮/右键字节（08.19 行 2）
+auto	absent	-	-	absent	[menu] 原生无自动模式：行推进仅为确认掩码 0x438f47–0x438f69（Ctrl 键起 0x4a3d8a/b、左按 0x4a3ff1、键锁存 0x4a3df5），无模式字/计时器/逐帧计数，窗口过程无开关按键（08.19 行 3）
+transition	absent	-	-	absent	[menu] 该台无独立转场界面；转场记录 1 随 page 帧内呈现（story.rs:703-722），场景段切换由 page 面覆盖，不单列步骤
+audio-playback	audio-probe	-	-	passed	[audio] 音频面非静音核验通过（records=1）

@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -6954,8 +6954,6 @@
+     "artemis": _artemis_expected_resources,
+     "bishop": _bishop_expected_resources,
+     "willplus": _willplus_expected_resources,
+-    "qlie": _qlie_expected_resources,
+-    "krkr": _krkr_expected_resources,
+     "reallive": _reallive_expected_resources,
+     "malie": _malie_expected_resources,
+     "siglus": _siglus_expected_resources,

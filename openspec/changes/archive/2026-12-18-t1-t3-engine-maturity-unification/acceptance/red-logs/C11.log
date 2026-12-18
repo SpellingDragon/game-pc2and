@@ -1,0 +1,18 @@
+test_nwjs_uses_generic_preflight_and_native_addons_blocked (tests.test_webview_preflight.TestWebViewPreflight.test_nwjs_uses_generic_preflight_and_native_addons_blocked) ... FAIL
+test_clean_electron_single_asar_passes_addon_scan (tests.test_webview_preflight.TestWebViewPreflight.test_clean_electron_single_asar_passes_addon_scan) ... ok
+
+======================================================================
+FAIL: test_nwjs_uses_generic_preflight_and_native_addons_blocked (tests.test_webview_preflight.TestWebViewPreflight.test_nwjs_uses_generic_preflight_and_native_addons_blocked)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_webview_preflight.py", line 78, in test_nwjs_uses_generic_preflight_and_native_addons_blocked
+    self.assertEqual('generic', webview_preflight.select_webview_preflight_mode('nwjs'))
+AssertionError: 'generic' != 'rpgm'
+- generic
++ rpgm
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.010s
+
+FAILED (failures=1)

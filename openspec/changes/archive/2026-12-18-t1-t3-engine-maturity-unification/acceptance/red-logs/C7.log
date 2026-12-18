@@ -1,0 +1,28 @@
+test_rgss1_rgss2_rgss3_archive_and_marshal_roundtrip (tests.test_rgss3_pack.TestRgss3Pack.test_rgss1_rgss2_rgss3_archive_and_marshal_roundtrip)
+正锚：RGSS1/2/3 归档 + 三代 Marshal + 散装 Data/ 抽取回写与作弊往返。 ... FAIL
+test_rgss_extract_rejects_corrupt_marshal (tests.test_rgss3_localization.TestRgss3Localization.test_rgss_extract_rejects_corrupt_marshal)
+负锚：坏版本头/截断流/未知类型/坏长度/坏归档全部显式抛错，不静默空表。 ... FAIL
+
+======================================================================
+FAIL: test_rgss1_rgss2_rgss3_archive_and_marshal_roundtrip (tests.test_rgss3_pack.TestRgss3Pack.test_rgss1_rgss2_rgss3_archive_and_marshal_roundtrip)
+正锚：RGSS1/2/3 归档 + 三代 Marshal + 散装 Data/ 抽取回写与作弊往返。
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_rgss3_pack.py", line 406, in test_rgss1_rgss2_rgss3_archive_and_marshal_roundtrip
+    self.assertEqual(15, len(extracted1))
+AssertionError: 15 != 0
+
+======================================================================
+FAIL: test_rgss_extract_rejects_corrupt_marshal (tests.test_rgss3_localization.TestRgss3Localization.test_rgss_extract_rejects_corrupt_marshal)
+负锚：坏版本头/截断流/未知类型/坏长度/坏归档全部显式抛错，不静默空表。
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/pengweiye/Documents/codes/game-pc2and/tests/test_rgss3_localization.py", line 265, in test_rgss_extract_rejects_corrupt_marshal
+    with self.assertRaises(L.MarshalError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: MarshalError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.005s
+
+FAILED (failures=2)

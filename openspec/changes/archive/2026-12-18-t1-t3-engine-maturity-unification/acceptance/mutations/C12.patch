@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/engine_tiers.py
++++ b/skills/pc2android/scripts/engine_tiers.py
+@@ -329,8 +329,6 @@
+     wanted = _normalize_tier(tier) if tier is not None else None
+     records = []
+     for record in ENGINE_TIER_CATALOG:
+-        if wanted is not None and record['tier'] != wanted:
+-            continue
+         records.append(_public_record(record))
+     return records
+ 

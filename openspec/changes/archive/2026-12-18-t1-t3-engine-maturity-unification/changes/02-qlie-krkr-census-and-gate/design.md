@@ -1,0 +1,7 @@
+# Design: 02-qlie-krkr-census-and-gate
+
+CrySirror 跨仓写面与 cargo test 严格按波次串行（01.1 W1 → 02.1 W2 → 02.2 W3 → 03.2 W4），每叶完工核查 git -C /Users/pengweiye/.pc2android/crysirror status --short 防止双仓互相污染。02.2 基于实测 SpellingDragon/CrySirror HEAD (6dabab0e) 已原生合入全部 15 处 patch_crysirror_*（干跑 0 字节改写），彻底收敛 pc2android.py ~7300 行寄生源码补丁为只读 verify_crysirror_fork_baseline，并同步收编 11 个旧补丁单测；render_evidence 保持纯标准库自包含解析；02.3 以本机真实样本目录（~/Downloads/上老王论坛当老王-催眠游戏 与 ~/Downloads/膣内の異物-解压）完成真机闭环。
+
+- `02.1` 触碰集：`crates/crysirror-qlie/open-ledger.tsv`, `crates/crysirror-krkr/open-ledger.tsv`, `skills/pc2android/scripts/open_census.py`, `tests/test_open_census_qlie_krkr.py`
+- `02.2` 触碰集：`skills/pc2android/scripts/pc2android.py`, `skills/pc2android/scripts/render_evidence.py`, `tests/test_render_evidence_gate.py`, `tests/test_crysirror_qlie_patch.py`, `tests/test_crysirror_qlie_button_patch.py`, `tests/test_crysirror_qlie_collision_patch.py`, `tests/test_crysirror_qlie_external_patch.py`, `tests/test_crysirror_qlie_input_thread_patch.py`, `tests/test_crysirror_qlie_position_patch.py`, `tests/test_crysirror_qlie_sound_fallback_patch.py`, `tests/test_crysirror_qlie_system_cleanup_patch.py`, `tests/test_crysirror_audio_patch.py`, `tests/test_crysirror_snapshot_patch.py`, `tests/test_pc2android_qlie_patch_backport.py`
+- `02.3` 触碰集：`tests/test_delivery_path.py`, `tests/test_zero_open_gate.py`, `docs/rendering-evidence-regression.md`

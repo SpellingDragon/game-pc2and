@@ -1,0 +1,11 @@
+--- a/tools/rgss3_runtime_evidence.py
++++ b/tools/rgss3_runtime_evidence.py
+@@ -375,7 +375,7 @@
+     resources_manifest = re.write_resources_manifest(
+         out / f"delivery-resources-{engine}.tsv", resource_rows,
+         engine=engine, artifact_sha=artifact_sha,
+-        inventory_source=inventory_source)
++        inventory_source="unavailable")
+     frame_errors = re.verify_frames_manifest(
+         frames_manifest, engine, artifact_sha=artifact_sha)
+     resource_errors = re.verify_resource_manifest(

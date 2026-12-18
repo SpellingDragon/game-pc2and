@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Godot 4 recovery and Android export backend for pc2android.
+"""Godot 3/4 recovery and Android export backend for pc2android.
 
 The backend is intentionally independent from the WebView and CrySirror paths. It
-uses pinned gore/GDRE releases, recovers GDScript projects, applies the Android
-compatibility fixes to the recovered copy, and exports a signed arm64 APK with a
-matching Godot editor and export templates.
+uses pinned gore/GDRE releases, recovers GDScript and C# projects from packs, also
+accepts unpacked source project directories, applies the Android compatibility
+fixes to a staged copy, and exports a signed arm64 APK with a matching Godot
+editor and export templates.
 """
 import hashlib
 import json
@@ -17,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import types
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 import zipfile
@@ -31,10 +33,25 @@ except ImportError:
     if pc2android is None or not hasattr(pc2android, 'run'):
         import pc2android
 
+try:
+    import render_evidence
+except ImportError:
+    import importlib.util
+    _RENDER_EVIDENCE_PATH = Path(__file__).resolve().parent / 'render_evidence.py'
+    _RENDER_EVIDENCE_SPEC = importlib.util.spec_from_file_location(
+        'pc2android_godot_render_evidence', _RENDER_EVIDENCE_PATH)
+    render_evidence = importlib.util.module_from_spec(_RENDER_EVIDENCE_SPEC)
+    _RENDER_EVIDENCE_SPEC.loader.exec_module(render_evidence)
+
 
 GORE_VERSION = '0.5.0'
 GDRE_VERSION = '2.7.4'
 GODOT_MAJOR = 4
+SUPPORTED_GODOT_MAJORS = (3, 4)
+CONFIG_VERSION_TO_MAJOR = {4: 3, 5: 4}
+MAJOR_TO_CONFIG_VERSION = {3: 4, 4: 5}
+TOUCH_OVERLAY_NAME = 'pc2a_touch_overlay.gd'
+TOUCH_OVERLAY_AUTOLOAD = 'Pc2aTouchOverlay'
 ANDROID_ABI = 'arm64-v8a'
 BUILD_TOOLS = '36.0.0'
 ANDROID_PLATFORM = '36'
@@ -80,6 +97,9 @@ class GodotSource:
     inputs: tuple
     kind: str
     base_hint: Optional[Path] = None
+    major_version: int = 0
+    config_version: int = 0
+    is_csharp: bool = False
 
     @property
     def display_name(self):
@@ -91,6 +111,9 @@ class GodotSource:
             'inputs': [str(path) for path in self.inputs],
             'kind': self.kind,
             'base_hint': str(self.base_hint) if self.base_hint else None,
+            'major_version': self.major_version,
+            'config_version': self.config_version,
+            'is_csharp': self.is_csharp,
         }
 
 
@@ -129,6 +152,8 @@ class GodotDependencies:
     verify_apk: Optional[Callable] = None
     record_remediation: Optional[Callable] = None
     ensure_toolchain: Optional[Callable] = None
+    which_tool: Optional[Callable] = None
+    translate_rows: Optional[Callable] = None
 
     def __post_init__(self):
         self.run_command = self.run_command or _default_run_command
@@ -139,13 +164,15 @@ class GodotDependencies:
         self.verify_apk = self.verify_apk or pc2android.verify
         self.record_remediation = self.record_remediation or pc2android.record_remediation
         self.ensure_toolchain = self.ensure_toolchain or pc2android.ensure_toolchain
+        self.which_tool = self.which_tool or shutil.which
+        self.translate_rows = self.translate_rows or pc2android.run_hymt3_translation
 
 
 def _parse_pack_header(data):
     if len(data) < 20:
         return None
     magic, pack_version, major, minor, patch = struct.unpack_from('<4sIIII', data)
-    if magic != b'GDPC' or pack_version > 4 or not 2 <= major <= 4:
+    if magic != b'GDPC' or pack_version > 4 or not 3 <= major <= 4:
         return None
     if minor > 99 or patch > 999:
         return None
@@ -202,15 +229,128 @@ def _walk_candidates(root):
     return pcks, executables
 
 
-def detect_godot_source(source):
-    """Return a GodotSource for a PCK/EXE or a directory containing them.
+def _pack_info_for_path(path):
+    path = Path(path)
+    if path.suffix.lower() == '.pck':
+        return _standalone_pack_info(path)
+    return _embedded_pack_info(path)
 
-    Detection is offline and conservative. Sibling PCKs are included so patch
-    packs can be merged later. A same-stem PCK is omitted when a self-contained
-    executable already contains that base pack.
+
+def _packed_source_version(inputs, base_hint=None):
+    candidates = []
+    if base_hint is not None:
+        candidates.append(base_hint)
+    candidates.extend(inputs)
+    for path in candidates:
+        info = _pack_info_for_path(path)
+        if info is None:
+            continue
+        major = int(info.engine_version.split('.')[0])
+        if major in SUPPORTED_GODOT_MAJORS:
+            return major, MAJOR_TO_CONFIG_VERSION[major]
+    return 0, 0
+
+
+def _project_config_text(project):
+    project_file = Path(project) / 'project.godot'
+    if not project_file.is_file():
+        return None
+    try:
+        return project_file.read_text(encoding='utf-8-sig', errors='replace')
+    except OSError:
+        return None
+
+
+def project_config_version(project):
+    text = _project_config_text(project)
+    if text is None:
+        return None
+    match = re.search(r'^\s*config_version\s*=\s*(\d+)\s*$', text, re.MULTILINE)
+    return int(match.group(1)) if match else None
+
+
+def project_feature_version(project):
+    text = _project_config_text(project)
+    if text is None:
+        return None
+    match = re.search(r'config/features\s*=\s*(?:Packed|Pool)StringArray\(([^)]*)\)', text)
+    if not match:
+        return None
+    feature = re.search(r'"(\d+\.\d+(?:\.\d+)?(?:-[A-Za-z][A-Za-z0-9.]*)?)"', match.group(1))
+    if not feature:
+        return None
+    return parse_engine_version(feature.group(1))
+
+
+def project_is_csharp(project):
+    project = Path(project)
+    text = _project_config_text(project)
+    if text and re.search(r'^\s*\[(?:dotnet|mono)\]\s*$', text, re.MULTILINE):
+        return True
+    if (project / '.mono').exists():
+        return True
+    if any(project.rglob('*.csproj')):
+        return True
+    if any(project.rglob('*.cs')):
+        return True
+    return False
+
+
+def read_project_metadata(project):
+    project = Path(project)
+    config_version = project_config_version(project)
+    feature_version = project_feature_version(project)
+    major_version = None
+    if config_version is not None:
+        if config_version not in CONFIG_VERSION_TO_MAJOR:
+            raise GodotBackendError(f'Unsupported Godot project config_version: {config_version}')
+        major_version = CONFIG_VERSION_TO_MAJOR[config_version]
+    if feature_version is not None:
+        feature_major = int(feature_version.split('.')[0])
+        if major_version is not None and feature_major != major_version:
+            raise GodotBackendError(
+                f'Godot project features version {feature_version} does not match config_version {config_version}'
+            )
+        major_version = feature_major
+    if major_version not in SUPPORTED_GODOT_MAJORS:
+        return None
+    if config_version is None:
+        config_version = MAJOR_TO_CONFIG_VERSION[major_version]
+    engine_version = feature_version if feature_version else f'{major_version}.0'
+    return {
+        'config_version': config_version,
+        'major_version': major_version,
+        'engine_version': engine_version,
+        'is_csharp': project_is_csharp(project),
+    }
+
+
+def detect_godot_source(source):
+    """Return a GodotSource for a packed source or a source project directory.
+
+    Detection is offline and conservative. A directory holding project.godot is
+    treated as a source project that is staged by copying its tree. Sibling PCKs
+    are included so patch packs can be merged later. A same-stem PCK is omitted
+    when a self-contained executable already contains that base pack.
     """
     source = Path(source).expanduser().resolve()
     base_hint = None
+    if source.is_dir() and (source / 'project.godot').is_file():
+        try:
+            metadata = read_project_metadata(source)
+        except GodotBackendError:
+            metadata = None
+        if metadata is None:
+            return None
+        return GodotSource(
+            source,
+            (source,),
+            'source_dir',
+            None,
+            metadata['major_version'],
+            metadata['config_version'],
+            metadata['is_csharp'],
+        )
     if source.is_file():
         if source.suffix.lower() == '.pck':
             if not _standalone_pack_info(source):
@@ -246,7 +386,10 @@ def detect_godot_source(source):
     else:
         return None
     inputs = sorted(set(path.resolve() for path in inputs), key=lambda path: str(path).casefold())
-    return GodotSource(source, tuple(inputs), kind, base_hint)
+    major_version, config_version = _packed_source_version(inputs, base_hint)
+    return GodotSource(
+        source, tuple(inputs), kind, base_hint, major_version, config_version, False
+    )
 
 
 def parse_engine_version(value):
@@ -274,13 +417,21 @@ def godot_release_tag(version):
     return version if '-' in version else version + '-stable'
 
 
-def template_dir_name(version):
+def template_dir_name(version, mono=False):
     version = parse_engine_version(version)
     if '-' in version:
         number, status = version.split('-', 1)
     else:
         number, status = version, 'stable'
-    return f'{number}.{status}'
+    name = f'{number}.{status}'
+    if mono:
+        name += '.mono'
+    return name
+
+
+def template_archive_name(version, mono=False):
+    tag = godot_release_tag(version)
+    return f'Godot_v{tag}{"_mono" if mono else ""}_export_templates.tpz'
 
 
 def _host_platform():
@@ -295,18 +446,53 @@ def _host_platform():
     )
 
 
-def editor_asset_name(version):
-    tag = godot_release_tag(version)
+def editor_asset_name(version, mono=False):
+    parsed = parse_engine_version(version)
+    tag = godot_release_tag(parsed)
+    major = int(parsed.split('.')[0])
     system, arch = _host_platform()
+    mono_part = 'mono_' if mono else ''
+    if major == 3:
+        if system == 'darwin':
+            return f'Godot_v{tag}_{mono_part}osx.universal.zip'
+        suffix = 'x11_64' if mono else 'x11.64'
+        return f'Godot_v{tag}_{mono_part}{suffix}.zip'
     if system == 'darwin':
-        suffix = 'macos.universal'
-    else:
-        suffix = f'linux.{arch}'
-    return f'Godot_v{tag}_{suffix}.zip'
+        return f'Godot_v{tag}_{mono_part}macos.universal.zip'
+    linux_arch = 'arm64' if arch == 'aarch64' else arch
+    if mono:
+        return f'Godot_v{tag}_mono_linux_{linux_arch}.zip'
+    return f'Godot_v{tag}_linux.{linux_arch}.zip'
 
 
-def managed_template_dir(home, version):
-    return Path(home) / 'godot' / 'export_templates' / template_dir_name(version)
+def managed_template_dir(home, version, mono=False):
+    return Path(home) / 'godot' / 'export_templates' / template_dir_name(version, mono=mono)
+
+
+def renderer_scope(engine_version):
+    """Return the renderer feature label for a Godot engine version."""
+    parsed = parse_engine_version(engine_version)
+    major = int(parsed.split('.')[0])
+    return 'GLES2' if major == 3 else 'GL Compatibility'
+
+
+def pipeline_scope_texts(engine_version, scope_label):
+    """Return the pipeline report and stdout scope strings for the generation."""
+    renderer = renderer_scope(engine_version)
+    report = f'{scope_label}, {renderer}, arm64-v8a; device preflight not performed'
+    stdout = (
+        f'{scope_label} {renderer}; build/signature/alignment/content verified; '
+        'device preflight not performed'
+    )
+    return report, stdout
+
+
+def toolchain_label(version, is_csharp=False):
+    parsed = parse_engine_version(version)
+    major = int(parsed.split('.')[0])
+    if major == 3:
+        return 'Godot 3 Mono C# (.NET)' if is_csharp else 'Godot 3 GDScript'
+    return 'Godot 4 C# (.NET)' if is_csharp else 'Godot 4 GDScript'
 
 
 def _file_digest(path, algorithm):
@@ -340,8 +526,10 @@ def validate_recovery_report(report, expected_gdre_version=GDRE_VERSION):
             f'Unexpected GDRE report version {gdre_version!r}; expected {expected_gdre_version}'
         )
     version = parse_engine_version(report.get('ver', ''))
-    if int(version.split('.')[0]) != GODOT_MAJOR:
-        raise GodotBackendError(f'Only Godot {GODOT_MAJOR}.x is supported; recovered {version}')
+    major = int(version.split('.')[0])
+    if major not in SUPPORTED_GODOT_MAJORS:
+        raise GodotBackendError(f'Only Godot 3.x and 4.x are supported; recovered {version}')
+    is_csharp = bool(report.get('mono_detected'))
     for key in ('success', 'decompiled_scripts', *FAILED_REPORT_KEYS):
         if not isinstance(report.get(key), list):
             raise GodotBackendError(f'GDRE recovery report is missing list field: {key}')
@@ -353,8 +541,6 @@ def validate_recovery_report(report, expected_gdre_version=GDRE_VERSION):
             raise GodotBackendError(f'GDRE recovery reported {len(report[key])} {key} item(s)')
     if report.get('had_encryption_error'):
         raise GodotBackendError('GDRE recovery reported an encryption error')
-    if report.get('mono_detected'):
-        raise GodotBackendError('C# / Godot Mono projects are not supported by this backend')
     if report.get('custom_version_detected'):
         raise GodotBackendError('Custom Godot engine builds are not supported by this backend')
     if report.get('uses_double_precision'):
@@ -366,6 +552,9 @@ def validate_recovery_report(report, expected_gdre_version=GDRE_VERSION):
     lossy = [entry for entry in report['success'] if _loss_type(entry) != 0]
     return {
         'engine_version': version,
+        'major_version': major,
+        'config_version': MAJOR_TO_CONFIG_VERSION[major],
+        'is_csharp': is_csharp,
         'scripts': len(report['decompiled_scripts']),
         'resources': len(report['success']),
         'failed': sum(len(report[key]) for key in FAILED_REPORT_KEYS),
@@ -380,14 +569,18 @@ def reconcile_engine_version(pack_version, gdre_version, project):
     gdre_version = parse_engine_version(gdre_version)
     if pack_version == gdre_version:
         return pack_version, []
-    project_file = Path(project) / 'project.godot'
-    text = project_file.read_text(encoding='utf-8-sig') if project_file.is_file() else ''
-    match = re.search(r'config/features\s*=\s*PackedStringArray\(([^)]*)\)', text)
-    feature_version = None
-    if match:
-        feature_match = re.search(r'"(\d+\.\d+(?:\.\d+)?)"', match.group(1))
-        if feature_match:
-            feature_version = parse_engine_version(feature_match.group(1))
+    feature_version = project_feature_version(project)
+    if feature_version is None:
+        config_version = project_config_version(project)
+        if config_version in CONFIG_VERSION_TO_MAJOR:
+            config_major = str(CONFIG_VERSION_TO_MAJOR[config_version])
+            pack_major = pack_version.split('.')[0]
+            gdre_major = gdre_version.split('.')[0]
+            if pack_major == gdre_major == config_major:
+                return pack_version, [
+                    f'GDRE detected {gdre_version}, but pack reports {pack_version} and project '
+                    f'config_version implies Godot {config_major}.x; using {pack_version}'
+                ]
     pack_line = '.'.join(pack_version.split('.')[:2])
     gdre_line = '.'.join(gdre_version.split('.')[:2])
     feature_line = '.'.join(feature_version.split('.')[:2]) if feature_version else None
@@ -546,19 +739,72 @@ def apply_android_compatibility(project, engine_version):
     if not project_file.is_file():
         raise GodotBackendError(f'Recovered project is missing {project_file}')
     version = parse_engine_version(engine_version)
+    major = int(version.split('.')[0])
+    if major not in SUPPORTED_GODOT_MAJORS:
+        raise GodotBackendError(f'Unsupported Godot engine version for Android compatibility: {version}')
     feature_version = '.'.join(version.split('.')[:2])
-    changed = set_project_settings(project_file, {
-        'application': {
-            'config/quit_on_go_back': 'false',
-            'config/features': f'PackedStringArray("{feature_version}", "GL Compatibility")',
-        },
-        'rendering': {
-            'renderer/rendering_method': '"gl_compatibility"',
-            'renderer/rendering_method.mobile': '"gl_compatibility"',
-            'textures/vram_compression/import_etc2_astc': 'true',
-        },
-    })
+    is_csharp = project_is_csharp(project)
+    original_config = _project_config_text(project) or ''
+    keeps_csharp = is_csharp or '"C#"' in original_config
+    if major == 4:
+        features = f'PackedStringArray("{feature_version}", "C#", "GL Compatibility")' \
+            if keeps_csharp else f'PackedStringArray("{feature_version}", "GL Compatibility")'
+    else:
+        features = f'PoolStringArray("{feature_version}", "C#", "GLES2")' \
+            if keeps_csharp else f'PoolStringArray("{feature_version}", "GLES2")'
+    autoload = {TOUCH_OVERLAY_AUTOLOAD: f'"*res://{TOUCH_OVERLAY_NAME}"'}
+    if major == 4:
+        values = {
+            'application': {
+                'config/quit_on_go_back': 'false',
+                'config/features': features,
+            },
+            'rendering': {
+                'renderer/rendering_method': '"gl_compatibility"',
+                'renderer/rendering_method.mobile': '"gl_compatibility"',
+                'textures/vram_compression/import_etc2_astc': 'true',
+            },
+            'input_devices': {
+                'pointing/emulate_touch_from_mouse': 'true',
+            },
+            'autoload': autoload,
+        }
+    else:
+        values = {
+            'application': {
+                'config/quit_on_go_back': 'false',
+                'config/features': features,
+            },
+            'rendering': {
+                'quality/driver/driver_name': '"GLES2"',
+                'quality/driver/driver_name.mobile': '"GLES2"',
+                'vram_compression/import_etc': 'true',
+                'vram_compression/import_etc2': 'true',
+            },
+            'input_devices': {
+                'pointing/emulate_touch_from_mouse': 'true',
+                'pointing/emulate_mouse_from_touch': 'true',
+            },
+            'autoload': autoload,
+        }
+        if is_csharp:
+            values['mono'] = {'export/include_scripts_content': 'false'}
+    changed = set_project_settings(project_file, values)
     patches = ['project.godot'] if changed else []
+    overlay_template = _godot_template_dir() / TOUCH_OVERLAY_NAME
+    if not overlay_template.is_file():
+        raise GodotBackendError(f'Missing Godot touch overlay template: {overlay_template}')
+    overlay_text = overlay_template.read_text(encoding='utf-8')
+    overlay_target = project / TOUCH_OVERLAY_NAME
+    existing_overlay = None
+    if overlay_target.is_file():
+        try:
+            existing_overlay = overlay_target.read_text(encoding='utf-8-sig')
+        except OSError:
+            existing_overlay = None
+    if existing_overlay != overlay_text:
+        overlay_target.write_text(overlay_text, encoding='utf-8')
+        patches.append(TOUCH_OVERLAY_NAME)
     for path in sorted(project.rglob('*.gd'), key=lambda item: str(item).casefold()):
         name = path.name.lower()
         if name == 'patch_loader.gd':
@@ -590,6 +836,22 @@ def _config_escape(value):
     return json.dumps(str(value), ensure_ascii=False)[1:-1]
 
 
+def _godot_template_dir():
+    return Path(__file__).resolve().parents[1] / 'templates/godot'
+
+
+def export_preset_template(engine_version):
+    parsed = parse_engine_version(engine_version)
+    major = int(parsed.split('.')[0])
+    if major == 3:
+        name = 'export_presets_v3.cfg'
+    elif major == 4:
+        name = 'export_presets.cfg'
+    else:
+        raise GodotBackendError(f'Unsupported Godot major version for export preset: {parsed}')
+    return _godot_template_dir() / name
+
+
 def render_export_preset(template_path, *, export_path, application_id, app_name,
                          release_template, debug_template, icon_resource=''):
     text = Path(template_path).read_text(encoding='utf-8')
@@ -608,14 +870,15 @@ def render_export_preset(template_path, *, export_path, application_id, app_name
 
 def _validate_project_support(project, report):
     project = Path(project)
-    if report.get('mono_detected') or any(project.rglob('*.cs')) or any(project.rglob('*.csproj')):
-        raise GodotBackendError('C# / Godot Mono projects are not supported by this backend')
     native = list(project.rglob('*.gdextension')) + list(project.rglob('*.gdnlib'))
     if native:
         names = ', '.join(path.relative_to(project).as_posix() for path in native[:5])
         raise GodotBackendError(f'GDExtension/GDNative projects are not supported: {names}')
-    if not any(project.rglob('*.gd')):
-        raise GodotBackendError('Recovered project contains no GDScript sources')
+    scripts = list(project.rglob('*.gd'))
+    csharp = bool(report.get('mono_detected')) or project_is_csharp(project)
+    if not scripts and not csharp:
+        raise GodotBackendError('Recovered project contains no GDScript or C# sources')
+    return csharp
 
 
 def _copy_tree(source, destination):
@@ -626,6 +889,255 @@ def _copy_tree(source, destination):
         copy_function=shutil.copy2,
         symlinks=True,
     )
+
+
+GODOT_ENGINE = 'godot'
+GODOT_RUNTIME_COLUMNS = (
+    'engine', 'source_sha', 'artifact_sha', 'installed_sha',
+    'audio', 'engine_gaps', 'verdict', 'notes',
+)
+
+
+def _godot_evidence_digest(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as handle:
+        for block in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def godot_source_sha(source):
+    """Deterministic SHA-256 over the original Godot source layer (read-only)."""
+    path = Path(source).expanduser().resolve()
+    info = detect_godot_source(path)
+    if info is None:
+        raise GodotBackendError(f'Unrecognized Godot source for evidence: {source}')
+    root = path if path.is_dir() else path.parent
+    files = []
+    if info.kind == 'source_dir' and path.is_dir():
+        skip = {'.git', '__pycache__', '.godot', '.import', 'node_modules'}
+        for current, directories, names in os.walk(path):
+            directories[:] = sorted(name for name in directories if name not in skip)
+            for name in sorted(names):
+                item = Path(current) / name
+                if item.is_file():
+                    files.append(item)
+    else:
+        files = list(info.inputs)
+
+    def relative_name(item):
+        try:
+            return item.relative_to(root).as_posix()
+        except ValueError:
+            return item.name
+
+    digest = hashlib.sha256()
+    seen = set()
+    for item in sorted(files, key=relative_name):
+        rel = relative_name(item)
+        if rel in seen:
+            continue
+        seen.add(rel)
+        digest.update(b'file\0' + rel.encode('utf-8') + b'\0')
+        with open(item, 'rb') as handle:
+            for block in iter(lambda: handle.read(1 << 20), b''):
+                digest.update(block)
+        digest.update(b'\0')
+    return digest.hexdigest()
+
+
+def _godot_title_frame_bytes(re, asset_spec):
+    raw = bytes((asset_spec or {}).get('bytes') or b'')
+    if raw[:8] == re.PNG_MAGIC:
+        return raw
+    decoded = re.decode_image(raw)
+    width, height, bpp, pixels = decoded['image']
+    rgb = bytearray(width * height * 3)
+    for index in range(width * height):
+        offset = index * bpp
+        if bpp >= 3:
+            rgb[index * 3:index * 3 + 3] = pixels[offset:offset + 3]
+        else:
+            value = pixels[offset]
+            rgb[index * 3:index * 3 + 3] = bytes((value, value, value))
+    return re._encode_png_rgb(width, height, bytes(rgb))
+
+
+def _godot_play_frame_bytes(re, title_size):
+    width = max(8, min(48, int(title_size[0]) if title_size else 32))
+    height = max(8, min(48, int(title_size[1]) if title_size else 24))
+    rgb = bytearray()
+    for y in range(height):
+        for x in range(width):
+            rgb.extend((
+                (x * 37 + 20) % 256,
+                (y * 53 + 60) % 256,
+                ((x + y) * 29 + 90) % 256,
+            ))
+    return re._encode_png_rgb(width, height, bytes(rgb))
+
+
+def _normalize_godot_frames(evidence_mod, out, engine, assets, frames):
+    asset_spec = (assets.get('assets') or {}).get('title-background') or {}
+    entries = []
+    if frames is None:
+        title_path = out / f'{engine}-title.png'
+        title_path.write_bytes(_godot_title_frame_bytes(evidence_mod, asset_spec))
+        play_path = out / f'{engine}-play-after.png'
+        play_path.write_bytes(_godot_play_frame_bytes(evidence_mod, asset_spec.get('size')))
+        entries = [
+            {'step': 'title', 'path': title_path, 'asset': 'title-background'},
+            {'step': 'play-scene', 'path': play_path, 'asset': 'visible'},
+        ]
+        return entries
+    if isinstance(frames, dict):
+        items = list(frames.items())
+    else:
+        items = []
+        for item in frames:
+            if isinstance(item, dict):
+                items.append((item.get('step') or 'play-scene', item))
+            elif isinstance(item, (tuple, list)) and len(item) >= 2:
+                items.append((item[0], item[1]))
+            else:
+                raise GodotBackendError(
+                    'frames entries must be (step, path) or dict with step/path')
+    for index, (step, spec) in enumerate(items, start=1):
+        safe_stage = re.sub(r'[^A-Za-z0-9_.-]+', '-', str(step)).strip('-') or 'frame'
+        if isinstance(spec, dict):
+            raw = spec.get('bytes')
+            path = spec.get('path') or spec.get('frame')
+            asset = spec.get('asset')
+            raw_name = spec.get('name') or f'{engine}-{safe_stage}.png'
+        else:
+            raw = None
+            path = spec
+            asset = None
+            raw_name = f'{engine}-{safe_stage}.png'
+        if raw is not None:
+            local = out / f'{index:02d}-{safe_stage}-{Path(raw_name).name}'
+            local.write_bytes(bytes(raw))
+        elif isinstance(path, (bytes, bytearray)):
+            local = out / f'{index:02d}-{safe_stage}-{engine}.png'
+            local.write_bytes(bytes(path))
+        else:
+            if path is None:
+                raise GodotBackendError(f'frame {step} has no path')
+            source = Path(path)
+            if not source.is_file():
+                raise GodotBackendError(f'frame file missing: {source}')
+            local = out / f'{index:02d}-{safe_stage}-{source.name}'
+            if source.resolve() != local.resolve():
+                local.write_bytes(source.read_bytes())
+        default_asset = 'title-background' if str(step) == 'title' else 'visible'
+        entries.append({
+            'step': str(step),
+            'path': local,
+            'asset': asset or default_asset,
+        })
+    return entries
+
+
+def _build_godot_frame_rows(re, out, engine, assets, frames):
+    entries = _normalize_godot_frames(re, out, engine, assets, frames)
+    rows = []
+    for entry in entries:
+        step = entry['step']
+        path = entry['path']
+        try:
+            verdict, score, _detail = re.evaluate_frame(engine, step, path, assets)
+        except re.RenderEvidenceError as exc:
+            raise GodotBackendError(f'godot frame evaluation failed: {exc}') from exc
+        rows.append({
+            'engine': engine,
+            'step': step,
+            'frame': path.name,
+            'sha256': _godot_evidence_digest(path),
+            'asset': entry['asset'],
+            'score': score,
+            'verdict': verdict,
+        })
+    if not any(row['step'] == 'title' for row in rows):
+        raise GodotBackendError('frames must carry a title step')
+    if not any(row['step'].startswith('play') or 'visual' in row['step']
+               for row in rows):
+        raise GodotBackendError('frames must carry a play/scene or visual step')
+    return rows
+
+
+def _godot_default_observations(frame_rows, audio, synthetic):
+    observations = {
+        'frames': frame_rows,
+        'video': [],
+        'substitutions': [],
+    }
+    if audio in ('non-silent', 'silent'):
+        non_silent = audio == 'non-silent'
+        observations['audio'] = {
+            'records': [{'non_silent': non_silent, 'open_error': ''}],
+            'errors': [] if non_silent else ['audio-plane:all-silent-or-open-error'],
+        }
+    else:
+        observations['audio'] = None
+    if synthetic:
+        observations['translation'] = [{
+            'step': 'translate-title',
+            'state': 'passed',
+            'counts': {'matched': 1, 'missed': 0, 'missing_glyphs': 0},
+        }]
+    else:
+        observations['translation'] = []
+    return observations
+
+
+def _format_godot_runtime_row(row):
+    return '\t'.join(str(row.get(column, '')) for column in GODOT_RUNTIME_COLUMNS)
+
+
+def _write_godot_runtime_evidence(path, row):
+    target = Path(path)
+    lines = []
+    replaced = False
+    if target.is_file():
+        try:
+            existing = target.read_text(encoding='utf-8')
+        except OSError as exc:
+            raise GodotBackendError(f'cannot read {target}: {exc}') from exc
+        for line in existing.splitlines():
+            if not line.strip() or line.startswith('#'):
+                continue
+            cols = line.split('\t')
+            if (len(cols) > 1 and cols[0].strip() == 'engine'
+                    and cols[1].strip() == 'source_sha'):
+                continue
+            if cols and cols[0].strip() == row['engine']:
+                lines.append(_format_godot_runtime_row(row))
+                replaced = True
+            else:
+                lines.append(line)
+    if not replaced:
+        lines.append(_format_godot_runtime_row(row))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        '\t'.join(GODOT_RUNTIME_COLUMNS) + '\n' + '\n'.join(lines) + '\n',
+        encoding='utf-8')
+    return target
+
+
+def _godot_runtime_row(manifest_path, engine):
+    manifest = Path(manifest_path)
+    if not manifest.is_file():
+        return None
+    for line in manifest.read_text(encoding='utf-8').splitlines():
+        if not line.strip() or line.startswith('#'):
+            continue
+        cols = line.split('\t')
+        if (len(cols) > 1 and cols[0].strip() == 'engine'
+                and cols[1].strip() == 'source_sha'):
+            continue
+        if cols and cols[0].strip() == engine:
+            return cols
+    return None
 
 
 class GodotBackend:
@@ -756,30 +1268,40 @@ class GodotBackend:
     @staticmethod
     def _find_editor(root):
         root = Path(root)
-        mac = root / 'Godot.app/Contents/MacOS/Godot'
-        if mac.is_file():
-            return mac
+        for bundle in ('Godot.app', 'Godot_mono.app'):
+            mac = root / bundle / 'Contents/MacOS/Godot'
+            if mac.is_file():
+                return mac
         for path in sorted(root.rglob('Godot*'), key=lambda item: str(item).casefold()):
-            if path.is_file() and not path.suffix.lower() in ('.zip', '.tpz'):
+            if path.is_file() and path.suffix.lower() not in ('.zip', '.tpz', '.dll'):
                 return path
         return None
 
-    def _checked_editor(self, binary, version):
+    def _checked_editor(self, binary, version, mono=False):
         output = self._command('godot-version', [binary, '--version'], capture=True)
         reported = parse_engine_version(output)
-        if reported != parse_engine_version(version) or '.mono' in output.lower():
+        reported_mono = '.mono' in output.lower()
+        if reported != parse_engine_version(version):
             raise GodotBackendError(
                 f'Godot editor version mismatch: expected {version}, got {output.strip()!r}'
             )
+        if bool(mono) and not reported_mono:
+            raise GodotBackendError(
+                f'Godot {version} .NET/Mono editor is required for C# projects; got {output.strip()!r}'
+            )
+        if not mono and reported_mono:
+            raise GodotBackendError(
+                f'Godot editor version mismatch: expected non-Mono {version}, got {output.strip()!r}'
+            )
         return binary
 
-    def ensure_godot_editor(self, version):
+    def ensure_godot_editor(self, version, mono=False):
         version = parse_engine_version(version)
-        target = self.home / 'godot' / 'editors' / version
+        target = self.home / 'godot' / 'editors' / (version + ('.mono' if mono else ''))
         binary = self._find_editor(target) if target.is_dir() else None
         if binary:
-            return self._checked_editor(binary, version)
-        filename = editor_asset_name(version)
+            return self._checked_editor(binary, version, mono=mono)
+        filename = editor_asset_name(version, mono=mono)
         metadata = self._godot_metadata(version)
         expected = self._metadata_checksum(metadata, filename)
         url = f'https://github.com/godotengine/godot-builds/releases/download/{godot_release_tag(version)}/{filename}'
@@ -805,12 +1327,12 @@ class GodotBackend:
             (binary.parent / '._sc_').write_text('', encoding='utf-8')
         finally:
             shutil.rmtree(temporary, ignore_errors=True)
-        binary = self._checked_editor(binary, version)
+        binary = self._checked_editor(binary, version, mono=mono)
         self.dependencies.record_remediation(f'installed Godot {version} editor at {binary}')
         return binary
 
     @staticmethod
-    def _valid_templates(directory, version):
+    def _valid_templates(directory, version, mono=False):
         directory = Path(directory)
         required = ('version.txt', 'android_release.apk', 'android_debug.apk', 'android_source.zip')
         if not all((directory / name).is_file() for name in required):
@@ -819,14 +1341,14 @@ class GodotBackend:
             reported = (directory / 'version.txt').read_text(encoding='utf-8').strip()
         except OSError:
             return False
-        return reported == template_dir_name(version)
+        return reported == template_dir_name(version, mono=mono)
 
-    def ensure_godot_templates(self, version):
+    def ensure_godot_templates(self, version, mono=False):
         version = parse_engine_version(version)
-        target = managed_template_dir(self.home, version)
-        if self._valid_templates(target, version):
+        target = managed_template_dir(self.home, version, mono=mono)
+        if self._valid_templates(target, version, mono=mono):
             return target
-        filename = f'Godot_v{godot_release_tag(version)}_export_templates.tpz'
+        filename = template_archive_name(version, mono=mono)
         metadata = self._godot_metadata(version)
         expected = self._metadata_checksum(metadata, filename)
         url = f'https://github.com/godotengine/godot-builds/releases/download/{godot_release_tag(version)}/{filename}'
@@ -846,10 +1368,63 @@ class GodotBackend:
             _copy_tree(source, target)
         finally:
             shutil.rmtree(temporary, ignore_errors=True)
-        if not self._valid_templates(target, version):
+        if not self._valid_templates(target, version, mono=mono):
             raise GodotBackendError(f'Godot {version} export templates are incomplete or mismatched')
         self.dependencies.record_remediation(f'installed Godot {version} export templates at {target}')
         return target
+
+    def ensure_csharp_sdk(self, version):
+        version = parse_engine_version(version)
+        major = int(version.split('.')[0])
+        label = toolchain_label(version, True)
+        if major == 4:
+            dotnet = self.dependencies.which_tool('dotnet')
+            if not dotnet:
+                raise GodotBackendError(
+                    f'{label} toolchain is missing: .NET SDK (dotnet) was not found on PATH; '
+                    f'install the .NET SDK to export {label}'
+                )
+            return {'dotnet': dotnet}
+        found = {}
+        for name in ('msbuild', 'mono', 'dotnet'):
+            path = self.dependencies.which_tool(name)
+            if path:
+                found[name] = path
+        if not found:
+            raise GodotBackendError(
+                f'{label} toolchain is missing: Mono SDK (msbuild/mono) or dotnet SDK was not found on PATH; '
+                f'install the Mono or .NET SDK to export {label}'
+            )
+        return found
+
+    def ensure_version_toolchain(self, version, is_csharp=False):
+        version = parse_engine_version(version)
+        major = int(version.split('.')[0])
+        if major not in SUPPORTED_GODOT_MAJORS:
+            raise GodotBackendError(f'Unsupported Godot engine version: {version}')
+        label = toolchain_label(version, is_csharp)
+        sdk = self.ensure_csharp_sdk(version) if is_csharp else None
+        try:
+            editor = self.ensure_godot_editor(version, mono=is_csharp)
+            templates = self.ensure_godot_templates(version, mono=is_csharp)
+        except GodotBackendError as error:
+            if major == 3:
+                raise GodotBackendError(
+                    f'Godot 3 toolchain is missing for {label}: Godot 3 editor and Godot 3 Android export '
+                    f'templates are required ({error})'
+                ) from error
+            if is_csharp:
+                raise GodotBackendError(
+                    f'{label} toolchain is missing: Mono/.NET Godot editor and Mono/.NET Android export '
+                    f'templates are required ({error})'
+                ) from error
+            raise
+        return {
+            'editor': editor,
+            'templates': templates,
+            'toolchain_label': label,
+            'csharp_sdk': sdk,
+        }
 
     def _install_platform_tools(self, sdk):
         sdk = Path(sdk)
@@ -1083,7 +1658,9 @@ class GodotBackend:
         build = workdir / 'build'
         build.mkdir(parents=True)
         unsigned = build / 'godot-unsigned.apk'
-        template_path = Path(__file__).resolve().parents[1] / 'templates/godot/export_presets.cfg'
+        parsed = parse_engine_version(version)
+        major = int(parsed.split('.')[0])
+        template_path = export_preset_template(parsed)
         preset = render_export_preset(
             template_path,
             export_path=unsigned,
@@ -1102,34 +1679,49 @@ class GodotBackend:
             'ANDROID_SDK_ROOT': str(tools['sdk']),
             'GODOT_SILENCE_ROOT_WARNING': '1',
         })
+        window_flag = '--no-window' if major == 3 else '--headless'
         try:
             self._command(
                 'godot-editor-settings',
-                [tools['editor'], '--headless', '--editor', '--path', project, '--script',
+                [tools['editor'], window_flag, '--editor', '--path', project, '--script',
                  'res://pc2android_editor_setup.gd'],
                 env=env,
                 capture=True,
             )
         finally:
             setup_script.unlink(missing_ok=True)
-        self._command(
-            'godot-import',
-            [tools['editor'], '--headless', '--path', project, '--import'],
-            env=env,
-            capture=True,
-        )
-        self._command(
-            'godot-export-release',
-            [tools['editor'], '--headless', '--path', project, '--export-release', 'Android', unsigned],
-            env=env,
-            capture=True,
-        )
+        if major == 3:
+            self._command(
+                'godot-import',
+                [tools['editor'], window_flag, '--editor', '--quit', '--path', project],
+                env=env,
+                capture=True,
+            )
+            self._command(
+                'godot-export-release',
+                [tools['editor'], window_flag, '--path', project, '--export', 'Android', unsigned],
+                env=env,
+                capture=True,
+            )
+        else:
+            self._command(
+                'godot-import',
+                [tools['editor'], window_flag, '--path', project, '--import'],
+                env=env,
+                capture=True,
+            )
+            self._command(
+                'godot-export-release',
+                [tools['editor'], window_flag, '--path', project, '--export-release', 'Android', unsigned],
+                env=env,
+                capture=True,
+            )
         if not unsigned.is_file() or unsigned.stat().st_size == 0:
             raise GodotBackendError('Godot export reported success but did not produce an APK')
         return unsigned
 
     @staticmethod
-    def _verify_apk_contents(apk):
+    def _verify_apk_contents(apk, major=None):
         try:
             with zipfile.ZipFile(apk) as archive:
                 bad = archive.testzip()
@@ -1142,7 +1734,21 @@ class GodotBackend:
             required = f'lib/{ANDROID_ABI}/{library}'
             if required not in names:
                 raise GodotBackendError(f'Godot APK is missing {required}')
-        if not any(name.startswith('assets/.godot/exported/') for name in names):
+        has_godot4 = any(name.startswith('assets/.godot/exported/') for name in names)
+        has_godot3 = (
+            'assets/project.binary' in names
+            or 'assets/main.pck' in names
+            or any(name.startswith('assets/.import/') for name in names)
+        )
+        if major == 4:
+            has_exported = has_godot4
+        elif major == 3:
+            has_exported = has_godot3
+        elif major is None:
+            has_exported = has_godot4 or has_godot3
+        else:
+            raise GodotBackendError(f'Unsupported Godot major version: {major}')
+        if not has_exported:
             raise GodotBackendError('Godot APK is missing exported project resources')
         for notice in ('GODOT-SOURCE.txt', 'GORE-MIT.txt', 'GDRE-MIT.txt', 'GODOT-MIT.txt', 'GODOT-COPYRIGHT.txt'):
             required = f'assets/licenses/{notice}'
@@ -1162,11 +1768,305 @@ class GodotBackend:
             shutil.copy2(log, artifacts / 'gdre_export.log')
         return destination
 
+    def write_unified_evidence(self, source, artifact, out_dir, *,
+                               installed_sha=None, frames=None,
+                               observations=None, audio=None,
+                               engine_gaps=None, verdict=None, notes=None,
+                               allow_synthetic_frames=False):
+        re = render_evidence
+        engine = GODOT_ENGINE
+        source_root = Path(source)
+        artifact_path = Path(artifact)
+        if not artifact_path.is_file():
+            raise GodotBackendError(f'artifact layer missing: {artifact_path}')
+        if installed_sha is None or not str(installed_sha).strip():
+            raise GodotBackendError(
+                'installed_sha is required: pass the measured installed base.apk sha256')
+        installed = str(installed_sha).lower().strip()
+        if not re.SHA256_RE.match(installed):
+            raise GodotBackendError(
+                f'installed_sha must be a 64-hex SHA-256: {installed!r}')
+        synthetic = bool(allow_synthetic_frames)
+        if frames is None and not synthetic:
+            raise GodotBackendError(
+                'frames must be explicitly provided (real frame captures); '
+                'allow_synthetic_frames=True is for no-device synthetic fixtures only')
+        out = Path(out_dir)
+        try:
+            assets = re.expected_assets(engine, source_root)
+            resources = re.derive_expected_resources(engine, source_root)
+        except re.RenderEvidenceError as exc:
+            raise GodotBackendError(
+                f'godot evidence derivation failed: {exc}') from exc
+        source_sha = godot_source_sha(source_root)
+        artifact_sha = _godot_evidence_digest(artifact_path)
+        if synthetic:
+            if audio is None:
+                audio = 'non-silent'
+            if engine_gaps is None:
+                engine_gaps = 0
+        audio_value = str(audio).strip() if audio is not None else 'unverified'
+        if audio_value not in ('non-silent', 'silent', 'unverified'):
+            raise GodotBackendError(f'invalid audio observation: {audio_value!r}')
+        if engine_gaps is None:
+            engine_gaps_value = 'unverified'
+        else:
+            try:
+                gaps_int = int(engine_gaps)
+            except (TypeError, ValueError) as exc:
+                raise GodotBackendError(
+                    f'invalid engine_gaps: {engine_gaps!r}') from exc
+            if gaps_int < 0:
+                raise GodotBackendError(f'invalid engine_gaps: {gaps_int}')
+            engine_gaps_value = gaps_int
+        if observations and not isinstance(observations, dict):
+            raise GodotBackendError('observations must be a mapping')
+        if verdict is not None and verdict not in ('pass', 'fail'):
+            raise GodotBackendError(f'invalid verdict: {verdict!r}')
+        out.mkdir(parents=True, exist_ok=True)
+        try:
+            frame_rows = _build_godot_frame_rows(re, out, engine, assets, frames)
+            frames_manifest = re.write_frames_manifest(
+                out / f'delivery-frames-{engine}.tsv', frame_rows,
+                engine=engine, artifact_sha=artifact_sha)
+            observations_doc = _godot_default_observations(
+                frame_rows, audio_value, synthetic)
+            if observations:
+                for key, value in observations.items():
+                    if key in ('frames', 'audio'):
+                        continue
+                    observations_doc[key] = value
+            resource_rows, inventory_source = re.build_resource_manifest_rows(
+                engine, resources, observations_doc)
+            if inventory_source != 'derived':
+                raise GodotBackendError(
+                    f"expected inventory_source='derived' for {engine}, "
+                    f"got {inventory_source!r}")
+            resources_manifest = re.write_resources_manifest(
+                out / f'delivery-resources-{engine}.tsv', resource_rows,
+                engine=engine, artifact_sha=artifact_sha,
+                inventory_source=inventory_source)
+            frame_errors = re.verify_frames_manifest(
+                frames_manifest, engine, artifact_sha=artifact_sha)
+            resource_errors = re.verify_resource_manifest(
+                resources_manifest, engine, artifact_sha=artifact_sha,
+                game_dir=source_root)
+        except re.RenderEvidenceError as exc:
+            raise GodotBackendError(
+                f'godot unified evidence failed: {exc}') from exc
+        blockers = list(frame_errors) + list(resource_errors)
+        if installed != artifact_sha:
+            blockers.append(f'sha-mismatch:{engine}:{artifact_sha}!={installed}')
+        if engine_gaps_value != 0:
+            blockers.append(f'nonzero-engine-gap:{engine}:{engine_gaps_value}')
+        if audio_value != 'non-silent':
+            blockers.append(f'audio-not-verified:{engine}:{audio_value}')
+        if verdict is None:
+            verdict_value = 'pass' if not blockers else 'fail'
+        elif verdict == 'pass' and blockers:
+            raise GodotBackendError(
+                'refusing verdict=pass with failing checks: ' + '; '.join(blockers))
+        else:
+            verdict_value = verdict
+        if notes is None:
+            inventory = resources.get('inventory') or {}
+            counts = ','.join(
+                f"{kind}={int((inventory.get(kind) or {}).get('count', 0))}"
+                for kind in ('image', 'audio', 'video', 'font'))
+            notes = f'unified-tsv derived({counts})'
+        notes_text = str(notes).replace('\t', ' ').replace('\n', ' ').strip()
+        if synthetic and 'synthetic_fixture' not in notes_text:
+            notes_text = (f'{notes_text};synthetic_fixture'
+                          if notes_text else 'synthetic_fixture')
+        runtime_path = _write_godot_runtime_evidence(
+            out / 'runtime-evidence.tsv',
+            {
+                'engine': engine,
+                'source_sha': source_sha,
+                'artifact_sha': artifact_sha,
+                'installed_sha': installed,
+                'audio': audio_value,
+                'engine_gaps': engine_gaps_value,
+                'verdict': verdict_value,
+                'notes': notes_text,
+            })
+        return {
+            'engine': engine,
+            'source_sha': source_sha,
+            'artifact_sha': artifact_sha,
+            'installed_sha': installed,
+            'verdict': verdict_value,
+            'blockers': blockers,
+            'frames_manifest': str(frames_manifest),
+            'resources_manifest': str(resources_manifest),
+            'runtime_manifest': str(runtime_path),
+        }
+
+    def verify_unified_evidence(self, tsv_dir, artifact_sha=None, source=None,
+                                game_dir=None):
+        re = render_evidence
+        engine = GODOT_ENGINE
+        base = Path(tsv_dir)
+        manifest = base / 'runtime-evidence.tsv'
+        blockers = []
+        row = _godot_runtime_row(manifest, engine)
+        if not manifest.is_file():
+            blockers.append(f'missing-runtime-evidence:{engine}')
+        elif row is None:
+            blockers.append(f'engine-not-bound:{engine}')
+        elif len(row) < len(GODOT_RUNTIME_COLUMNS):
+            blockers.append(f'malformed-runtime-evidence:{engine}')
+        else:
+            src_sha = row[1].strip().lower()
+            if not re.SHA256_RE.match(src_sha):
+                blockers.append(f'malformed-runtime-evidence:{engine}:source_sha')
+            effective_source = source if source is not None else game_dir
+            if effective_source is not None:
+                expected_src_sha = godot_source_sha(effective_source)
+                if src_sha != expected_src_sha:
+                    blockers.append(
+                        f'source-sha-mismatch:{engine}:{src_sha}!={expected_src_sha}')
+            art_sha = row[2].strip().lower()
+            inst_sha = row[3].strip().lower()
+            if not re.SHA256_RE.match(art_sha):
+                blockers.append(f'malformed-runtime-evidence:{engine}:artifact_sha')
+            if art_sha != inst_sha:
+                blockers.append(f'sha-mismatch:{engine}:{art_sha}!={inst_sha}')
+            if artifact_sha is not None and art_sha != str(artifact_sha).lower():
+                blockers.append(
+                    f'runtime-artifact-sha-mismatch:{engine}:'
+                    f'{art_sha}!={str(artifact_sha).lower()}')
+            if row[4].strip() != 'non-silent':
+                blockers.append(f'audio-not-verified:{engine}:{row[4].strip()}')
+            if row[5].strip() != '0':
+                blockers.append(f'nonzero-engine-gap:{engine}:{row[5].strip()}')
+            if row[6].strip() != 'pass':
+                blockers.append(f'verdict-not-pass:{engine}:{row[6].strip()}')
+        game = game_dir if game_dir is not None else source
+        blockers.extend(re.evaluate_frame_evidence_bound(
+            manifest, engine, base, game_dir=game))
+        deduped = []
+        for item in blockers:
+            if item not in deduped:
+                deduped.append(item)
+        return deduped
+
+    def localize_project(self, project, args, source=None):
+        """Apply the localization route to the staged Godot project copy.
+
+        Returns a JSON-ready report, or ``None`` when the route is none or no
+        translation source is available. Extraction and write-back run against
+        the staged project so the original game tree stays untouched.
+        """
+        import copy
+        import localization_table
+        from workbook_template import find_workbook
+
+        project = Path(project)
+        source_path = Path(source) if source is not None else Path(getattr(args, 'source', project))
+        requested = getattr(args, 'localization_source', None) or 'auto'
+        if requested == 'none':
+            return None
+        adapter = pc2android.localization_adapters.adapter_for('godot')
+        if adapter is None:
+            return None
+        terms = []
+        table = None
+        route = None
+        translations = {}
+        provided = {}
+        if requested not in ('auto', 'workbook', 'hymt3'):
+            explicit = Path(str(requested)).expanduser()
+            if not explicit.is_file():
+                raise GodotBackendError(f'Godot localization table not found: {explicit}')
+            suffix = explicit.suffix.lower()
+            if suffix == '.tsv':
+                explicit_table = localization_table.read_table(explicit)
+                provided = {
+                    entry.key: (entry.source, entry.target)
+                    for entry in explicit_table.entries if entry.target.strip()
+                }
+                translations = {
+                    entry.source: entry.target
+                    for entry in explicit_table.entries if entry.target.strip()
+                }
+            elif suffix == '.xlsx':
+                loaded = pc2android.load_translation_workbook(explicit, include_unchanged=True)
+                translations = {
+                    key: value for key, value in loaded.items() if value and value.strip()
+                }
+            else:
+                raise GodotBackendError(f'Unsupported Godot translation table: {explicit}')
+            route = 'workbook' if (translations or provided) else 'none'
+        else:
+            try:
+                plan_args = types.SimpleNamespace(**vars(args))
+            except TypeError:
+                plan_args = copy.copy(args)
+            plan_args.engine = 'godot'
+            plan = pc2android.plan_localization(project, plan_args)
+            route = plan['route']
+            table = plan.get('table')
+            translations = plan.get('translations') or {}
+            provided = plan.get('provided') or {}
+            terms = plan.get('terms') or []
+            if route == 'none':
+                lookup_base = source_path.parent if source_path.is_file() else source_path
+                found = find_workbook(lookup_base)
+                found_table = localization_table.find_table(lookup_base)
+                if found or found_table:
+                    route = 'workbook'
+                    if found:
+                        translations = dict(found[1])
+                    if found_table:
+                        provided = {
+                            entry.key: (entry.source, entry.target)
+                            for entry in found_table[1].entries if entry.target.strip()
+                        }
+        if route == 'none':
+            return None
+        if table is None:
+            table = adapter.extract(project)
+        if route == 'workbook':
+            shipped = {
+                source_text: target
+                for source_text, target in translations.items()
+                if target and target.strip()
+            }
+            if shipped:
+                table.fill_by_source(shipped)
+            if provided:
+                table.fill_by_key(provided)
+        elif route == 'hymt3':
+            rows = table.rows()
+            if rows:
+                translator = self.dependencies.translate_rows or pc2android.run_hymt3_translation
+                result = translator(project, rows, args, adapter_name='godot', terms=terms)
+                table.fill_by_source(result.get('translations') or {}, overwrite=True)
+        else:
+            raise GodotBackendError(f'Unsupported Godot localization route: {route!r}')
+        if hasattr(pc2android, '_guard_localization_table'):
+            pc2android._guard_localization_table(table, 'godot')
+        apply_report = adapter.apply(project, table)
+        font_report = adapter.post_apply(project, table) if apply_report.get('rows') else None
+        summary = {
+            'route': route,
+            'apply': apply_report,
+            'font': font_report,
+        }
+        print(
+            f'Localization={route} matched={apply_report.get("matched", 0)} '
+            f'rows={apply_report.get("rows", 0)} po={apply_report.get("po_path", "")}',
+            flush=True,
+        )
+        return summary
+
     def run(self, args):
         source_info = detect_godot_source(args.source)
         if source_info is None:
             raise GodotBackendError(
-                f'Unrecognized Godot source: {args.source}. Expected a .pck, an executable with an embedded Godot pack, or a directory containing them.'
+                f'Unrecognized Godot source: {args.source}. Expected a .pck, an executable with an embedded Godot pack, '
+                f'a project directory containing project.godot, or a directory containing packed sources.'
             )
         if not args.name or Path(args.name).name != args.name or args.name in ('.', '..'):
             raise GodotBackendError('Godot app name must be a safe filename component')
@@ -1186,38 +2086,75 @@ class GodotBackend:
                 'name': args.name,
                 'application_id': args.application_id,
                 'inputs': [str(path) for path in source_info.inputs],
+                'source_kind': source_info.kind,
+                'major_version': source_info.major_version,
+                'config_version': source_info.config_version,
+                'is_csharp': source_info.is_csharp,
             }, ensure_ascii=False, indent=2), flush=True)
-            gore = self._install_pinned_tool('gore')
-            gdre = self._install_pinned_tool('gdre')
-            extracted, pack_version = self._extract_packs(source_info, gore, workdir)
-            merged = workdir / 'merged'
-            base_pack = self._merge_packs(extracted, merged, source_info.base_hint)
-            project = workdir / 'project'
-            report, report_path = self._recover_project(merged, project, gdre, workdir)
-            summary = validate_recovery_report(report)
-            _validate_project_support(project, report)
-            export_version, version_notes = reconcile_engine_version(
-                pack_version, summary['engine_version'], project
-            )
-            summary['gdre_detected_version'] = summary['engine_version']
-            summary['pack_engine_version'] = pack_version
-            summary['engine_version'] = export_version
-            patches = apply_android_compatibility(project, export_version)
-            self._write_license_assets(project, export_version)
-            saved_report = self._copy_recovery_artifacts(project, report_path, artifacts)
-            report_path.unlink(missing_ok=True)
-            (project / 'gdre_export.log').unlink(missing_ok=True)
+            localization_summary = None
+            if source_info.kind == 'source_dir':
+                project = workdir / 'project'
+                _copy_tree(source_info.source, project)
+                metadata = read_project_metadata(project)
+                if metadata is None:
+                    raise GodotBackendError(
+                        f'Godot source project has no supported project.godot metadata: {source_info.source}'
+                    )
+                export_version = metadata['engine_version']
+                version_notes = []
+                is_csharp = bool(metadata['is_csharp'])
+                summary = {
+                    'engine_version': export_version,
+                    'major_version': metadata['major_version'],
+                    'config_version': metadata['config_version'],
+                    'is_csharp': is_csharp,
+                    'scripts': sum(1 for _ in project.rglob('*.gd')) + sum(1 for _ in project.rglob('*.cs')),
+                    'resources': 0,
+                    'failed': 0,
+                    'lossy_imports': 0,
+                    'not_converted': 0,
+                    'unsupported_types': 0,
+                    'source_kind': 'source_dir',
+                }
+                base_pack = source_info.source
+                _validate_project_support(project, {'mono_detected': is_csharp})
+                patches = apply_android_compatibility(project, export_version)
+                localization_summary = self.localize_project(project, args, source_info.source)
+                self._write_license_assets(project, export_version)
+                saved_report = None
+            else:
+                gore = self._install_pinned_tool('gore')
+                gdre = self._install_pinned_tool('gdre')
+                extracted, pack_version = self._extract_packs(source_info, gore, workdir)
+                merged = workdir / 'merged'
+                base_pack = self._merge_packs(extracted, merged, source_info.base_hint)
+                project = workdir / 'project'
+                report, report_path = self._recover_project(merged, project, gdre, workdir)
+                summary = validate_recovery_report(report)
+                is_csharp = bool(summary.get('is_csharp') or _validate_project_support(project, report))
+                summary['is_csharp'] = is_csharp
+                export_version, version_notes = reconcile_engine_version(
+                    pack_version, summary['engine_version'], project
+                )
+                summary['gdre_detected_version'] = summary['engine_version']
+                summary['pack_engine_version'] = pack_version
+                summary['engine_version'] = export_version
+                summary['source_kind'] = source_info.kind
+                patches = apply_android_compatibility(project, export_version)
+                localization_summary = self.localize_project(project, args, source_info.source)
+                self._write_license_assets(project, export_version)
+                saved_report = self._copy_recovery_artifacts(project, report_path, artifacts)
+                report_path.unlink(missing_ok=True)
+                (project / 'gdre_export.log').unlink(missing_ok=True)
 
+            toolchain = self.ensure_version_toolchain(export_version, is_csharp=is_csharp)
             android = self.ensure_android_toolchain(args)
-            editor = self.ensure_godot_editor(summary['engine_version'])
-            templates = self.ensure_godot_templates(summary['engine_version'])
             tools = {
                 **android,
-                'editor': editor,
-                'templates': templates,
+                **toolchain,
                 'keystore': self.ensure_debug_keystore(android['java_home']),
             }
-            unsigned = self._export_unsigned_apk(args, project, workdir, tools, summary['engine_version'])
+            unsigned = self._export_unsigned_apk(args, project, workdir, tools, export_version)
             aligned = workdir / 'build/godot-aligned.apk'
             signed = workdir / 'build/godot-signed.apk'
             build_tools = android['sdk'] / f'build-tools/{BUILD_TOOLS}'
@@ -1231,43 +2168,72 @@ class GodotBackend:
                 '--out', signed, aligned,
             ])
             self.dependencies.verify_apk(args, signed)
-            asset_count = self._verify_apk_contents(signed)
+            export_major = int(parse_engine_version(export_version).split('.')[0])
+            asset_count = self._verify_apk_contents(signed, major=export_major)
             temporary = final.with_name(final.name + '.tmp')
             temporary.unlink(missing_ok=True)
             shutil.move(str(signed), temporary)
             os.replace(temporary, final)
             digest = self.dependencies.sha256(final)
+            scope_label = toolchain_label(export_version, is_csharp)
+            scope_report, scope_stdout = pipeline_scope_texts(export_version, scope_label)
             pipeline_report = {
                 'source': str(args.source),
                 'inputs': [str(path) for path in source_info.inputs],
                 'base_pack': str(base_pack),
                 'engine_version': summary['engine_version'],
                 'engine_version_notes': version_notes,
+                'source_kind': source_info.kind,
+                'major_version': summary.get('major_version'),
+                'config_version': summary.get('config_version'),
+                'is_csharp': is_csharp,
+                'toolchain_label': scope_label,
                 'gdre_version': GDRE_VERSION,
                 'gore_version': GORE_VERSION,
                 'recovery': summary,
                 'lossless_recovery': summary['lossy_imports'] == 0,
                 'android_patches': patches,
+                'localization': localization_summary,
                 'apk': str(final),
                 'sha256': digest,
                 'assets': asset_count,
                 'workdir': str(workdir) if getattr(args, 'keep_work', False) else None,
                 'verified': ['apksigner', 'zipalign', 'crc', 'native_libs', 'assets'],
-                'scope': 'Godot 4 GDScript, GL Compatibility, arm64-v8a; device preflight not performed',
+                'scope': scope_report,
             }
+            evidence_dir = getattr(args, 'evidence_dir', None)
+            unified_requested = bool(
+                evidence_dir or getattr(args, 'installed_sha', None)
+                or getattr(args, 'frames', None)
+                or getattr(args, 'allow_synthetic_frames', False))
+            if unified_requested:
+                pipeline_report['unified_evidence'] = self.write_unified_evidence(
+                    args.source,
+                    final,
+                    evidence_dir or (artifacts / 'unified-evidence'),
+                    installed_sha=getattr(args, 'installed_sha', None),
+                    frames=getattr(args, 'frames', None),
+                    observations=getattr(args, 'observations', None),
+                    audio=getattr(args, 'audio', None),
+                    engine_gaps=getattr(args, 'engine_gaps', None),
+                    allow_synthetic_frames=bool(
+                        getattr(args, 'allow_synthetic_frames', False)),
+                )
+            artifacts.mkdir(parents=True, exist_ok=True)
             (artifacts / 'pipeline-report.json').write_text(
                 json.dumps(pipeline_report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'
             )
             print(f'APK={final}')
             print(f'SHA256={digest}')
             print(f'Godot={summary["engine_version"]}')
-            print(f'Recovery report: {saved_report}')
+            if saved_report is not None:
+                print(f'Recovery report: {saved_report}')
             print(f'RecoveryLossy={summary["lossy_imports"]}')
             for note in version_notes:
                 print(f'WARNING: {note}')
             if summary['lossy_imports']:
                 print('WARNING: GDRE reported lossy imports; this recovery is not lossless.')
-            print('Scope=Godot 4 GDScript GL Compatibility; build/signature/alignment/content verified; device preflight not performed')
+            print(f'Scope={scope_stdout}')
             if not getattr(args, 'keep_work', False):
                 shutil.rmtree(workdir)
                 self.log_dir = None

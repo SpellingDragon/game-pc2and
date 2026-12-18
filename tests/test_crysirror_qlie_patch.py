@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -13,53 +14,46 @@ SPEC = importlib.util.spec_from_file_location('pc2android', SCRIPT)
 pc2android = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pc2android)
 
-OLD_RENDER = '''    for id in bars {
-        let bar = &vm.objects[&id];
-        let now = vm.visual_time(bar.thread, bar.started, host_now);
-        let child = |part: &str| {
-            bar.properties
-                .get(&format!("bar/{part}_id"))
-                .and_then(|v| v.first())
-                .map(Value::text)
-        };
-        let thumb_id = child("thumb").context("QLIE scrollbar has no thumb resource")?;
-        let track_id = child("track").context("QLIE scrollbar has no track resource")?;
-        let fill_id = child("fill");
-        if !bar.visible {
-            if bar.ui_registered {
-                ui.push(json!({"op":"set_visible","id":bar.layer,"visible":false}));
-            }
-            continue;
-        }
-        let thumb = image_extent(
-            vm.objects
-                .get(&thumb_id)
-                .context("QLIE scrollbar thumb object")?,
-        );
-            (Some(thumb_id), thumb_position, 10, false),'''
+PATCH_FUNCTIONS = (
+    'patch_crysirror_qlie_config',
+    'patch_crysirror_qlie_position_semantics',
+    'patch_crysirror_qlie_button_dispatch',
+    'patch_crysirror_qlie_input_thread',
+    'patch_crysirror_qlie_system_cleanup',
+    'patch_crysirror_qlie_sound_fallback',
+    'patch_crysirror_qlie_collision_placeholder',
+    'patch_crysirror_qlie_external_values',
+    'patch_crysirror_qlie_presentation',
+    'patch_crysirror_qlie_save_restore',
+    'patch_crysirror_qlie_pacing',
+    'patch_crysirror_qlie_determinism',
+    'patch_crysirror_snapshot_nesting',
+    'patch_crysirror_audio',
+    'patch_crysirror_qlie_final_sync',
+)
 
 
-OLD_BAR = '''            "?p" => {
-                for (i, value) in self.objects[id].position.into_iter().enumerate() {
-                    m.result(i, Value::Int(value));
-                }
-            }'''
+def write_baseline_tree(root):
+    source = Path(root) / 'crysirror'
+    (source / 'crates/crysirror-mobile').mkdir(parents=True, exist_ok=True)
+    (source / 'Cargo.toml').write_text('[workspace]\n', encoding='utf-8')
+    for relative, markers in pc2android.CRYSIRROR_FORK_BASELINE.items():
+        path = source / Path(relative).parent
+        path.mkdir(parents=True, exist_ok=True)
+        (source / relative).write_text('\n'.join(markers) + '\n', encoding='utf-8')
+    return source
+
+
+def tree_digest(root):
+    return {
+        path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(Path(root).rglob('*'))
+        if path.is_file()
+    }
 
 
 class CrySirrorPreparationTests(unittest.TestCase):
-    def make_source(self, root):
-        source = Path(root) / 'crysirror'
-        (source / 'crates/crysirror-mobile').mkdir(parents=True)
-        (source / 'Cargo.toml').write_text('[workspace]\n', encoding='utf-8')
-        render = source / 'crates/crysirror-qlie/src/adapter/render.rs'
-        render.parent.mkdir(parents=True)
-        render.write_text(OLD_RENDER, encoding='utf-8')
-        bar = source / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
-        bar.parent.mkdir(parents=True)
-        bar.write_text(OLD_BAR, encoding='utf-8')
-        return source
-
-    def test_fresh_clone_is_patched_after_each_cleanup(self):
+    def test_fresh_clone_passes_fork_baseline(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
             home = Path(temporary)
             target = home / 'crysirror'
@@ -68,48 +62,40 @@ class CrySirrorPreparationTests(unittest.TestCase):
                 self.assertIn('clone', command)
                 self.assertIn('--depth', command)
                 self.assertIn(pc2android.CRYSIRROR_REPOSITORY, command)
-                self.make_source(home)
+                write_baseline_tree(home)
 
             with mock.patch.object(pc2android, 'TOOLCHAIN_HOME', home), \
                     mock.patch.dict(os.environ, {'CRYSIRROR_SOURCE': ''}), \
                     mock.patch.object(pc2android.shutil, 'which', return_value='/usr/bin/git'), \
-                    mock.patch.object(pc2android, 'run', side_effect=fake_clone), \
-                    mock.patch.object(pc2android, 'patch_crysirror_audio'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_position_semantics'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_button_dispatch'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_input_thread'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_system_cleanup'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_sound_fallback'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_collision_placeholder'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_presentation'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_save_restore'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_pacing'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_determinism'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_final_sync'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'):
+                    mock.patch.object(pc2android, 'run', side_effect=fake_clone):
                 for _ in range(2):
                     shutil.rmtree(target, ignore_errors=True)
                     source = pc2android.ensure_crysirror_source()
-                    render = source / 'crates/crysirror-qlie/src/adapter/render.rs'
-                    text = render.read_text(encoding='utf-8')
-                    self.assertIn('let thumb_id = child("thumb");', text)
-                    self.assertIn('None => [0., 0.],', text)
-                    self.assertIn('(thumb_id, thumb_position, 10, false),', text)
-                    self.assertLess(text.index('if !bar.visible'), text.index('let track_id'))
-                    self.assertIn(pc2android.QLIE_CONFIG_MARKER, text)
-                    self.assertNotIn('has no thumb resource', text)
-                    bar = source / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
-                    bar_text = bar.read_text(encoding='utf-8')
-                    self.assertIn('EngineQuery::Layer(o.layer)', bar_text)
-                    self.assertIn(pc2android.QLIE_CONFIG_POSITION_MARKER, bar_text)
-                    render_modified = render.stat().st_mtime_ns
-                    bar_modified = bar.stat().st_mtime_ns
-                    pc2android.patch_crysirror_qlie_config(source)
-                    self.assertEqual(text, render.read_text(encoding='utf-8'))
-                    self.assertEqual(bar_text, bar.read_text(encoding='utf-8'))
-                    self.assertEqual(render_modified, render.stat().st_mtime_ns)
-                    self.assertEqual(bar_modified, bar.stat().st_mtime_ns)
+                    self.assertEqual(source, target.resolve())
+                    before = tree_digest(source)
+                    result = pc2android.verify_crysirror_fork_baseline(source)
+                    self.assertEqual(
+                        result['anchor_count'],
+                        sum(len(v) for v in pc2android.CRYSIRROR_FORK_BASELINE.values()))
+                    self.assertEqual(before, tree_digest(source))
+
+    def test_ensure_rejects_stale_baseline_tree(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+            source = write_baseline_tree(temporary)
+            render = source / 'crates/crysirror-qlie/src/adapter/render.rs'
+            text = render.read_text(encoding='utf-8')
+            render.write_text(
+                text.replace('QLIE l2 permits an empty thumb\n', ''), encoding='utf-8')
+            before = tree_digest(source)
+            with mock.patch.object(pc2android, 'find_crysirror_source', return_value=source), \
+                    mock.patch.object(pc2android, 'refresh_crysirror_source', return_value=False), \
+                    mock.patch.object(pc2android, 'remove_legacy_translation_patch'):
+                with self.assertRaises(RuntimeError) as raised:
+                    pc2android.ensure_crysirror_source()
+            message = str(raised.exception)
+            self.assertIn('crates/crysirror-qlie/src/adapter/render.rs', message)
+            self.assertIn('QLIE l2 permits an empty thumb', message)
+            self.assertEqual(before, tree_digest(source))
 
     def test_managed_copy_refreshes_from_fork(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -167,52 +153,13 @@ class CrySirrorPreparationTests(unittest.TestCase):
                 self.assertFalse(pc2android.refresh_crysirror_source(external))
             run.assert_not_called()
 
-    def test_patch_rejects_source_drift(self):
+    def test_source_notice_describes_merged_baseline_markers(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
-            source = self.make_source(temporary)
-            render = source / 'crates/crysirror-qlie/src/adapter/render.rs'
-            render.write_text('unrelated source\n', encoding='utf-8')
-            with self.assertRaisesRegex(RuntimeError, 'does not match'):
-                pc2android.patch_crysirror_qlie_config(source)
-            self.assertEqual(render.read_text(encoding='utf-8'), 'unrelated source\n')
-
-    def test_ensure_propagates_failed_hardening_patch(self):
-        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
-            source = self.make_source(temporary)
-            with mock.patch.object(pc2android, 'find_crysirror_source', return_value=source), \
-                    mock.patch.object(pc2android, 'remove_legacy_translation_patch'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_config'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_position_semantics'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_button_dispatch'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_input_thread'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_system_cleanup'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_sound_fallback'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_collision_placeholder'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_external_values'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_presentation',
-                                      side_effect=RuntimeError('patch_crysirror_qlie_presentation half-applied')), \
-                    mock.patch.object(pc2android, 'patch_crysirror_qlie_save_restore') as save_restore, \
-                    mock.patch.object(pc2android, 'patch_crysirror_snapshot_nesting'), \
-                    mock.patch.object(pc2android, 'patch_crysirror_audio'):
-                with self.assertRaisesRegex(RuntimeError, 'half-applied'):
-                    pc2android.ensure_crysirror_source()
-            save_restore.assert_not_called()
-
-    def test_bar_drift_does_not_leave_partial_render_patch(self):
-        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
-            source = self.make_source(temporary)
-            render = source / 'crates/crysirror-qlie/src/adapter/render.rs'
-            original = render.read_text(encoding='utf-8')
+            source = write_baseline_tree(temporary)
             bar = source / 'crates/crysirror-qlie/src/adapter/objects/bar.rs'
-            bar.write_text('unrelated source\n', encoding='utf-8')
-            with self.assertRaisesRegex(RuntimeError, 'does not match'):
-                pc2android.patch_crysirror_qlie_config(source)
-            self.assertEqual(render.read_text(encoding='utf-8'), original)
-
-    def test_source_notice_describes_config_patches(self):
-        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
-            source = self.make_source(temporary)
-            pc2android.patch_crysirror_qlie_config(source)
+            bar.write_text(
+                bar.read_text(encoding='utf-8') + pc2android.QLIE_CONFIG_POSITION_MARKER + '\n',
+                encoding='utf-8')
             licenses = Path(temporary) / 'licenses'
             licenses.mkdir()
 
@@ -238,8 +185,57 @@ class CrySirrorPreparationTests(unittest.TestCase):
             self.assertIn('https://github.com/xmoezzz/CrySirror/pull/22', notice)
 
 
-if __name__ == '__main__':
-    unittest.main()
+class TestCrysirrorForkBaseline(unittest.TestCase):
+    def test_verify_crysirror_fork_baseline_accepts_merged_and_rejects_stale(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+            source = write_baseline_tree(temporary)
+            before = tree_digest(source)
+            result = pc2android.verify_crysirror_fork_baseline(source)
+            self.assertEqual(str(source), result['source'])
+            self.assertEqual(sorted(pc2android.CRYSIRROR_FORK_BASELINE), result['files'])
+            self.assertEqual(
+                sum(len(v) for v in pc2android.CRYSIRROR_FORK_BASELINE.values()),
+                result['anchor_count'])
+            self.assertEqual(before, tree_digest(source))
+
+            stale = write_baseline_tree(Path(temporary) / 'stale')
+            render = stale / 'crates/crysirror-qlie/src/adapter/render.rs'
+            render.write_text(
+                render.read_text(encoding='utf-8').replace(
+                    'static HIT_COVERAGE_BYTES: AtomicU64 = AtomicU64::new(0);', 'removed'),
+                encoding='utf-8')
+            stale_before = tree_digest(stale)
+            with self.assertRaises(RuntimeError) as raised:
+                pc2android.verify_crysirror_fork_baseline(stale)
+            message = str(raised.exception)
+            self.assertIn('crates/crysirror-qlie/src/adapter/render.rs', message)
+            self.assertIn('static HIT_COVERAGE_BYTES: AtomicU64 = AtomicU64::new(0);', message)
+            self.assertIn('SpellingDragon/CrySirror', message)
+            self.assertEqual(stale_before, tree_digest(stale))
+
+            missing = write_baseline_tree(Path(temporary) / 'missing')
+            (missing / 'crates/crysirror-audio/src/pcm_output.rs').unlink()
+            with self.assertRaises(RuntimeError) as raised:
+                pc2android.verify_crysirror_fork_baseline(missing)
+            self.assertIn('crates/crysirror-audio/src/pcm_output.rs', str(raised.exception))
+
+            real = Path('/Users/pengweiye/.pc2android/crysirror')
+            if (real / 'crates/crysirror-qlie').is_dir():
+                anchor_digest = {
+                    relative: hashlib.sha256((real / relative).read_bytes()).hexdigest()
+                    for relative in pc2android.CRYSIRROR_FORK_BASELINE
+                }
+                real_result = pc2android.verify_crysirror_fork_baseline(real)
+                self.assertEqual(
+                    sorted(pc2android.CRYSIRROR_FORK_BASELINE), real_result['files'])
+                after = {
+                    relative: hashlib.sha256((real / relative).read_bytes()).hexdigest()
+                    for relative in pc2android.CRYSIRROR_FORK_BASELINE
+                }
+                self.assertEqual(anchor_digest, after)
+
+            for name in PATCH_FUNCTIONS:
+                self.assertFalse(hasattr(pc2android, name), name)
 
 
 class LegacyTranslationPatchTests(unittest.TestCase):
@@ -275,3 +271,7 @@ class LegacyTranslationPatchTests(unittest.TestCase):
             with mock.patch.object(pc2android.subprocess, 'check_output') as check:
                 pc2android.remove_legacy_translation_patch(source)
             check.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()

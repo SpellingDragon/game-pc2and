@@ -67,23 +67,41 @@ class TestLocalizationFixtures(unittest.TestCase):
         self.assertNotEqual(fx.run_crossread('reallive', override), 0)
 
     def test_stage_crysirror_dispatches_non_qlie_engine(self):
+        import krkr_localization
+        from tests.test_krkr_table import SAMPLE, make_xp3
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / 'source'
             source.mkdir()
-            fixture = sys.modules['fixtures_krkr']
-            fixture.build(source)
-            fx.write_workbook(source / '文本对照.xlsx', list(fixture.CATALOG_FULL.items()))
+            make_xp3(source / 'data.xp3', [
+                ('scenario/sample.ks', SAMPLE, True),
+                ('data.bin', b'raw-entry', False),
+            ])
+            fx.write_workbook(source / '文本对照.xlsx', [
+                ('菜奈美', '菜奈美（译）'),
+                ('こんにちは、元気ですか？', '你好，近来可好？'),
+                ('はい', '是'),
+            ])
+            before = fx.hash_tree(source)
             args = types.SimpleNamespace(localization_source='workbook', localization_engine='krkr')
-            result = pc2android.stage_crysirror_game(source, root / 'staged', args)
+            staged = root / 'staged'
+            result = pc2android.stage_crysirror_game(source, staged, args)
             localization = result['localization']
-            self.assertEqual(localization['engine'], 'krkr')
+            self.assertEqual(before, fx.hash_tree(source))
+            self.assertEqual(localization['archives'], 1)
+            self.assertEqual(localization['scripts'], 1)
+            self.assertEqual(localization['replaced'], 3)
             self.assertEqual(result['translations'], 3)
-            override = Path(localization['override_path'])
-            self.assertTrue(override.is_absolute())
-            self.assertTrue(override.is_relative_to(root / 'staged'))
-            self.assertTrue(override.is_file())
-            self.assertTrue((root / 'staged' / 'pc2android-build.txt').is_file())
+            archive = krkr_localization.Xp3Archive(staged / 'data.xp3')
+            rewritten = next(
+                archive.read(entry).decode('utf-8')
+                for entry in archive.entries if entry.name == 'scenario/sample.ks'
+            )
+            self.assertIn('你好，近来可好？', rewritten)
+            self.assertIn('菜奈美（译）', rewritten)
+            self.assertIn('タイトル', rewritten)
+            self.assertTrue((staged / 'pc2android-build.txt').is_file())
 
     def test_reallive_override_installed_into_staged_root(self):
         from tests import fixtures_reallive as reallive_fixture

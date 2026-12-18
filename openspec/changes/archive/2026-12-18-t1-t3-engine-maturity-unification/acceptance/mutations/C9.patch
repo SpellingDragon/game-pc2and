@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/godot_backend.py
++++ b/skills/pc2android/scripts/godot_backend.py
+@@ -349,7 +349,7 @@
+             None,
+             metadata['major_version'],
+             metadata['config_version'],
+-            metadata['is_csharp'],
++            False,
+         )
+     if source.is_file():
+         if source.suffix.lower() == '.pck':

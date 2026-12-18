@@ -1,0 +1,11 @@
+--- a/skills/pc2android/scripts/render_evidence.py
++++ b/skills/pc2android/scripts/render_evidence.py
+@@ -2386,7 +2386,7 @@
+                 blockers.append(
+                     f"resource-substitution-unregistered:{kind}:{name}:"
+                     f"type={sub_type or 'missing'}")
+-            elif sub_type not in allowed:
++            elif sub_type in allowed:
+                 blockers.append(
+                     f"resource-substitution-unregistered:{kind}:{name}:"
+                     f"type={sub_type}-not-allowed")

@@ -1,0 +1,2 @@
+structure	authority	invalidated_by	rebuilt_by	evidence_file
+webview_addon_diagnostic	游戏目录、package.json、JS require 与 *.asar 头部索引只读扫描	scan_webview_native_addons	scan_webview_native_addons	skills/pc2android/scripts/webview_preflight.py
